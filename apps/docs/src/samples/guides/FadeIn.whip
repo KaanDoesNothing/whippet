@@ -1,0 +1,5 @@
+@client
+  state open = false
+
+button(type="button" aria-expanded={open} on:click={open = !open}) Details
+p(show={open} transition:fade) Shipping takes two to three days.

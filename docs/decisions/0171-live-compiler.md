@@ -3,6 +3,8 @@
 **Status:** accepted, 2026-12-30. Implements the compiler side of [0170](0170-live-protocol-contract.md); revisits
 [0023](0023-lexical-checks-before-type-analysis.md) and [0052](0052-server-and-client-in-shadows.md).
 
+Bound selects and textareas: amended by [0321](0321-server-values-of-select-and-textarea.md).
+
 ## Scope analysis on the real syntax tree
 
 `compiler/ts.ts` (still the only module that imports `oxc-parser`) now also returns the syntax tree of a piece of

@@ -3,7 +3,7 @@
  * client module, in the order their indexes are written into the markup, and for each element what it carries.
  * Keyed by syntax tree nodes, which code generation receives unchanged.
  */
-import type { Attribute, AttributeNode, Code, Element, EventHandler } from "../ast";
+import type { Animate, Attribute, AttributeNode, Code, Element, EventHandler, Transition } from "../ast";
 
 /** The browser parts of one element. */
 export interface ElementPlan {
@@ -17,6 +17,11 @@ export interface ElementPlan {
   text: number | null;
   /** `modal` on a `dialog`. */
   modal: Attribute | null;
+  /**
+   * `transition:`, `in:`, `out:` and `animate:flip` (decision 0351): the function index of options that use client
+   * values, or `null` when the server writes them as JSON.
+   */
+  readonly motion: Map<Transition | Animate, number | null>;
   /** Server values read by the element's browser code, by exact path (decision 0270's `data-w-cap`). */
   readonly captures: Set<string>;
 }
@@ -30,6 +35,8 @@ export interface ClientPlan {
   readonly server: Map<Code, string>;
   /** Some function turns a value into text with the module's `$t` helper. */
   text: boolean;
+  /** Some element has a transition or `animate:flip`: the client module brings the animations (decision 0352). */
+  animate: boolean;
   /** The component has browser code or `@client`, so it gets a client root and a client module. */
   browser: boolean;
 }
@@ -43,7 +50,7 @@ export interface ClientPlan {
  * ```
  */
 export function createPlan(): ClientPlan {
-  return { fns: [], elements: new Map(), server: new Map(), text: false, browser: false };
+  return { fns: [], elements: new Map(), server: new Map(), text: false, animate: false, browser: false };
 }
 
 /**
@@ -57,7 +64,15 @@ export function createPlan(): ClientPlan {
 export function elementPlan(plan: ClientPlan, element: Element): ElementPlan {
   let found = plan.elements.get(element);
   if (found === undefined) {
-    found = { handlers: new Map(), values: new Map(), show: null, text: null, modal: null, captures: new Set() };
+    found = {
+      handlers: new Map(),
+      values: new Map(),
+      show: null,
+      text: null,
+      modal: null,
+      motion: new Map(),
+      captures: new Set(),
+    };
     plan.elements.set(element, found);
   }
   return found;

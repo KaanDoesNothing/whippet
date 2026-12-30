@@ -1,0 +1,31 @@
+@import { api } from "../../../../lib/api-data"
+@import { apiEntries } from "../../../../lib/api-pages"
+@import { appPages, docsChrome, editUrl } from "../../../../lib/site"
+@import DocsPage from "../../../components/DocsPage.whip"
+
+// One page per entry point of whippet-lang, generated from its types and TSDoc (decision 0333).
+@route
+  params: t.Object({ module: t.String() })
+  load entry = apiEntries().find((found) => found.slug === params.module) ?? notFound()
+  load module = api.find((found) => found.specifier === entry.specifier) ?? notFound()
+  load title = entry.specifier
+  load description = "Every export of " + entry.specifier + ", generated from its types and TSDoc."
+  load chrome = docsChrome(await appPages(), "/reference/api/" + entry.slug, module.toc)
+
+DocsPage(page={chrome})
+  p Import these from <code>{entry.specifier}</code>. This page is generated from the source's types and TSDoc when the site is built.
+  @for member in module.members key member.name
+    h2(id={member.id})
+      code {member.name}
+    p(class="text-sm text-zinc-600 dark:text-zinc-400")
+      a(href={editUrl(member.source).replace("/edit/", "/blob/")}) {member.source}
+      | , {member.kind}
+    // TSDoc from the package's own sources, escaped in lib/api-data.ts; only code, strong and lists become HTML.
+    @html member.docHtml
+    // Highlighted by Shiki at build time.
+    @html member.signatureHtml
+    @for example in member.examplesHtml key example
+      p
+        strong Example
+      // Highlighted by Shiki at build time.
+      @html example

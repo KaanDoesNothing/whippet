@@ -1,0 +1,32 @@
+@import { getName, setName } from "./profile"
+
+@server
+  // `null` while the dialog is closed. The server decides when it opens and closes.
+  state draft: t.Nullable(t.String({ maxLength: 50 })) = null
+  load name = getName()
+
+  action edit()
+    // Loads are not available in actions: they run after the action. Read the current value here.
+    draft = getName()
+
+  action close()
+    draft = null
+
+  action save()
+    if (draft === null) return
+    if (draft.trim() === "") return fail({ draft: "Enter a name." })
+    setName(draft.trim())
+    draft = null
+    dispatch("toast", { message: "Name saved." })
+
+p Signed in as {name}.
+button(type="button" on:click={edit()}) Change name
+@if draft !== null
+  dialog(modal aria-labelledby="edit-title" on:cancel.prevent={close()})
+    form(on:submit.prevent={save()})
+      h2#edit-title Change your name
+      label(for="draft") Name
+      input#draft(bind:value={draft} autofocus aria-invalid={errors.draft ? "true" : null} aria-describedby="draft-error")
+      p#draft-error {errors.draft}
+      button(type="button" on:click={close()}) Cancel
+      button(type="submit" disabled={pending(save)}) Save

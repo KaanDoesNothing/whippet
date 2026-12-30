@@ -167,13 +167,10 @@ describe("modal dialogs", () => {
     await page.locator("#open-dialog").click();
     await poll(() => page.locator("#dialog").evaluate((dialog) => dialog.matches(":modal"))).toBe(true);
     await poll(() => page.evaluate(() => document.activeElement?.id)).toBe("dialog-input");
-    // Focus stays in the dialog: the rest of the page is inert.
-    for (let i = 0; i < 4; i += 1) {
-      await page.keyboard.press("Tab");
-      const inside = await page.evaluate(
-        () => document.activeElement === document.body || !!document.activeElement?.closest("dialog"),
-      );
-      expect(inside).toBe(true);
+    // Focus stays in the dialog: the rest of the page is inert, and Tab wraps around inside (decision 0323).
+    for (const key of ["Tab", "Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) {
+      await page.keyboard.press(key);
+      expect(await page.evaluate(() => !!document.activeElement?.closest("dialog"))).toBe(true);
     }
     await page.keyboard.press("Escape");
     await poll(() => page.locator("#dialog").evaluate((dialog: HTMLDialogElement) => dialog.open)).toBe(false);

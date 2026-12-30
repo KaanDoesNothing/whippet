@@ -1,90 +1,196 @@
 {
-  "recordedAt": "2026-12-30T12:15:09.093Z",
+  "recordedAt": "2026-12-30T16:01:58.103Z",
   "machine": "win32 x64, AMD Ryzen 7 5800 8-Core Processor, Bun 1.5.0",
+  "method": "calibrated-median-v1",
+  "calibration": {
+    "median": 0.575,
+    "mad": 0.04944,
+    "samples": 41
+  },
   "results": {
     "compile examples/admin/views/AdminLayout.whip": {
       "unit": "ms",
-      "value": 0.614
+      "value": 0.5744,
+      "relative": {
+        "median": 0.8675,
+        "mad": 0.1323,
+        "samples": 41
+      }
     },
     "compile examples/admin/views/Dashboard.whip": {
       "unit": "ms",
-      "value": 0.584
+      "value": 0.5148,
+      "relative": {
+        "median": 0.8089,
+        "mad": 0.07935,
+        "samples": 41
+      }
     },
     "compile examples/admin/views/Login.whip": {
       "unit": "ms",
-      "value": 0.096
+      "value": 0.1053,
+      "relative": {
+        "median": 0.1751,
+        "mad": 0.02435,
+        "samples": 41
+      }
     },
     "compile examples/admin/views/Orders.whip": {
       "unit": "ms",
-      "value": 1.048
+      "value": 1.039,
+      "relative": {
+        "median": 1.617,
+        "mad": 0.2012,
+        "samples": 41
+      }
     },
     "compile examples/admin/views/Settings.whip": {
       "unit": "ms",
-      "value": 0.605
+      "value": 0.5906,
+      "relative": {
+        "median": 0.9388,
+        "mad": 0.07996,
+        "samples": 41
+      }
     },
     "compile examples/admin/views/Users.whip": {
       "unit": "ms",
-      "value": 2.809
+      "value": 2.61,
+      "relative": {
+        "median": 4.087,
+        "mad": 0.613,
+        "samples": 41
+      }
     },
     "compile examples/admin/views/components/ColumnChart.whip": {
       "unit": "ms",
-      "value": 0.368
+      "value": 0.3801,
+      "relative": {
+        "median": 0.5664,
+        "mad": 0.06087,
+        "samples": 41
+      }
     },
     "compile examples/admin/views/components/StatTile.whip": {
       "unit": "ms",
-      "value": 0.068
+      "value": 0.0735,
+      "relative": {
+        "median": 0.1201,
+        "mad": 0.01383,
+        "samples": 41
+      }
     },
     "compile examples/admin/views/components/StatusBadge.whip": {
       "unit": "ms",
-      "value": 0.121
+      "value": 0.1313,
+      "relative": {
+        "median": 0.2098,
+        "mad": 0.03035,
+        "samples": 41
+      }
     },
     "compile bench/fixtures/Table.whip": {
       "unit": "ms",
-      "value": 0.171
+      "value": 0.1827,
+      "relative": {
+        "median": 0.2857,
+        "mad": 0.03507,
+        "samples": 41
+      }
     },
     "compile bench/fixtures/site/pages/_layout.whip": {
       "unit": "ms",
-      "value": 0.129
+      "value": 0.1363,
+      "relative": {
+        "median": 0.2212,
+        "mad": 0.0286,
+        "samples": 41
+      }
     },
     "compile bench/fixtures/site/pages/blog/index.whip": {
       "unit": "ms",
-      "value": 0.158
+      "value": 0.1746,
+      "relative": {
+        "median": 0.2785,
+        "mad": 0.02864,
+        "samples": 41
+      }
     },
     "compile bench/fixtures/site/pages/blog/_layout.whip": {
       "unit": "ms",
-      "value": 0.061
+      "value": 0.0696,
+      "relative": {
+        "median": 0.1021,
+        "mad": 0.007819,
+        "samples": 41
+      }
     },
     "parse generated 2,000-line template": {
       "unit": "ms",
-      "value": 19.436463636363637
+      "value": 15.19,
+      "relative": {
+        "median": 23.09,
+        "mad": 3.31,
+        "samples": 41
+      }
     },
     "escape plain text x1000": {
       "unit": "ms",
-      "value": 0.016629963418689723
+      "value": 0.01275,
+      "relative": {
+        "median": 0.02288,
+        "mad": 0.001886,
+        "samples": 41
+      }
     },
     "escape special text x1000": {
       "unit": "ms",
-      "value": 0.23913201911589008
+      "value": 0.1942,
+      "relative": {
+        "median": 0.3248,
+        "mad": 0.0216,
+        "samples": 41
+      }
     },
     "render examples/admin/views/Login.whip": {
       "unit": "ops/s",
-      "value": 7470984.352347148
+      "value": 12640000,
+      "relative": {
+        "median": 0.0001483,
+        "mad": 0.00001014,
+        "samples": 41
+      }
     },
     "render bench/fixtures/Table.whip": {
       "unit": "ops/s",
-      "value": 8739.43630635824
+      "value": 11370,
+      "relative": {
+        "median": 0.1441,
+        "mad": 0.02464,
+        "samples": 41
+      }
     },
     "http GET /blog (identity)": {
       "unit": "ops/s",
-      "value": 5739.77680310917
+      "value": 6467,
+      "relative": {
+        "median": 0.2644,
+        "mad": 0.02214,
+        "samples": 41
+      }
     },
     "http GET /blog (br)": {
       "unit": "ops/s",
-      "value": 4132.983104245129
+      "value": 4416,
+      "relative": {
+        "median": 0.3897,
+        "mad": 0.05733,
+        "samples": 41
+      }
     },
     "browser runtime (gzip)": {
       "unit": "bytes",
-      "value": 26784
+      "value": 29192
     },
     "navigation script (gzip)": {
       "unit": "bytes",

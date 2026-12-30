@@ -1,0 +1,4 @@
+// A password belongs in a plain form that posts to a route, never in a signed snapshot.
+form(method="post" action="/login")
+  input(type="password" name="password" aria-label="Password")
+  button(type="submit") Sign in

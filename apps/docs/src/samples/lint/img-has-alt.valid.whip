@@ -1,0 +1,3 @@
+img(src="/charts/sales.png" alt="Sales rose every month this year")
+// An empty alt marks a decorative image, which screen readers skip.
+img(src="/divider.png" alt="")

@@ -1,0 +1,2 @@
+label Email
+input(name="email" type="email")

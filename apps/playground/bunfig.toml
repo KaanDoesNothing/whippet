@@ -1,0 +1,3 @@
+# Compiles `.whip` files when the tests import the app. `whippet dev` registers the loader itself.
+[test]
+preload = ["./preload.ts"]

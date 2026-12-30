@@ -1,0 +1,39 @@
+@import { createAccount, emailTaken } from "./accounts"
+
+@server
+  // The schema is the first check: the server refuses values of the wrong shape or size with 422.
+  state form: t.Object({
+    name: t.String({ maxLength: 100 }),
+    email: t.String({ maxLength: 254 }),
+    terms: t.Boolean(),
+  }) = { name: "", email: "", terms: false }
+  state done = false
+
+  action submit()
+    // The rules a person can break get a message each, next to their field.
+    const name = form.name.trim()
+    const email = form.email.trim().toLowerCase()
+    const problems: Record<string, string> = {}
+    if (name === "") problems.name = "Enter your name."
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problems.email = "Enter an email address like ada@example.com."
+    else if (emailTaken(email)) problems.email = "This email already has an account."
+    if (!form.terms) problems.terms = "Accept the terms to continue."
+    if (Object.keys(problems).length > 0) return fail(problems)
+    createAccount(name, email)
+    done = true
+
+@if done
+  p(role="status") Welcome, {form.name}! Your account is ready.
+@else
+  form(on:submit.prevent={submit()} novalidate)
+    label(for="name") Name
+    input#name(bind:value={form.name} autocomplete="name" aria-invalid={errors.name ? "true" : null} aria-describedby="name-error")
+    p#name-error.error {errors.name}
+    label(for="email") Email
+    input#email(type="email" bind:value={form.email} autocomplete="email" aria-invalid={errors.email ? "true" : null} aria-describedby="email-error")
+    p#email-error.error {errors.email}
+    label
+      input(type="checkbox" bind:checked={form.terms} aria-describedby="terms-error")
+      |  I accept the terms
+    p#terms-error.error {errors.terms}
+    button(type="submit" disabled={pending(submit)}) Create account

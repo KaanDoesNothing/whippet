@@ -324,6 +324,43 @@ export const errorDocs: readonly ErrorDoc[] = [
     unchecked: null,
   },
   {
+    code: "WHIP3017",
+    summary:
+      "A transition: (or in:, out:) names a transition that does not exist, or animate: names something other than flip.",
+    reason: [
+      "The browser plays only the built-in transitions (fade, slide, scale, fly and blur), CSS classes with css, and your own keyframes with use. A misspelled name would otherwise do nothing, silently.",
+    ],
+    fix: [
+      'Use one of the built-ins, transition:css="prefix" for enter and leave classes, or transition:use={name} with a defineTransition result. The only animate: is animate:flip.',
+    ],
+    unchecked: null,
+  },
+  {
+    code: "WHIP3018",
+    summary:
+      "A transition or animate:flip is on a component call, an element has two transitions for one direction, or animate:flip is not on an item of a keyed @for.",
+    reason: [
+      "A transition animates one element as it enters and leaves, so it needs an element: a component call has none of its own. transition: already covers both directions, so in: or out: next to it would compete.",
+      "animate:flip moves list items to their new places after an update. Only a key tells which element is which item, so it needs a keyed @for, and it goes on the element that is the item.",
+    ],
+    fix: [
+      "Put the transition on an element inside the component, or wrap the call in an element. Use transition: for both directions, or in: and out: for different ones. Give the loop a key (@for item in items key item.id) and put animate:flip on the element directly inside it.",
+    ],
+    unchecked: null,
+  },
+  {
+    code: "WHIP3019",
+    summary:
+      "The options of a transition are not an object literal with known names, or css or use is missing its value.",
+    reason: [
+      "The compiler checks each option by name and writes the options into the page, so they must be written in place as an object literal. css needs a literal class prefix in quotes, and use needs a transition in braces.",
+    ],
+    fix: [
+      'Write the options in place, as in transition:fade={{ duration: 300 }}; a value may still come from a variable. Write transition:css="toast" and transition:use={swing}.',
+    ],
+    unchecked: null,
+  },
+  {
     code: "WHIP4001",
     summary: "An expression is used inside a script element, a style element or an on* attribute.",
     reason: [
@@ -396,6 +433,18 @@ export const errorDocs: readonly ErrorDoc[] = [
     ],
     fix: [
       "Declare the store in a TypeScript module with store(...) and import it, or use client state (state name = value) for a value only this component needs.",
+    ],
+    unchecked: null,
+    typed: true,
+  },
+  {
+    code: "WHIP5006",
+    summary: "transition:use names a value that is not a defineTransition result.",
+    reason: [
+      "A custom transition is data the server writes into the page: keyframes and timing, checked once by defineTransition from whippet-lang/client. Any other value could hold functions or shapes the browser cannot play, so whippet check proves it is one.",
+    ],
+    fix: [
+      "Declare the transition in a TypeScript module with defineTransition({ keyframes, duration, easing }) and import it.",
     ],
     unchecked: null,
     typed: true,

@@ -3,7 +3,18 @@
  * the compiled module: `@let` is a `const`, `@for` a `for...of`, `@if` an `if`, `@match` a `switch`, and the
  * content passed to a component is a nested block, like the closure the compiler generates.
  */
-import type { AttributeNode, Code, ComponentCall, For, Let, LocalComponent, Match, MarkupNode, Template } from "../ast";
+import type {
+  AttributeNode,
+  Code,
+  ComponentCall,
+  For,
+  Let,
+  LocalComponent,
+  Match,
+  MarkupNode,
+  Template,
+  Transition,
+} from "../ast";
 import {
   emit,
   emitCode,
@@ -66,7 +77,73 @@ function emitElementAttribute(e: Emitter, attribute: AttributeNode): void {
         emit(e, ");\n");
       } else emitStatement(e, attribute.target);
       return;
+    case "Transition":
+      emitTransition(e, attribute);
+      return;
+    case "Animate":
+      // Analysis reports any other name; only flip's options have a type.
+      if (attribute.options === null || attribute.name !== "flip") return;
+      emit(e, "$$flip(");
+      emitExpression(e, attribute.options, OPTIONS);
+      emit(e, ");\n");
+      return;
   }
+}
+
+/** Unknown option names are reported by analysis (WHIP3019); the type checker checks the values. */
+const OPTIONS: MappingRole = { kind: "options" };
+
+/** Built-in transitions whose options the shadow types; analysis reports any other name (WHIP3017). */
+const TYPED_TRANSITIONS: ReadonlySet<string> = new Set(["fade", "slide", "scale", "fly", "blur"]);
+
+/**
+ * `transition:fly={{ y: 16 }}` checks the options against the built-in's type; `transition:use={swing}` checks that
+ * the value is a `defineTransition` result (WHIP5006, decision 0350).
+ */
+function emitTransition(e: Emitter, attribute: Transition): void {
+  const value = attribute.value;
+  if (value?.kind !== "Code") return;
+  if (attribute.name === "use") {
+    emit(e, "$$transitionUse(");
+    emitExpression(e, value, { kind: "transition", name: value.code.trim() });
+    emit(e, ");\n");
+  } else if (TYPED_TRANSITIONS.has(attribute.name)) {
+    emit(e, `$$transition(${JSON.stringify(attribute.name)}, `);
+    emitExpression(e, value, OPTIONS);
+    emit(e, ");\n");
+  }
+}
+
+/**
+ * Whether any element of `nodes` has a transition or `animate:`, so the shadow declares their types.
+ *
+ * @example
+ * ```ts
+ * if (usesMotion(file.body)) emit(e, TRANSITION_PRELUDE);
+ * ```
+ */
+export function usesMotion(nodes: readonly MarkupNode[]): boolean {
+  return nodes.some((node) => {
+    switch (node.kind) {
+      case "Element":
+        return (
+          node.attributes.some((attribute) => attribute.kind === "Transition" || attribute.kind === "Animate") ||
+          usesMotion(node.children)
+        );
+      case "ComponentCall":
+        return usesMotion(node.children) || node.slots.some((slot) => usesMotion(slot.children));
+      case "If":
+        return node.branches.some((branch) => usesMotion(branch.children));
+      case "For":
+        return usesMotion(node.children) || usesMotion(node.empty ?? []);
+      case "Match":
+        return node.cases.some((arm) => usesMotion(arm.children)) || usesMotion(node.defaultCase ?? []);
+      case "LocalComponent":
+        return usesMotion(node.children);
+      default:
+        return false;
+    }
+  });
 }
 
 /** Offset of the attribute name: `{title}` shorthand starts with a brace. */

@@ -1,0 +1,8 @@
+@client
+  state message = ""
+
+// Listens on the window for the `toast` event that any live component dispatches.
+div(on:toast.window={message = $event.detail.message})
+  .toast(role="status" show={message !== ""})
+    span {message}
+    button(type="button" on:click={message = ""}) Dismiss

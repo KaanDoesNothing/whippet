@@ -16,6 +16,7 @@ type $Props = Record<string, never>;
 
 const $live: $w.LiveDefinition = ((t: typeof $t): $w.LiveDefinition => ({
   state: {},
+  bindings: [],
   async init($env: $w.LiveEnv): Promise<Record<string, unknown>> {
     const { ctx, fail, dispatch, redirect } = $env;
     return {};
@@ -93,6 +94,7 @@ type $Props = Record<string, never>;
 
 const $live: $w.LiveDefinition = ((t: typeof $t): $w.LiveDefinition => ({
   state: { status: (t.UnionEnum(["all", "pending", "paid", "shipped", "refunded"])), page: null },
+  bindings: ["status"],
   async init($env: $w.LiveEnv): Promise<Record<string, unknown>> {
     const { ctx, fail, dispatch, redirect } = $env;
     const status = await ("all");
@@ -145,7 +147,7 @@ const $live: $w.LiveDefinition = ((t: typeof $t): $w.LiveDefinition => ({
     const { orders } = $env.loads;
     const $ctx: $w.RenderContext = { children: null, slots: {}, context: $env.ctx };
     let $o = "";
-    $o += "<div class=\\"toolbar\\"><label>Status<select" + $w.attr("data-w-on", ($w.json([{ event: "change", modifiers: [], action: "filter", args: [] }]))) + " data-w-bind=\\"value:status\\"><option value=\\"all\\">All orders</option><option value=\\"pending\\">Pending</option><option value=\\"paid\\">Paid</option><option value=\\"shipped\\">Shipped</option><option value=\\"refunded\\">Refunded</option></select></label></div>";
+    $o += "<div class=\\"toolbar\\"><label>Status<select" + $w.attr("data-w-on", ($w.json([{ event: "change", modifiers: [], action: "filter", args: [] }]))) + " data-w-bind=\\"value:status\\"><option value=\\"all\\"" + $w.attr("selected", ($w.selected((status), "all"))) + ">All orders</option><option value=\\"pending\\"" + $w.attr("selected", ($w.selected((status), "pending"))) + ">Pending</option><option value=\\"paid\\"" + $w.attr("selected", ($w.selected((status), "paid"))) + ">Paid</option><option value=\\"shipped\\"" + $w.attr("selected", ($w.selected((status), "shipped"))) + ">Shipped</option><option value=\\"refunded\\"" + $w.attr("selected", ($w.selected((status), "refunded"))) + ">Refunded</option></select></label></div>";
     if (errors.list) {
       $o += "<p class=\\"error\\" role=\\"alert\\">" + $w.escape((errors.list)) + "</p>";
     }
@@ -198,6 +200,7 @@ const $live: $w.LiveDefinition = ((t: typeof $t): $w.LiveDefinition => ({
   supportEmail: t.String({ maxLength: 254 }),
   maintenance: t.Boolean(),
 })) },
+  bindings: ["form.maintenance","form.storeName","form.supportEmail"],
   async init($env: $w.LiveEnv): Promise<Record<string, unknown>> {
     const { ctx, fail, dispatch, redirect } = $env;
     const form = await (getSettings());
@@ -267,6 +270,7 @@ const $live: $w.LiveDefinition = ((t: typeof $t): $w.LiveDefinition => ({
   email: t.String({ maxLength: 254 }),
   role: t.UnionEnum(["admin", "staff"]),
 }))), sort: null, descending: null, page: null },
+  bindings: ["form.email","form.name","form.role","q","role"],
   async init($env: $w.LiveEnv): Promise<Record<string, unknown>> {
     const { ctx, fail, dispatch, redirect } = $env;
     const q = await ("");
@@ -392,7 +396,7 @@ const $live: $w.LiveDefinition = ((t: typeof $t): $w.LiveDefinition => ({
   { key: "role", label: "Role" },
   { key: "createdAt", label: "Created" },
 ] as const);
-    $o += "<div class=\\"toolbar\\"><label>Search<input type=\\"search\\"" + $w.attr("value", (q)) + $w.attr("data-w-on", ($w.json([{ event: "input", modifiers: ["debounce.300ms"], action: "filter", args: [] }]))) + " data-w-bind=\\"value:q\\"></label><label>Role<select" + $w.attr("data-w-on", ($w.json([{ event: "change", modifiers: [], action: "filter", args: [] }]))) + " data-w-bind=\\"value:role\\"><option value=\\"all\\">All roles</option><option value=\\"admin\\">Admin</option><option value=\\"staff\\">Staff</option></select></label><button class=\\"primary\\" type=\\"button\\"" + $w.attr("data-w-on", ($w.json([{ event: "click", modifiers: [], action: "create", args: [] }]))) + ">Add user</button></div>";
+    $o += "<div class=\\"toolbar\\"><label>Search<input type=\\"search\\"" + $w.attr("value", (q)) + $w.attr("data-w-on", ($w.json([{ event: "input", modifiers: ["debounce.300ms"], action: "filter", args: [] }]))) + " data-w-bind=\\"value:q\\"></label><label>Role<select" + $w.attr("data-w-on", ($w.json([{ event: "change", modifiers: [], action: "filter", args: [] }]))) + " data-w-bind=\\"value:role\\"><option value=\\"all\\"" + $w.attr("selected", ($w.selected((role), "all"))) + ">All roles</option><option value=\\"admin\\"" + $w.attr("selected", ($w.selected((role), "admin"))) + ">Admin</option><option value=\\"staff\\"" + $w.attr("selected", ($w.selected((role), "staff"))) + ">Staff</option></select></label><button class=\\"primary\\" type=\\"button\\"" + $w.attr("data-w-on", ($w.json([{ event: "click", modifiers: [], action: "create", args: [] }]))) + ">Add user</button></div>";
     if (errors.list) {
       $o += "<p class=\\"error\\" role=\\"alert\\">" + $w.escape((errors.list)) + "</p>";
     }
@@ -413,7 +417,7 @@ const $live: $w.LiveDefinition = ((t: typeof $t): $w.LiveDefinition => ({
     }
     $o += "</tbody></table></section><nav class=\\"pager\\" aria-label=\\"Pages\\"><button type=\\"button\\"" + $w.attr("disabled", (users.page <= 1)) + $w.attr("data-w-on", ($w.json([{ event: "click", modifiers: [], action: "goTo", args: [(users.page - 1)] }]))) + ">Previous</button><span>Page " + $w.escape((users.page)) + " of " + $w.escape((users.pages)) + " · " + $w.escape((users.total)) + " users</span><button type=\\"button\\"" + $w.attr("disabled", (users.page >= users.pages)) + $w.attr("data-w-on", ($w.json([{ event: "click", modifiers: [], action: "goTo", args: [(users.page + 1)] }]))) + ">Next</button></nav>";
     if (form) {
-      $o += "<dialog aria-labelledby=\\"form-title\\"" + $w.attr("data-w-on", ($w.json([{ event: "cancel", modifiers: ["prevent"], action: "close", args: [] }]))) + " data-w-modal=\\"true\\"><form" + $w.attr("data-w-on", ($w.json([{ event: "submit", modifiers: ["prevent"], action: "save", args: [] }]))) + "><h2 id=\\"form-title\\">" + $w.escape((form.id === null ? "Add user" : "Edit user")) + "</h2><label>Name<input" + $w.attr("value", (form.name)) + " autofocus" + $w.attr("aria-invalid", (!!errors.name)) + " aria-describedby=\\"name-error\\" data-w-bind=\\"value:form.name\\"></label><p class=\\"error\\" id=\\"name-error\\">" + $w.escape((errors.name)) + "</p><label>Email<input type=\\"email\\"" + $w.attr("value", (form.email)) + $w.attr("aria-invalid", (!!errors.email)) + " aria-describedby=\\"email-error\\" data-w-bind=\\"value:form.email\\"></label><p class=\\"error\\" id=\\"email-error\\">" + $w.escape((errors.email)) + "</p><label>Role<select" + $w.attr("aria-invalid", (!!errors.role)) + " aria-describedby=\\"role-error\\" data-w-bind=\\"value:form.role\\"><option value=\\"staff\\">Staff</option><option value=\\"admin\\">Admin</option></select></label><p class=\\"error\\" id=\\"role-error\\">" + $w.escape((errors.role)) + "</p><div class=\\"actions\\"><button type=\\"button\\"" + $w.attr("data-w-on", ($w.json([{ event: "click", modifiers: [], action: "close", args: [] }]))) + ">Cancel</button><button class=\\"primary\\" type=\\"submit\\"" + $w.attr("disabled", (false)) + " data-w-pending=\\"disabled:save\\">Save</button></div></form></dialog>";
+      $o += "<dialog aria-labelledby=\\"form-title\\"" + $w.attr("data-w-on", ($w.json([{ event: "cancel", modifiers: ["prevent"], action: "close", args: [] }]))) + " data-w-modal=\\"true\\"><form" + $w.attr("data-w-on", ($w.json([{ event: "submit", modifiers: ["prevent"], action: "save", args: [] }]))) + "><h2 id=\\"form-title\\">" + $w.escape((form.id === null ? "Add user" : "Edit user")) + "</h2><label>Name<input" + $w.attr("value", (form.name)) + " autofocus" + $w.attr("aria-invalid", (!!errors.name)) + " aria-describedby=\\"name-error\\" data-w-bind=\\"value:form.name\\"></label><p class=\\"error\\" id=\\"name-error\\">" + $w.escape((errors.name)) + "</p><label>Email<input type=\\"email\\"" + $w.attr("value", (form.email)) + $w.attr("aria-invalid", (!!errors.email)) + " aria-describedby=\\"email-error\\" data-w-bind=\\"value:form.email\\"></label><p class=\\"error\\" id=\\"email-error\\">" + $w.escape((errors.email)) + "</p><label>Role<select" + $w.attr("aria-invalid", (!!errors.role)) + " aria-describedby=\\"role-error\\" data-w-bind=\\"value:form.role\\"><option value=\\"staff\\"" + $w.attr("selected", ($w.selected((form?.role), "staff"))) + ">Staff</option><option value=\\"admin\\"" + $w.attr("selected", ($w.selected((form?.role), "admin"))) + ">Admin</option></select></label><p class=\\"error\\" id=\\"role-error\\">" + $w.escape((errors.role)) + "</p><div class=\\"actions\\"><button type=\\"button\\"" + $w.attr("data-w-on", ($w.json([{ event: "click", modifiers: [], action: "close", args: [] }]))) + ">Cancel</button><button class=\\"primary\\" type=\\"submit\\"" + $w.attr("disabled", (false)) + " data-w-pending=\\"disabled:save\\">Save</button></div></form></dialog>";
     }
     $o += "</div>";
     return $o;

@@ -8,6 +8,7 @@
  * DOM, and so does a morph of a live component around or inside it, which calls {@link connectAll}.
  */
 import { effect, reactive, release } from "./alpine";
+import { useAnimator } from "./animate/hooks";
 import { setShown } from "./dialog";
 import { boundValue } from "./fields";
 import { listen, ownerRoot } from "./handlers";
@@ -30,6 +31,8 @@ export interface ClientModule {
   readonly state?: (init: Record<string, unknown>) => Record<string, unknown>;
   readonly stores?: Readonly<Record<string, unknown>>;
   readonly fns: readonly ClientFn[];
+  /** The page's animations, in the modules of components with a transition (decision 0352). */
+  readonly animator?: unknown;
 }
 
 /**
@@ -66,6 +69,8 @@ interface Connected {
   readonly refresh: () => void;
   /** Removes its `.window` listeners, once the root left the page. */
   readonly stop: () => void;
+  /** Runs one function of the module for `el`, as its bindings do. */
+  readonly run: (index: number, el: Element) => unknown;
 }
 
 const modules = new Map<string, ClientModule>();
@@ -213,6 +218,7 @@ function connectRoot(root: Element, module: ClientModule): Connected {
     },
     refresh: handlers.refresh,
     stop: handlers.stop,
+    run,
   };
 
   const write = (event: Event) => {
@@ -267,6 +273,12 @@ export function connectAll(container: Element): void {
   }
 }
 
+/** Runs function `index` for `element` in the module of its root, for options of a transition (decision 0351). */
+function evaluate(element: Element, index: number): unknown {
+  const root = ownerRoot(element);
+  return root === null ? undefined : roots.get(root)?.run(index, element);
+}
+
 /**
  * Registers the compiled client modules of the page and connects their roots. The page's bundled script calls
  * it (decision 0271).
@@ -278,7 +290,9 @@ export function connectAll(container: Element): void {
  */
 export function register(defined: Readonly<Record<string, ClientModule>>): void {
   for (const [id, module] of Object.entries(defined)) {
-    if (isObject(module) && Array.isArray(module.fns)) modules.set(id, module);
+    if (!isObject(module) || !Array.isArray(module.fns)) continue;
+    modules.set(id, module);
+    useAnimator(module.animator, { evaluate });
   }
   connectAll(document.documentElement);
 }

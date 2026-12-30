@@ -1,0 +1,88 @@
+// An interactive walkthrough of one click on a live component, from the browser to the server and back
+// (decision 0336). It is an island: client state only, so the static docs site needs no server for it. Without
+// scripts the first step shows, and the prose below the walkthrough tells the whole story.
+@client
+  state step = 0
+
+@let places = ["Browser", "Network", "Server"]
+@let steps = [
+  {
+    place: "Browser",
+    title: "The click",
+    text: "The visitor presses Add. The runtime finds the handler in the button's data-w-on attribute, collects the bound inputs that changed (draft is now \"Buy milk\"), and queues one request for this component. A second click waits for the first answer.",
+    code: "button(type=\"submit\" disabled={pending(add)}) Add",
+  },
+  {
+    place: "Network",
+    title: "The request",
+    text: "One POST to /_whippet with the signed snapshot from the page, the changed bindings, the action name and its arguments. Nothing else: no session data, no loads.",
+    code: "{ \"snapshot\": \"eyJj…\", \"bindings\": { \"draft\": \"Buy milk\" }, \"action\": \"add\", \"args\": [] }",
+  },
+  {
+    place: "Server",
+    title: "The checks",
+    text: "The server trusts nothing in the request. In order: the origin, the body size, the signature, the expiry, the build, the identity, each binding against its schema, the action name, each argument against its schema, the rate limit and the guard. The first failure answers 403, 400, 409, 413, 422 or 429.",
+    code: "state draft: t.String({ maxLength: 200 }) = \"\"",
+  },
+  {
+    place: "Server",
+    title: "The action and the render",
+    text: "The action runs with the bound state. Then the loads run again, so the list includes the new task, and the component renders. The new state is checked and signed into a fresh snapshot.",
+    code: "action add()\n  addTodo(draft.trim())\n  draft = \"\"",
+  },
+  {
+    place: "Network",
+    title: "The answer",
+    text: "JSON with the component's new HTML, the new snapshot, the messages fail() recorded and the events dispatch() sent. A redirect() answers with a URL instead.",
+    code: "{ \"html\": \"<form>…</form><ul>…</ul>\", \"snapshot\": \"eyJj…\", \"errors\": {}, \"events\": [] }",
+  },
+  {
+    place: "Browser",
+    title: "The morph",
+    text: "The runtime morphs the new HTML into the page. Focus, the text selection, scroll positions and anything typed since the request left are kept. It stores the new snapshot, fires the events and sends the next queued request.",
+    code: "<li data-w-key=\"1\">Buy milk</li>",
+  },
+]
+// Browser code captures the server values it reads as JSON, so it reads these short lists, not the whole steps.
+@let placeOf = steps.map((item) => item.place)
+@let titleOf = steps.map((item) => item.title)
+
+section(class="not-prose my-8 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800" aria-labelledby="walk-title")
+  h2#walk-title(class="mt-0") Step through it
+  // Where the current step happens. The current place is named in text as well as highlighted.
+  ol(class="m-0 flex list-none flex-wrap gap-2 p-0" aria-label="Where it happens")
+    @for place in places key place
+      li(
+        class="rounded-md border px-3 py-1 text-sm"
+        .border-brand-600={placeOf[step] === place}
+        .font-semibold={placeOf[step] === place}
+        aria-current={placeOf[step] === place ? "location" : null}
+      ) {place}
+  p(class="mb-2 text-sm text-zinc-600 dark:text-zinc-400" aria-live="polite") Step {step + 1} of {steps.length}: {titleOf[step] ?? ""}
+  @for item, index in steps key item.title
+    div(show={step === index})
+      h3(class="mt-2") {index + 1}. {item.title}
+      p
+        strong {item.place}.
+        |  {item.text}
+      pre(tabindex="0")
+        code {item.code}
+  div(class="mt-4 flex flex-wrap items-center gap-2")
+    button(
+      type="button"
+      class="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium disabled:opacity-50 dark:border-zinc-700"
+      disabled={step === 0}
+      on:click={step = Math.max(0, step - 1)}
+    ) Back
+    button(
+      type="button"
+      class="rounded-md bg-brand-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+      disabled={step === steps.length - 1}
+      on:click={step = Math.min(steps.length - 1, step + 1)}
+    ) Next
+    button(
+      type="button"
+      class="rounded-md px-3 py-1.5 text-sm underline"
+      show={step === steps.length - 1}
+      on:click={step = 0}
+    ) Start again

@@ -3,6 +3,8 @@
 **Status:** accepted, 2026-12-30. Implements the endpoint of [0170](0170-live-protocol-contract.md) and replaces
 [0032](0032-actions-endpoint-deferred.md).
 
+Bindings: amended by [0320](0320-bindings-only-bound-paths.md) (only the paths the template binds) and [0321](0321-server-values-of-select-and-textarea.md) (nullable objects).
+
 ## Route
 
 The plugin registers `POST {path}` with Elysia's `parse: "none"`, so the endpoint reads the body itself and can

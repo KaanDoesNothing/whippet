@@ -25,9 +25,9 @@
   { n: 4, title: "Markdown and styles", state: "Built" },
   { n: 5, title: "Live server state", state: "Built" },
   { n: 6, title: "Client state", state: "Built" },
-  { n: 7, title: "Complete admin example", state: "In progress" },
-  { n: 8, title: "Tooling and starters", state: "Planned" },
-  { n: 9, title: "Signals runtime", state: "Planned" },
+  { n: 7, title: "Complete admin example", state: "Built" },
+  { n: 8, title: "Tooling and starters", state: "Built" },
+  { n: 9, title: "Signals runtime", state: "In progress" },
 ]
 
 @let starts = [
@@ -161,7 +161,7 @@ main#content
       div(class="max-w-2xl")
         p(class={eyebrow}) Honest status
         h2#status-title(class="mt-2 {heading}") Where it stands
-        p(class="mt-4 text-zinc-600 dark:text-zinc-400") Six of nine milestones are built: live components with server and client state, Markdown and styles. This site itself is a prerendered Whippet project.
+        p(class="mt-4 text-zinc-600 dark:text-zinc-400") Eight of nine milestones are built: live components, client state, the full admin example, tooling and starters. This site itself is a prerendered Whippet project.
       div(class="mt-8 flex gap-1.5" aria-hidden="true")
         @for milestone in milestones key milestone.n
           span(

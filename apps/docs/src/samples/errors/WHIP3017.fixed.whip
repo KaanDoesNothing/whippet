@@ -1,0 +1,5 @@
+@client
+  state open = false
+
+button(type="button" on:click={open = !open}) Details
+p(show={open} transition:fade) Shipping takes two days.

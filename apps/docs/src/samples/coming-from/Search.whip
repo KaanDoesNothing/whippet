@@ -1,0 +1,16 @@
+@import { searchPeople } from "./search"
+
+@server
+  state q: t.String({ maxLength: 100 }) = ""
+  load people = searchPeople(q)
+
+  action search()
+
+label
+  | Search
+  input(type="search" bind:value={q} on:input.debounce.300ms={search()})
+ul(aria-busy={pending()})
+  @for person in people key person
+    li {person}
+  @empty
+    li Nobody matches.

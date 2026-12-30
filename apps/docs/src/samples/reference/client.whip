@@ -1,0 +1,7 @@
+@client
+  state open = false
+
+button(type="button" aria-expanded={open} aria-controls="details" on:click={open = !open})
+  | {open ? "Hide" : "Show"} details
+div#details(show={open})
+  p Shown and hidden in the browser, without a request.

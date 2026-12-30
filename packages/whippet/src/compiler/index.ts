@@ -146,9 +146,10 @@ function compileFile(source: string, options: CompileOptions): CompileResult {
     ...(style === null ? {} : { style: { css: style.css, attribute: style.attribute } }),
     ...(markdown === null ? {} : { markdown: markdown.blocks }),
   });
-  const client = plan.browser
-    ? { client: clientModule(parsed.file, plan, analysis.names.stores, options.filename) }
-    : {};
+  const client =
+    plan.browser || plan.animate
+      ? { client: clientModule(parsed.file, plan, analysis.names.stores, options.filename) }
+      : {};
   return style === null || style.css === null
     ? { code, diagnostics, ...client }
     : { code, diagnostics, css: style.css, ...client };

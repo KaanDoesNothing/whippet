@@ -1,0 +1,8 @@
+@server
+  state page = 1
+
+  action next()
+    page += 1
+
+p Page {page}
+button(type="button" on:click={next()}) Next

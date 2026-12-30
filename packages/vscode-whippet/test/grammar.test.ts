@@ -236,6 +236,15 @@ describe("attributes", () => {
     expectScope(lines, 0, "--gap", "support.type.property-name.css");
   });
 
+  test("transition:, in:, out: and animate:", () => {
+    const lines = tokenize('li(transition:fade in:fly={{ y: 8 }} out:css="toast" animate:flip)');
+    expectScope(lines, 0, "transition", "entity.other.attribute-name.namespace");
+    expectScope(lines, 0, "fade", "entity.other.attribute-name.transition");
+    expectScope(lines, 0, "fly", "entity.other.attribute-name.transition");
+    expectScope(lines, 0, "css", "entity.other.attribute-name.transition");
+    expectScope(lines, 0, "flip", "entity.other.attribute-name.transition");
+  });
+
   test("attribute lists continue over several lines, with comments", () => {
     const lines = tokenize('button(\n  type="button"\n  // why\n  on:click={open = !open}\n) Menu');
     expectScope(lines, 1, "type", "entity.other.attribute-name");

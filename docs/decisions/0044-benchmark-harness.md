@@ -1,6 +1,7 @@
 # 0044: Benchmark harness and regression check
 
-**Status:** accepted, 2026-12-30
+**Status:** accepted, 2026-12-30; measurement and comparison replaced by [0340](0340-benchmark-sampling.md) to
+[0344](0344-benchmark-baseline-re-recorded.md) (calibrated samples, interval test, second measurement).
 
 ## Decision
 

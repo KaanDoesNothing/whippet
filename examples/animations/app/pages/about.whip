@@ -1,0 +1,6 @@
+@route
+  load title = "About"
+  load description = "The page the animations example navigates to."
+
+h1#hero(data-transition-name="hero") About
+p With navigation on, the heading moves from one page to the next through the View Transitions API.

@@ -26,6 +26,7 @@
     "apps/docs/*.ts",
     "apps/docs/lib",
     "apps/docs/client",
+    "apps/docs/test",
     "*.ts"
   ],
   "exclude": ["**/node_modules", "**/dist", "examples/admin", "examples/site", "examples/dropin"]

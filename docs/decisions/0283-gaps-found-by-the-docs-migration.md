@@ -22,3 +22,7 @@ workaround in `apps/docs` has a comment that points here.
    ([0163](0163-collections-in-the-config.md)), although the bundle has already compiled them. A build-time manifest
    would remove the runtime compile, and with it `oxc-parser`, from the built server
    ([0282](0282-externals-in-isolated-installs.md)).
+7. **Components used only from Markdown are not in the page's client bundle** (found by
+   [0336](0336-interactive-walkthrough-and-static-islands.md)). The bundle holds the client modules reachable from the
+   page's and layouts' static imports, and a Markdown entry renders through `entry.load()`. `app/pages/[...slug].whip`
+   imports the walkthrough island without rendering it, so its module is in the bundle.

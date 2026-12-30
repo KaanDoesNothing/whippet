@@ -1,7 +1,8 @@
 /**
- * Applies `bind:` values from an action request to the state of a snapshot (decision 0182). Only state with a
- * `t` schema can be bound, and a dotted path may only walk into properties its object schema declares. The
- * whole state value is validated against its schema after the change.
+ * Applies `bind:` values from an action request to the state of a snapshot (decision 0182). Only a path the
+ * template binds is accepted (decision 0320); it must be state with a `t` schema, and a dotted path may only walk
+ * into properties its object schema declares. The whole state value is validated against its schema after the
+ * change.
  */
 import { propertySchema, matches } from "./schema";
 import type { LiveDefinition } from "./types";
@@ -61,6 +62,9 @@ export function applyBindings(
     const segments = path.split(".");
     if (segments.some((segment) => !SEGMENT.test(segment) || RESERVED.has(segment))) {
       return { ok: false, status: 400, message: `Binding ${JSON.stringify(path)} is not a valid path.` };
+    }
+    if (!definition.bindings.includes(path)) {
+      return { ok: false, status: 400, message: `Binding ${JSON.stringify(path)} is not bound in the template.` };
     }
     if (schemaOf(definition, segments) === null) {
       return { ok: false, status: 400, message: `Binding ${JSON.stringify(path)} is not schema-backed state.` };

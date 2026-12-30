@@ -185,6 +185,8 @@ describe("completion", () => {
     expect(labels).toContain("placeholder");
     expect(labels).toContain("on:input");
     expect(labels).toContain("bind:value");
+    expect(labels).toContain("transition:");
+    expect(labels).toContain("animate:flip");
   });
 
   test("offers attributes on a later line of a multi-line attribute list", async () => {

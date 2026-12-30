@@ -330,3 +330,22 @@ describe("@markdown blocks", () => {
     expect(visitorKeys.WhipMarkdown).toEqual(["content"]);
   });
 });
+
+describe("transitions", () => {
+  test("transition:, in:, out: and animate:flip become nodes whose options are linted", () => {
+    const code = [
+      "@props",
+      "  a: number",
+      "  items: { id: number }[]",
+      "",
+      'p(transition:fade in:fly={{ y: a == 1 ? 8 : 16 }} out:css="toast") x',
+      "ul",
+      "  @for item in items key item.id",
+      "    li(transition:slide animate:flip={{ duration: a }}) {item.id}",
+    ].join("\n");
+    expect(summary(lint(code, { eqeqeq: "error" }))).toEqual(["5:34-5:36 eqeqeq"]);
+    const { ast } = parseForESLint(code);
+    const types = JSON.stringify(ast, (key, value: unknown) => (key === "parent" ? undefined : value));
+    for (const type of ["WhipTransition", "WhipAnimate"]) expect(types).toContain(`"type":"${type}"`);
+  });
+});

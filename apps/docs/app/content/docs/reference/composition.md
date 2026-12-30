@@ -2,6 +2,7 @@
 title: Composition
 description: Components, @children, @slot and @render, @component and @doctype.
 imports:
+  Compiled: ../../../components/Compiled.whip
   Output: ../../../components/Output.whip
   Sample: ../../../components/Sample.whip
 ---
@@ -35,3 +36,9 @@ Lines indented below a component call are its default content, which the compone
 ::Output(name="reference/doctype")
 
 `@doctype` writes the HTML doctype. Layouts usually start with it and output the page with `@children`.
+
+## Compiled result
+
+A component call renders the imported component with its props, its default content and its slots as functions, so content is only rendered when the component outputs it:
+
+::Compiled(name="reference/slots")

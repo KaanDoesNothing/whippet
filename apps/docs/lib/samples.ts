@@ -14,7 +14,8 @@ import { DIAGNOSTIC_CODES } from "../../../packages/whippet/src/compiler/diagnos
 import { errorDocs } from "./errors";
 import { sharedHighlight, type Highlight } from "./highlight";
 import { DOCS_ROOT } from "./paths";
-import { compileFile, createRenderer, describe, type Renderer } from "./render";
+import { outline } from "../../playground/app/outline";
+import { compileFile, createRenderer, describe, parseFile, type Renderer } from "./render";
 import { typecheckSamples } from "./typecheck";
 
 export interface Samples {
@@ -29,6 +30,12 @@ export interface Samples {
    * such as `examples/site/app/server.ts`. TypeScript files under `framework/` are type-checked; others are not.
    */
   readonly snippet: (file: string) => string;
+  /** The ES module the compiler generated for a sample, highlighted as TypeScript (decision 0332). */
+  readonly compiled: (name: string) => string;
+  /** The browser module the compiler generated for a sample with `@client` state or browser code. */
+  readonly client: (name: string) => string;
+  /** The sample's syntax tree as an indented outline, one node per line. */
+  readonly tree: (name: string) => string;
 }
 
 const LANGUAGES: Readonly<Record<string, string>> = {
@@ -46,6 +53,10 @@ interface Checked {
   readonly source: string;
   readonly messages: string;
   readonly output: string | null;
+  /** The generated server module; absent for Markdown samples and empty for samples with errors. */
+  readonly code?: string;
+  /** The generated browser module, when the sample has browser code. */
+  readonly client?: string;
   /** Shiki language of the source; `whip` unless the sample is a Markdown file. */
   readonly lang?: string;
 }
@@ -78,6 +89,16 @@ async function checkMarkdownSamples(
   }
 }
 
+/**
+ * Whether a sample is rendered for its HTML. Pages and live components need a request and the plugin (`@route`
+ * reads params, `@server` signs a snapshot), and the framework, tutorial and lint samples are files of projects,
+ * shown as they are; every other sample is rendered.
+ */
+function rendered(name: string, source: string): boolean {
+  if (/^(?:errors|framework|tutorial|lint)\//.test(name)) return false;
+  return !/^@(?:server|route)\b/m.test(source);
+}
+
 const unchecked = new Set(errorDocs.filter((doc) => doc.unchecked !== null).map((doc) => `errors/${doc.code}`));
 
 export async function loadSamples(dir: string, highlight: Highlight, render: Renderer): Promise<Samples> {
@@ -90,7 +111,8 @@ export async function loadSamples(dir: string, highlight: Highlight, render: Ren
     const path = join(dir, file);
     const source = await Bun.file(path).text();
     const display = relative(join(dir, "../../../.."), path).replaceAll("\\", "/");
-    const compiled = compileFile(source, path).diagnostics;
+    const result = compileFile(source, path);
+    const compiled = result.diagnostics;
     // The checker repeats the compiler's diagnostics; keep only what type information adds.
     const seen = new Set(compiled.map((d) => `${d.code}@${String(d.span.start.offset)}`));
     const typed = (types.get(name)?.diagnostics ?? []).filter(
@@ -108,13 +130,24 @@ export async function loadSamples(dir: string, highlight: Highlight, render: Ren
       checked.set(name, { source, messages, output: null });
       continue;
     }
+    // The invalid example of a lint rule may also be a compile error (a duplicate attribute is both); ESLint checks
+    // it instead, in lib/lint-examples.ts.
+    if (/^lint\/.+\.invalid$/.test(name)) {
+      checked.set(name, { source, messages, output: null });
+      continue;
+    }
     if (errors.length > 0) {
       problems.push(`${display}: expected no errors, compiler reported\n${messages}`);
       continue;
     }
-    // `framework/` holds pages and layouts, which only the router can render (their `@route` needs a request).
-    const output = name.startsWith("errors/") || name.startsWith("framework/") ? null : await render(path, {});
-    checked.set(name, { source, messages, output });
+    const output = rendered(name, source) ? await render(path, {}) : null;
+    checked.set(name, {
+      source,
+      messages,
+      output,
+      code: result.code,
+      ...(result.client === undefined ? {} : { client: result.client }),
+    });
   }
   await checkMarkdownSamples(dir, highlight, checked, problems);
 
@@ -138,6 +171,17 @@ export async function loadSamples(dir: string, highlight: Highlight, render: Ren
     );
   }
 
+  // The starter's templates, which the tutorial begins from, are quoted as create-whippet writes them.
+  const templates = join(dir, "../../../../packages/create-whippet/templates");
+  for await (const file of new Bun.Glob("**/*.{ts,whip,json,md}").scan({ cwd: templates })) {
+    const name = `create-whippet/templates/${file.replaceAll("\\", "/")}`;
+    const ext = name.slice(name.lastIndexOf(".") + 1);
+    snippets.set(
+      name,
+      highlight(await Bun.file(join(templates, file)).text(), ext === "whip" ? "whip" : (LANGUAGES[ext] ?? "text")),
+    );
+  }
+
   if (problems.length > 0) throw new Error(`Docs samples disagree with the compiler:\n${problems.join("\n")}`);
 
   const get = (name: string): Checked => {
@@ -153,6 +197,17 @@ export async function loadSamples(dir: string, highlight: Highlight, render: Ren
       return highlight(output, "html");
     },
     message: (name) => get(name).messages,
+    compiled: (name) => {
+      const { code } = get(name);
+      if (code === undefined || code === "") throw new Error(`Sample ${name} did not compile, so it has no code`);
+      return highlight(code, "typescript");
+    },
+    client: (name) => {
+      const { client } = get(name);
+      if (client === undefined) throw new Error(`Sample ${name} has no browser code`);
+      return highlight(client, "typescript");
+    },
+    tree: (name) => highlight(outline(parseFile(get(name).source, join(dir, `${name}.whip`)).file), "text"),
     snippet: (file) => {
       const found = snippets.get(file);
       if (found === undefined) throw new Error(`A page refers to a missing snippet: src/samples/${file}`);

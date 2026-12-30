@@ -1,0 +1,4 @@
+@server
+  state password: t.String({ maxLength: 200 }) = ""
+
+input(type="password" aria-label="Password" bind:value={password})

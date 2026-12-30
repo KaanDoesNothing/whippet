@@ -1,0 +1,15 @@
+{
+  "name": "playground",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "whippet dev --port 4322",
+    "build": "whippet build",
+    "start": "whippet start",
+    "check": "whippet check"
+  },
+  "dependencies": {
+    "elysia": "^1.4.34",
+    "whippet-lang": "workspace:*"
+  }
+}

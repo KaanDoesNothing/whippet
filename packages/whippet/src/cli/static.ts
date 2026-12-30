@@ -14,6 +14,9 @@ import { STATIC_ENV } from "../prerender/not-found";
 import { scanPages } from "../router/scan";
 import { readSettings } from "../settings";
 import { STYLES_DIR } from "../styles/manifest";
+import { contentHash, RUNTIME_CSS, RUNTIME_FILE } from "../client/asset";
+import { CLIENT_DIR } from "../client/bundle";
+import { NAVIGATION_FILE } from "../client/navigate/server";
 import { bundledFiles, runBuild, type BuildOptions } from "./build";
 import { filesUnder } from "./embedded";
 
@@ -109,6 +112,70 @@ async function pluginPath(root: string): Promise<string> {
 }
 
 /**
+ * Writes the browser files a server would answer under the plugin path, at the URLs the prerendered pages link them
+ * from (decision 0336): the runtime and its stylesheet at `<path>/runtime/<hash>`, the client bundles at
+ * `<path>/client/` and the navigation script at `<path>/navigate/<hash>.js`. Islands (`@client` without
+ * `@server`) and smooth navigation need no server, so a static site keeps them. Returns the files it wrote,
+ * relative to `publicDir`.
+ *
+ * @example
+ * ```ts
+ * await copyBrowserAssets(".whippet/static", ".whippet/static/public", "/_whippet"); // ["_whippet/runtime/….js", ...]
+ * ```
+ */
+export async function copyBrowserAssets(stage: string, publicDir: string, path: string): Promise<string[]> {
+  const base = path.split("/").filter(Boolean);
+  const written: string[] = [];
+  const write = async (parts: readonly string[], text: string | Blob) => {
+    await mkdir(join(publicDir, ...base, ...parts.slice(0, -1)), { recursive: true });
+    await Bun.write(join(publicDir, ...base, ...parts), text);
+    written.push([...base, ...parts].join("/"));
+  };
+  const runtime = Bun.file(join(stage, ...RUNTIME_FILE.split("/")));
+  if (await runtime.exists()) {
+    const code = await runtime.text();
+    await write(["runtime", `${contentHash(code)}.js`], code);
+    await write(["runtime", `${contentHash(RUNTIME_CSS)}.css`], RUNTIME_CSS);
+  }
+  const clients = join(stage, ...CLIENT_DIR.split("/"));
+  if (existsSync(clients)) {
+    for (const name of await readdir(clients)) {
+      if (name.endsWith(".js")) await write(["client", name], Bun.file(join(clients, name)));
+    }
+  }
+  const navigation = Bun.file(join(stage, ...NAVIGATION_FILE.split("/")));
+  if (await navigation.exists()) {
+    const code = await navigation.text();
+    await write(["navigate", `${contentHash(code)}.js`], code);
+  }
+  return written;
+}
+
+/**
+ * Browser files that a prerendered page links under the plugin path but the static site does not have, as
+ * `page: url`. A page that links a runtime the build did not write would load without its scripts.
+ *
+ * @example
+ * ```ts
+ * await missingBrowserAssets(publicDir, "/_whippet"); // []
+ * ```
+ */
+export async function missingBrowserAssets(publicDir: string, path: string): Promise<string[]> {
+  // The plugin checks at startup that its path holds only `[\w\-./]`, so a dot is the only character to escape.
+  const prefix = path.replace(/\/$/, "").replaceAll(".", "\\.");
+  const pattern = new RegExp(`(?:src|href)="(${prefix}/(?:runtime|client|navigate)/[^"]+)"`, "g");
+  const missing: string[] = [];
+  for (const file of (await filesUnder(publicDir)).filter((name) => name.endsWith(".html"))) {
+    const html = await Bun.file(join(publicDir, file)).text();
+    for (const match of html.matchAll(pattern)) {
+      const url = match[1] ?? "";
+      if (!existsSync(join(publicDir, ...url.split("/").filter(Boolean)))) missing.push(`${file}: ${url}`);
+    }
+  }
+  return missing;
+}
+
+/**
  * Runs `whippet build --static` and returns the exit code. On success `dist/` holds only `public/`: the copied
  * static files, every prerendered page, `404.html` from the not-found page, the sitemap when the config has a site
  * address, and the extracted stylesheets under the path the pages link them from. On failure `dist/` is unchanged.
@@ -166,6 +233,10 @@ export async function runStaticBuild(options: BuildOptions): Promise<number> {
         await cp(join(styles, name), join(target, name));
       }
     }
+    const path = await pluginPath(root);
+    await copyBrowserAssets(stage, publicDir, path);
+    const missing = await missingBrowserAssets(publicDir, path);
+    if (missing.length > 0) return fail(missing, "pages link browser files that the build did not write:");
     await rm(outdir, { recursive: true, force: true });
     await mkdir(outdir, { recursive: true });
     await rename(publicDir, join(outdir, "public"));

@@ -90,6 +90,8 @@ export function reachableIds(roots: readonly unknown[]): Set<string> {
 }
 
 const ENTRY = "whippet:client-entry";
+/** The animator, which client modules of components with a transition import (decision 0352). */
+const ANIMATOR = join(import.meta.dir, "animate", "index.ts");
 const RUNTIME = "whippet:runtime";
 const MODULE = "whippet-client";
 
@@ -120,6 +122,7 @@ export async function bundleClient(sources: readonly ClientSource[], runtimeImpo
         setup(build) {
           build.onResolve({ filter: /^whippet:client-entry$/ }, () => ({ path: "entry", namespace: MODULE }));
           build.onResolve({ filter: /^whippet:runtime$/ }, () => ({ path: runtimeImport, external: true }));
+          build.onResolve({ filter: /^whippet:animate$/ }, () => ({ path: ANIMATOR }));
           build.onResolve({ filter: /^whippet-client:\d+$/ }, (args) => ({
             path: args.path.slice(MODULE.length + 1),
             namespace: MODULE,

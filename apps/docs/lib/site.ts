@@ -6,6 +6,7 @@
  */
 import { content, type ContentEntry } from "whippet-lang/content";
 import { DIAGNOSTIC_CODES, type DiagnosticCode } from "../../../packages/whippet/src/compiler/diagnostics";
+import { apiEntries, apiPath } from "./api-pages";
 import { errorRanges } from "./error-ranges";
 import { errorDocs } from "./errors";
 import { loadLintRules } from "./lint-rules";
@@ -79,6 +80,18 @@ const WHIP_PAGES: readonly SitePage[] = [
     source: "apps/docs/app/pages/errors/index.whip",
   },
   {
+    path: "/reference/api",
+    title: "API reference",
+    description: "Every public export of whippet-lang, generated from its types and TSDoc.",
+    source: "apps/docs/app/pages/reference/api/index.whip",
+  },
+  {
+    path: "/reference/options",
+    title: "Options",
+    description: "Every option of whippet.config.ts and the Elysia plugin, generated from the source's TSDoc.",
+    source: "packages/whippet/src/elysia.ts",
+  },
+  {
     path: "/search",
     title: "Search",
     description: "Search the Whippet docs, or browse every page.",
@@ -123,6 +136,13 @@ export async function sitePages(load: DocsLoader): Promise<SitePage[]> {
       // Error pages share one template; their words live in the data file.
       source: "apps/docs/lib/errors.ts",
     })),
+    ...apiEntries().map((entry) => ({
+      path: apiPath(entry.slug),
+      title: entry.specifier,
+      description: `Every export of ${entry.specifier}, generated from its types and TSDoc.`,
+      // The page's words are the entry point's own TSDoc.
+      source: entry.source,
+    })),
     ...(lintRules ?? []).map((rule) => ({
       path: rulePath(rule.name),
       title: `whippet/${rule.name}`,
@@ -134,22 +154,29 @@ export async function sitePages(load: DocsLoader): Promise<SitePage[]> {
 }
 
 /**
- * The sidebar, in learning order: start, guides, concepts, reference, tooling, errors, project.
+ * The sidebar, in learning order: start, guides, cookbook, concepts, reference, tooling, errors, the playground,
+ * "coming from", contributing and the project.
  * Sections with a `header` label also get a link in the site header. Long lists (rules, error codes) are
  * nested under their index page and start collapsed unless they hold the current page.
  */
 const NAV: readonly { title: string; header?: string; paths: readonly string[] }[] = [
-  { title: "Start", header: "Docs", paths: ["/what-it-is", "/getting-started", "/create-a-project"] },
+  { title: "Start", header: "Docs", paths: ["/what-it-is", "/getting-started", "/tutorial", "/create-a-project"] },
   {
     title: "Guides",
     header: "Guides",
     paths: [
       "/guides/routing",
       "/guides/layouts",
+      "/guides/components",
+      "/guides/state-and-loads",
+      "/guides/forms",
+      "/guides/tables",
+      "/guides/modals-and-toasts",
       "/guides/styles",
       "/guides/client-state",
       "/guides/shared-stores",
       "/guides/navigation",
+      "/guides/animations",
       "/guides/markdown",
       "/guides/prerendering",
       "/guides/server-routes",
@@ -159,12 +186,15 @@ const NAV: readonly { title: string; header?: string; paths: readonly string[] }
       "/guides/internationalization",
       "/guides/sessions",
       "/guides/oauth",
+      "/guides/content-security-policy",
+      "/guides/testing",
       "/guides/configuration",
       "/guides/existing-app",
       "/guides/deploying",
       "/guides/performance",
     ],
   },
+  { title: "Cookbook", paths: ["/cookbook/admin-tour"] },
   { title: "Concepts", paths: ["/concepts/one-click", "/concepts/snapshot", "/concepts/security"] },
   {
     title: "Reference",
@@ -175,6 +205,15 @@ const NAV: readonly { title: string; header?: string; paths: readonly string[] }
       "/reference/text",
       "/reference/control-flow",
       "/reference/composition",
+      "/reference/route",
+      "/reference/server",
+      "/reference/client",
+      "/reference/events-and-bindings",
+      "/reference/transitions",
+      "/reference/style",
+      "/reference/markdown",
+      "/reference/options",
+      "/reference/api",
       "/reference/cli",
       "/reference/auth",
       "/reference/session",
@@ -186,6 +225,15 @@ const NAV: readonly { title: string; header?: string; paths: readonly string[] }
     paths: ["/tooling/check", "/tooling/format", "/tooling/eslint", "/tooling/editor"],
   },
   { title: "Errors", header: "Errors", paths: ["/errors"] },
+  { title: "Playground", paths: ["/playground"] },
+  {
+    title: "Coming from",
+    paths: ["/coming-from/pug", "/coming-from/livewire", "/coming-from/vue", "/coming-from/htmx"],
+  },
+  {
+    title: "Contributing",
+    paths: ["/contributing/architecture", "/contributing/syntax-feature", "/contributing/decisions"],
+  },
   { title: "Project", paths: ["/about"] },
 ];
 
@@ -208,6 +256,8 @@ export function siteNav(pages: readonly SitePage[]): NavSection[] {
     ? [{ title: `${String(lintRules.length)} rules`, items: lintRules.map((rule) => item(rulePath(rule.name))) }]
     : [];
   // The code alone is the link text; the page says the rest.
+  /** Entry point pages, nested under the API reference. */
+  const apiGroups = [{ title: "Entry points", items: apiEntries().map((entry) => item(apiPath(entry.slug))) }];
   const errorGroups = errorRanges(errorDocs).map((range) => ({
     title: `${range.label} ${range.title}`,
     items: range.errors.map((error) => ({ title: error.code, path: errorPath(error.code) })),
@@ -216,6 +266,7 @@ export function siteNav(pages: readonly SitePage[]): NavSection[] {
     const items = section.paths.map((path): NavItem => {
       if (path === "/tooling/eslint") return { ...item(path), groups: ruleGroups };
       if (path === "/errors") return { ...item(path), groups: errorGroups };
+      if (path === "/reference/api") return { ...item(path), groups: apiGroups };
       return item(path);
     });
     return section.header === undefined

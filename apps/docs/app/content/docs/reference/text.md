@@ -3,6 +3,7 @@ title: Text and expressions
 description: Inline text, text lines, text blocks, interpolation, escaping and @html.
 imports:
   Callout: ../../../components/Callout.whip
+  Compiled: ../../../components/Compiled.whip
   Output: ../../../components/Output.whip
   Sample: ../../../components/Sample.whip
 ---
@@ -39,3 +40,9 @@ Escaping depends on the context: text, quoted attributes, URL attributes, style 
 
 ::Callout(title="Only for HTML you trust" tone="warning")
   `@html` writes a value without escaping. Never pass it anything a user typed. Explain each use in a comment above it.
+
+## Compiled result
+
+Each value is escaped for its context by a runtime helper: `$w.escape` in text, `$w.attr` in attributes, which also checks URLs. Text that has no values is a plain string:
+
+::Compiled(name="reference/escaping")

@@ -107,6 +107,7 @@ export const todosLive: LiveDefinition = {
     page: null,
     items: null,
   },
+  bindings: ["draft", "form.address.city", "form.name"],
   async init(env) {
     calls.init++;
     return {
@@ -151,6 +152,7 @@ export const Outer = component<object>({
   render: () => Promise.reject(new Error("never called")),
   live: {
     state: {},
+    bindings: [],
     init: async () => ({}),
     guard: async () => undefined,
     load: async () => ({}),

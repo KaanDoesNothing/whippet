@@ -1,0 +1,47 @@
+@import { listPeople, type SortKey } from "./people"
+
+@server
+  state q: t.String({ maxLength: 100 }) = ""
+  state sort: SortKey = "name"
+  state descending = false
+  state page = 1
+  load people = listPeople({ q, sort, descending, page })
+
+  action search()
+    page = 1
+
+  action sortBy(key: t.UnionEnum(["name", "city"]))
+    descending = sort === key ? !descending : false
+    sort = key
+    page = 1
+
+  action goTo(target: t.Integer({ minimum: 1 }))
+    page = target
+
+@let columns = [
+  { key: "name", label: "Name" },
+  { key: "city", label: "City" },
+] as const
+
+label
+  | Search
+  input(type="search" bind:value={q} on:input.debounce.300ms={search()})
+table(aria-busy={pending()})
+  caption People
+  thead
+    tr
+      @for column in columns key column.key
+        th(scope="col" aria-sort={sort !== column.key ? null : descending ? "descending" : "ascending"})
+          button(type="button" on:click={sortBy(column.key)}) {column.label}
+  tbody
+    @for person in people.rows key person.id
+      tr
+        td {person.name}
+        td {person.city}
+    @empty
+      tr
+        td(colspan="2") Nobody matches "{q}".
+nav(aria-label="Pages")
+  button(type="button" disabled={people.page <= 1} on:click={goTo(people.page - 1)}) Previous
+  span Page {people.page} of {people.pages}, {people.total} people
+  button(type="button" disabled={people.page >= people.pages} on:click={goTo(people.page + 1)}) Next

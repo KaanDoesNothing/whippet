@@ -1,0 +1,11 @@
+@route
+  load title = "Todo"
+  load todos = [
+    { id: 1, title: "Read the tutorial", done: true },
+    { id: 2, title: "Build a live list", done: false },
+  ]
+
+h1 {title}
+ul
+  @for todo in todos key todo.id
+    li {todo.title}

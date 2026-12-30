@@ -278,9 +278,31 @@ export interface WhipBinding extends Base {
   target: EsNode;
 }
 
+/** `transition:fade`, `in:fly={{ y: 16 }}`, `out:css="toast"` or `transition:use={swing}` (decision 0350). */
+export interface WhipTransition extends Base {
+  type: "WhipTransition";
+  direction: "both" | "in" | "out";
+  name: string;
+  value: WhipTemplate | EsNode | null;
+}
+
+/** `animate:flip` or `animate:flip={{ duration: 200 }}`. */
+export interface WhipAnimate extends Base {
+  type: "WhipAnimate";
+  name: string;
+  options: EsNode | null;
+}
+
 /** Any attribute-list entry. */
 export type WhipAttributeNode =
-  WhipAttribute | WhipSpread | WhipClassToggle | WhipStyleProperty | WhipEventHandler | WhipBinding;
+  | WhipAttribute
+  | WhipSpread
+  | WhipClassToggle
+  | WhipStyleProperty
+  | WhipEventHandler
+  | WhipBinding
+  | WhipTransition
+  | WhipAnimate;
 
 /** Any markup line. */
 export type WhipMarkupNode =
@@ -336,6 +358,8 @@ export interface WhipNodes {
   WhipStyleProperty: WhipStyleProperty;
   WhipEventHandler: WhipEventHandler;
   WhipBinding: WhipBinding;
+  WhipTransition: WhipTransition;
+  WhipAnimate: WhipAnimate;
 }
 
 /** Any template node. */
@@ -385,4 +409,6 @@ export const WHIP_VISITOR_KEYS: Readonly<Record<keyof WhipNodes, readonly string
   WhipStyleProperty: ["value"],
   WhipEventHandler: ["body"],
   WhipBinding: ["target"],
+  WhipTransition: ["value"],
+  WhipAnimate: ["options"],
 };

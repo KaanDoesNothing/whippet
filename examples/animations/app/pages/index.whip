@@ -1,0 +1,11 @@
+@import Panel from "../components/Panel.whip"
+@import Tasks from "../components/Tasks.whip"
+
+@route
+  load title = "Home"
+  load description = "Built-in transitions, a list that moves smoothly and an animated dialog."
+
+h1#hero(data-transition-name="hero") Animations
+p Elements fade, slide, scale and fly as they come and go, in the browser and after live updates.
+Panel()
+Tasks()

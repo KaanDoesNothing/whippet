@@ -3,11 +3,11 @@
  *
  *   bun run bench               measure and print, compared with the baseline when there is one
  *   bun run bench -- --update   measure and write the results as the new baseline
- *   bun run bench:check         measure and fail when any result is more than 25% worse than the baseline, or the
- *                               browser runtime grew more than 10% (sizes do not vary between machines)
+ *   bun run bench:check         measure and fail when a timed result is more than 25% slower than the baseline beyond
+ *                               doubt, twice in a row, or the browser runtime grew more than 10%
  *
- * Numbers depend on the machine. Record the baseline on the machine that runs the check (see bench/README.md),
- * and only publish numbers that were measured.
+ * Times are compared relative to a fixed calibration workload timed between the samples (decisions 0340 to 0344),
+ * so one baseline serves a quiet desktop, a busy one and a CI runner. Sizes are compared exactly.
  */
 import { plugin } from "bun";
 import { cpus } from "node:os";
@@ -20,13 +20,17 @@ import { bundleNavigation } from "../packages/whippet/src/client/navigate/server
 import { parse } from "../packages/whippet/src/compiler/parser";
 import { whippet } from "../packages/whippet/src/elysia";
 import { escape } from "../packages/whippet/src/server/escape";
+import { calibrate, measure, type Measurement, type Op } from "./measure";
+import { clearlySlower, medianHalfWidth, type Summary } from "./stats";
 
 const root = join(import.meta.dir, "..");
 const baselineFile = join(import.meta.dir, "baseline.json");
-/** A result this much worse than the baseline fails `--check`. Override for noisy machines. */
+/** A result this much slower than the baseline (and clearly so) fails `--check`. Do not raise it to pass a check. */
 const tolerance = Number(Bun.env.WHIPPET_BENCH_TOLERANCE ?? 0.25);
 /** Growth of the browser runtime that fails `--check`. Sizes are exact, so the margin is smaller. */
 const sizeTolerance = 0.1;
+/** Written into the baseline; a baseline recorded by another method cannot be compared and must be re-recorded. */
+const METHOD = "calibrated-median-v1";
 
 /** Every admin template: they cover the whole language, including live features that report WHIP9001 today. */
 const compileFixtures = ["examples/admin/views", "bench/fixtures"];
@@ -37,38 +41,41 @@ const renderFixtures: readonly { readonly file: string; readonly props: object }
   { file: "bench/fixtures/Table.whip", props: { count: 100 } },
 ];
 
-interface Result {
-  /** `ms` per compile and `bytes` of gzipped runtime (lower is better), or renders per second (higher is better). */
-  readonly unit: "ms" | "ops/s" | "bytes";
+/** A timed benchmark: `ms` per call, or calls per second (`ops/s`). Lower time is better either way. */
+interface TimedEntry {
+  readonly name: string;
+  readonly unit: "ms" | "ops/s";
+  readonly op: Op;
+}
+
+/** A timed result as stored in the baseline. */
+interface TimedResult {
+  readonly unit: "ms" | "ops/s";
+  /** Median milliseconds per call, or calls per second, for reading; the check uses `relative`. */
+  readonly value: number;
+  /** Median, MAD and count of the per-sample times divided by the calibration time around them. */
+  readonly relative: Summary;
+}
+
+/** A size in bytes, compared exactly. */
+interface SizeResult {
+  readonly unit: "bytes";
   readonly value: number;
 }
+
+type Result = TimedResult | SizeResult;
 
 interface Baseline {
   readonly recordedAt: string;
   readonly machine: string;
+  readonly method?: string;
+  /** Milliseconds per run of the calibration workload when the baseline was recorded. */
+  readonly calibration?: Summary;
   readonly results: Readonly<Record<string, Result>>;
 }
 
 const machine = () =>
   `${process.platform} ${process.arch}, ${cpus()[0]?.model.trim() ?? "unknown CPU"}, Bun ${Bun.version}`;
-
-/** Runs `op` repeatedly and returns the median time per call in milliseconds over five rounds. */
-async function measure(op: () => unknown): Promise<number> {
-  const roundNs = 200_000_000;
-  for (let i = 0; i < 20; i++) await op(); // warm up the JIT
-  const rounds: number[] = [];
-  for (let round = 0; round < 5; round++) {
-    let calls = 0;
-    const start = Bun.nanoseconds();
-    while (Bun.nanoseconds() - start < roundNs) {
-      await op();
-      calls++;
-    }
-    rounds.push((Bun.nanoseconds() - start) / calls / 1e6);
-  }
-  rounds.sort((a, b) => a - b);
-  return rounds[2] ?? Number.NaN;
-}
 
 function isComponent(value: unknown): value is Component<object> {
   return typeof value === "object" && value !== null && "render" in value && typeof value.render === "function";
@@ -101,44 +108,51 @@ function largeTemplate(): string {
 const ESCAPE_INPUTS = { plain: "user42@example.com", special: `User <42> & "friends" 'quoted'` };
 
 /** A typical page with two layouts, through Elysia, as a browser asks for it: plain and with Brotli. */
-async function httpResults(results: Record<string, Result>): Promise<void> {
+async function httpEntries(): Promise<TimedEntry[]> {
   const site = join(import.meta.dir, "fixtures/site");
   // The plugin is an Elysia app itself; the root package has no Elysia of its own to wrap it in.
   const app = whippet({ secret: "b".repeat(32), production: true, root: site, pages: "pages" });
   const variants = { identity: {}, br: { "accept-encoding": "gzip, deflate, br, zstd" } };
+  const entries: TimedEntry[] = [];
   for (const [name, headers] of Object.entries(variants)) {
     const request = () => new Request("http://localhost/blog", { headers });
     const probe = await app.handle(request());
     if (probe.status !== 200) throw new Error(`GET /blog answered ${String(probe.status)}`);
-    const ms = await measure(async () => (await app.handle(request())).arrayBuffer());
-    results[`http GET /blog (${name})`] = { unit: "ops/s", value: 1000 / ms };
+    entries.push({
+      name: `http GET /blog (${name})`,
+      unit: "ops/s",
+      op: async () => (await app.handle(request())).arrayBuffer(),
+    });
   }
+  return entries;
 }
 
-async function run(): Promise<Record<string, Result>> {
-  const results: Record<string, Result> = {};
-
+/** Every timed benchmark, set up and ready to call. */
+async function timedEntries(): Promise<TimedEntry[]> {
+  const entries: TimedEntry[] = [];
   for (const dir of compileFixtures) {
     for await (const file of new Bun.Glob("**/*.whip").scan({ cwd: join(root, dir) })) {
       const path = join(root, dir, file);
       const filename = relative(root, path).replaceAll("\\", "/");
       const source = await Bun.file(path).text();
       const options = { filename, id: filename.replace(/\.whip$/, "") };
-      results[`compile ${filename}`] = { unit: "ms", value: await measure(() => compile(source, options)) };
+      entries.push({ name: `compile ${filename}`, unit: "ms", op: () => compile(source, options) });
     }
   }
 
   const large = largeTemplate();
-  results["parse generated 2,000-line template"] = {
-    unit: "ms",
-    value: await measure(() => parse(large, "bench/Large.whip")),
-  };
+  entries.push({ name: "parse generated 2,000-line template", unit: "ms", op: () => parse(large, "bench/Large.whip") });
   for (const [name, text] of Object.entries(ESCAPE_INPUTS)) {
-    // 1,000 calls per measurement, so the timer is not most of what is measured.
-    const ms = await measure(() => {
-      for (let i = 0; i < 1000; i++) escape(text);
+    // 1,000 calls per call of the op, so the entry's numbers stay comparable with earlier baselines.
+    entries.push({
+      name: `escape ${name} text x1000`,
+      unit: "ms",
+      op: () => {
+        let length = 0;
+        for (let i = 0; i < 1000; i++) length += escape(text).length;
+        return length;
+      },
     });
-    results[`escape ${name} text x1000`] = { unit: "ms", value: ms };
   }
 
   void plugin(whippetPlugin({ root, dev: false }));
@@ -148,21 +162,54 @@ async function run(): Promise<Record<string, Result>> {
     const module: unknown = await import(join(root, file));
     const component = typeof module === "object" && module !== null && "default" in module ? module.default : null;
     if (!isComponent(component)) throw new Error(`${file} does not export a component`);
-    const ms = await measure(() => component.render(props, { slots: {}, context }));
-    results[`render ${file}`] = { unit: "ops/s", value: 1000 / ms };
+    entries.push({ name: `render ${file}`, unit: "ops/s", op: () => component.render(props, { slots: {}, context }) });
   }
-  await httpResults(results);
-
-  // What a page with a live component downloads (decision 0193): the minified runtime, gzipped as servers send it.
-  results["browser runtime (gzip)"] = { unit: "bytes", value: Bun.gzipSync(await bundleRuntime()).length };
-  // What every page downloads when `navigation` is on (decision 0311), live component or not.
-  results["navigation script (gzip)"] = { unit: "bytes", value: Bun.gzipSync(await bundleNavigation()).length };
-  return results;
+  entries.push(...(await httpEntries()));
+  return entries;
 }
 
-/** How much worse `current` is than `base`, as a factor: 1.3 means 30% slower. */
-const slowdown = (current: Result, base: Result) =>
-  current.unit === "ops/s" ? base.value / current.value : current.value / base.value;
+/** Sizes that every page with a live component, or with navigation, downloads. */
+async function sizes(): Promise<Record<string, SizeResult>> {
+  return {
+    // What a page with a live component downloads (decision 0193): the minified runtime, gzipped as servers send it.
+    "browser runtime (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundleRuntime()).length },
+    // What every page downloads when `navigation` is on (decision 0311), live component or not.
+    "navigation script (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundleNavigation()).length },
+  };
+}
+
+/** Four significant digits: enough for a 25% threshold, short enough to read in the baseline file. */
+const round = (value: number) => Number(value.toPrecision(4));
+
+const roundSummary = (summary: Summary): Summary => ({
+  median: round(summary.median),
+  mad: round(summary.mad),
+  samples: summary.samples,
+});
+
+function timedResult(unit: TimedEntry["unit"], measurement: Measurement): TimedResult {
+  const ms = measurement.ms.median;
+  return { unit, value: round(unit === "ms" ? ms : 1000 / ms), relative: roundSummary(measurement.relative) };
+}
+
+/** The spread of a result as a percentage of its median, for printing. */
+const spread = (summary: Summary) =>
+  `±${((medianHalfWidth(summary.mad, summary.samples) / summary.median) * 100).toFixed(1)}%`;
+
+const show = (result: Result) =>
+  result.unit === "ms"
+    ? `${result.value.toFixed(3)} ms ${spread(result.relative)}`
+    : result.unit === "ops/s"
+      ? `${Math.round(result.value)} ops/s ${spread(result.relative)}`
+      : `${String(result.value)} bytes`;
+
+const percent = (factor: number) => `${factor >= 1 ? "+" : ""}${((factor - 1) * 100).toFixed(1)}%`;
+
+/** A timed result's verdict against the baseline: how much slower relative to the calibration, and whether it fails. */
+function judge(current: TimedResult, base: TimedResult): { readonly factor: number; readonly regressed: boolean } {
+  const factor = current.relative.median / base.relative.median;
+  return { factor, regressed: factor > 1 + tolerance && clearlySlower(current.relative, base.relative) };
+}
 
 async function readBaseline(): Promise<Baseline | null> {
   const file = Bun.file(baselineFile);
@@ -171,26 +218,51 @@ async function readBaseline(): Promise<Baseline | null> {
   return (await file.json()) as Baseline;
 }
 
-function report(results: Record<string, Result>, baseline: Baseline | null): string[] {
+/**
+ * Measures every entry, compares it with the baseline as it goes, and measures a flagged entry once more: only a
+ * result flagged twice in a row is a regression, so one burst of load elsewhere cannot fail the check.
+ */
+async function measureAll(
+  entries: readonly TimedEntry[],
+  baseline: Baseline | null,
+): Promise<{ readonly results: Record<string, Result>; readonly regressions: string[] }> {
+  const results: Record<string, Result> = {};
   const regressions: string[] = [];
-  for (const [name, result] of Object.entries(results)) {
-    const base = baseline?.results[name];
-    const value =
-      result.unit === "ms"
-        ? `${result.value.toFixed(3)} ms`
-        : `${Math.round(result.value)} ${result.unit === "bytes" ? "bytes" : "ops/s"}`;
-    if (!base) {
-      console.log(`${name}: ${value} (no baseline)`);
+  for (const entry of entries) {
+    let result = timedResult(entry.unit, await measure(entry.op));
+    const base = baseline?.results[entry.name];
+    if (!base || base.unit === "bytes") {
+      console.log(`${entry.name}: ${show(result)} (no baseline)`);
+      results[entry.name] = result;
       continue;
     }
-    const factor = slowdown(result, base);
-    const size = result.unit === "bytes";
-    const change = `${factor >= 1 ? "+" : ""}${((factor - 1) * 100).toFixed(1)}% ${size ? "size" : "time"}`;
-    console.log(`${name}: ${value} (${change})`);
-    if (factor > 1 + (size ? sizeTolerance : tolerance)) {
-      regressions.push(
-        `${name} is ${((factor - 1) * 100).toFixed(0)}% ${size ? "larger" : "slower"} than the baseline`,
-      );
+    let verdict = judge(result, base);
+    if (verdict.regressed) {
+      console.log(`${entry.name}: ${show(result)} (${percent(verdict.factor)} time, clearly slower; measuring again)`);
+      result = timedResult(entry.unit, await measure(entry.op));
+      verdict = judge(result, base);
+    }
+    console.log(`${entry.name}: ${show(result)} (${percent(verdict.factor)} time)`);
+    if (verdict.regressed) {
+      regressions.push(`${entry.name} is ${((verdict.factor - 1) * 100).toFixed(0)}% slower than the baseline`);
+    }
+    results[entry.name] = result;
+  }
+  return { results, regressions };
+}
+
+function compareSizes(current: Record<string, SizeResult>, baseline: Baseline | null): string[] {
+  const regressions: string[] = [];
+  for (const [name, result] of Object.entries(current)) {
+    const base = baseline?.results[name];
+    if (base?.unit !== "bytes") {
+      console.log(`${name}: ${show(result)} (no baseline)`);
+      continue;
+    }
+    const factor = result.value / base.value;
+    console.log(`${name}: ${show(result)} (${percent(factor)} size)`);
+    if (factor > 1 + sizeTolerance) {
+      regressions.push(`${name} is ${((factor - 1) * 100).toFixed(0)}% larger than the baseline`);
     }
   }
   return regressions;
@@ -199,6 +271,7 @@ function report(results: Record<string, Result>, baseline: Baseline | null): str
 async function main(): Promise<number> {
   const args = new Set(process.argv.slice(2));
   const check = args.has("--check");
+  const update = args.has("--update");
 
   try {
     compile("p ready", { filename: "bench/probe.whip", id: "bench/probe" });
@@ -208,26 +281,51 @@ async function main(): Promise<number> {
     return check ? 1 : 0;
   }
 
-  const baseline = await readBaseline();
+  const stored = await readBaseline();
   console.log(`Machine: ${machine()}`);
-  if (baseline) console.log(`Baseline: ${baseline.recordedAt} on ${baseline.machine}`);
-  const results = await run();
+  if (stored) console.log(`Baseline: ${stored.recordedAt} on ${stored.machine}`);
+  const comparable = stored?.method === METHOD && stored.calibration !== undefined;
+  if (stored && !comparable && !update) {
+    console.error("bench: the baseline was recorded by an older method. Run `bun run bench -- --update`.");
+    if (check) return 1;
+  }
+  const baseline = !update && comparable ? stored : null;
 
-  if (args.has("--update")) {
-    const next: Baseline = { recordedAt: new Date().toISOString(), machine: machine(), results };
+  const speed = await calibrate();
+  const against = baseline?.calibration;
+  console.log(
+    `Calibration: ${speed.median.toFixed(3)} ms per run ${spread(speed)}` +
+      (against
+        ? ` (baseline ${against.median.toFixed(3)} ms: this machine is ${(speed.median / against.median).toFixed(2)}x as slow right now)`
+        : ""),
+  );
+
+  const measured = await measureAll(await timedEntries(), baseline);
+  const currentSizes = await sizes();
+  const sizeRegressions = compareSizes(currentSizes, baseline);
+  const results: Record<string, Result> = { ...measured.results, ...currentSizes };
+
+  if (update) {
+    const next: Baseline = {
+      recordedAt: new Date().toISOString(),
+      machine: machine(),
+      method: METHOD,
+      calibration: roundSummary(speed),
+      results,
+    };
     await Bun.write(baselineFile, `${JSON.stringify(next, null, 2)}\n`);
     console.log(`Wrote ${relative(root, baselineFile)}`);
     return 0;
   }
-
-  const regressions = report(results, baseline);
   if (!check) return 0;
   if (!baseline) {
     console.error("bench: no baseline recorded. Run `bun run bench -- --update` and commit bench/baseline.json.");
     return 1;
   }
-  const missing = Object.keys(baseline.results).filter((name) => !(name in results));
-  for (const name of missing) regressions.push(`${name} is in the baseline but was not measured`);
+  const regressions = [...measured.regressions, ...sizeRegressions];
+  for (const name of Object.keys(baseline.results).filter((key) => !(key in results))) {
+    regressions.push(`${name} is in the baseline but was not measured`);
+  }
   for (const line of regressions) console.error(`bench: ${line}`);
   return regressions.length > 0 ? 1 : 0;
 }

@@ -1,0 +1,15 @@
+@client
+  state count = 0
+  state query = ""
+  state last = ""
+
+// Several statements, separated by `;`. `$event` is the DOM event.
+button(type="button" on:click={count += 1; last = $event.type}) Clicked {count} times
+// Modifiers: prevent the default action, and wait for 300 ms of quiet before running.
+form(on:submit.prevent={count = 0})
+  input(aria-label="Search" bind:value={query} on:input.debounce.300ms={last = query})
+  button(type="submit") Reset
+// A key name runs the handler only for that key; `window` listens on the window.
+input(aria-label="Press Escape" on:keydown.escape={query = ""})
+div(on:resize.window.throttle.200ms={last = "resized"})
+p Last: {last}

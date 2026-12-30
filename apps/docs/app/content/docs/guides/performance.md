@@ -10,7 +10,7 @@ What Whippet measures, the numbers it got, and the compression and caching it do
 
 ## What is measured
 
-`bun run bench` runs `bench/run.ts`. Every number is the median of five rounds of about 200 ms after a warm-up, and `bun run check` fails when one is more than 25% worse than `bench/baseline.json`.
+`bun run bench` runs `bench/run.ts`. Each benchmark is warmed up, then timed in 41 samples of at least 10 ms, and the number shown is the median. Between samples the benchmark times a fixed calibration workload, so results are compared relative to how fast the machine is at that moment. `bun run check` fails when a result is more than 25% slower than `bench/baseline.json`, clearly beyond the spread of its samples, and again when it is measured a second time.
 
 - Compile time of every template in the admin example and in `bench/fixtures`.
 - Parser throughput on one generated template of about 2,000 lines.
@@ -23,17 +23,17 @@ What Whippet measures, the numbers it got, and the compression and caching it do
 
 ## Numbers
 
-Measured on an AMD Ryzen 7 5800 (8 cores) with Windows 11 and Bun 1.5.0, on 30 December 2026. The machine was otherwise nearly idle; runs a minute apart still differ by up to a quarter, so read these as orders of magnitude.
+Measured on an AMD Ryzen 7 5800 (8 cores) with Windows 11 and Bun 1.5.0, on 30 December 2026. Other programs were using about a third of the CPU, and plain times from runs a few minutes apart differ by up to a third, so read these as orders of magnitude.
 
 | Benchmark | Result |
 | --- | --- |
-| Compile `Login.whip` (a form page) | 0.15 ms |
-| Compile `Users.whip` (the largest admin page, with live components) | 3.9 ms |
-| Parse a 2,000-line template | 19 ms |
-| Render the 100-row table | about 11,600 renders per second |
-| `escape` on plain and on special text, per call | 15 ns and 226 ns |
-| `GET` of a 20 KB page with two layouts, uncompressed | about 5,500 requests per second |
-| The same request with Brotli | about 4,300 requests per second, 931 bytes sent instead of 20,727 |
+| Compile `Login.whip` (a form page) | 0.11 ms |
+| Compile `Users.whip` (the largest admin page, with live components) | 2.6 ms |
+| Parse a 2,000-line template | 15 ms |
+| Render the 100-row table | about 11,400 renders per second |
+| `escape` on plain and on special text, per call | 13 ns and 194 ns |
+| `GET` of a 20 KB page with two layouts, uncompressed | about 6,500 requests per second |
+| The same request with Brotli | about 4,400 requests per second, 931 bytes sent instead of 20,727 |
 
 Compile time matters in development only: `whippet build` compiles every template once, and the built server compiles nothing.
 

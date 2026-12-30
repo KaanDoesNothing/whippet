@@ -1,0 +1,9 @@
+@client
+  state open = false
+  state far = false
+
+label
+  input(type="checkbox" bind:checked={far})
+  |  From far away
+button(type="button" on:click={open = !open}) Notify
+p(show={open} in:fly={{ y: far ? 64 : 8, duration: 250 }} out:fade) Your export is ready.

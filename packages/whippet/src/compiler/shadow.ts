@@ -9,7 +9,7 @@
 import type { File } from "./ast";
 import { createEmitter, emit, type MappingRole, type ShadowMapping } from "./shadow/emitter";
 import { mapShadowOffset, mapShadowRange, type MappedRange } from "./shadow/map";
-import { emitNodes, localComponents } from "./shadow/markup";
+import { emitNodes, localComponents, usesMotion } from "./shadow/markup";
 import {
   emitClient,
   emitImports,
@@ -81,6 +81,14 @@ const STORE_PRELUDE = `import type { Store as $$Store } from "whippet-lang/clien
 declare function $$store(value: $$Store<object>): void;
 `;
 
+// Transitions (decision 0350): each built-in's options have their own type, and `use` takes a `defineTransition`
+// result (WHIP5006).
+const TRANSITION_PRELUDE = `import type { FlipOptions as $$FlipOptions, Transition as $$Transition, TransitionOptions as $$TransitionOptions } from "whippet-lang/client";
+declare function $$transition<K extends keyof $$TransitionOptions>(name: K, options: $$TransitionOptions[K]): void;
+declare function $$transitionUse(value: $$Transition): void;
+declare function $$flip(options: $$FlipOptions): void;
+`;
+
 // `@route` (decision 0110): loads see the resolved context with its session, `t`, and the throwing built-ins.
 const ROUTE_PRELUDE = `interface $$Route {
   readonly ctx: $$ResolvedContext;
@@ -114,6 +122,7 @@ export function shadow(file: File, source: string, options: ShadowOptions): Shad
   if (file.server !== null) emit(e, SERVER_PRELUDE);
   if ((file.client?.stores.length ?? 0) > 0) emit(e, STORE_PRELUDE);
   if (file.route !== null) emit(e, ROUTE_PRELUDE);
+  if (usesMotion(file.body)) emit(e, TRANSITION_PRELUDE);
   emit(e, "type $$Props = ");
   emitPropsType(e, props);
   // A live component is marked, so a live component that renders it fails `$$notLive` (WHIP5004).

@@ -26,6 +26,8 @@ It sets the parser for .whip files and turns on the recommended rules. Core rule
 
 ::LintRules
 
+Each rule's page shows code the rule reports and code it accepts. Both are run through ESLint with the plugin when this site is built, and the messages shown are the ones ESLint printed.
+
 ## Changing a rule's level
 
 Rule names start with `whippet/`. Add a config object after the recommended one:

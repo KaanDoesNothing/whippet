@@ -63,14 +63,20 @@ export const ERROR_PAGE_TOC: readonly TocEntry[] = [
 ];
 
 /**
- * "On this page" of a lint rule page: its messages, when it has any, and how to set its level.
+ * "On this page" of a lint rule page: its examples, its messages when it has any, and how to set its level.
  *
  * @example
- * ruleToc(false); // [{ depth: 2, id: "setting-its-level", text: "Setting its level" }]
+ * ruleToc(false).map((entry) => entry.id); // ["examples", "invalid", "valid", "setting-its-level"]
  */
 export function ruleToc(hasMessages: boolean): TocEntry[] {
+  const examples: TocEntry[] = [
+    { depth: 2, id: "examples", text: "Examples" },
+    { depth: 3, id: "invalid", text: "Reported" },
+    { depth: 3, id: "valid", text: "Not reported" },
+  ];
+  const messages: TocEntry = { depth: 2, id: "messages", text: "Messages" };
   const level: TocEntry = { depth: 2, id: "setting-its-level", text: "Setting its level" };
-  return hasMessages ? [{ depth: 2, id: "messages", text: "Messages" }, level] : [level];
+  return [...examples, ...(hasMessages ? [messages] : []), level];
 }
 
 /**

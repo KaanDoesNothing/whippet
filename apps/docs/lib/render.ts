@@ -7,7 +7,7 @@ import { plugin } from "bun";
 import { relative } from "node:path";
 import type { Component, Context } from "whippet-lang";
 import { formatDiagnostic, whippetPlugin } from "whippet-lang/bun";
-import { compile, type Diagnostic } from "whippet-lang/compiler";
+import { compile, parse, type Diagnostic } from "whippet-lang/compiler";
 import { REPO_ROOT } from "./paths";
 
 const projectPath = (file: string) => relative(REPO_ROOT, file).replaceAll("\\", "/");
@@ -21,6 +21,16 @@ const projectPath = (file: string) => relative(REPO_ROOT, file).replaceAll("\\",
 export function compileFile(source: string, file: string) {
   const filename = projectPath(file);
   return compile(source, { filename, id: filename.replace(/\.whip$/, "") });
+}
+
+/**
+ * Parses one sample into its syntax tree, with the same file name as {@link compileFile}.
+ *
+ * @example
+ * parseFile("p Hello", "/repo/apps/docs/src/samples/start/Hello.whip").file.body.length; // 1
+ */
+export function parseFile(source: string, file: string) {
+  return parse(source, projectPath(file));
 }
 
 /**

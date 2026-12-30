@@ -1,0 +1,6 @@
+@import Panel from "./Panel.whip"
+
+Panel(title="Storage" tone="warning")
+  p You have used 9.5 of 10 GB.
+  @slot actions
+    a(href="/billing") Upgrade your plan

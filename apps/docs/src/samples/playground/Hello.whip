@@ -1,0 +1,9 @@
+@props
+  name: string = "world"
+
+@let fruits = ["apple", "pear"]
+
+h1 Hello {name}!
+ul.fruits
+  @for fruit in fruits key fruit
+    li {fruit}

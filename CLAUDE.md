@@ -19,7 +19,8 @@ bun run typecheck    # tsc --noEmit -p .
 bun run lint         # eslint . --max-warnings 0
 bun run format       # prettier --write .
 bun run bench        # compile time, render throughput; compares to bench/baseline.json
-bun run docs:dev     # build the docs site (written in .whip + Tailwind) and serve it
+bun run docs:dev     # serve the docs site with whippet dev (search needs docs:build)
+bun run e2e          # Playwright tests of the examples, docs and playground
 bun run docs:a11y    # axe, 360 px overflow and keyboard checks on every built docs page (needs Playwright Chromium)
 ```
 
@@ -37,8 +38,14 @@ packages/whippet/            published as whippet-lang
   src/server/                escaping and render helpers used by compiled code
   src/elysia.ts              Elysia plugin  -> whippet-lang/elysia
   src/bun.ts                 Bun loader + Bun.build plugin -> whippet-lang/bun
-apps/docs/                   docs site, written in Whippet itself with Tailwind CSS
-examples/admin/              acceptance example from the brief
+  src/compiler/live, client/ @server and @client compilation (browser code compiled ahead of time)
+  src/live/, src/client/     live-component server (snapshots, action endpoint) and browser runtime
+  src/router/, src/cli/      file routes, api, middleware; whippet check/fmt/dev/build/start
+  src/session/, src/i18n/    sessions and auth helpers; internationalization
+packages/eslint-plugin-whippet, prettier-plugin-whippet, vscode-whippet, create-whippet, whippet-lang-oauth
+apps/docs/                   docs site: a Whippet project (Markdown content, prerendered with whippet build --static)
+apps/playground/             playground app (compiles on the server; `bun run playground`, port 4322)
+examples/                    admin (the brief's acceptance test), site, dropin, todo, navigation
 docs/decisions/              one Markdown record per design decision (NNNN-title.md)
 docs/plans/                  milestone plans
 bench/                       benchmarks and baseline

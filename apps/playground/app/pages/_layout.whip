@@ -1,0 +1,22 @@
+@import type { PageInfo } from "whippet-lang"
+
+@props
+  page: PageInfo
+
+@style global
+  body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.5; color: #1f2328; background: #fff; }
+  main { max-width: 90rem; margin: 0 auto; padding: 1rem; }
+  .notice { margin: 0; padding: 0.5rem 1rem; background: #fff8c5; border-bottom: 1px solid #d4a72c; }
+  a { color: #0b4f9c; }
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title {page.title ?? "Whippet playground"}
+    @whippetHead
+  body
+    p.notice(role="note") Whippet is an experiment, built out of curiosity to see what AI can do. It is not published and not for production.
+    main
+      @children

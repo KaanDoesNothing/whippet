@@ -262,3 +262,13 @@ describe("refusal and options", () => {
     expect(await format(once)).toBe(once);
   });
 });
+
+describe("transitions", () => {
+  test("transition:, in:, out:, css, use and animate:flip print canonically", async () => {
+    await formatsTo(
+      "li(transition:fade in:fly={{y:16 , duration:200}} out:css='toast' transition:use={ swing } animate:flip={{ duration:150 }}) x\n",
+      'li(transition:fade in:fly={{ y: 16, duration: 200 }} out:css="toast" transition:use={swing} animate:flip={{ duration: 150 }}) x\n',
+      160,
+    );
+  });
+});

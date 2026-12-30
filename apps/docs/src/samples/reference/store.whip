@@ -1,0 +1,7 @@
+@import { cart } from "./cart"
+
+@client
+  store cart
+
+button(type="button" on:click={cart.items = [...cart.items, "Tea"]}) Add tea
+p(aria-live="polite") {cart.items.length} in the cart

@@ -1,0 +1,29 @@
+@import { listMessages, markRead } from "./mail"
+
+@props
+  // Props are signed into the snapshot with the state, so actions see the same value.
+  folder: "inbox" | "archive" = "inbox"
+
+@server
+  // Bindable: the browser may send a new value, and the schema checks it.
+  state unreadOnly: t.Boolean() = false
+  // Not bindable: only actions change it.
+  state opened: number | null = null
+  // Runs again before every render, so the list is never stale.
+  load messages = listMessages(folder, unreadOnly)
+  load unread = messages.filter((message) => !message.read).length
+
+  action open(id: t.Integer())
+    markRead(id)
+    opened = id
+
+  action refresh()
+
+label
+  input(type="checkbox" bind:checked={unreadOnly} on:change={refresh()})
+  |  Unread only
+p {unread} unread
+ul
+  @for message in messages key message.id
+    li(.unread={!message.read} aria-current={message.id === opened ? "true" : null})
+      button(type="button" on:click={open(message.id)}) {message.from}: {message.subject}

@@ -18,6 +18,12 @@ export interface TypeReport {
 }
 
 /**
+ * Folders of `src/samples` that are projects of their own, with Bun types: `framework/` for the framework guides and
+ * `tutorial/` for the tutorial (decision 0331). Their `.ts` files are type-checked too.
+ */
+const SUBPROJECTS = ["framework", "tutorial"] as const;
+
+/**
  * Type-checks every `.whip` file under `dir` and returns the reports by sample name (`errors/WHIP5002`).
  * Samples without problems are absent. Problems that belong to no file, such as a bad compiler option, throw.
  *
@@ -31,15 +37,15 @@ export function typecheckSamples(dir: string): Map<string, TypeReport> {
   const tsProblems: string[] = [];
   // `framework/` is a small Whippet project with Bun types: its `.ts` files (config, `app/server.ts`) are shown
   // as snippets, so they are type-checked here too, and an error in one stops the build.
-  for (const project of [dir, join(dir, "framework")]) {
+  for (const project of [dir, ...SUBPROJECTS.map((name) => join(dir, name))]) {
     const result = check({ cwd: project, project: join(project, "tsconfig.json"), paths: [project] });
     if (result.global.length > 0) {
       throw new Error(`whippet check failed on the docs samples:\n${result.global.join("\n")}`);
     }
     for (const file of result.files) {
       const name = file.path.slice(root.length + 1);
-      // The first run walks every folder; its view of framework/ lacks that project's config.
-      if (project === dir && name.startsWith("framework/")) continue;
+      // The first run walks every folder; its view of the subprojects lacks their configs.
+      if (project === dir && SUBPROJECTS.some((sub) => name.startsWith(`${sub}/`))) continue;
       if (name.endsWith(".whip")) {
         reports.set(name.replace(/\.whip$/, ""), { diagnostics: file.diagnostics, source: file.source });
       } else {

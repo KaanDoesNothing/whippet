@@ -6,6 +6,7 @@
  * overlapping clicks are applied in order and none works on stale state. Components do not wait for each other.
  */
 import { effect, morph, reactive, release } from "./alpine";
+import { animator } from "./animate/hooks";
 import type { LiveLink } from "./client";
 import { boundValue } from "./fields";
 import { listen } from "./handlers";
@@ -105,10 +106,13 @@ export function connect(root: Element, endpoint: string, hooks: LiveHooks): Live
     target.innerHTML = html;
     target.setAttribute("data-whippet", next);
     const view = saveView(root, sentAt);
+    // Leaving elements go now; positions for `animate:flip` are measured before anything moves (decision 0352).
+    const animated = animator()?.morphing(root);
     morph(root, target);
     restoreView(view);
     handlers.refresh();
     hooks.morphed(root);
+    animated?.();
     applyPending(root, pending, restoreFocus);
     dispatchAll(root, events);
   };

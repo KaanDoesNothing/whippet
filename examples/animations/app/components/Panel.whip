@@ -1,0 +1,37 @@
+@import { swing } from "../transitions"
+
+@client
+  state open = false
+  state toast = false
+  state flying = false
+  state far = false
+  state swinging = false
+  state editing = false
+
+section(aria-labelledby="panel-title")
+  h2#panel-title In the browser
+  p.row
+    button#toggle(type="button" aria-expanded={open} aria-controls="notice" on:click={open = !open}) Toggle the notice
+    button#toggle-toast(type="button" on:click={toast = !toast}) Toggle the toast
+    button#toggle-swing(type="button" on:click={swinging = !swinging}) Toggle the swing
+  p#notice(show={open} transition:fade={{ duration: 300 }}) This notice fades in and out.
+  p#toast.toast(show={toast} transition:css="toast") Saved. This one uses CSS classes.
+  p#swinger(show={swinging} transition:use={swing}) This one swings, with a transition of its own.
+  p.row
+    label
+      input#far(type="checkbox" bind:checked={far})
+      |  Fly from far away
+    button#toggle-fly(type="button" on:click={flying = !flying}) Toggle the flyer
+  p#flyer(show={flying} in:fly={{ y: far ? 64 : 8 }} out:fade) This one flies in and fades out.
+  p
+    button#edit(type="button" on:click={editing = true}) Edit
+  dialog#editor(
+    modal
+    show={editing}
+    on:close={editing = false}
+    aria-labelledby="editor-title"
+    transition:scale={{ duration: 250 }}
+  )
+    h2#editor-title Edit
+    p The dialog scales in, and out again on Close or Escape.
+    button#close(type="button" on:click={editing = false}) Close

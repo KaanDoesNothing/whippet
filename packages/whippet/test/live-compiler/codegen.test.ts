@@ -6,6 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { compile } from "../../src/compiler/index";
+import { boundPaths } from "../../src/compiler/live/bound";
 import { actionBody } from "../../src/compiler/live/codegen";
 import { failKeys } from "../../src/compiler/live/errors";
 import { fileNames } from "../../src/compiler/live/names";
@@ -115,9 +116,67 @@ input(bind:value={ q } on:input.debounce.300ms={a()} on:change={b()} aria-busy={
     );
   });
 
-  test("select and textarea get their value from the runtime, not an attribute", () => {
+  test("the definition lists exactly the server paths the template binds (decision 0320)", () => {
+    const source = `@server
+  state q: t.String() = ""
+  state plain = 1
+  state form: t.Object({ id: t.Integer(), name: t.String(), tags: t.Object({ a: t.String() }) }) = { id: 1, name: "", tags: { a: "" } }
+  action a()
+
+@client
+  state open = false
+
+input(bind:value={q})
+input(type="checkbox" bind:checked={open})
+@if plain > 0
+  @for item in [1] key item
+    input(bind:value={form.name})
+@match plain
+  @case 1
+    input(bind:value={form.tags.a})
+  @default
+    input(bind:value={form.name})
+`;
+    expect(boundPaths(parse(source, "T.whip").file)).toEqual(["form.name", "form.tags.a", "q"]);
+    expect(compileOrThrow(source, "T")).toContain('bindings: ["form.name","form.tags.a","q"],');
+    // `form.id` is in the schema but bound nowhere, so the endpoint never accepts it.
+    expect(boundPaths(parse(source, "T.whip").file)).not.toContain("form.id");
+  });
+
+  test("a bound select marks its option selected and a bound textarea writes its text (decision 0321)", () => {
     const code = compileOrThrow('@server\n  state s: t.String() = "a"\n\nselect(bind:value={s})\n  option a\n', "T");
-    expect(code).toContain('"<select data-w-bind=\\"value:s\\"><option>a</option></select>"');
+    expect(code).toContain(
+      '"<select data-w-bind=\\"value:s\\"><option" + $w.attr("selected", ($w.selected((s), "a"))) + ">a</option></select>"',
+    );
+    const area = compileOrThrow('@server\n  state s: t.String() = "a"\n\ntextarea(bind:value={s})\n', "T");
+    expect(area).toContain('"<textarea data-w-bind=\\"value:s\\">" + $w.escape(s) + "</textarea>"');
+  });
+
+  test("options in blocks, nested paths and dynamic values; client state and an own selected are left alone", () => {
+    const code = compileOrThrow(
+      `@server
+  state form: t.Nullable(t.Object({ role: t.String() })) = null
+  state list = ["x"]
+
+@client
+  state pick = "b"
+
+select(bind:value={form.role})
+  optgroup(label="Roles")
+    @for item in list key item
+      option(value={item}) {item}
+    option(selected) fixed
+    option {list[0]} and more
+select(bind:value={pick})
+  option b
+`,
+      "T",
+    );
+    expect(code).toContain('$w.attr("selected", ($w.selected((form?.role), $w.str((item)))))');
+    expect(code).toContain(
+      '$w.selected((form?.role), (($w.str((list[0])) + " and more")).replace(/\\s+/g, " ").trim())',
+    );
+    expect(code.match(/\$w\.selected\(/g)?.length).toBe(2);
   });
 
   test("a spread element keeps working", () => {

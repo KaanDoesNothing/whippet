@@ -485,8 +485,9 @@ describe("live action names and bindings", () => {
   const actions = Object.assign(Object.create(null) as Record<string, LiveAction>, { add: { params: [], run } });
   const definition = {
     state: { q: t.String(), user: t.Object({ name: t.String() }), secret: null },
+    bindings: ["q", "user.name"],
     actions,
-  } as unknown as LiveDefinition; // Only `state` and `actions` are read by findAction and applyBindings.
+  } as unknown as LiveDefinition; // Only `state`, `bindings` and `actions` are read by findAction and applyBindings.
 
   const NAMES = [
     "add",

@@ -1,11 +1,15 @@
+@import { examples } from "../../../../lib/lint-example-data"
 @import { appPages, docsChrome, lintRules } from "../../../../lib/site"
 @import { ruleToc } from "../../../../lib/toc"
 @import DocsPage from "../../../components/DocsPage.whip"
+@import Sample from "../../../components/Sample.whip"
 
-// One template for every rule page. Its words are the rule's own metadata, so they cannot drift from the plugin.
+// One template for every rule page. Its words are the rule's own metadata, so they cannot drift from the plugin, and
+// its examples are linted by ESLint while the site is built (lib/lint-examples.ts).
 @route
   params: t.Object({ rule: t.String() })
   load rule = (lintRules ?? []).find((found) => found.name === params.rule) ?? notFound()
+  load example = examples.get(rule.name) ?? notFound()
   load title = "whippet/" + rule.name
   load description = rule.description
   load chrome = docsChrome(await appPages(), "/tooling/eslint/" + rule.name, ruleToc(rule.messagesHtml.length > 0))
@@ -26,6 +30,17 @@ DocsPage(page={chrome})
         tr
           th(scope="row") Type
           td {rule.type}
+
+  h2#examples Examples
+  p These examples are run through ESLint with the plugin when this site is built.
+  h3#invalid Reported
+  Sample(name={example.invalid})
+  p ESLint reports:
+  // Focusable so keyboard users can scroll long lines, as Shiki does for highlighted code.
+  pre(tabindex="0")
+    code {example.reports.join("\n")}
+  h3#valid Not reported
+  Sample(name={example.valid})
 
   @if rule.messagesHtml.length > 0
     h2#messages Messages

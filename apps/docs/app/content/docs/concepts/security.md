@@ -54,8 +54,8 @@ Every response of the app gets these headers, including static files, refusals a
 | `X-Frame-Options` | `SAMEORIGIN`: other sites cannot frame your pages (clickjacking). |
 | `Cross-Origin-Opener-Policy` | `same-origin`: a site that opens yours in a window gets no handle on it. Sign-in popups from another origin need `same-origin-allow-popups`. |
 
-::Callout(title="Content Security Policy is opt-in for now" tone="warning")
-  Pass `securityHeaders.contentSecurityPolicy` with directives such as `"default-src": ["'self'"]` to send a policy, or set `reportOnly: true` to try one first. It is off by default because the browser runtime evaluates expressions at runtime and needs `'unsafe-eval'` in `script-src` until the signals runtime of milestone 9 replaces it, and pages in development inline their styles. A source containing `;`, `,` or whitespace stops the server from starting, so a value cannot inject another directive.
+::Callout(title="Content Security Policy is opt-in" tone="note")
+  Pass `securityHeaders.contentSecurityPolicy` with directives such as `"default-src": ["'self'"]` to send a policy, or set `reportOnly: true` to try one first. Whippet needs no `'unsafe-eval'` and no inline scripts: browser code is compiled ahead of time. It is off by default because a useful policy depends on what your own pages load, and pages in development inline their styles. A source containing `;`, `,` or whitespace stops the server from starting, so a value cannot inject another directive. See [Content Security Policy](/guides/content-security-policy).
 
 ## Keys
 
@@ -98,7 +98,7 @@ Live components call their actions with `POST /_whippet` (the `path` option). [O
 | A changed or forged snapshot | The signature is checked in constant time before the payload is parsed. A key from another app, or a key for sessions, does not verify. |
 | An old snapshot from before a deploy | The build id must match; otherwise 409 and the page reloads. `whippet build` gives every process of one build the same id; without it, set `live.buildId` when several processes serve one deployment. |
 | A snapshot taken from another account, or kept after signing out | The snapshot's identity must equal the current one, or 403. |
-| Setting state the page never offered to change | Bindings may only reach state with a `t` schema, by paths the schema declares. Segments such as `__proto__`, `constructor` and `prototype` are always refused, and the result must match the schema. Plain-typed state changes only in actions. |
+| Setting state the page never offered to change | Bindings may only reach the exact paths a `bind:` in the template writes, on state with a `t` schema: a form that binds `form.name` cannot be used to send `form.id`. Segments such as `__proto__`, `constructor` and `prototype` are always refused, and the result must match the schema. Plain-typed state changes only in actions. |
 | Calling something that is not an action | Only the component's own declared actions are callable. `constructor`, `__proto__`, `toString`, `hasOwnProperty` and every other name on `Object.prototype` are refused, whatever the component declares. |
 | Arguments of the wrong type or number | Exactly one argument per parameter, each checked against its `t` schema without coercion, or 422. |
 | A user whose rights changed since the page loaded | The guard runs before every action, after all the checks above. |

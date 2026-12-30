@@ -1,0 +1,3 @@
+.card.wide Hi
+// Names with `:` or `/` cannot be shorthand, so a string is fine for them.
+div(class="md:flex w-1/2") Hi

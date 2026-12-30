@@ -81,6 +81,9 @@ export const DIAGNOSTIC_CODES = {
   WHIP3014: "@server in a page with @route",
   WHIP3015: "Client state in code that runs on the server",
   WHIP3016: "Client text without its own element",
+  WHIP3017: "Unknown transition",
+  WHIP3018: "Transition not allowed here",
+  WHIP3019: "Invalid transition value",
   WHIP4001: "Dynamic value in script, style or event attribute",
   WHIP4002: "Interpolation inside @style",
   WHIP5001: "Type error",
@@ -88,6 +91,7 @@ export const DIAGNOSTIC_CODES = {
   WHIP5003: "Missing required prop",
   WHIP5004: "Live component inside a live component",
   WHIP5005: "Store line naming something that is not a store",
+  WHIP5006: "Custom transition that is not a defineTransition result",
   WHIP6001: "Invalid frontmatter",
   WHIP6002: "Invalid component import in frontmatter",
   WHIP6003: "Invalid component directive",
@@ -99,4 +103,12 @@ export const DIAGNOSTIC_CODES = {
   WHIP9001: "Feature not available yet",
 } as const;
 
+/**
+ * A stable diagnostic code, such as `WHIP1001`. Each one has a page under `/errors` in the docs.
+ *
+ * @example
+ * ```ts
+ * const tabs: DiagnosticCode = "WHIP1001";
+ * ```
+ */
 export type DiagnosticCode = keyof typeof DIAGNOSTIC_CODES;

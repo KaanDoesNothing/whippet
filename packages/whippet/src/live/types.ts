@@ -110,6 +110,7 @@ export interface LiveAction {
  * ```ts
  * const live: LiveDefinition = {
  *   state: { count: t.Number() },
+ *   bindings: [],
  *   init: async () => ({ count: 0 }),
  *   guard: async () => {},
  *   load: async () => ({}),
@@ -123,6 +124,12 @@ export interface LiveAction {
 export interface LiveDefinition {
   /** State names with their `t` schema, or null for plain-typed state that only the server may change. */
   readonly state: Readonly<Record<string, TSchema | null>>;
+  /**
+   * The dotted paths the template binds with `bind:` (`["q", "form.name"]`): the only bindings the endpoint
+   * accepts, so a property of a schema-backed object that no field binds, such as `form.id`, stays the server's
+   * (decision 0320).
+   */
+  readonly bindings: readonly string[];
   /** Initial state from props and ctx, run once on first render. */
   init(env: LiveEnv): Promise<Record<string, unknown>>;
   /** Every `guard` line in order. Throws (redirect, Forbidden, any error) to stop. */

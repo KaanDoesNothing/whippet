@@ -7,6 +7,7 @@
  */
 import Alpine from "alpinejs";
 import morphPlugin from "@alpinejs/morph";
+import { animator } from "./animate/hooks";
 
 Alpine.plugin(morphPlugin);
 
@@ -67,8 +68,11 @@ export function morph(from: Element, to: Element): void {
     key: (element) => element.getAttribute("data-w-key") ?? element.getAttribute("id"),
     // An open dialog stays open: the server's HTML never has `open`, and removing it would break a modal.
     updating: (element, next) => {
-      if (element instanceof HTMLDialogElement && element.open && next instanceof Element)
-        next.setAttribute("open", "");
+      if (!(element instanceof Element) || !(next instanceof Element)) return;
+      if (element instanceof HTMLDialogElement && element.open) next.setAttribute("open", "");
+      // A class-based transition in progress keeps its classes (decision 0353).
+      const classes = animator()?.classes(element) ?? [];
+      if (classes.length > 0) next.classList.add(...classes);
     },
   });
 }

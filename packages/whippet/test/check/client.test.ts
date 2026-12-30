@@ -65,3 +65,29 @@ describe("store lines", () => {
     ]);
   });
 });
+
+describe("transitions", () => {
+  test("options are typed per built-in, and unknown names are left to WHIP3019", () => {
+    const source =
+      '@client\n  state open = false\n\np(show={open} transition:fly={{ y: true }}) a\np(show={open} transition:slide={{ axis: "z", durration: 1 }}) b\n';
+    expect(problems(project({ "Test.whip": source }, CLIENT))).toEqual([
+      "Test.whip WHIP5001 4:33 Type 'true' is not assignable to type 'TransitionLength | undefined'. (TS2322)",
+      `Test.whip WHIP5001 5:35 Type '"z"' is not assignable to type '"y" | "x" | undefined'. (TS2322)`,
+      "Test.whip WHIP3019 5:46 `transition:slide` has no option `durration`.",
+    ]);
+  });
+
+  test("transition:use takes a defineTransition result (WHIP5006)", () => {
+    const files = {
+      "transitions.ts":
+        'import { defineTransition } from "whippet-lang/client";\n' +
+        "export const swing = defineTransition({ keyframes: [{ opacity: 0 }, {}] });\n" +
+        "export const plain = { keyframes: [{ opacity: 0 }, {}] };\n",
+    };
+    const source =
+      '@import { swing, plain } from "./transitions"\n\np(transition:use={swing}) a\np(transition:use={plain}) b\n';
+    expect(problems(project({ "Test.whip": source, ...files }, CLIENT))).toEqual([
+      "Test.whip WHIP5006 4:19 `plain` is not a transition: `transition:use` needs a value made with `defineTransition(...)` from whippet-lang/client.",
+    ]);
+  });
+});

@@ -1,0 +1,26 @@
+@import { options, optionsToc } from "../../../lib/api-data"
+@import { appPages, docsChrome } from "../../../lib/site"
+@import DocsPage from "../../components/DocsPage.whip"
+
+// Every option of the plugin and of whippet.config.ts, generated from the TSDoc of BaseOptions and ContextOptions in
+// packages/whippet/src/elysia.ts and the option types they name (decision 0333).
+@route
+  load title = "Options"
+  load description = "Every option of whippet.config.ts and the Elysia plugin, generated from the source's TSDoc."
+  load chrome = docsChrome(await appPages(), "/reference/options", optionsToc)
+
+DocsPage(page={chrome})
+  p <code>whippet.config.ts</code> exports these options, and an existing Elysia app passes the same object to <code>app.use(whippet(options))</code>. This page is generated from the types and TSDoc in the source when the site is built. For how to use them, read <a href="/guides/configuration">configuration</a>.
+  @for option in options key option.path
+    @if option.depth === 0
+      h2(id={option.id})
+        code {option.path}
+    @else
+      h3(id={option.id})
+        code {option.path}
+    p
+      // Escaped in lib/api-data.ts.
+      @html option.typeHtml
+      | , {option.optional ? "optional" : "required"}
+    // TSDoc from the package's own sources, escaped in lib/api-data.ts.
+    @html option.docHtml

@@ -485,7 +485,10 @@ describe("security: requests", () => {
     [{ "form.name": 1 }, 422],
     [{ draft: "x".repeat(21) }, 422],
     [{ draft: 1 }, 422],
-    [{ form: { name: "x", address: { city: "y" }, admin: true } }, 422],
+    // The template binds `form.name` and `form.address.city`, never `form` or `form.address` (decision 0320).
+    [{ form: { name: "x", address: { city: "y" }, admin: true } }, 400],
+    [{ form: { name: "x", address: { city: "y" } } }, 400],
+    [{ "form.address": { city: "y" } }, 400],
   ])("bindings only reach schema-backed state, by declared paths: %p", async (bindings, status) => {
     const app = liveApp();
     const snapshot = await firstSnapshot(app);

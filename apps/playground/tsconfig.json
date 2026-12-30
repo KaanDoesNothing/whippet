@@ -1,0 +1,6 @@
+{
+  // Its own TypeScript project, like examples/todo: `whippet check apps/playground` type-checks the templates too.
+  "extends": "../../tsconfig.json",
+  "include": ["."],
+  "exclude": ["node_modules", ".whippet", "dist"]
+}

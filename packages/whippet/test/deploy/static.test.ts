@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { runServeCommand } from "../../src/cli/commands";
-import { runStaticBuild, staticProblems, uncoveredPages } from "../../src/cli/static";
+import { missingBrowserAssets, runStaticBuild, staticProblems, uncoveredPages } from "../../src/cli/static";
 import { removeProject, tempProject } from "../cli/helpers";
 
 const roots: string[] = [];
@@ -102,6 +102,25 @@ describe("whippet build --static", () => {
     expect(existsSync(join(dist, "public", "_whippet", "styles", "manifest.json"))).toBe(false);
     // The staging folders are gone.
     expect(existsSync(join(root, ".whippet", "static"))).toBe(false);
+  }, 60_000);
+
+  test("writes the runtime and client bundle an island links, and a page without one links none", async () => {
+    const { root, code, errors } = await build({
+      ...CONTENT,
+      "app/components/Toggle.whip":
+        '@client\n  state open = false\n\nbutton(type="button" on:click={open = !open}) Toggle\np(show={open}) Open\n',
+      "app/pages/about.whip": '@import Toggle from "../components/Toggle.whip"\n\nh1 About\nToggle()\n',
+    });
+    expect(errors).toBe("");
+    expect(code).toBe(0);
+    const publicDir = join(root, "dist", "public");
+    const about = readFileSync(join(publicDir, "about", "index.html"), "utf8");
+    const urls = [...about.matchAll(/(?:src|href)="(\/_whippet\/(?:runtime|client)\/[^"]+)"/g)].map((m) => m[1] ?? "");
+    // The runtime script, its stylesheet and the page's client bundle, each at the URL the page links.
+    expect(urls.length).toBe(3);
+    for (const url of urls) expect(existsSync(join(publicDir, ...url.split("/").filter(Boolean)))).toBe(true);
+    expect(readFileSync(join(publicDir, "index.html"), "utf8")).not.toContain("/_whippet/runtime/");
+    expect(await missingBrowserAssets(publicDir, "/_whippet")).toEqual([]);
   }, 60_000);
 
   test("refuses a project with server routes and a live component, and leaves dist/ alone", async () => {

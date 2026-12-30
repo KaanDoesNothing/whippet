@@ -3,6 +3,8 @@
 **Status:** accepted, 2026-12-30. Implements the runtime half of [0260](0260-client-state-contract.md), with the
 names of [0270](0270-client-runtime-scope-and-markup.md).
 
+Modal dialogs: amended by [0323](0323-modal-tab-wraps.md) (Tab wraps around).
+
 ## Roots and ownership
 
 Every `[data-w-client]` and `[data-whippet]` element is a root. An element belongs to the nearest root around it,

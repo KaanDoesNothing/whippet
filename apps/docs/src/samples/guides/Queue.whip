@@ -1,0 +1,24 @@
+@server
+  state jobs: { id: number; name: string }[] = [
+    { id: 1, name: "Resize photos" },
+    { id: 2, name: "Send invoices" },
+  ]
+  state next = 3
+
+  action add()
+    jobs = [...jobs, { id: next, name: `Job ${String(next)}` }]
+    next += 1
+
+  action done(id: t.Integer())
+    jobs = jobs.filter((job) => job.id !== id)
+
+  action reverse()
+    jobs = [...jobs].reverse()
+
+button(type="button" on:click={add()}) Add a job
+button(type="button" on:click={reverse()}) Reverse
+ul
+  @for job in jobs key job.id
+    li(transition:slide animate:flip)
+      | {job.name}
+      button(type="button" on:click={done(job.id)} aria-label="Done: {job.name}") Done

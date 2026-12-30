@@ -1,0 +1,8 @@
+@import Playground from "../components/Playground.whip"
+
+@route
+  load title = "Whippet playground"
+
+h1 {title}
+p Type a template and see the HTML it renders, its syntax tree and the code the compiler generates. The compiler runs on this server; the HTML is rendered in your browser, in a sandboxed frame. The docs are in <a href="https://github.com/KaanDoesNothing/whippet">the repository</a>.
+Playground()

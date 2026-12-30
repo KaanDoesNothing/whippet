@@ -1,0 +1,19 @@
+@import { decisionRecords } from "../../lib/decisions"
+
+// Every decision record, read from docs/decisions when the site is built.
+@let records = decisionRecords()
+
+p {records.length} records, oldest first.
+// A narrow screen scrolls the table, not the page. Focusable so keyboard users can scroll it too.
+div(class="overflow-x-auto" role="region" aria-label="Decision records" tabindex="0")
+  table
+    thead
+      tr
+        th(scope="col") Record
+        th(scope="col") Status
+    tbody
+      @for record in records key record.number
+        tr
+          td
+            a(href={record.href}) {record.number}: {record.title}
+          td {record.status}

@@ -112,6 +112,8 @@ export function mapShadowDiagnostic(diagnostic: ts.Diagnostic, file: ShadowFile)
     range = nearest(file.shadow.mappings, start) ?? { start: 0, end: 0, mapping: null };
   }
   const role = range.mapping?.role;
+  // An unknown option of a transition is WHIP3019 from analysis, with a suggestion; once is enough.
+  if (role?.kind === "options" && UNKNOWN_PROPERTY.has(diagnostic.code)) return null;
   const name = file.source.slice(range.start, range.end);
   let described: Described | null = null;
   if (role?.kind === "props") described = describeProps(diagnostic, text, role.component, name);
@@ -127,6 +129,13 @@ export function mapShadowDiagnostic(diagnostic: ts.Diagnostic, file: ShadowFile)
       code: "WHIP5005",
       message: `\`${role.name}\` is not a store: a \`store\` line needs a value made with \`store(...)\` from whippet-lang/client.`,
       suggestion: `Declare it in a TypeScript module: \`export const ${role.name} = store("${role.name}", { ... });\`.`,
+    };
+  }
+  if (role?.kind === "transition") {
+    described = {
+      code: "WHIP5006",
+      message: `\`${role.name}\` is not a transition: \`transition:use\` needs a value made with \`defineTransition(...)\` from whippet-lang/client.`,
+      suggestion: "Declare it in a TypeScript module: `export const swing = defineTransition({ keyframes: [...] });`.",
     };
   }
   if (role?.kind === "match") {

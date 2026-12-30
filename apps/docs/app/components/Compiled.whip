@@ -1,0 +1,10 @@
+@import { samples } from "../../lib/sample-data"
+
+@props
+  // A file under src/samples without its extension, such as "reference/if".
+  name: string
+  // "server" for the module that renders HTML, "client" for the browser module of a component with browser code.
+  part: "server" | "client" = "server"
+
+// What the real compiler generated for the sample while the site was built, highlighted as TypeScript.
+@html part === "server" ? samples.compiled(name) : samples.client(name)

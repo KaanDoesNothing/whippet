@@ -1,0 +1,8 @@
+@import Todos from "../components/Todos.whip"
+
+@route
+  load title = "Todo"
+
+h1 {title}
+p Add a task, tick it off, remove it. The page never reloads.
+Todos()

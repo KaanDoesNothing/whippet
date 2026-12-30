@@ -1,0 +1,17 @@
+@props
+  user: { name: string; admin: boolean } = { name: "Ada", admin: true }
+  items: string[] = ["Tea", "Cake"]
+
+@component Item(label: string)
+  li.item {label}
+
+nav#main(aria-label="Main")
+  a.home(href="/") Home
+  @if user.admin
+    a(href="/admin") Admin
+p Hello, {user.name}!
+ul
+  @for item in items key item
+    Item(label={item})
+  @empty
+    li Nothing yet.

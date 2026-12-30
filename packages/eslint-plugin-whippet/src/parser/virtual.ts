@@ -396,6 +396,16 @@ function attribute(c: Context, a: AttributeNode): Build<N.WhipAttributeNode> {
       const e = expression(c, a.target);
       return (r) => r.make<N.WhipBinding>({ type: "WhipBinding", property: a.property, target: e(r) }, ...span);
     }
+    case "Transition": {
+      const v = a.value === null ? null : value(c, a.value);
+      const { direction, name } = a;
+      return (r) =>
+        r.make<N.WhipTransition>({ type: "WhipTransition", direction, name, value: v?.(r) ?? null }, ...span);
+    }
+    case "Animate": {
+      const o = a.options === null ? null : expression(c, a.options);
+      return (r) => r.make<N.WhipAnimate>({ type: "WhipAnimate", name: a.name, options: o?.(r) ?? null }, ...span);
+    }
   }
 }
 

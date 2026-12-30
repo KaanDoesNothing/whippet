@@ -2,7 +2,8 @@
  * `whippet-lang/client`: shared client stores (decision 0009). A store is named JSON data declared once in a
  * TypeScript module and used by components through a `store name` line in `@client`. This module is safe in the
  * browser and on the server: it only describes the store. The browser runtime creates one reactive instance per
- * page from the description (decision 0272).
+ * page from the description (decision 0272). It also exports `defineTransition` and the transitions' option types
+ * (decision 0350), which are data in the same way.
  */
 
 /** Where a store keeps its value between page loads: `sessionStorage` (this tab) or `localStorage`. */
@@ -106,3 +107,14 @@ export function storeInfo(value: unknown): StoreInfo | null {
   if (typeof name !== "string" || typeof json !== "string") return null;
   return { name, json, persist: persist === "session" || persist === "local" ? persist : null };
 }
+
+// Custom transitions and the built-ins' option types are part of `whippet-lang/client` too (decision 0350).
+export {
+  defineTransition,
+  type CommonTransitionOptions,
+  type FlipOptions,
+  type Transition,
+  type TransitionDefinition,
+  type TransitionLength,
+  type TransitionOptions,
+} from "./transition";

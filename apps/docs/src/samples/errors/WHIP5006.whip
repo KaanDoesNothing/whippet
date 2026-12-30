@@ -1,0 +1,7 @@
+@import { plain } from "./motion"
+
+@client
+  state open = false
+
+button(type="button" on:click={open = !open}) Tip
+p(show={open} transition:use={plain}) Press Escape to close.

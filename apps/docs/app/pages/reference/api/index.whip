@@ -1,0 +1,25 @@
+@import { api } from "../../../../lib/api-data"
+@import { apiPath, apiEntries } from "../../../../lib/api-pages"
+@import { appPages, docsChrome } from "../../../../lib/site"
+@import { slug, slugToc } from "../../../../lib/toc"
+@import DocsPage from "../../../components/DocsPage.whip"
+
+// The API reference's index: every public entry point and its exports, generated from TSDoc (decision 0333).
+@route
+  load title = "API reference"
+  load description = "Every public export of whippet-lang, generated from its types and TSDoc."
+  load entries = apiEntries()
+  load chrome = docsChrome(await appPages(), "/reference/api", slugToc(2, entries.map((entry) => entry.specifier)))
+
+DocsPage(page={chrome})
+  p Everything an application can import from whippet-lang, one page per entry point. Each page is generated from the types and TSDoc comments in the source when this site is built, so it never drifts from the code. The plugin's options have their own page: <a href="/reference/options">options</a>.
+  @for entry in entries key entry.slug
+    @let module = api.find((found) => found.specifier === entry.specifier)
+    h2(id={slug(entry.specifier)})
+      a(href={apiPath(entry.slug)}) {entry.specifier}
+    @if module
+      ul(class="flex list-none flex-wrap gap-x-4 gap-y-1 pl-0")
+        @for member in module.members key member.name
+          li
+            a(href="{apiPath(entry.slug)}#{member.id}")
+              code {member.name}

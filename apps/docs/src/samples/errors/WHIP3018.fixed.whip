@@ -1,0 +1,6 @@
+@props
+  items: string[]
+
+ul
+  @for item in items key item
+    li(animate:flip) {item}

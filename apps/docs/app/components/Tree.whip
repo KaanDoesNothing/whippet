@@ -1,0 +1,8 @@
+@import { samples } from "../../lib/sample-data"
+
+@props
+  // A file under src/samples without its extension, such as "reference/if".
+  name: string
+
+// The sample's syntax tree from the real parser, one node per line.
+@html samples.tree(name)

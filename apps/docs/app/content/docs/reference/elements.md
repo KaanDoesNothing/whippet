@@ -2,6 +2,7 @@
 title: Elements and attributes
 description: Elements, classes, ids, attributes, conditional classes, style properties and spreads.
 imports:
+  Compiled: ../../../components/Compiled.whip
   Output: ../../../components/Output.whip
   Sample: ../../../components/Sample.whip
 ---
@@ -53,3 +54,9 @@ A value is a quoted string, which may contain `{expressions}`, or a TypeScript e
 ## Unsafe attributes
 
 Expressions inside `script` and `style` elements and inside `on*` attributes such as `onclick` cannot be escaped safely. They are [WHIP4001](/errors/whip4001).
+
+## Compiled result
+
+Static markup becomes plain strings at compile time. Only values go through the runtime's escaping helpers, such as `$w.attr` for an attribute, which also leaves out `null`, `undefined` and `false`:
+
+::Compiled(name="reference/attribute-values")

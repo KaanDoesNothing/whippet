@@ -13,7 +13,7 @@ Whippet is a template language. One .whip file is one component. It compiles to 
 - Pages that should work without JavaScript, and ship none unless they use live features.
 - Teams who like Pug-style indentation but want TypeScript types and errors that point at a line and column.
 
-The design goes further than milestone 1: live components whose state lives on the server in a signed snapshot, and small browser-only state for things like menus. None of that is built yet.
+Parts of a page can be **live**: a component whose state travels in a signed snapshot, with actions that run on the server and send back HTML. Small browser-only state, such as an open menu, is part of the language too. The [tutorial](/tutorial) builds a live todo list in ten minutes.
 
 ## When not to use it
 

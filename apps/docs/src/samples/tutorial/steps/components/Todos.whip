@@ -1,0 +1,22 @@
+@import { addTodo, listTodos } from "../todos"
+
+@server
+  state draft: t.String({ maxLength: 200 }) = ""
+  load todos = listTodos()
+
+  action add()
+    if (draft.trim() === "") return fail({ draft: "Enter a task." })
+    addTodo(draft.trim())
+    draft = ""
+
+form(on:submit.prevent={add()})
+  label(for="draft") New task
+  input#draft(bind:value={draft} autocomplete="off")
+  button(type="submit" disabled={pending(add)}) Add
+  @if errors.draft
+    p(role="alert") {errors.draft}
+ul
+  @for todo in todos key todo.id
+    li {todo.title}
+  @empty
+    li Nothing to do yet.

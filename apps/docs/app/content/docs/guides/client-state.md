@@ -3,6 +3,7 @@ title: Client state
 description: "@client state, show, handlers in the browser, modal dialogs, islands around live components, and why no unsafe-eval is needed."
 imports:
   Callout: ../../../components/Callout.whip
+  Sample: ../../../components/Sample.whip
   Snippet: ../../../components/Snippet.whip
 ---
 
@@ -10,14 +11,7 @@ Some state only matters in the browser: whether a panel is open, which tab is se
 
 ## Declare client state
 
-```pug
-@client
-  state open = false
-
-button(type="button" aria-expanded={open} on:click={open = !open}) Details
-div(show={open})
-  p Shown in the browser, without a request.
-```
+::Sample(name="reference/client")
 
 - The initial expression runs once on the server and is sent to the browser as JSON, so it must be JSON data.
 - A handler (`on:click={...}`) always runs in the browser. Several statements are separated by `;`, and `$event` is the DOM event.
@@ -38,15 +32,7 @@ A server value used in browser code is **captured** while the page renders, as J
 
 `dialog(modal ...)` opens with the browser's own `showModal()` when it is inserted or shown, so focus moves into it, the rest of the page is inert, and Escape closes it. When it closes or is removed, focus goes back to the element that opened it.
 
-```pug
-@client
-  state confirm = false
-
-button(type="button" on:click={confirm = true}) Empty the cart
-dialog(modal show={confirm} on:close={confirm = false} aria-labelledby="confirm-title")
-  h2#confirm-title Empty the cart?
-  button(type="button" on:click={confirm = false}) Keep it
-```
+::Sample(name="reference/dialog")
 
 ::Callout(title="Add on:close to a dialog driven by show" tone="warning")
   Escape closes the dialog in the browser, but cannot know which state opened it. `on:close={confirm = false}` puts the state back, so the next click opens it again.

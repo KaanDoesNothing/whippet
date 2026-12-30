@@ -1,0 +1,8 @@
+@client
+  state confirm = false
+
+button(type="button" on:click={confirm = true}) Delete
+dialog(modal show={confirm} on:close={confirm = false} aria-labelledby="confirm-title")
+  h2#confirm-title Delete this file?
+  p It cannot be restored.
+  button(type="button" on:click={confirm = false}) Keep it

@@ -8,15 +8,30 @@
  * - `show` becomes `hidden` as the server computes it, so nothing flashes, plus `data-w-show`.
  * - Browser attributes, class toggles and style properties keep the value the server computes for the first
  *   render, and their functions go into `data-w-attr`, `data-w-class` and `data-w-style`; text into `data-w-text`.
+ * - Transitions become `data-w-transition`, `data-w-in` and `data-w-out`, `animate:flip` becomes `data-w-flip`
+ *   (decision 0351): JSON the server writes, or the index of a function for options that use client values.
  * - Captured server values go into the element's own `data-w-cap` (JSON keyed by exact path).
  * - The component's root gets `data-w-client` and `data-w-state`: its single top-level element, or a wrapper
  *   `div` marked `data-w-wrap` around everything.
  */
-import type { Attribute, AttributeNode, Binding, Code, Element, File, MarkupNode, Template, Text } from "../ast";
+import type {
+  Animate,
+  Attribute,
+  AttributeNode,
+  Binding,
+  Code,
+  Element,
+  File,
+  MarkupNode,
+  Template,
+  Text,
+  Transition,
+} from "../ast";
 import type { Span } from "../diagnostics";
 import { onEntry } from "../live/element";
 import { tagName } from "../codegen/html";
 import type { ClientPlan, ElementPlan } from "./plan";
+import { motionAttribute } from "./transitions";
 
 /** Code computed at render time, placed at `span` for diagnostics only. */
 function generated(code: string, span: Span): Code {
@@ -50,6 +65,35 @@ function serverTemplate(plan: ClientPlan, template: Template): Template {
 function serverValue<V extends Template | Code>(plan: ClientPlan, value: V): V {
   // Both branches keep the kind of `value`: a Code stays a Code, a Template a Template.
   return (value.kind === "Code" ? serverCode(plan, value) : serverTemplate(plan, value)) as V;
+}
+
+/**
+ * A transition's attribute: `["fade"]`, `["fly", {"y":16}]` (options the server computed), `["fly", 3]` (a function
+ * of the client module computes them), `["css", "toast"]` or `["use", {...}]` (decision 0351).
+ */
+function motion(plan: ClientPlan, attribute: Transition | Animate, fn: number | null): Attribute {
+  const { span } = attribute;
+  if (attribute.kind === "Animate") {
+    if (fn !== null) return literal("data-w-flip", String(fn), span);
+    if (attribute.options === null) return literal("data-w-flip", "{}", span);
+    return dynamic("data-w-flip", `$w.json(${operand(serverCode(plan, attribute.options).code)})`, span);
+  }
+  const name = motionAttribute(attribute.direction);
+  const head = JSON.stringify(attribute.name);
+  const { value } = attribute;
+  if (fn !== null) return literal(name, `[${head},${String(fn)}]`, span);
+  if (value === null) return literal(name, `[${head}]`, span);
+  if (value.kind === "Template") {
+    // Analysis accepted only literal text for `css` (WHIP3019).
+    const text = value.parts.filter((part) => typeof part === "string").join("");
+    return literal(name, JSON.stringify([attribute.name, text]), span);
+  }
+  return dynamic(name, `$w.json([${head}, ${operand(serverCode(plan, value).code)}])`, span);
+}
+
+/** Code as an operand, safe against a trailing `//` comment. */
+function operand(code: string): string {
+  return `(${code}${code.includes("//") ? "\n" : ""})`;
 }
 
 /** `name:fn name:fn` for one of the `data-w-attr`, `data-w-class` and `data-w-style` lists. */
@@ -116,6 +160,13 @@ function planned(plan: ClientPlan, element: Element, ep: ElementPlan): Attribute
       case "Spread":
         out.push(attribute);
         break;
+      case "Transition":
+      case "Animate": {
+        const fn = ep.motion.get(attribute);
+        // An attribute analysis refused has no entry; nothing is written for it.
+        if (fn !== undefined) out.push(motion(plan, attribute, fn));
+        break;
+      }
     }
   }
   const span = element.span;

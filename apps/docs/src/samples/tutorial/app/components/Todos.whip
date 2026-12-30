@@ -1,0 +1,37 @@
+@import { addTodo, listTodos, removeTodo, toggleTodo } from "../todos"
+
+@server
+  state draft: t.String({ maxLength: 200 }) = ""
+  load todos = listTodos()
+
+  action add()
+    if (draft.trim() === "") return fail({ draft: "Enter a task." })
+    addTodo(draft.trim())
+    draft = ""
+
+  action toggle(id: t.Integer())
+    toggleTodo(id)
+
+  action remove(id: t.Integer())
+    removeTodo(id)
+
+@style
+  ul { padding: 0; list-style: none; }
+  li { display: flex; gap: 0.5rem; align-items: center; padding: 0.25rem 0; }
+  .done { text-decoration: line-through; }
+
+form(on:submit.prevent={add()})
+  label(for="draft") New task
+  input#draft(bind:value={draft} autocomplete="off")
+  button(type="submit" disabled={pending(add)}) Add
+  @if errors.draft
+    p(role="alert") {errors.draft}
+ul(aria-label="Tasks")
+  @for todo in todos key todo.id
+    li
+      input(type="checkbox" id="todo-{todo.id}" checked={todo.done} on:change={toggle(todo.id)})
+      label(for="todo-{todo.id}" .done={todo.done}) {todo.title}
+      button(type="button" aria-label="Remove {todo.title}" on:click={remove(todo.id)}) Remove
+  @empty
+    li Nothing to do yet.
+p(aria-live="polite") {todos.filter((todo) => !todo.done).length} of {todos.length} left

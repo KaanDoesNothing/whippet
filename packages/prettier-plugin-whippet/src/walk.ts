@@ -51,6 +51,7 @@ function templateCodes(template: ast.Template, visit: (code: ast.Code, role: Rol
 function attributeCodes(node: ast.AttributeNode, visit: (code: ast.Code, role: Role) => void): void {
   switch (node.kind) {
     case "Attribute":
+    case "Transition":
     case "StyleProperty": {
       const value = node.value;
       if (value === null) return;
@@ -69,6 +70,9 @@ function attributeCodes(node: ast.AttributeNode, visit: (code: ast.Code, role: R
       return;
     case "Binding":
       visit(node.target, "expression");
+      return;
+    case "Animate":
+      if (node.options !== null) visit(node.options, "expression");
   }
 }
 

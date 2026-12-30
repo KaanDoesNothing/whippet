@@ -1,0 +1,5 @@
+@let tasks = [{ id: 7, title: "Write docs" }]
+
+ul
+  @for task in tasks key task.id
+    li {task.title}

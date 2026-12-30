@@ -1,6 +1,7 @@
 # 0255: More benchmarks: HTTP, a large file and escaping
 
-**Status:** accepted, 2026-12-30. Extends [0044](0044-bench-harness.md).
+**Status:** accepted, 2026-12-30. Extends [0044](0044-benchmark-harness.md). The baseline below was replaced by
+the calibrated one of [0344](0344-benchmark-baseline-re-recorded.md).
 
 ## Decision
 

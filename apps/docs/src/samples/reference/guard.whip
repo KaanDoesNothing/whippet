@@ -1,0 +1,10 @@
+@import { requireSignedIn } from "./guards"
+
+@server
+  guard requireSignedIn(ctx)
+  state count = 0
+
+  action add()
+    count += 1
+
+button(type="button" on:click={add()}) Clicked {count} times

@@ -3,12 +3,17 @@ title: One click, browser to server and back
 description: "What happens when a visitor clicks a live component: the request, the checks and the answer."
 imports:
   Callout: ../../../components/Callout.whip
+  OneClick: ../../../components/OneClick.whip
   Snippet: ../../../components/Snippet.whip
 ---
 
 This page follows one click on a live component from the browser to the server and back. The component is the todo list from the project brief:
 
 ::Snippet(file="concepts/todos-server.txt")
+
+Step through one click below, then read each part in detail. The walkthrough is a small Whippet island: client state, compiled ahead of time, like any [@client](/reference/client) component.
+
+::OneClick
 
 ## 1. The first render
 

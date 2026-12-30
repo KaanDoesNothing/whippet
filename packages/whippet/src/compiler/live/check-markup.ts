@@ -12,6 +12,7 @@
  * The walk reports problems and fills a {@link ClientPlan}, which code generation follows.
  */
 import type {
+  Animate,
   Attribute,
   AttributeNode,
   Binding,
@@ -22,9 +23,11 @@ import type {
   MarkupNode,
   Template,
   Text,
+  Transition,
 } from "../ast";
 import { browserPiece, isBrowserCode, type BrowserContext, type Kind } from "../client/browser";
 import { addFn, createPlan, elementPlan, textExpression, type ClientPlan } from "../client/plan";
+import { checkAnimate, checkDuplicateMotion, checkTransition, motionOnComponent } from "../client/transitions";
 import { tagName } from "../codegen/html";
 import { splitParams } from "../codegen/scan";
 import type { Span } from "../diagnostics";
@@ -51,6 +54,8 @@ interface Walk {
   readonly browserWords: RegExp;
   /** A client binding or `dialog(modal)` was found: browser code without a function. */
   runtime: boolean;
+  /** The elements directly inside a keyed `@for`, where `animate:flip` is allowed. */
+  readonly keyedItems: Set<Element>;
 }
 
 function kindOf(c: LiveCheck, place: Place, name: string): Kind | undefined {
@@ -431,6 +436,32 @@ function checkToggle(w: Walk, element: Element, node: AttributeNode, value: Temp
   else elementPlan(w.plan, element).values.set(node, fn);
 }
 
+const USE_OR_CSS: ServerPlace = {
+  what: "a custom transition is chosen by the server",
+  instead: "Pick between transitions with options, as in `transition:fly={{ y: big ? 32 : 8 }}`.",
+};
+
+/** A transition (decision 0351): options with client values are a function, others the server writes as JSON. */
+function checkMotion(w: Walk, element: Element, attribute: Transition | Animate, place: Place): void {
+  let code: Code | null;
+  if (attribute.kind === "Animate") {
+    const options = checkAnimate(w.c, attribute, w.keyedItems.has(element));
+    if (options === false) return;
+    code = options;
+  } else {
+    const checked = checkTransition(w.c, attribute);
+    if (checked === null) return;
+    if (checked.kind === "server") {
+      checkServerCode(w, checked.code, place, USE_OR_CSS);
+      code = null;
+    } else code = checked.kind === "options" ? checked.code : null;
+  }
+  w.plan.animate = true;
+  const fn = code === null ? null : browserValue(w, element, code, place);
+  if (code !== null && fn === null) checkServerCode(w, code, place);
+  elementPlan(w.plan, element).motion.set(attribute, fn);
+}
+
 function checkDuplicateBinding(c: LiveCheck, attributes: readonly AttributeNode[]): void {
   const bound = new Set<string>();
   const named = new Set(
@@ -468,6 +499,7 @@ const SPREAD: ServerPlace = {
 
 function checkElementAttributes(w: Walk, element: Element, place: Place): void {
   checkDuplicateBinding(w.c, element.attributes);
+  checkDuplicateMotion(w.c, element.attributes);
   // Milestone 5 handlers need no plan; they join it when the element has other browser parts.
   const serverHandlers: EventHandler[] = [];
   for (const attribute of element.attributes) {
@@ -495,6 +527,10 @@ function checkElementAttributes(w: Walk, element: Element, place: Place): void {
           elementPlan(w.plan, element);
           w.runtime = true;
         }
+        break;
+      case "Transition":
+      case "Animate":
+        checkMotion(w, element, attribute, place);
         break;
     }
   }
@@ -529,6 +565,10 @@ function checkComponentAttributes(w: Walk, attributes: readonly AttributeNode[],
           attribute.span,
           "Put it on an element inside the component, or pass a prop.",
         );
+        break;
+      case "Transition":
+      case "Animate":
+        motionOnComponent(w.c, attribute);
         break;
     }
   }
@@ -640,7 +680,10 @@ function checkFor(w: Walk, node: Extract<MarkupNode, { kind: "For" }>, place: Pl
     );
   }
   const inner = nested(place, [...itemNames(node.item), ...(node.index === null ? [] : [node.index])]);
-  if (node.key !== null) checkServerCode(w, node.key, inner);
+  if (node.key !== null) {
+    checkServerCode(w, node.key, inner);
+    for (const child of node.children) if (child.kind === "Element") w.keyedItems.add(child);
+  }
   checkNodes(w, node.children, inner);
   if (node.empty !== null) checkNodes(w, node.empty, nested(place));
 }
@@ -736,7 +779,7 @@ function browserWords(c: LiveCheck): RegExp {
  * ```
  */
 export function checkMarkup(c: LiveCheck, file: File): ClientPlan {
-  const w: Walk = { c, plan: createPlan(), browserWords: browserWords(c), runtime: false };
+  const w: Walk = { c, plan: createPlan(), browserWords: browserWords(c), runtime: false, keyedItems: new Set() };
   checkNodes(w, file.body, { locals: new Set(), live: c.names.live, component: false });
   w.plan.browser = file.client !== null || w.plan.fns.length > 0 || w.runtime;
   return w.plan;

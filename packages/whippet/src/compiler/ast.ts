@@ -347,7 +347,8 @@ export interface LocalComponent {
 // Attributes
 // ---------------------------------------------------------------------------------------------------
 
-export type AttributeNode = Attribute | Spread | ClassToggle | StyleProperty | EventHandler | Binding;
+export type AttributeNode =
+  Attribute | Spread | ClassToggle | StyleProperty | EventHandler | Binding | Transition | Animate;
 
 /**
  * `name="text"`, `name="Hi {x}"`, `name={expr}`, `{name}` shorthand or bare `name`.
@@ -398,5 +399,32 @@ export interface Binding {
   readonly kind: "Binding";
   readonly property: string;
   readonly target: Code;
+  readonly span: Span;
+}
+
+/**
+ * `transition:fade`, `in:fly={{ y: 16 }}`, `out:fade`, `transition:css="toast"` or `transition:use={wiggle}`
+ * (decisions 0012 and 0350): how an element enters and leaves. Analysis checks the name and the value.
+ */
+export interface Transition {
+  readonly kind: "Transition";
+  /** `transition:` animates both ways; `in:` only entering, `out:` only leaving. */
+  readonly direction: "both" | "in" | "out";
+  /** A built-in (`fade`, `slide`, `scale`, `fly`, `blur`), `css` or `use`, as written. */
+  readonly name: string;
+  readonly nameSpan: Span;
+  /** The options in braces, the class prefix in quotes for `css`, or `null` when bare. */
+  readonly value: Template | Code | null;
+  readonly span: Span;
+}
+
+/** `animate:flip` or `animate:flip={{ duration: 200 }}` on an item of a keyed `@for` (decision 0350). */
+export interface Animate {
+  readonly kind: "Animate";
+  /** `flip`, the only animation, as written. */
+  readonly name: string;
+  readonly nameSpan: Span;
+  /** The options in braces, or `null` when bare. */
+  readonly options: Code | null;
   readonly span: Span;
 }

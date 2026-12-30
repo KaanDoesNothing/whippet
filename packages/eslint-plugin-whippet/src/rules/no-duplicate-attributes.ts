@@ -21,6 +21,10 @@ function attributeKey(attribute: WhipAttributeNode, html: boolean): string | nul
       return ["on:" + attribute.event, ...attribute.modifiers].join(".");
     case "WhipSpread":
       return null;
+    case "WhipTransition":
+      return `${attribute.direction === "both" ? "transition" : attribute.direction}:${attribute.name}`;
+    case "WhipAnimate":
+      return `animate:${attribute.name}`;
   }
 }
 

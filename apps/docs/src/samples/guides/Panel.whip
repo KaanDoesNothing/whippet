@@ -1,0 +1,10 @@
+@props
+  title: string
+  // Optional: the caller may leave it out.
+  tone: "plain" | "warning" = "plain"
+
+section.panel(.warning={tone === "warning"} aria-label={title})
+  h2 {title}
+  @children
+  footer
+    @render actions

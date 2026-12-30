@@ -95,6 +95,12 @@ export function printAttribute(ctx: PrintContext, node: ast.AttributeNode): stri
       return `on:${[node.event, ...node.modifiers].join(".")}={${inlineCode(ctx, node.handler)}}`;
     case "Binding":
       return `bind:${node.property}={${inlineCode(ctx, node.target)}}`;
+    case "Transition": {
+      const prefix = node.direction === "both" ? "transition" : node.direction;
+      return node.value === null ? `${prefix}:${node.name}` : `${prefix}:${node.name}=${value(ctx, node.value)}`;
+    }
+    case "Animate":
+      return node.options === null ? `animate:${node.name}` : `animate:${node.name}={${inlineCode(ctx, node.options)}}`;
   }
 }
 

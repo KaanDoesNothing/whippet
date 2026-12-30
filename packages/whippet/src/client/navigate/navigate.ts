@@ -13,6 +13,7 @@ import { startPrefetch } from "./prefetch";
 import { startProgress } from "./progress";
 import { parseSettings, SETTINGS_META, type NavigationSettings } from "./settings";
 import { prepareHead, snapshotPage, swapBody } from "./swap";
+import { withViewTransition } from "./transition";
 
 /** How long a prefetched page may wait for its click. */
 const PREFETCH_MAX_AGE_MS = 30_000;
@@ -126,14 +127,17 @@ export function startNavigation(settings: NavigationSettings): void {
     const head = prepareHead(next);
     await head.before();
     if (controller !== owner) return;
-    swapBody(next);
-    head.after();
-    shown = url;
-    const target = focusTarget(document, url.hash);
-    if (scroll !== null) scrollTo(scroll.x, scroll.y);
-    else if (url.hash.length > 1 && target !== document.body) target.scrollIntoView();
-    else scrollTo(0, 0);
-    moveFocus(target);
+    // Scroll and focus belong to the new page's picture, so they are placed inside the transition (decision 0355).
+    await withViewTransition(() => {
+      swapBody(next);
+      head.after();
+      shown = url;
+      const target = focusTarget(document, url.hash);
+      if (scroll !== null) scrollTo(scroll.x, scroll.y);
+      else if (url.hash.length > 1 && target !== document.body) target.scrollIntoView();
+      else scrollTo(0, 0);
+      moveFocus(target);
+    });
     announce(document.title);
     prefetch.refresh();
     document.dispatchEvent(new CustomEvent<NavigationDetail>(NAVIGATED, { detail: { url: url.href } }));

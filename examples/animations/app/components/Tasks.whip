@@ -1,0 +1,50 @@
+@server
+  state items: { id: number; name: string }[] = [
+    { id: 1, name: "Alpha" },
+    { id: 2, name: "Beta" },
+    { id: 3, name: "Gamma" },
+  ]
+  state next = 4
+  state note = false
+  state confirming = false
+
+  // eslint-disable-next-line whippet/require-guard -- a public demo list: anyone may change it.
+  action add()
+    items = [...items, { id: next, name: `Task ${String(next)}` }]
+    next += 1
+
+  // eslint-disable-next-line whippet/require-guard -- a public demo list: anyone may change it.
+  action remove(id: t.Integer())
+    items = items.filter((item) => item.id !== id)
+
+  // eslint-disable-next-line whippet/require-guard -- a public demo list: anyone may change it.
+  action reverse()
+    items = [...items].reverse()
+
+  // eslint-disable-next-line whippet/require-guard -- a public demo list: anyone may change it.
+  action toggleNote()
+    note = !note
+
+  // eslint-disable-next-line whippet/require-guard -- a public demo list: anyone may change it.
+  action ask(open: t.Boolean())
+    confirming = open
+
+section(aria-labelledby="tasks-title")
+  h2#tasks-title After live updates
+  p.row
+    button#add(type="button" on:click={add()}) Add a task
+    button#reverse(type="button" on:click={reverse()}) Reverse the list
+    button#toggle-note(type="button" on:click={toggleNote()}) Toggle the note
+    button#ask(type="button" on:click={ask(true)}) Open the server's dialog
+  ul#tasks
+    @for item in items key item.id
+      li(transition:slide animate:flip data-id={item.id})
+        span {item.name}
+        button(type="button" on:click={remove(item.id)} aria-label="Remove {item.name}") Remove
+  @if note
+    p#note(transition:fade) The server shows and hides this note.
+  @if confirming
+    dialog#confirm(modal aria-labelledby="confirm-title" on:cancel.prevent={ask(false)} transition:scale)
+      h2#confirm-title From the server
+      p This dialog comes and goes with live updates, and scales out when the server removes it.
+      button#confirm-close(type="button" on:click={ask(false)}) Close

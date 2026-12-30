@@ -408,6 +408,7 @@
         { "include": "#comment" },
         { "include": "#attribute-event" },
         { "include": "#attribute-bind" },
+        { "include": "#attribute-transition" },
         { "include": "#attribute-style" },
         { "include": "#attribute-class-toggle" },
         { "include": "#attribute-show" },
@@ -471,6 +472,15 @@
         "1": { "name": "entity.other.attribute-name.namespace.whip" },
         "2": { "name": "punctuation.separator.namespace.whip" },
         "3": { "name": "entity.other.attribute-name.bind.whip" }
+      }
+    },
+    "attribute-transition": {
+      "comment": "`transition:fade`, `in:fly`, `out:css`, `animate:flip` (decision 0350); the value is an ordinary one.",
+      "match": "(?<![\\w\\-:.$@])(transition|in|out|animate)(:)([A-Za-z][\\w-]*)",
+      "captures": {
+        "1": { "name": "entity.other.attribute-name.namespace.whip" },
+        "2": { "name": "punctuation.separator.namespace.whip" },
+        "3": { "name": "entity.other.attribute-name.transition.whip" }
       }
     },
     "attribute-style": {

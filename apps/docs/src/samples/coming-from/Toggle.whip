@@ -1,0 +1,12 @@
+@props
+  title: string = "Details"
+
+@client
+  state open = false
+
+@style
+  .panel { padding: 1rem; border: 1px solid #d0d7de; }
+
+button(type="button" aria-expanded={open} on:click={open = !open}) {title}
+.panel(show={open})
+  @children

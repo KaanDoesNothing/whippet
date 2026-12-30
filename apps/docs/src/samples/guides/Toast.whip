@@ -1,0 +1,5 @@
+@client
+  state saved = false
+
+button(type="button" on:click={saved = !saved}) Save
+p.toast(show={saved} transition:css="toast" role="status") Saved.

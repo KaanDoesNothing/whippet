@@ -1,0 +1,4 @@
+@let banner = "<strong>Sale</strong> today"
+
+// A fixed string written here, never user input.
+@html banner

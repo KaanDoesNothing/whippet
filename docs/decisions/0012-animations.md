@@ -1,7 +1,8 @@
 # 0012: Built-in animations
 
 **Status:** accepted, 2026-12-30. The user asked for "our own animations support". This adds template syntax
-that is not in the brief, recorded here so it is not a silent change.
+that is not in the brief, recorded here so it is not a silent change. Built as recorded in
+[0350](0350-transition-syntax-and-options.md) to [0357](0357-animations-example-and-tests.md).
 
 ## Decision
 

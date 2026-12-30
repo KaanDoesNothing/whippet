@@ -1,0 +1,12 @@
+todo/
+  app/
+    components/
+      Todos.whip     the live list (step 4)
+    pages/
+      _layout.whip   from the starter
+      index.whip     the page (steps 2 and 4)
+    todos.ts         where the tasks live (step 3)
+  .env               WHIPPET_SECRET, written by the starter
+  package.json
+  tsconfig.json
+  whippet.config.ts

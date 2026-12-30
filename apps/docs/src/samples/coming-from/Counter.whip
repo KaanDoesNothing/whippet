@@ -1,0 +1,8 @@
+@server
+  state count = 0
+
+  action increment()
+    count += 1
+
+button(type="button" on:click={increment()} disabled={pending(increment)}) Add one
+p Clicked {count} times.

@@ -1,0 +1,5 @@
+label(for="email") Email
+input#email(name="email" type="email")
+label
+  input(name="news" type="checkbox")
+  |  Send me news

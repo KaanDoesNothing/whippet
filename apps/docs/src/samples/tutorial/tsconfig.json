@@ -1,0 +1,22 @@
+{
+  // The tutorial's project: the files a reader writes into a new `create-whippet` project, with the same strict
+  // options. lib/typecheck.ts runs `whippet check` on it during the docs build, and test/tutorial.e2e.ts copies
+  // app/ into a freshly generated project and runs it in a browser.
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "Preserve",
+    "moduleResolution": "bundler",
+    "lib": ["ES2024", "DOM"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["bun"],
+    // A generated project depends on elysia itself; the docs package does not, so its copy comes from whippet-lang.
+    "paths": {
+      "elysia": ["../../../../../packages/whippet/node_modules/elysia"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.whip"]
+}

@@ -1,0 +1,9 @@
+@import { listTasks } from "../reference/tasks"
+
+@server
+  state page = 1
+  load tasks = listTasks(page)
+
+ul
+  @for task in tasks key task.id
+    li {task.title}

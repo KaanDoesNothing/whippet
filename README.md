@@ -55,7 +55,13 @@ p.note(title="Greeting for {name}") Plain HTML from the server. No JavaScript on
   server.
 - **Client state.** `@client` state, `show`, modals, shared stores, and SPA-style navigation, compiled to plain
   functions ahead of time so pages work under a strict Content Security Policy.
-- **Next:** the full admin example passing its browser checklist, then a small signals runtime replacing Alpine.
+- **The admin example.** The brief's acceptance test runs as written: sign-in without JavaScript, two roles, live
+  search, sorting and paging, an edit dialog and concurrent order changes, with every checklist item checked in
+  Playwright. See `examples/admin`.
+- **Animations.** `transition:fade`, `in:`/`out:`, class-based and custom transitions, and `animate:flip` for
+  keyed lists, through the Web Animations API.
+- **Next:** a small signals runtime replacing Alpine (milestone 9), then the production-readiness list in
+  [docs/plans/after-milestone-9.md](docs/plans/after-milestone-9.md).
 
 ## Status
 
@@ -67,8 +73,8 @@ p.note(title="Greeting for {name}") Plain HTML from the server. No JavaScript on
 | 4   | Markdown pages and content, `@style` with preprocessors, Tailwind, prerender | Built   |
 | 5   | Live server state: `@server`, signed snapshots, actions, morphing            | Built   |
 | 6   | Client state: `@client`, `show`, `pending`, modals, events                   | Built   |
-| 7   | The complete admin example passing its Playwright checklist                  | Next    |
-| 8   | Remaining lint rules, full docs, playground, `create-whippet`, VS Code       | Planned |
+| 7   | The complete admin example passing its Playwright checklist                  | Built   |
+| 8   | Remaining lint rules, full docs, playground, `create-whippet`, VS Code       | Built   |
 | 9   | A signals runtime that works under a strict Content Security Policy          | Planned |
 
 Plans live in [docs/plans](docs/plans). Every design choice and every dependency has a record in
@@ -97,7 +103,13 @@ WHIPPET_SECRET="$(openssl rand -hex 32)" bun run dev
 | ----------------- | ------------------------------------------------------------------------------ |
 | `examples/site`   | A fresh project: file routes, layouts, `@route`, `404.whip`, `public/`         |
 | `examples/dropin` | An existing Elysia app mounting the same pages, tested to serve identical HTML |
-| `examples/admin`  | The acceptance test from the brief; runs once milestone 7 wires up its server  |
+| `examples/admin`  | The acceptance test from the brief: two roles, live tables, a dialog, orders   |
+
+Run the admin example (sign in as `admin@example.com` with the password you choose; its data is invented):
+
+```bash
+ADMIN_PASSWORD=choose-one WHIPPET_SECRET="$(openssl rand -hex 32)" bun examples/admin/server.ts
+```
 
 ## Repository layout
 

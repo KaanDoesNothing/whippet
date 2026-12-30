@@ -204,6 +204,12 @@ function attributeItems(tag: string, replace: Range): CompletionItem[] {
     ["bind:checked", "bind:checked={$1}", "Two-way binding of a checkbox"],
     ["show", "show={$1}", "Shown while the expression is true"],
     ["style:", "style:$1={$2}", "One style property"],
+    ["transition:", "transition:${1|fade,slide,scale,fly,blur|}", "Animates entering and leaving"],
+    ["in:", "in:${1|fade,slide,scale,fly,blur|}", "Animates entering only"],
+    ["out:", "out:${1|fade,slide,scale,fly,blur|}", "Animates leaving only"],
+    ["transition:css", 'transition:css="$1"', "Enter and leave classes with this prefix"],
+    ["transition:use", "transition:use={$1}", "A transition made with defineTransition"],
+    ["animate:flip", "animate:flip", "Moves keyed @for items smoothly"],
   ];
   for (const [label, newText, detail] of whippet) {
     items.push({

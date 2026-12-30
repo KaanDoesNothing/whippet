@@ -1,0 +1,15 @@
+@client
+  state open = false
+
+@let items = [
+  { id: 1, name: "Tea" },
+  { id: 2, name: "Bread" },
+]
+
+button(type="button" on:click={open = !open}) Toggle
+p(show={open} transition:fade) Both ways the same
+p(show={open} in:fly={{ y: 16 }} out:fade={{ duration: 100 }}) Different ways
+p(show={open} transition:css="note") With CSS classes
+ul
+  @for item in items key item.id
+    li(transition:slide animate:flip) {item.name}

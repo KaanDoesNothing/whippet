@@ -418,6 +418,15 @@
   .code:not([data-title])[data-lang="markdown"]::before {
     content: "Markdown";
   }
+  .code:not([data-title])[data-lang="jade"]::before {
+    content: "Pug";
+  }
+  .code:not([data-title])[data-lang="vue"]::before {
+    content: "Vue";
+  }
+  .code:not([data-title])[data-lang="php"]::before {
+    content: "PHP";
+  }
   .code:not([data-title])[data-lang="text"]::before {
     content: "";
   }

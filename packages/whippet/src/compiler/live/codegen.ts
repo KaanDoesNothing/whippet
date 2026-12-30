@@ -14,6 +14,7 @@ import type { Action, File, State } from "../ast";
 import { propKey } from "../codegen/attributes";
 import { createWriter, flush, line, type Writer } from "../codegen/writer";
 import { eachChild, parseCode, type AstNode } from "../ts";
+import { boundPaths } from "./bound";
 import type { FileNames } from "./names";
 import { freeReferences } from "./scope";
 
@@ -204,6 +205,8 @@ export function liveDefinition(input: LiveInput): string[] {
     (state) => `${propKey(state.name)}: ${state.schema === null ? "null" : operand(state.schema.code)}`,
   );
   line(w, schemas.length === 0 ? "state: {}," : `state: { ${schemas.join(", ")} },`);
+  // The only paths the endpoint accepts as bindings (decision 0320).
+  line(w, `bindings: ${JSON.stringify(boundPaths(input.file))},`);
   emitInit(w, input);
   emitGuard(w, input);
   emitLoad(w, input);

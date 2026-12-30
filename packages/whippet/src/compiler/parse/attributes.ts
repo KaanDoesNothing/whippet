@@ -280,8 +280,49 @@ function classify(ctx: Context, name: string, value: Value, start: number, end: 
     }
     return { kind: "StyleProperty", property, value, span: where };
   }
+  const motion = MOTION.exec(name);
+  if (motion !== null) return motionAttribute(ctx, motion[1] ?? "", name, value, start, end);
   if (!PLAIN_NAME.test(name)) return invalidName(ctx, name, start, "letters, digits, `-`, `_`, `:` and `.`");
   return { kind: "Attribute", name, value, span: where };
+}
+
+/** `transition:`, `in:`, `out:` and `animate:` (decisions 0012 and 0350). */
+const MOTION = /^(transition|in|out|animate):/;
+
+/**
+ * A transition or `animate:` attribute. Only its shape is checked here; whether the name exists and what the value
+ * may be is analysis (WHIP3017 to WHIP3019), so a misspelled name gets a suggestion.
+ */
+function motionAttribute(
+  ctx: Context,
+  prefix: string,
+  name: string,
+  value: Value,
+  start: number,
+  end: number,
+): AttributeNode | null {
+  const what = name.slice(prefix.length + 1);
+  if (!/^[A-Za-z][\w-]*$/.test(what)) {
+    return invalidName(ctx, name, start, `a name after \`${prefix}:\`, as in \`${prefix}:fade\``);
+  }
+  const where = span(ctx, start, end);
+  const nameSpan = span(ctx, start + prefix.length + 1, start + name.length);
+  if (prefix === "animate") {
+    if (value !== null && value.kind !== "Code") {
+      report(
+        ctx,
+        "WHIP2004",
+        start,
+        end,
+        `\`${name}\` takes options in braces.`,
+        `Write \`${name}={{ duration: 200 }}\`.`,
+      );
+      return null;
+    }
+    return { kind: "Animate", name: what, nameSpan, options: value, span: where };
+  }
+  const direction = prefix === "transition" ? "both" : prefix === "in" ? "in" : "out";
+  return { kind: "Transition", direction, name: what, nameSpan, value, span: where };
 }
 
 function invalidName(ctx: Context, name: string, start: number, expected: string): null {

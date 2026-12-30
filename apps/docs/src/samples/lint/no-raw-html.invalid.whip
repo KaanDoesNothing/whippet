@@ -1,0 +1,3 @@
+@let banner = "<strong>Sale</strong> today"
+
+@html banner

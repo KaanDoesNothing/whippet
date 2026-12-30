@@ -12,7 +12,7 @@
     "test": "bun test",
     "test:cov": "bun test --coverage",
     "audit": "bun audit --audit-level=moderate",
-    "typecheck": "tsc --noEmit -p . && bun packages/whippet/src/cli.ts types examples/admin && tsc --noEmit -p examples/admin && bun packages/whippet/src/cli.ts check examples/site && tsc --noEmit -p examples/site && tsc --noEmit -p examples/dropin && bun packages/whippet/src/cli.ts check examples/todo && bun packages/whippet/src/cli.ts check examples/navigation",
+    "typecheck": "tsc --noEmit -p . && bun packages/whippet/src/cli.ts types examples/admin && tsc --noEmit -p examples/admin && bun packages/whippet/src/cli.ts check examples/site && tsc --noEmit -p examples/site && tsc --noEmit -p examples/dropin && bun packages/whippet/src/cli.ts check examples/todo && bun packages/whippet/src/cli.ts check examples/navigation && bun packages/whippet/src/cli.ts check examples/animations &&bun packages/whippet/src/cli.ts check apps/playground && tsc --noEmit -p apps/playground",
     "lint": "bun --bun eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -23,7 +23,8 @@
     "docs:dev": "bun run --filter docs dev",
     "docs:build": "bun run --filter docs build",
     "docs:a11y": "bun run --filter docs a11y",
-    "e2e": "bun test ./examples/todo/test/runtime.e2e.ts ./examples/todo/test/todo.e2e.ts ./examples/todo/test/client.e2e.ts ./examples/todo/test/islands.e2e.ts ./examples/navigation/test/navigation.e2e.ts"
+    "e2e": "bun test ./examples/todo/test/runtime.e2e.ts ./examples/todo/test/todo.e2e.ts ./examples/todo/test/client.e2e.ts ./examples/todo/test/islands.e2e.ts ./examples/navigation/test/navigation.e2e.ts ./examples/animations/test/animations.e2e.ts ./examples/admin/test/admin.e2e.ts ./apps/playground/test/playground.e2e.ts ./apps/docs/test/one-click.e2e.ts ./apps/docs/test/tutorial.e2e.ts",
+    "playground": "bun run --filter playground dev"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

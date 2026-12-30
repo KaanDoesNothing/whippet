@@ -56,4 +56,4 @@ A shorter `live.expiry` narrows the window, at the cost of reloading pages left 
 
 ## Which state the browser can change
 
-The browser sends the snapshot back unchanged, plus `bind:` values. Only state declared with a `t` schema can be bound, and a dotted path such as `form.address.city` may only reach properties the object schema declares. The new value must match the schema, or the request is refused. State with a plain TypeScript type, such as `state page = 1`, can only change in an action, on the server.
+The browser sends the snapshot back unchanged, plus `bind:` values. Only state declared with a `t` schema can be bound, and only by a path a `bind:` in the template writes: when the template binds `form.name` and `form.email`, a request that sets `form.id` is refused, even though the schema declares it. The new value must match the schema, or the request is refused. State with a plain TypeScript type, such as `state page = 1`, can only change in an action, on the server.
