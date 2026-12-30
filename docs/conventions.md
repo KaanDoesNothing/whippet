@@ -13,7 +13,8 @@ lead reviews each change against them before merging. Where existing code differ
   per-request values come from `ctx` (`ctx.session`, `ctx.i18n`, `ctx.config`, `ctx.storage`), not from globals,
   except where a module-level helper reads the request through AsyncLocalStorage, which is documented.
 - **Entry points** are `whippet-lang/<area>` in lower case, one area per word: `elysia`, `bun`, `app`, `auth`,
-  `session`, `content`, `i18n`, `image`, `client`, `storage`, `forms`, `db`, `test`, `modules`. No default exports
+  `session`, `content`, `i18n`, `image`, `icons`, `client`, `storage`, `forms`, `db`, `test`, `modules`, `realtime`,
+  `vite`, `config`, `compiler`, `runtime`. No default exports
   except `define*` files the framework loads (`whippet.config.ts`, routes, tasks, modules).
 - **Types** are PascalCase nouns without an `I` prefix; options types end in `Options`, results in `Result`.
 

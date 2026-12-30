@@ -40,3 +40,25 @@ build time. This adds the other half: pages whose data comes from an API in the 
 
 Everything else stays as it is: server rendering remains the default and the recommended mode, and pages that
 need sessions or live components still need a server.
+
+## Addition: server fetch and hydration, like Nuxt's `useFetch` (same day)
+
+The user asked for the fetch to behave like Nuxt's, with hydration. So `fetch` is universal, not browser-only:
+
+- **Server first.** On a server-rendered page, a `fetch` line runs during rendering (same-origin URLs call the app
+  in process, without a network round trip; other origins go through `fetch` with the same allow list), and the
+  page is rendered with the data.
+- **Payload and hydration.** The results are written into the page as one escaped JSON payload, keyed by a stable
+  key (derived from the URL and the component, or given explicitly). In the browser the runtime reads the payload
+  instead of fetching again, so there is no second request and no flash; later changes to the URL's inputs fetch
+  in the browser as before.
+- **Options**, written as an object literal in the same way as transition options: `server: false` (browser
+  only), `lazy: true` (render immediately with `pending`, then fetch), `key`, `pick` (only these fields go into
+  the payload, so private fields stay on the server), `default`, `immediate: false` with `refresh()`,
+  `dedupe: "cancel" | "defer"`, and `headers`. Cookies are forwarded to same-origin calls during server rendering
+  only when `credentials: "include"` is set.
+- **Static and SPA builds.** Prerendering stores each page's payload next to its HTML, so a static page hydrates
+  from build-time data and smooth navigation loads the payload file instead of calling the API; client-only pages
+  (`render: "client"`) skip the server step.
+- **Security.** The payload is escaped like all embedded JSON (decision 0021); `pick` is recommended for anything
+  that is not meant for the browser, and the docs say plainly that everything in the payload is visible to users.
