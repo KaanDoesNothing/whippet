@@ -1,0 +1,27 @@
+{
+  "name": "whippet-lang",
+  "version": "0.0.0",
+  "description": "Lean templates. Live by default. An experimental template language for Bun and Elysia.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./elysia": "./src/elysia.ts",
+    "./bun": "./src/bun.ts",
+    "./runtime": "./src/server/runtime.ts",
+    "./compiler": "./src/compiler/index.ts"
+  },
+  "scripts": {
+    "build": "bun build.ts"
+  },
+  "dependencies": {
+    "oxc-parser": "^0.165.1"
+  },
+  "peerDependencies": {
+    "elysia": "^1.4.0"
+  },
+  "devDependencies": {
+    "elysia": "^1.4.34"
+  }
+}

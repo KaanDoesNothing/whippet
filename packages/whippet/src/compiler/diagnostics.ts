@@ -1,0 +1,73 @@
+/**
+ * Diagnostics shared by every compiler stage.
+ *
+ * Positions are 1-based lines and 1-based columns counted in UTF-16 code units, which is what editors and
+ * TypeScript source maps use. `offset` is the 0-based UTF-16 index into the source text.
+ */
+
+/** A point in a `.whip` source file. */
+export interface Position {
+  readonly offset: number;
+  readonly line: number;
+  readonly column: number;
+}
+
+/** A half-open range `[start, end)` in a `.whip` source file. */
+export interface Span {
+  readonly start: Position;
+  readonly end: Position;
+}
+
+export type Severity = "error" | "warning";
+
+/**
+ * One problem found while compiling.
+ *
+ * @example
+ * ```ts
+ * const d: Diagnostic = {
+ *   code: "WHIP1001",
+ *   severity: "error",
+ *   message: "Tabs are not allowed for indentation.",
+ *   span,
+ *   suggestion: "Indent with two spaces.",
+ * };
+ * ```
+ */
+export interface Diagnostic {
+  /** Stable code such as `WHIP1001`. Each code has its own page under `apps/docs/errors/`. */
+  readonly code: DiagnosticCode;
+  readonly severity: Severity;
+  readonly message: string;
+  readonly span: Span;
+  readonly suggestion?: string;
+}
+
+/**
+ * Every diagnostic code the compiler can emit, with a short title used by docs and tests.
+ * Ranges: 1xxx lexing and layout, 2xxx parsing, 3xxx analysis and semantics, 4xxx security, 9xxx not yet built.
+ * Codes are never reused once published; add new ones at the end of their range.
+ */
+export const DIAGNOSTIC_CODES = {
+  WHIP1001: "Tab used for indentation",
+  WHIP1002: "Indentation is not a multiple of two spaces",
+  WHIP1003: "Unexpected indentation",
+  WHIP1004: "Unclosed bracket or string",
+  WHIP2001: "Unknown directive",
+  WHIP2002: "Section out of order or repeated",
+  WHIP2003: "Invalid element or component name",
+  WHIP2004: "Invalid attribute",
+  WHIP2005: "Invalid TypeScript expression",
+  WHIP2006: "Invalid @for loop",
+  WHIP2007: "Branch without a matching parent",
+  WHIP2008: "Invalid declaration",
+  WHIP2009: "Invalid import",
+  WHIP2010: "Expected content",
+  WHIP3001: "Duplicate attribute",
+  WHIP3002: "Missing @match case",
+  WHIP3003: "Unknown slot",
+  WHIP4001: "Dynamic value in script, style or event attribute",
+  WHIP9001: "Feature not available yet",
+} as const;
+
+export type DiagnosticCode = keyof typeof DIAGNOSTIC_CODES;

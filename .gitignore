@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+*.sqlite
+*.db
+apps/docs/dist/
+apps/docs/.cache/
+.claude/settings.local.json
+.claude/scheduled_tasks.lock

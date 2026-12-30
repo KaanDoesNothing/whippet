@@ -1,0 +1,332 @@
+/**
+ * The syntax tree of one `.whip` file. This is the contract between the parser, code generation and,
+ * later, the ESLint parser, so it stays plain data: no classes, no parent pointers, no methods.
+ *
+ * Every node has a `span` pointing at the exact source range. Embedded TypeScript is kept as source
+ * text plus the span where it starts, so later stages can parse it again with correct positions.
+ */
+import type { Span } from "./diagnostics";
+
+/**
+ * Embedded TypeScript (an expression, a type, a parameter list or statements) exactly as written.
+ *
+ * For code spanning several lines, `code` has the common indentation removed and `lineStarts` holds the
+ * source offset where each line of `code` begins, so a position inside `code` maps back to the file.
+ */
+export interface Code {
+  readonly kind: "Code";
+  readonly code: string;
+  readonly span: Span;
+  readonly lineStarts: readonly number[];
+}
+
+/** Text with `{expr}` interpolations, from element text, `|` lines, text blocks or quoted attributes. */
+export interface Template {
+  readonly kind: "Template";
+  /** Literal strings are already unescaped (`\{` became `{`) but not HTML-escaped. */
+  readonly parts: readonly (string | Code)[];
+  readonly span: Span;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// File and sections
+// ---------------------------------------------------------------------------------------------------
+
+export interface File {
+  readonly kind: "File";
+  readonly imports: readonly Import[];
+  readonly props: PropsSection | null;
+  readonly server: ServerSection | null;
+  readonly client: ClientSection | null;
+  readonly body: readonly MarkupNode[];
+  readonly span: Span;
+}
+
+/** `@import ...`: an ES import statement; `code` is the statement without the leading `@`. */
+export interface Import {
+  readonly kind: "Import";
+  readonly statement: Code;
+  /** The module specifier, for example `"../db"` or `"./components/StatTile.whip"`. */
+  readonly source: string;
+  readonly typeOnly: boolean;
+  readonly span: Span;
+}
+
+export interface PropsSection {
+  readonly kind: "PropsSection";
+  readonly props: readonly Prop[];
+  readonly span: Span;
+}
+
+/** `name: Type` or `name: Type = default` inside `@props`. */
+export interface Prop {
+  readonly kind: "Prop";
+  readonly name: string;
+  readonly type: Code;
+  readonly defaultValue: Code | null;
+  readonly span: Span;
+}
+
+export interface ServerSection {
+  readonly kind: "ServerSection";
+  readonly declarations: readonly ServerDeclaration[];
+  readonly span: Span;
+}
+
+export type ServerDeclaration = Guard | State | Load | Action;
+
+export interface Guard {
+  readonly kind: "Guard";
+  readonly expression: Code;
+  readonly span: Span;
+}
+
+/**
+ * `state name: Type = init` in `@server` or `@client`.
+ * `schema` is set when the annotation is a `t.` schema expression; `type` when it is a TypeScript type.
+ * At most one of them is set; neither means the type is inferred from `init`.
+ */
+export interface State {
+  readonly kind: "State";
+  readonly name: string;
+  readonly schema: Code | null;
+  readonly type: Code | null;
+  readonly init: Code;
+  readonly span: Span;
+}
+
+export interface Load {
+  readonly kind: "Load";
+  readonly name: string;
+  readonly expression: Code;
+  readonly span: Span;
+}
+
+export interface Action {
+  readonly kind: "Action";
+  readonly name: string;
+  readonly params: readonly ActionParam[];
+  /** The indented statements; `null` for an empty action such as `action refresh()`. */
+  readonly body: Code | null;
+  readonly span: Span;
+}
+
+export interface ActionParam {
+  readonly kind: "ActionParam";
+  readonly name: string;
+  /** The `t.` schema. Validation that it is one belongs to analysis, not parsing. */
+  readonly schema: Code;
+  readonly span: Span;
+}
+
+export interface ClientSection {
+  readonly kind: "ClientSection";
+  readonly states: readonly State[];
+  readonly span: Span;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Markup
+// ---------------------------------------------------------------------------------------------------
+
+export type MarkupNode =
+  | Element
+  | ComponentCall
+  | Text
+  | RawHtml
+  | If
+  | For
+  | Match
+  | Let
+  | Children
+  | Render
+  | Doctype
+  | WhippetHead
+  | LocalComponent;
+
+/** `tag.class#id(attrs) text` with children. A missing tag name means `div`. */
+export interface Element {
+  readonly kind: "Element";
+  readonly name: string;
+  readonly nameSpan: Span;
+  /** Classes and id from the `.class#id` shorthand, in source order. */
+  readonly classes: readonly string[];
+  readonly id: string | null;
+  readonly attributes: readonly AttributeNode[];
+  readonly children: readonly MarkupNode[];
+  readonly span: Span;
+}
+
+/** `Name(attrs)` with optional default content and `@slot` blocks. */
+export interface ComponentCall {
+  readonly kind: "ComponentCall";
+  readonly name: string;
+  readonly nameSpan: Span;
+  readonly attributes: readonly AttributeNode[];
+  /** Default content, rendered by `@children`. */
+  readonly children: readonly MarkupNode[];
+  readonly slots: readonly Slot[];
+  readonly span: Span;
+}
+
+export interface Slot {
+  readonly kind: "Slot";
+  readonly name: string;
+  readonly children: readonly MarkupNode[];
+  readonly span: Span;
+}
+
+/**
+ * Text content. `source` records where it came from, because whitespace joining differs:
+ * adjacent `pipe` and `block` lines are joined by one space; `inline` follows its element name.
+ */
+export interface Text {
+  readonly kind: "Text";
+  readonly source: "inline" | "pipe" | "block";
+  readonly content: Template;
+  readonly span: Span;
+}
+
+/** `@html expr`: written without escaping. */
+export interface RawHtml {
+  readonly kind: "RawHtml";
+  readonly expression: Code;
+  readonly span: Span;
+}
+
+export interface If {
+  readonly kind: "If";
+  /** `@if` then each `@else if`; the final `@else` has `test: null`. */
+  readonly branches: readonly IfBranch[];
+  readonly span: Span;
+}
+
+export interface IfBranch {
+  readonly test: Code | null;
+  readonly children: readonly MarkupNode[];
+  readonly span: Span;
+}
+
+/** `@for item, index in items key item.id` with an optional `@empty` branch. */
+export interface For {
+  readonly kind: "For";
+  /** A binding name or destructuring pattern, as written. */
+  readonly item: Code;
+  readonly index: string | null;
+  readonly iterable: Code;
+  readonly key: Code | null;
+  readonly children: readonly MarkupNode[];
+  readonly empty: readonly MarkupNode[] | null;
+  readonly span: Span;
+}
+
+export interface Match {
+  readonly kind: "Match";
+  readonly subject: Code;
+  readonly cases: readonly MatchCase[];
+  readonly defaultCase: readonly MarkupNode[] | null;
+  readonly span: Span;
+}
+
+export interface MatchCase {
+  readonly test: Code;
+  readonly children: readonly MarkupNode[];
+  readonly span: Span;
+}
+
+/** `@let name = expr`; the value may continue over several lines until its brackets close. */
+export interface Let {
+  readonly kind: "Let";
+  readonly name: string;
+  readonly value: Code;
+  readonly span: Span;
+}
+
+export interface Children {
+  readonly kind: "Children";
+  readonly span: Span;
+}
+
+export interface Render {
+  readonly kind: "Render";
+  readonly name: string;
+  readonly span: Span;
+}
+
+export interface Doctype {
+  readonly kind: "Doctype";
+  readonly span: Span;
+}
+
+export interface WhippetHead {
+  readonly kind: "WhippetHead";
+  readonly span: Span;
+}
+
+/** `@component Name(props)`: a stateless component local to the file. */
+export interface LocalComponent {
+  readonly kind: "LocalComponent";
+  readonly name: string;
+  /** The parameter list between the parentheses, as written, for example `label: string, href?: string`. */
+  readonly params: Code;
+  readonly children: readonly MarkupNode[];
+  readonly span: Span;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Attributes
+// ---------------------------------------------------------------------------------------------------
+
+export type AttributeNode = Attribute | Spread | ClassToggle | StyleProperty | EventHandler | Binding;
+
+/**
+ * `name="text"`, `name="Hi {x}"`, `name={expr}`, `{name}` shorthand or bare `name`.
+ * `show` and `modal` are ordinary attributes at parse time; analysis gives them meaning.
+ */
+export interface Attribute {
+  readonly kind: "Attribute";
+  readonly name: string;
+  /** `null` for a bare attribute such as `required`, which means `true`. */
+  readonly value: Template | Code | null;
+  readonly span: Span;
+}
+
+/** `{...expr}` */
+export interface Spread {
+  readonly kind: "Spread";
+  readonly expression: Code;
+  readonly span: Span;
+}
+
+/** `.name={expr}` */
+export interface ClassToggle {
+  readonly kind: "ClassToggle";
+  readonly className: string;
+  readonly expression: Code;
+  readonly span: Span;
+}
+
+/** `style:prop={expr}` or `style:prop="text {x}"` */
+export interface StyleProperty {
+  readonly kind: "StyleProperty";
+  readonly property: string;
+  readonly value: Template | Code;
+  readonly span: Span;
+}
+
+/** `on:event.mod.mod={statements}`; `debounce.300ms` keeps its argument as one modifier `debounce.300ms`. */
+export interface EventHandler {
+  readonly kind: "EventHandler";
+  readonly event: string;
+  readonly modifiers: readonly string[];
+  readonly handler: Code;
+  readonly span: Span;
+}
+
+/** `bind:value={target}` or `bind:checked={target}` */
+export interface Binding {
+  readonly kind: "Binding";
+  readonly property: string;
+  readonly target: Code;
+  readonly span: Span;
+}
