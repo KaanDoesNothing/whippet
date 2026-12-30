@@ -1,0 +1,3228 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`admin example Login.whip syntax tree snapshot 1`] = `
+{
+  "body": [
+    {
+      "kind": "Doctype",
+      "span": "4:1-4:9",
+    },
+    {
+      "attributes": [
+        {
+          "kind": "Attribute",
+          "name": "lang",
+          "span": "5:6-5:15",
+          "value": {
+            "kind": "Template",
+            "parts": [
+              "en",
+            ],
+            "span": "5:12-5:14",
+          },
+        },
+      ],
+      "children": [
+        {
+          "attributes": [],
+          "children": [
+            {
+              "attributes": [
+                {
+                  "kind": "Attribute",
+                  "name": "charset",
+                  "span": "7:10-7:25",
+                  "value": {
+                    "kind": "Template",
+                    "parts": [
+                      "utf-8",
+                    ],
+                    "span": "7:19-7:24",
+                  },
+                },
+              ],
+              "children": [],
+              "classes": [],
+              "id": null,
+              "kind": "Element",
+              "name": "meta",
+              "nameSpan": "7:5-7:9",
+              "span": "7:5-7:26",
+            },
+            {
+              "attributes": [
+                {
+                  "kind": "Attribute",
+                  "name": "name",
+                  "span": "8:10-8:25",
+                  "value": {
+                    "kind": "Template",
+                    "parts": [
+                      "viewport",
+                    ],
+                    "span": "8:16-8:24",
+                  },
+                },
+                {
+                  "kind": "Attribute",
+                  "name": "content",
+                  "span": "8:26-8:71",
+                  "value": {
+                    "kind": "Template",
+                    "parts": [
+                      "width=device-width, initial-scale=1",
+                    ],
+                    "span": "8:35-8:70",
+                  },
+                },
+              ],
+              "children": [],
+              "classes": [],
+              "id": null,
+              "kind": "Element",
+              "name": "meta",
+              "nameSpan": "8:5-8:9",
+              "span": "8:5-8:72",
+            },
+            {
+              "attributes": [],
+              "children": [
+                {
+                  "content": {
+                    "kind": "Template",
+                    "parts": [
+                      "Log in · Admin",
+                    ],
+                    "span": "9:11-9:25",
+                  },
+                  "kind": "Text",
+                  "source": "inline",
+                  "span": "9:11-9:25",
+                },
+              ],
+              "classes": [],
+              "id": null,
+              "kind": "Element",
+              "name": "title",
+              "nameSpan": "9:5-9:10",
+              "span": "9:5-9:25",
+            },
+            {
+              "attributes": [
+                {
+                  "kind": "Attribute",
+                  "name": "rel",
+                  "span": "10:10-10:26",
+                  "value": {
+                    "kind": "Template",
+                    "parts": [
+                      "stylesheet",
+                    ],
+                    "span": "10:15-10:25",
+                  },
+                },
+                {
+                  "kind": "Attribute",
+                  "name": "href",
+                  "span": "10:27-10:44",
+                  "value": {
+                    "kind": "Template",
+                    "parts": [
+                      "/admin.css",
+                    ],
+                    "span": "10:33-10:43",
+                  },
+                },
+              ],
+              "children": [],
+              "classes": [],
+              "id": null,
+              "kind": "Element",
+              "name": "link",
+              "nameSpan": "10:5-10:9",
+              "span": "10:5-10:45",
+            },
+          ],
+          "classes": [],
+          "id": null,
+          "kind": "Element",
+          "name": "head",
+          "nameSpan": "6:3-6:7",
+          "span": "6:3-10:45",
+        },
+        {
+          "attributes": [],
+          "children": [
+            {
+              "attributes": [
+                {
+                  "kind": "Attribute",
+                  "name": "method",
+                  "span": "13:16-13:29",
+                  "value": {
+                    "kind": "Template",
+                    "parts": [
+                      "post",
+                    ],
+                    "span": "13:24-13:28",
+                  },
+                },
+                {
+                  "kind": "Attribute",
+                  "name": "action",
+                  "span": "13:30-13:45",
+                  "value": {
+                    "kind": "Template",
+                    "parts": [
+                      "/login",
+                    ],
+                    "span": "13:38-13:44",
+                  },
+                },
+              ],
+              "children": [
+                {
+                  "attributes": [],
+                  "children": [
+                    {
+                      "content": {
+                        "kind": "Template",
+                        "parts": [
+                          "Log in",
+                        ],
+                        "span": "14:10-14:16",
+                      },
+                      "kind": "Text",
+                      "source": "inline",
+                      "span": "14:10-14:16",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "h1",
+                  "nameSpan": "14:7-14:9",
+                  "span": "14:7-14:16",
+                },
+                {
+                  "branches": [
+                    {
+                      "children": [
+                        {
+                          "attributes": [
+                            {
+                              "kind": "Attribute",
+                              "name": "role",
+                              "span": "16:17-16:29",
+                              "value": {
+                                "kind": "Template",
+                                "parts": [
+                                  "alert",
+                                ],
+                                "span": "16:23-16:28",
+                              },
+                            },
+                          ],
+                          "children": [
+                            {
+                              "content": {
+                                "kind": "Template",
+                                "parts": [
+                                  "«error»",
+                                ],
+                                "span": "16:31-16:38",
+                              },
+                              "kind": "Text",
+                              "source": "inline",
+                              "span": "16:31-16:38",
+                            },
+                          ],
+                          "classes": [
+                            "error",
+                          ],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "p",
+                          "nameSpan": "16:9-16:10",
+                          "span": "16:9-16:38",
+                        },
+                      ],
+                      "span": "15:7-16:38",
+                      "test": "«error»",
+                    },
+                  ],
+                  "kind": "If",
+                  "span": "15:7-16:38",
+                },
+                {
+                  "attributes": [],
+                  "children": [
+                    {
+                      "content": {
+                        "kind": "Template",
+                        "parts": [
+                          "Email",
+                        ],
+                        "span": "18:11-18:16",
+                      },
+                      "kind": "Text",
+                      "source": "pipe",
+                      "span": "18:9-18:16",
+                    },
+                    {
+                      "attributes": [
+                        {
+                          "kind": "Attribute",
+                          "name": "name",
+                          "span": "19:15-19:27",
+                          "value": {
+                            "kind": "Template",
+                            "parts": [
+                              "email",
+                            ],
+                            "span": "19:21-19:26",
+                          },
+                        },
+                        {
+                          "kind": "Attribute",
+                          "name": "type",
+                          "span": "19:28-19:40",
+                          "value": {
+                            "kind": "Template",
+                            "parts": [
+                              "email",
+                            ],
+                            "span": "19:34-19:39",
+                          },
+                        },
+                        {
+                          "kind": "Attribute",
+                          "name": "autocomplete",
+                          "span": "19:41-19:64",
+                          "value": {
+                            "kind": "Template",
+                            "parts": [
+                              "username",
+                            ],
+                            "span": "19:55-19:63",
+                          },
+                        },
+                        {
+                          "kind": "Attribute",
+                          "name": "required",
+                          "span": "19:65-19:73",
+                          "value": null,
+                        },
+                        {
+                          "kind": "Attribute",
+                          "name": "autofocus",
+                          "span": "19:74-19:83",
+                          "value": null,
+                        },
+                      ],
+                      "children": [],
+                      "classes": [],
+                      "id": null,
+                      "kind": "Element",
+                      "name": "input",
+                      "nameSpan": "19:9-19:14",
+                      "span": "19:9-19:84",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "label",
+                  "nameSpan": "17:7-17:12",
+                  "span": "17:7-19:84",
+                },
+                {
+                  "attributes": [],
+                  "children": [
+                    {
+                      "content": {
+                        "kind": "Template",
+                        "parts": [
+                          "Password",
+                        ],
+                        "span": "21:11-21:19",
+                      },
+                      "kind": "Text",
+                      "source": "pipe",
+                      "span": "21:9-21:19",
+                    },
+                    {
+                      "attributes": [
+                        {
+                          "kind": "Attribute",
+                          "name": "name",
+                          "span": "22:15-22:30",
+                          "value": {
+                            "kind": "Template",
+                            "parts": [
+                              "password",
+                            ],
+                            "span": "22:21-22:29",
+                          },
+                        },
+                        {
+                          "kind": "Attribute",
+                          "name": "type",
+                          "span": "22:31-22:46",
+                          "value": {
+                            "kind": "Template",
+                            "parts": [
+                              "password",
+                            ],
+                            "span": "22:37-22:45",
+                          },
+                        },
+                        {
+                          "kind": "Attribute",
+                          "name": "autocomplete",
+                          "span": "22:47-22:78",
+                          "value": {
+                            "kind": "Template",
+                            "parts": [
+                              "current-password",
+                            ],
+                            "span": "22:61-22:77",
+                          },
+                        },
+                        {
+                          "kind": "Attribute",
+                          "name": "required",
+                          "span": "22:79-22:87",
+                          "value": null,
+                        },
+                      ],
+                      "children": [],
+                      "classes": [],
+                      "id": null,
+                      "kind": "Element",
+                      "name": "input",
+                      "nameSpan": "22:9-22:14",
+                      "span": "22:9-22:88",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "label",
+                  "nameSpan": "20:7-20:12",
+                  "span": "20:7-22:88",
+                },
+                {
+                  "attributes": [
+                    {
+                      "kind": "Attribute",
+                      "name": "type",
+                      "span": "23:22-23:35",
+                      "value": {
+                        "kind": "Template",
+                        "parts": [
+                          "submit",
+                        ],
+                        "span": "23:28-23:34",
+                      },
+                    },
+                  ],
+                  "children": [
+                    {
+                      "content": {
+                        "kind": "Template",
+                        "parts": [
+                          "Log in",
+                        ],
+                        "span": "23:37-23:43",
+                      },
+                      "kind": "Text",
+                      "source": "inline",
+                      "span": "23:37-23:43",
+                    },
+                  ],
+                  "classes": [
+                    "primary",
+                  ],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "button",
+                  "nameSpan": "23:7-23:13",
+                  "span": "23:7-23:43",
+                },
+              ],
+              "classes": [
+                "panel",
+              ],
+              "id": null,
+              "kind": "Element",
+              "name": "form",
+              "nameSpan": "13:5-13:9",
+              "span": "13:5-23:43",
+            },
+          ],
+          "classes": [
+            "login",
+          ],
+          "id": null,
+          "kind": "Element",
+          "name": "body",
+          "nameSpan": "11:3-11:7",
+          "span": "11:3-23:43",
+        },
+      ],
+      "classes": [],
+      "id": null,
+      "kind": "Element",
+      "name": "html",
+      "nameSpan": "5:1-5:5",
+      "span": "5:1-23:43",
+    },
+  ],
+  "client": null,
+  "imports": [],
+  "kind": "File",
+  "props": {
+    "kind": "PropsSection",
+    "props": [
+      {
+        "defaultValue": null,
+        "kind": "Prop",
+        "name": "error",
+        "span": "2:3-2:23",
+        "type": "«string | null»",
+      },
+    ],
+    "span": "1:1-2:23",
+  },
+  "server": null,
+  "span": "1:1-24:1",
+  "style": null,
+}
+`;
+
+exports[`admin example StatusBadge.whip syntax tree snapshot 1`] = `
+{
+  "body": [
+    {
+      "cases": [
+        {
+          "children": [
+            {
+              "attributes": [],
+              "children": [
+                {
+                  "attributes": [
+                    {
+                      "kind": "Attribute",
+                      "name": "aria-hidden",
+                      "span": "10:12-10:30",
+                      "value": {
+                        "kind": "Template",
+                        "parts": [
+                          "true",
+                        ],
+                        "span": "10:25-10:29",
+                      },
+                    },
+                  ],
+                  "children": [
+                    {
+                      "content": {
+                        "kind": "Template",
+                        "parts": [
+                          "◷",
+                        ],
+                        "span": "10:32-10:33",
+                      },
+                      "kind": "Text",
+                      "source": "inline",
+                      "span": "10:32-10:33",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "span",
+                  "nameSpan": "10:7-10:11",
+                  "span": "10:7-10:33",
+                },
+                {
+                  "content": {
+                    "kind": "Template",
+                    "parts": [
+                      "Pending",
+                    ],
+                    "span": "11:9-11:16",
+                  },
+                  "kind": "Text",
+                  "source": "pipe",
+                  "span": "11:7-11:16",
+                },
+              ],
+              "classes": [
+                "badge",
+                "warning",
+              ],
+              "id": null,
+              "kind": "Element",
+              "name": "span",
+              "nameSpan": "9:5-9:9",
+              "span": "9:5-11:16",
+            },
+          ],
+          "span": "8:3-11:16",
+          "test": "«"pending"»",
+        },
+        {
+          "children": [
+            {
+              "attributes": [],
+              "children": [
+                {
+                  "attributes": [
+                    {
+                      "kind": "Attribute",
+                      "name": "aria-hidden",
+                      "span": "14:12-14:30",
+                      "value": {
+                        "kind": "Template",
+                        "parts": [
+                          "true",
+                        ],
+                        "span": "14:25-14:29",
+                      },
+                    },
+                  ],
+                  "children": [
+                    {
+                      "content": {
+                        "kind": "Template",
+                        "parts": [
+                          "✓",
+                        ],
+                        "span": "14:32-14:33",
+                      },
+                      "kind": "Text",
+                      "source": "inline",
+                      "span": "14:32-14:33",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "span",
+                  "nameSpan": "14:7-14:11",
+                  "span": "14:7-14:33",
+                },
+                {
+                  "content": {
+                    "kind": "Template",
+                    "parts": [
+                      "Paid",
+                    ],
+                    "span": "15:9-15:13",
+                  },
+                  "kind": "Text",
+                  "source": "pipe",
+                  "span": "15:7-15:13",
+                },
+              ],
+              "classes": [
+                "badge",
+                "good",
+              ],
+              "id": null,
+              "kind": "Element",
+              "name": "span",
+              "nameSpan": "13:5-13:9",
+              "span": "13:5-15:13",
+            },
+          ],
+          "span": "12:3-15:13",
+          "test": "«"paid"»",
+        },
+        {
+          "children": [
+            {
+              "attributes": [],
+              "children": [
+                {
+                  "attributes": [
+                    {
+                      "kind": "Attribute",
+                      "name": "aria-hidden",
+                      "span": "18:12-18:30",
+                      "value": {
+                        "kind": "Template",
+                        "parts": [
+                          "true",
+                        ],
+                        "span": "18:25-18:29",
+                      },
+                    },
+                  ],
+                  "children": [
+                    {
+                      "content": {
+                        "kind": "Template",
+                        "parts": [
+                          "→",
+                        ],
+                        "span": "18:32-18:33",
+                      },
+                      "kind": "Text",
+                      "source": "inline",
+                      "span": "18:32-18:33",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "span",
+                  "nameSpan": "18:7-18:11",
+                  "span": "18:7-18:33",
+                },
+                {
+                  "content": {
+                    "kind": "Template",
+                    "parts": [
+                      "Shipped",
+                    ],
+                    "span": "19:9-19:16",
+                  },
+                  "kind": "Text",
+                  "source": "pipe",
+                  "span": "19:7-19:16",
+                },
+              ],
+              "classes": [
+                "badge",
+                "neutral",
+              ],
+              "id": null,
+              "kind": "Element",
+              "name": "span",
+              "nameSpan": "17:5-17:9",
+              "span": "17:5-19:16",
+            },
+          ],
+          "span": "16:3-19:16",
+          "test": "«"shipped"»",
+        },
+        {
+          "children": [
+            {
+              "attributes": [],
+              "children": [
+                {
+                  "attributes": [
+                    {
+                      "kind": "Attribute",
+                      "name": "aria-hidden",
+                      "span": "22:12-22:30",
+                      "value": {
+                        "kind": "Template",
+                        "parts": [
+                          "true",
+                        ],
+                        "span": "22:25-22:29",
+                      },
+                    },
+                  ],
+                  "children": [
+                    {
+                      "content": {
+                        "kind": "Template",
+                        "parts": [
+                          "↩",
+                        ],
+                        "span": "22:32-22:33",
+                      },
+                      "kind": "Text",
+                      "source": "inline",
+                      "span": "22:32-22:33",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "span",
+                  "nameSpan": "22:7-22:11",
+                  "span": "22:7-22:33",
+                },
+                {
+                  "content": {
+                    "kind": "Template",
+                    "parts": [
+                      "Refunded",
+                    ],
+                    "span": "23:9-23:17",
+                  },
+                  "kind": "Text",
+                  "source": "pipe",
+                  "span": "23:7-23:17",
+                },
+              ],
+              "classes": [
+                "badge",
+                "critical",
+              ],
+              "id": null,
+              "kind": "Element",
+              "name": "span",
+              "nameSpan": "21:5-21:9",
+              "span": "21:5-23:17",
+            },
+          ],
+          "span": "20:3-23:17",
+          "test": "«"refunded"»",
+        },
+      ],
+      "defaultCase": null,
+      "kind": "Match",
+      "span": "7:1-23:17",
+      "subject": "«status»",
+    },
+  ],
+  "client": null,
+  "imports": [
+    {
+      "kind": "Import",
+      "source": "../../db",
+      "span": "1:1-1:45",
+      "statement": "«import type { OrderStatus } from "../../db"»",
+      "typeOnly": true,
+    },
+  ],
+  "kind": "File",
+  "props": {
+    "kind": "PropsSection",
+    "props": [
+      {
+        "defaultValue": null,
+        "kind": "Prop",
+        "name": "status",
+        "span": "4:3-4:22",
+        "type": "«OrderStatus»",
+      },
+    ],
+    "span": "3:1-4:22",
+  },
+  "server": null,
+  "span": "1:1-24:1",
+  "style": null,
+}
+`;
+
+exports[`admin example Users.whip syntax tree snapshot 1`] = `
+{
+  "body": [
+    {
+      "kind": "Let",
+      "name": "columns",
+      "span": "73:1-78:11",
+      "value": 
+"«[
+  { key: "name", label: "Name" },
+  { key: "email", label: "Email" },
+  { key: "role", label: "Role" },
+  { key: "createdAt", label: "Created" },
+] as const»"
+,
+    },
+    {
+      "attributes": [],
+      "children": [
+        {
+          "attributes": [],
+          "children": [
+            {
+              "content": {
+                "kind": "Template",
+                "parts": [
+                  "Search",
+                ],
+                "span": "82:7-82:13",
+              },
+              "kind": "Text",
+              "source": "pipe",
+              "span": "82:5-82:13",
+            },
+            {
+              "attributes": [
+                {
+                  "kind": "Attribute",
+                  "name": "type",
+                  "span": "83:11-83:24",
+                  "value": {
+                    "kind": "Template",
+                    "parts": [
+                      "search",
+                    ],
+                    "span": "83:17-83:23",
+                  },
+                },
+                {
+                  "kind": "Binding",
+                  "property": "value",
+                  "span": "83:25-83:39",
+                  "target": "«q»",
+                },
+                {
+                  "event": "input",
+                  "handler": "«filter()»",
+                  "kind": "EventHandler",
+                  "modifiers": [
+                    "debounce.300ms",
+                  ],
+                  "span": "83:40-83:74",
+                },
+              ],
+              "children": [],
+              "classes": [],
+              "id": null,
+              "kind": "Element",
+              "name": "input",
+              "nameSpan": "83:5-83:10",
+              "span": "83:5-83:75",
+            },
+          ],
+          "classes": [],
+          "id": null,
+          "kind": "Element",
+          "name": "label",
+          "nameSpan": "81:3-81:8",
+          "span": "81:3-83:75",
+        },
+        {
+          "attributes": [],
+          "children": [
+            {
+              "content": {
+                "kind": "Template",
+                "parts": [
+                  "Role",
+                ],
+                "span": "85:7-85:11",
+              },
+              "kind": "Text",
+              "source": "pipe",
+              "span": "85:5-85:11",
+            },
+            {
+              "attributes": [
+                {
+                  "kind": "Binding",
+                  "property": "value",
+                  "span": "86:12-86:29",
+                  "target": "«role»",
+                },
+                {
+                  "event": "change",
+                  "handler": "«filter()»",
+                  "kind": "EventHandler",
+                  "modifiers": [],
+                  "span": "86:30-86:50",
+                },
+              ],
+              "children": [
+                {
+                  "attributes": [
+                    {
+                      "kind": "Attribute",
+                      "name": "value",
+                      "span": "87:14-87:25",
+                      "value": {
+                        "kind": "Template",
+                        "parts": [
+                          "all",
+                        ],
+                        "span": "87:21-87:24",
+                      },
+                    },
+                  ],
+                  "children": [
+                    {
+                      "content": {
+                        "kind": "Template",
+                        "parts": [
+                          "All roles",
+                        ],
+                        "span": "87:27-87:36",
+                      },
+                      "kind": "Text",
+                      "source": "inline",
+                      "span": "87:27-87:36",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "option",
+                  "nameSpan": "87:7-87:13",
+                  "span": "87:7-87:36",
+                },
+                {
+                  "attributes": [
+                    {
+                      "kind": "Attribute",
+                      "name": "value",
+                      "span": "88:14-88:27",
+                      "value": {
+                        "kind": "Template",
+                        "parts": [
+                          "admin",
+                        ],
+                        "span": "88:21-88:26",
+                      },
+                    },
+                  ],
+                  "children": [
+                    {
+                      "content": {
+                        "kind": "Template",
+                        "parts": [
+                          "Admin",
+                        ],
+                        "span": "88:29-88:34",
+                      },
+                      "kind": "Text",
+                      "source": "inline",
+                      "span": "88:29-88:34",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "option",
+                  "nameSpan": "88:7-88:13",
+                  "span": "88:7-88:34",
+                },
+                {
+                  "attributes": [
+                    {
+                      "kind": "Attribute",
+                      "name": "value",
+                      "span": "89:14-89:27",
+                      "value": {
+                        "kind": "Template",
+                        "parts": [
+                          "staff",
+                        ],
+                        "span": "89:21-89:26",
+                      },
+                    },
+                  ],
+                  "children": [
+                    {
+                      "content": {
+                        "kind": "Template",
+                        "parts": [
+                          "Staff",
+                        ],
+                        "span": "89:29-89:34",
+                      },
+                      "kind": "Text",
+                      "source": "inline",
+                      "span": "89:29-89:34",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "option",
+                  "nameSpan": "89:7-89:13",
+                  "span": "89:7-89:34",
+                },
+              ],
+              "classes": [],
+              "id": null,
+              "kind": "Element",
+              "name": "select",
+              "nameSpan": "86:5-86:11",
+              "span": "86:5-89:34",
+            },
+          ],
+          "classes": [],
+          "id": null,
+          "kind": "Element",
+          "name": "label",
+          "nameSpan": "84:3-84:8",
+          "span": "84:3-89:34",
+        },
+        {
+          "attributes": [
+            {
+              "kind": "Attribute",
+              "name": "type",
+              "span": "90:18-90:31",
+              "value": {
+                "kind": "Template",
+                "parts": [
+                  "button",
+                ],
+                "span": "90:24-90:30",
+              },
+            },
+            {
+              "event": "click",
+              "handler": "«create()»",
+              "kind": "EventHandler",
+              "modifiers": [],
+              "span": "90:32-90:51",
+            },
+          ],
+          "children": [
+            {
+              "content": {
+                "kind": "Template",
+                "parts": [
+                  "Add user",
+                ],
+                "span": "90:53-90:61",
+              },
+              "kind": "Text",
+              "source": "inline",
+              "span": "90:53-90:61",
+            },
+          ],
+          "classes": [
+            "primary",
+          ],
+          "id": null,
+          "kind": "Element",
+          "name": "button",
+          "nameSpan": "90:3-90:9",
+          "span": "90:3-90:61",
+        },
+      ],
+      "classes": [
+        "toolbar",
+      ],
+      "id": null,
+      "kind": "Element",
+      "name": "div",
+      "nameSpan": "80:1-80:1",
+      "span": "80:1-90:61",
+    },
+    {
+      "branches": [
+        {
+          "children": [
+            {
+              "attributes": [
+                {
+                  "kind": "Attribute",
+                  "name": "role",
+                  "span": "93:11-93:23",
+                  "value": {
+                    "kind": "Template",
+                    "parts": [
+                      "alert",
+                    ],
+                    "span": "93:17-93:22",
+                  },
+                },
+              ],
+              "children": [
+                {
+                  "content": {
+                    "kind": "Template",
+                    "parts": [
+                      "«errors.list»",
+                    ],
+                    "span": "93:25-93:38",
+                  },
+                  "kind": "Text",
+                  "source": "inline",
+                  "span": "93:25-93:38",
+                },
+              ],
+              "classes": [
+                "error",
+              ],
+              "id": null,
+              "kind": "Element",
+              "name": "p",
+              "nameSpan": "93:3-93:4",
+              "span": "93:3-93:38",
+            },
+          ],
+          "span": "92:1-93:38",
+          "test": "«errors.list»",
+        },
+      ],
+      "kind": "If",
+      "span": "92:1-93:38",
+    },
+    {
+      "attributes": [
+        {
+          "kind": "Attribute",
+          "name": "aria-busy",
+          "span": "95:22-95:43",
+          "value": "«pending()»",
+        },
+      ],
+      "children": [
+        {
+          "attributes": [],
+          "children": [
+            {
+              "attributes": [],
+              "children": [
+                {
+                  "attributes": [],
+                  "children": [
+                    {
+                      "children": [
+                        {
+                          "attributes": [
+                            {
+                              "kind": "Attribute",
+                              "name": "scope",
+                              "span": "100:14-100:25",
+                              "value": {
+                                "kind": "Template",
+                                "parts": [
+                                  "col",
+                                ],
+                                "span": "100:21-100:24",
+                              },
+                            },
+                            {
+                              "kind": "Attribute",
+                              "name": "aria-sort",
+                              "span": "100:26-100:106",
+                              "value": "«sort !== column.key ? null : descending ? "descending" : "ascending"»",
+                            },
+                          ],
+                          "children": [
+                            {
+                              "attributes": [
+                                {
+                                  "kind": "Attribute",
+                                  "name": "type",
+                                  "span": "101:25-101:38",
+                                  "value": {
+                                    "kind": "Template",
+                                    "parts": [
+                                      "button",
+                                    ],
+                                    "span": "101:31-101:37",
+                                  },
+                                },
+                                {
+                                  "event": "click",
+                                  "handler": "«sortBy(column.key)»",
+                                  "kind": "EventHandler",
+                                  "modifiers": [],
+                                  "span": "101:39-101:68",
+                                },
+                              ],
+                              "children": [
+                                {
+                                  "content": {
+                                    "kind": "Template",
+                                    "parts": [
+                                      "«column.label»",
+                                    ],
+                                    "span": "101:70-101:84",
+                                  },
+                                  "kind": "Text",
+                                  "source": "inline",
+                                  "span": "101:70-101:84",
+                                },
+                              ],
+                              "classes": [
+                                "sort",
+                              ],
+                              "id": null,
+                              "kind": "Element",
+                              "name": "button",
+                              "nameSpan": "101:13-101:19",
+                              "span": "101:13-101:84",
+                            },
+                          ],
+                          "classes": [],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "th",
+                          "nameSpan": "100:11-100:13",
+                          "span": "100:11-101:84",
+                        },
+                      ],
+                      "empty": null,
+                      "index": null,
+                      "item": "«column»",
+                      "iterable": "«columns»",
+                      "key": "«column.key»",
+                      "kind": "For",
+                      "span": "99:9-101:84",
+                    },
+                    {
+                      "attributes": [
+                        {
+                          "kind": "Attribute",
+                          "name": "scope",
+                          "span": "102:12-102:23",
+                          "value": {
+                            "kind": "Template",
+                            "parts": [
+                              "col",
+                            ],
+                            "span": "102:19-102:22",
+                          },
+                        },
+                      ],
+                      "children": [
+                        {
+                          "content": {
+                            "kind": "Template",
+                            "parts": [
+                              "Actions",
+                            ],
+                            "span": "102:25-102:32",
+                          },
+                          "kind": "Text",
+                          "source": "inline",
+                          "span": "102:25-102:32",
+                        },
+                      ],
+                      "classes": [],
+                      "id": null,
+                      "kind": "Element",
+                      "name": "th",
+                      "nameSpan": "102:9-102:11",
+                      "span": "102:9-102:32",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "tr",
+                  "nameSpan": "98:7-98:9",
+                  "span": "98:7-102:32",
+                },
+              ],
+              "classes": [],
+              "id": null,
+              "kind": "Element",
+              "name": "thead",
+              "nameSpan": "97:5-97:10",
+              "span": "97:5-102:32",
+            },
+            {
+              "attributes": [],
+              "children": [
+                {
+                  "children": [
+                    {
+                      "attributes": [],
+                      "children": [
+                        {
+                          "attributes": [],
+                          "children": [
+                            {
+                              "content": {
+                                "kind": "Template",
+                                "parts": [
+                                  "«user.name»",
+                                ],
+                                "span": "106:14-106:25",
+                              },
+                              "kind": "Text",
+                              "source": "inline",
+                              "span": "106:14-106:25",
+                            },
+                          ],
+                          "classes": [],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "td",
+                          "nameSpan": "106:11-106:13",
+                          "span": "106:11-106:25",
+                        },
+                        {
+                          "attributes": [],
+                          "children": [
+                            {
+                              "content": {
+                                "kind": "Template",
+                                "parts": [
+                                  "«user.email»",
+                                ],
+                                "span": "107:14-107:26",
+                              },
+                              "kind": "Text",
+                              "source": "inline",
+                              "span": "107:14-107:26",
+                            },
+                          ],
+                          "classes": [],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "td",
+                          "nameSpan": "107:11-107:13",
+                          "span": "107:11-107:26",
+                        },
+                        {
+                          "attributes": [],
+                          "children": [
+                            {
+                              "content": {
+                                "kind": "Template",
+                                "parts": [
+                                  "«user.role»",
+                                ],
+                                "span": "108:14-108:25",
+                              },
+                              "kind": "Text",
+                              "source": "inline",
+                              "span": "108:14-108:25",
+                            },
+                          ],
+                          "classes": [],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "td",
+                          "nameSpan": "108:11-108:13",
+                          "span": "108:11-108:25",
+                        },
+                        {
+                          "attributes": [],
+                          "children": [
+                            {
+                              "content": {
+                                "kind": "Template",
+                                "parts": [
+                                  "«date(user.createdAt)»",
+                                ],
+                                "span": "109:14-109:36",
+                              },
+                              "kind": "Text",
+                              "source": "inline",
+                              "span": "109:14-109:36",
+                            },
+                          ],
+                          "classes": [],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "td",
+                          "nameSpan": "109:11-109:13",
+                          "span": "109:11-109:36",
+                        },
+                        {
+                          "attributes": [],
+                          "children": [
+                            {
+                              "attributes": [
+                                {
+                                  "kind": "Attribute",
+                                  "name": "show",
+                                  "span": "112:18-112:47",
+                                  "value": "«confirming !== user.id»",
+                                },
+                              ],
+                              "children": [
+                                {
+                                  "attributes": [
+                                    {
+                                      "kind": "Attribute",
+                                      "name": "type",
+                                      "span": "113:22-113:35",
+                                      "value": {
+                                        "kind": "Template",
+                                        "parts": [
+                                          "button",
+                                        ],
+                                        "span": "113:28-113:34",
+                                      },
+                                    },
+                                    {
+                                      "event": "click",
+                                      "handler": "«edit(user.id)»",
+                                      "kind": "EventHandler",
+                                      "modifiers": [],
+                                      "span": "113:36-113:60",
+                                    },
+                                  ],
+                                  "children": [
+                                    {
+                                      "content": {
+                                        "kind": "Template",
+                                        "parts": [
+                                          "Edit",
+                                        ],
+                                        "span": "113:62-113:66",
+                                      },
+                                      "kind": "Text",
+                                      "source": "inline",
+                                      "span": "113:62-113:66",
+                                    },
+                                  ],
+                                  "classes": [],
+                                  "id": null,
+                                  "kind": "Element",
+                                  "name": "button",
+                                  "nameSpan": "113:15-113:21",
+                                  "span": "113:15-113:66",
+                                },
+                                {
+                                  "attributes": [
+                                    {
+                                      "kind": "Attribute",
+                                      "name": "type",
+                                      "span": "114:22-114:35",
+                                      "value": {
+                                        "kind": "Template",
+                                        "parts": [
+                                          "button",
+                                        ],
+                                        "span": "114:28-114:34",
+                                      },
+                                    },
+                                    {
+                                      "event": "click",
+                                      "handler": "«confirming = user.id»",
+                                      "kind": "EventHandler",
+                                      "modifiers": [],
+                                      "span": "114:36-114:67",
+                                    },
+                                  ],
+                                  "children": [
+                                    {
+                                      "content": {
+                                        "kind": "Template",
+                                        "parts": [
+                                          "Delete",
+                                        ],
+                                        "span": "114:69-114:75",
+                                      },
+                                      "kind": "Text",
+                                      "source": "inline",
+                                      "span": "114:69-114:75",
+                                    },
+                                  ],
+                                  "classes": [],
+                                  "id": null,
+                                  "kind": "Element",
+                                  "name": "button",
+                                  "nameSpan": "114:15-114:21",
+                                  "span": "114:15-114:75",
+                                },
+                              ],
+                              "classes": [],
+                              "id": null,
+                              "kind": "Element",
+                              "name": "span",
+                              "nameSpan": "112:13-112:17",
+                              "span": "112:13-114:75",
+                            },
+                            {
+                              "attributes": [
+                                {
+                                  "kind": "Attribute",
+                                  "name": "show",
+                                  "span": "115:18-115:47",
+                                  "value": "«confirming === user.id»",
+                                },
+                              ],
+                              "children": [
+                                {
+                                  "attributes": [
+                                    {
+                                      "kind": "Attribute",
+                                      "name": "type",
+                                      "span": "116:29-116:42",
+                                      "value": {
+                                        "kind": "Template",
+                                        "parts": [
+                                          "button",
+                                        ],
+                                        "span": "116:35-116:41",
+                                      },
+                                    },
+                                    {
+                                      "event": "click",
+                                      "handler": "«remove(user.id); confirming = null»",
+                                      "kind": "EventHandler",
+                                      "modifiers": [],
+                                      "span": "116:43-116:88",
+                                    },
+                                  ],
+                                  "children": [
+                                    {
+                                      "content": {
+                                        "kind": "Template",
+                                        "parts": [
+                                          "Confirm delete",
+                                        ],
+                                        "span": "116:90-116:104",
+                                      },
+                                      "kind": "Text",
+                                      "source": "inline",
+                                      "span": "116:90-116:104",
+                                    },
+                                  ],
+                                  "classes": [
+                                    "danger",
+                                  ],
+                                  "id": null,
+                                  "kind": "Element",
+                                  "name": "button",
+                                  "nameSpan": "116:15-116:21",
+                                  "span": "116:15-116:104",
+                                },
+                                {
+                                  "attributes": [
+                                    {
+                                      "kind": "Attribute",
+                                      "name": "type",
+                                      "span": "117:22-117:35",
+                                      "value": {
+                                        "kind": "Template",
+                                        "parts": [
+                                          "button",
+                                        ],
+                                        "span": "117:28-117:34",
+                                      },
+                                    },
+                                    {
+                                      "event": "click",
+                                      "handler": "«confirming = null»",
+                                      "kind": "EventHandler",
+                                      "modifiers": [],
+                                      "span": "117:36-117:64",
+                                    },
+                                  ],
+                                  "children": [
+                                    {
+                                      "content": {
+                                        "kind": "Template",
+                                        "parts": [
+                                          "Cancel",
+                                        ],
+                                        "span": "117:66-117:72",
+                                      },
+                                      "kind": "Text",
+                                      "source": "inline",
+                                      "span": "117:66-117:72",
+                                    },
+                                  ],
+                                  "classes": [],
+                                  "id": null,
+                                  "kind": "Element",
+                                  "name": "button",
+                                  "nameSpan": "117:15-117:21",
+                                  "span": "117:15-117:72",
+                                },
+                              ],
+                              "classes": [],
+                              "id": null,
+                              "kind": "Element",
+                              "name": "span",
+                              "nameSpan": "115:13-115:17",
+                              "span": "115:13-117:72",
+                            },
+                          ],
+                          "classes": [
+                            "actions",
+                          ],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "td",
+                          "nameSpan": "110:11-110:13",
+                          "span": "110:11-117:72",
+                        },
+                      ],
+                      "classes": [],
+                      "id": null,
+                      "kind": "Element",
+                      "name": "tr",
+                      "nameSpan": "105:9-105:11",
+                      "span": "105:9-117:72",
+                    },
+                  ],
+                  "empty": [
+                    {
+                      "attributes": [],
+                      "children": [
+                        {
+                          "attributes": [
+                            {
+                              "kind": "Attribute",
+                              "name": "colspan",
+                              "span": "120:20-120:31",
+                              "value": {
+                                "kind": "Template",
+                                "parts": [
+                                  "5",
+                                ],
+                                "span": "120:29-120:30",
+                              },
+                            },
+                          ],
+                          "children": [
+                            {
+                              "content": {
+                                "kind": "Template",
+                                "parts": [
+                                  "No users match these filters.",
+                                ],
+                                "span": "120:33-120:62",
+                              },
+                              "kind": "Text",
+                              "source": "inline",
+                              "span": "120:33-120:62",
+                            },
+                          ],
+                          "classes": [
+                            "empty",
+                          ],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "td",
+                          "nameSpan": "120:11-120:13",
+                          "span": "120:11-120:62",
+                        },
+                      ],
+                      "classes": [],
+                      "id": null,
+                      "kind": "Element",
+                      "name": "tr",
+                      "nameSpan": "119:9-119:11",
+                      "span": "119:9-120:62",
+                    },
+                  ],
+                  "index": null,
+                  "item": "«user»",
+                  "iterable": "«users.rows»",
+                  "key": "«user.id»",
+                  "kind": "For",
+                  "span": "104:7-120:62",
+                },
+              ],
+              "classes": [],
+              "id": null,
+              "kind": "Element",
+              "name": "tbody",
+              "nameSpan": "103:5-103:10",
+              "span": "103:5-120:62",
+            },
+          ],
+          "classes": [],
+          "id": null,
+          "kind": "Element",
+          "name": "table",
+          "nameSpan": "96:3-96:8",
+          "span": "96:3-120:62",
+        },
+      ],
+      "classes": [
+        "panel",
+        "scroll",
+      ],
+      "id": null,
+      "kind": "Element",
+      "name": "section",
+      "nameSpan": "95:1-95:8",
+      "span": "95:1-120:62",
+    },
+    {
+      "attributes": [
+        {
+          "kind": "Attribute",
+          "name": "aria-label",
+          "span": "122:11-122:29",
+          "value": {
+            "kind": "Template",
+            "parts": [
+              "Pages",
+            ],
+            "span": "122:23-122:28",
+          },
+        },
+      ],
+      "children": [
+        {
+          "attributes": [
+            {
+              "kind": "Attribute",
+              "name": "type",
+              "span": "123:10-123:23",
+              "value": {
+                "kind": "Template",
+                "parts": [
+                  "button",
+                ],
+                "span": "123:16-123:22",
+              },
+            },
+            {
+              "kind": "Attribute",
+              "name": "disabled",
+              "span": "123:24-123:50",
+              "value": "«users.page <= 1»",
+            },
+            {
+              "event": "click",
+              "handler": "«goTo(users.page - 1)»",
+              "kind": "EventHandler",
+              "modifiers": [],
+              "span": "123:51-123:82",
+            },
+          ],
+          "children": [
+            {
+              "content": {
+                "kind": "Template",
+                "parts": [
+                  "Previous",
+                ],
+                "span": "123:84-123:92",
+              },
+              "kind": "Text",
+              "source": "inline",
+              "span": "123:84-123:92",
+            },
+          ],
+          "classes": [],
+          "id": null,
+          "kind": "Element",
+          "name": "button",
+          "nameSpan": "123:3-123:9",
+          "span": "123:3-123:92",
+        },
+        {
+          "attributes": [],
+          "children": [
+            {
+              "content": {
+                "kind": "Template",
+                "parts": [
+                  "Page ",
+                  "«users.page»",
+                  " of ",
+                  "«users.pages»",
+                  " · ",
+                  "«users.total»",
+                  " users",
+                ],
+                "span": "124:8-124:64",
+              },
+              "kind": "Text",
+              "source": "inline",
+              "span": "124:8-124:64",
+            },
+          ],
+          "classes": [],
+          "id": null,
+          "kind": "Element",
+          "name": "span",
+          "nameSpan": "124:3-124:7",
+          "span": "124:3-124:64",
+        },
+        {
+          "attributes": [
+            {
+              "kind": "Attribute",
+              "name": "type",
+              "span": "125:10-125:23",
+              "value": {
+                "kind": "Template",
+                "parts": [
+                  "button",
+                ],
+                "span": "125:16-125:22",
+              },
+            },
+            {
+              "kind": "Attribute",
+              "name": "disabled",
+              "span": "125:24-125:60",
+              "value": "«users.page >= users.pages»",
+            },
+            {
+              "event": "click",
+              "handler": "«goTo(users.page + 1)»",
+              "kind": "EventHandler",
+              "modifiers": [],
+              "span": "125:61-125:92",
+            },
+          ],
+          "children": [
+            {
+              "content": {
+                "kind": "Template",
+                "parts": [
+                  "Next",
+                ],
+                "span": "125:94-125:98",
+              },
+              "kind": "Text",
+              "source": "inline",
+              "span": "125:94-125:98",
+            },
+          ],
+          "classes": [],
+          "id": null,
+          "kind": "Element",
+          "name": "button",
+          "nameSpan": "125:3-125:9",
+          "span": "125:3-125:98",
+        },
+      ],
+      "classes": [
+        "pager",
+      ],
+      "id": null,
+      "kind": "Element",
+      "name": "nav",
+      "nameSpan": "122:1-122:4",
+      "span": "122:1-125:98",
+    },
+    {
+      "branches": [
+        {
+          "children": [
+            {
+              "attributes": [
+                {
+                  "kind": "Attribute",
+                  "name": "modal",
+                  "span": "128:10-128:15",
+                  "value": null,
+                },
+                {
+                  "kind": "Attribute",
+                  "name": "aria-labelledby",
+                  "span": "128:16-128:44",
+                  "value": {
+                    "kind": "Template",
+                    "parts": [
+                      "form-title",
+                    ],
+                    "span": "128:33-128:43",
+                  },
+                },
+                {
+                  "event": "cancel",
+                  "handler": "«close()»",
+                  "kind": "EventHandler",
+                  "modifiers": [
+                    "prevent",
+                  ],
+                  "span": "128:45-128:72",
+                },
+              ],
+              "children": [
+                {
+                  "attributes": [
+                    {
+                      "event": "submit",
+                      "handler": "«save()»",
+                      "kind": "EventHandler",
+                      "modifiers": [
+                        "prevent",
+                      ],
+                      "span": "129:10-129:36",
+                    },
+                  ],
+                  "children": [
+                    {
+                      "attributes": [],
+                      "children": [
+                        {
+                          "content": {
+                            "kind": "Template",
+                            "parts": [
+                              "«form.id === null ? "Add user" : "Edit user"»",
+                            ],
+                            "span": "130:21-130:66",
+                          },
+                          "kind": "Text",
+                          "source": "inline",
+                          "span": "130:21-130:66",
+                        },
+                      ],
+                      "classes": [],
+                      "id": "form-title",
+                      "kind": "Element",
+                      "name": "h2",
+                      "nameSpan": "130:7-130:9",
+                      "span": "130:7-130:66",
+                    },
+                    {
+                      "attributes": [],
+                      "children": [
+                        {
+                          "content": {
+                            "kind": "Template",
+                            "parts": [
+                              "Name",
+                            ],
+                            "span": "132:11-132:15",
+                          },
+                          "kind": "Text",
+                          "source": "pipe",
+                          "span": "132:9-132:15",
+                        },
+                        {
+                          "attributes": [
+                            {
+                              "kind": "Binding",
+                              "property": "value",
+                              "span": "133:15-133:37",
+                              "target": "«form.name»",
+                            },
+                            {
+                              "kind": "Attribute",
+                              "name": "autofocus",
+                              "span": "133:38-133:47",
+                              "value": null,
+                            },
+                            {
+                              "kind": "Attribute",
+                              "name": "aria-invalid",
+                              "span": "133:48-133:76",
+                              "value": "«!!errors.name»",
+                            },
+                            {
+                              "kind": "Attribute",
+                              "name": "aria-describedby",
+                              "span": "133:77-133:106",
+                              "value": {
+                                "kind": "Template",
+                                "parts": [
+                                  "name-error",
+                                ],
+                                "span": "133:95-133:105",
+                              },
+                            },
+                          ],
+                          "children": [],
+                          "classes": [],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "input",
+                          "nameSpan": "133:9-133:14",
+                          "span": "133:9-133:107",
+                        },
+                      ],
+                      "classes": [],
+                      "id": null,
+                      "kind": "Element",
+                      "name": "label",
+                      "nameSpan": "131:7-131:12",
+                      "span": "131:7-133:107",
+                    },
+                    {
+                      "attributes": [],
+                      "children": [
+                        {
+                          "content": {
+                            "kind": "Template",
+                            "parts": [
+                              "«errors.name»",
+                            ],
+                            "span": "134:26-134:39",
+                          },
+                          "kind": "Text",
+                          "source": "inline",
+                          "span": "134:26-134:39",
+                        },
+                      ],
+                      "classes": [
+                        "error",
+                      ],
+                      "id": "name-error",
+                      "kind": "Element",
+                      "name": "p",
+                      "nameSpan": "134:7-134:8",
+                      "span": "134:7-134:39",
+                    },
+                    {
+                      "attributes": [],
+                      "children": [
+                        {
+                          "content": {
+                            "kind": "Template",
+                            "parts": [
+                              "Email",
+                            ],
+                            "span": "136:11-136:16",
+                          },
+                          "kind": "Text",
+                          "source": "pipe",
+                          "span": "136:9-136:16",
+                        },
+                        {
+                          "attributes": [
+                            {
+                              "kind": "Attribute",
+                              "name": "type",
+                              "span": "137:15-137:27",
+                              "value": {
+                                "kind": "Template",
+                                "parts": [
+                                  "email",
+                                ],
+                                "span": "137:21-137:26",
+                              },
+                            },
+                            {
+                              "kind": "Binding",
+                              "property": "value",
+                              "span": "137:28-137:51",
+                              "target": "«form.email»",
+                            },
+                            {
+                              "kind": "Attribute",
+                              "name": "aria-invalid",
+                              "span": "137:52-137:81",
+                              "value": "«!!errors.email»",
+                            },
+                            {
+                              "kind": "Attribute",
+                              "name": "aria-describedby",
+                              "span": "137:82-137:112",
+                              "value": {
+                                "kind": "Template",
+                                "parts": [
+                                  "email-error",
+                                ],
+                                "span": "137:100-137:111",
+                              },
+                            },
+                          ],
+                          "children": [],
+                          "classes": [],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "input",
+                          "nameSpan": "137:9-137:14",
+                          "span": "137:9-137:113",
+                        },
+                      ],
+                      "classes": [],
+                      "id": null,
+                      "kind": "Element",
+                      "name": "label",
+                      "nameSpan": "135:7-135:12",
+                      "span": "135:7-137:113",
+                    },
+                    {
+                      "attributes": [],
+                      "children": [
+                        {
+                          "content": {
+                            "kind": "Template",
+                            "parts": [
+                              "«errors.email»",
+                            ],
+                            "span": "138:27-138:41",
+                          },
+                          "kind": "Text",
+                          "source": "inline",
+                          "span": "138:27-138:41",
+                        },
+                      ],
+                      "classes": [
+                        "error",
+                      ],
+                      "id": "email-error",
+                      "kind": "Element",
+                      "name": "p",
+                      "nameSpan": "138:7-138:8",
+                      "span": "138:7-138:41",
+                    },
+                    {
+                      "attributes": [],
+                      "children": [
+                        {
+                          "content": {
+                            "kind": "Template",
+                            "parts": [
+                              "Role",
+                            ],
+                            "span": "140:11-140:15",
+                          },
+                          "kind": "Text",
+                          "source": "pipe",
+                          "span": "140:9-140:15",
+                        },
+                        {
+                          "attributes": [
+                            {
+                              "kind": "Binding",
+                              "property": "value",
+                              "span": "141:16-141:38",
+                              "target": "«form.role»",
+                            },
+                            {
+                              "kind": "Attribute",
+                              "name": "aria-invalid",
+                              "span": "141:39-141:67",
+                              "value": "«!!errors.role»",
+                            },
+                            {
+                              "kind": "Attribute",
+                              "name": "aria-describedby",
+                              "span": "141:68-141:97",
+                              "value": {
+                                "kind": "Template",
+                                "parts": [
+                                  "role-error",
+                                ],
+                                "span": "141:86-141:96",
+                              },
+                            },
+                          ],
+                          "children": [
+                            {
+                              "attributes": [
+                                {
+                                  "kind": "Attribute",
+                                  "name": "value",
+                                  "span": "142:18-142:31",
+                                  "value": {
+                                    "kind": "Template",
+                                    "parts": [
+                                      "staff",
+                                    ],
+                                    "span": "142:25-142:30",
+                                  },
+                                },
+                              ],
+                              "children": [
+                                {
+                                  "content": {
+                                    "kind": "Template",
+                                    "parts": [
+                                      "Staff",
+                                    ],
+                                    "span": "142:33-142:38",
+                                  },
+                                  "kind": "Text",
+                                  "source": "inline",
+                                  "span": "142:33-142:38",
+                                },
+                              ],
+                              "classes": [],
+                              "id": null,
+                              "kind": "Element",
+                              "name": "option",
+                              "nameSpan": "142:11-142:17",
+                              "span": "142:11-142:38",
+                            },
+                            {
+                              "attributes": [
+                                {
+                                  "kind": "Attribute",
+                                  "name": "value",
+                                  "span": "143:18-143:31",
+                                  "value": {
+                                    "kind": "Template",
+                                    "parts": [
+                                      "admin",
+                                    ],
+                                    "span": "143:25-143:30",
+                                  },
+                                },
+                              ],
+                              "children": [
+                                {
+                                  "content": {
+                                    "kind": "Template",
+                                    "parts": [
+                                      "Admin",
+                                    ],
+                                    "span": "143:33-143:38",
+                                  },
+                                  "kind": "Text",
+                                  "source": "inline",
+                                  "span": "143:33-143:38",
+                                },
+                              ],
+                              "classes": [],
+                              "id": null,
+                              "kind": "Element",
+                              "name": "option",
+                              "nameSpan": "143:11-143:17",
+                              "span": "143:11-143:38",
+                            },
+                          ],
+                          "classes": [],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "select",
+                          "nameSpan": "141:9-141:15",
+                          "span": "141:9-143:38",
+                        },
+                      ],
+                      "classes": [],
+                      "id": null,
+                      "kind": "Element",
+                      "name": "label",
+                      "nameSpan": "139:7-139:12",
+                      "span": "139:7-143:38",
+                    },
+                    {
+                      "attributes": [],
+                      "children": [
+                        {
+                          "content": {
+                            "kind": "Template",
+                            "parts": [
+                              "«errors.role»",
+                            ],
+                            "span": "144:26-144:39",
+                          },
+                          "kind": "Text",
+                          "source": "inline",
+                          "span": "144:26-144:39",
+                        },
+                      ],
+                      "classes": [
+                        "error",
+                      ],
+                      "id": "role-error",
+                      "kind": "Element",
+                      "name": "p",
+                      "nameSpan": "144:7-144:8",
+                      "span": "144:7-144:39",
+                    },
+                    {
+                      "attributes": [],
+                      "children": [
+                        {
+                          "attributes": [
+                            {
+                              "kind": "Attribute",
+                              "name": "type",
+                              "span": "146:16-146:29",
+                              "value": {
+                                "kind": "Template",
+                                "parts": [
+                                  "button",
+                                ],
+                                "span": "146:22-146:28",
+                              },
+                            },
+                            {
+                              "event": "click",
+                              "handler": "«close()»",
+                              "kind": "EventHandler",
+                              "modifiers": [],
+                              "span": "146:30-146:48",
+                            },
+                          ],
+                          "children": [
+                            {
+                              "content": {
+                                "kind": "Template",
+                                "parts": [
+                                  "Cancel",
+                                ],
+                                "span": "146:50-146:56",
+                              },
+                              "kind": "Text",
+                              "source": "inline",
+                              "span": "146:50-146:56",
+                            },
+                          ],
+                          "classes": [],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "button",
+                          "nameSpan": "146:9-146:15",
+                          "span": "146:9-146:56",
+                        },
+                        {
+                          "attributes": [
+                            {
+                              "kind": "Attribute",
+                              "name": "type",
+                              "span": "147:24-147:37",
+                              "value": {
+                                "kind": "Template",
+                                "parts": [
+                                  "submit",
+                                ],
+                                "span": "147:30-147:36",
+                              },
+                            },
+                            {
+                              "kind": "Attribute",
+                              "name": "disabled",
+                              "span": "147:38-147:62",
+                              "value": "«pending(save)»",
+                            },
+                          ],
+                          "children": [
+                            {
+                              "content": {
+                                "kind": "Template",
+                                "parts": [
+                                  "Save",
+                                ],
+                                "span": "147:64-147:68",
+                              },
+                              "kind": "Text",
+                              "source": "inline",
+                              "span": "147:64-147:68",
+                            },
+                          ],
+                          "classes": [
+                            "primary",
+                          ],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "button",
+                          "nameSpan": "147:9-147:15",
+                          "span": "147:9-147:68",
+                        },
+                      ],
+                      "classes": [
+                        "actions",
+                      ],
+                      "id": null,
+                      "kind": "Element",
+                      "name": "div",
+                      "nameSpan": "145:7-145:7",
+                      "span": "145:7-147:68",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "form",
+                  "nameSpan": "129:5-129:9",
+                  "span": "129:5-147:68",
+                },
+              ],
+              "classes": [],
+              "id": null,
+              "kind": "Element",
+              "name": "dialog",
+              "nameSpan": "128:3-128:9",
+              "span": "128:3-147:68",
+            },
+          ],
+          "span": "127:1-147:68",
+          "test": "«form»",
+        },
+      ],
+      "kind": "If",
+      "span": "127:1-147:68",
+    },
+  ],
+  "client": {
+    "kind": "ClientSection",
+    "span": "70:1-72:1",
+    "states": [
+      {
+        "init": "«null»",
+        "kind": "State",
+        "name": "confirming",
+        "schema": null,
+        "span": "71:3-71:41",
+        "type": "«number | null»",
+      },
+    ],
+  },
+  "imports": [
+    {
+      "kind": "Import",
+      "source": "../auth",
+      "span": "1:1-1:39",
+      "statement": "«import { requireRole } from "../auth"»",
+      "typeOnly": false,
+    },
+    {
+      "kind": "Import",
+      "source": "../db",
+      "span": "2:1-2:92",
+      "statement": "«import { deleteUser, emailTaken, findUser, listUsers, logActivity, saveUser } from "../db"»",
+      "typeOnly": false,
+    },
+    {
+      "kind": "Import",
+      "source": "../format",
+      "span": "3:1-3:34",
+      "statement": "«import { date } from "../format"»",
+      "typeOnly": false,
+    },
+  ],
+  "kind": "File",
+  "props": null,
+  "server": {
+    "declarations": [
+      {
+        "expression": "«requireRole(ctx, "admin")»",
+        "kind": "Guard",
+        "span": "6:3-6:34",
+      },
+      {
+        "init": "«""»",
+        "kind": "State",
+        "name": "q",
+        "schema": "«t.String({ maxLength: 100 })»",
+        "span": "9:3-9:45",
+        "type": null,
+      },
+      {
+        "init": "«"all"»",
+        "kind": "State",
+        "name": "role",
+        "schema": "«t.UnionEnum(["all", "admin", "staff"])»",
+        "span": "10:3-10:61",
+        "type": null,
+      },
+      {
+        "init": "«null»",
+        "kind": "State",
+        "name": "form",
+        "schema": 
+"«t.Nullable(t.Object({
+  id: t.Nullable(t.Integer()),
+  name: t.String({ maxLength: 100 }),
+  email: t.String({ maxLength: 254 }),
+  role: t.UnionEnum(["admin", "staff"]),
+}))»"
+,
+        "span": "11:3-16:13",
+        "type": null,
+      },
+      {
+        "init": "«"name"»",
+        "kind": "State",
+        "name": "sort",
+        "schema": null,
+        "span": "19:3-19:63",
+        "type": "«"name" | "email" | "role" | "createdAt"»",
+      },
+      {
+        "init": "«false»",
+        "kind": "State",
+        "name": "descending",
+        "schema": null,
+        "span": "20:3-20:27",
+        "type": null,
+      },
+      {
+        "init": "«1»",
+        "kind": "State",
+        "name": "page",
+        "schema": null,
+        "span": "21:3-21:17",
+        "type": null,
+      },
+      {
+        "expression": "«listUsers({ q, role, sort, descending, page })»",
+        "kind": "Load",
+        "name": "users",
+        "span": "23:3-23:62",
+      },
+      {
+        "body": "«page = 1»",
+        "kind": "Action",
+        "name": "filter",
+        "params": [],
+        "span": "25:3-26:13",
+      },
+      {
+        "body": 
+"«descending = sort === key ? !descending : false
+sort = key
+page = 1»"
+,
+        "kind": "Action",
+        "name": "sortBy",
+        "params": [
+          {
+            "kind": "ActionParam",
+            "name": "key",
+            "schema": "«t.UnionEnum(["name", "email", "role", "createdAt"])»",
+            "span": "28:17-28:73",
+          },
+        ],
+        "span": "28:3-31:13",
+      },
+      {
+        "body": "«page = target»",
+        "kind": "Action",
+        "name": "goTo",
+        "params": [
+          {
+            "kind": "ActionParam",
+            "name": "target",
+            "schema": "«t.Integer({ minimum: 1 })»",
+            "span": "33:15-33:48",
+          },
+        ],
+        "span": "33:3-34:18",
+      },
+      {
+        "body": "«form = { id: null, name: "", email: "", role: "staff" }»",
+        "kind": "Action",
+        "name": "create",
+        "params": [],
+        "span": "36:3-37:60",
+      },
+      {
+        "body": 
+"«const user = findUser(id)
+form = user && { id: user.id, name: user.name, email: user.email, role: user.role }»"
+,
+        "kind": "Action",
+        "name": "edit",
+        "params": [
+          {
+            "kind": "ActionParam",
+            "name": "id",
+            "schema": "«t.Integer()»",
+            "span": "39:15-39:30",
+          },
+        ],
+        "span": "39:3-41:88",
+      },
+      {
+        "body": "«form = null»",
+        "kind": "Action",
+        "name": "close",
+        "params": [],
+        "span": "43:3-44:16",
+      },
+      {
+        "body": 
+"«if (!form) return
+const name = form.name.trim()
+const email = form.email.trim().toLowerCase()
+const problems: Record<string, string> = {}
+if (name === "") problems.name = "Enter a name."
+if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) problems.email = "Enter a valid email."
+else if (emailTaken(email, form.id)) problems.email = "This email is already in use."
+if (form.id === ctx.user!.id && form.role !== "admin") problems.role = "You cannot remove your own admin role."
+if (Object.keys(problems).length > 0) return fail(problems)
+
+saveUser({ id: form.id, name, email, role: form.role })
+logActivity(ctx.user!.name, \`\${form.id === null ? "Added" : "Updated"} user \${name}\`)
+form = null
+dispatch("toast", { message: "User saved." })»"
+,
+        "kind": "Action",
+        "name": "save",
+        "params": [],
+        "span": "46:3-60:50",
+      },
+      {
+        "body": 
+"«if (id === ctx.user!.id) return fail({ list: "You cannot delete your own account." })
+const user = findUser(id)
+if (user && deleteUser(id)) {
+  logActivity(ctx.user!.name, \`Deleted user \${user.name}\`)
+  dispatch("toast", { message: "User deleted." })
+}»"
+,
+        "kind": "Action",
+        "name": "remove",
+        "params": [
+          {
+            "kind": "ActionParam",
+            "name": "id",
+            "schema": "«t.Integer()»",
+            "span": "62:17-62:32",
+          },
+        ],
+        "span": "62:3-68:6",
+      },
+    ],
+    "kind": "ServerSection",
+    "span": "5:1-68:6",
+  },
+  "span": "1:1-148:1",
+  "style": null,
+}
+`;
+
+exports[`admin example ColumnChart.whip syntax tree snapshot 1`] = `
+{
+  "body": [
+    {
+      "kind": "Let",
+      "name": "max",
+      "span": "7:1-7:68",
+      "value": "«niceMax(Math.max(...points.map((point) => point.cents)))»",
+    },
+    {
+      "attributes": [],
+      "children": [
+        {
+          "attributes": [],
+          "children": [
+            {
+              "content": {
+                "kind": "Template",
+                "parts": [
+                  "«title»",
+                ],
+                "span": "11:14-11:21",
+              },
+              "kind": "Text",
+              "source": "inline",
+              "span": "11:14-11:21",
+            },
+          ],
+          "classes": [],
+          "id": null,
+          "kind": "Element",
+          "name": "figcaption",
+          "nameSpan": "11:3-11:13",
+          "span": "11:3-11:21",
+        },
+        {
+          "attributes": [],
+          "children": [
+            {
+              "attributes": [
+                {
+                  "kind": "Attribute",
+                  "name": "aria-hidden",
+                  "span": "13:11-13:29",
+                  "value": {
+                    "kind": "Template",
+                    "parts": [
+                      "true",
+                    ],
+                    "span": "13:24-13:28",
+                  },
+                },
+              ],
+              "children": [
+                {
+                  "attributes": [],
+                  "children": [
+                    {
+                      "content": {
+                        "kind": "Template",
+                        "parts": [
+                          "«moneyCompact(max)»",
+                        ],
+                        "span": "14:12-14:31",
+                      },
+                      "kind": "Text",
+                      "source": "inline",
+                      "span": "14:12-14:31",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "span",
+                  "nameSpan": "14:7-14:11",
+                  "span": "14:7-14:31",
+                },
+                {
+                  "attributes": [],
+                  "children": [
+                    {
+                      "content": {
+                        "kind": "Template",
+                        "parts": [
+                          "«moneyCompact(max / 2)»",
+                        ],
+                        "span": "15:12-15:35",
+                      },
+                      "kind": "Text",
+                      "source": "inline",
+                      "span": "15:12-15:35",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "span",
+                  "nameSpan": "15:7-15:11",
+                  "span": "15:7-15:35",
+                },
+                {
+                  "attributes": [],
+                  "children": [
+                    {
+                      "content": {
+                        "kind": "Template",
+                        "parts": [
+                          "$0",
+                        ],
+                        "span": "16:12-16:14",
+                      },
+                      "kind": "Text",
+                      "source": "inline",
+                      "span": "16:12-16:14",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "span",
+                  "nameSpan": "16:7-16:11",
+                  "span": "16:7-16:14",
+                },
+              ],
+              "classes": [
+                "axis",
+              ],
+              "id": null,
+              "kind": "Element",
+              "name": "div",
+              "nameSpan": "13:5-13:5",
+              "span": "13:5-16:14",
+            },
+            {
+              "attributes": [],
+              "children": [
+                {
+                  "children": [
+                    {
+                      "attributes": [
+                        {
+                          "kind": "Attribute",
+                          "name": "tabindex",
+                          "span": "20:15-20:27",
+                          "value": {
+                            "kind": "Template",
+                            "parts": [
+                              "0",
+                            ],
+                            "span": "20:25-20:26",
+                          },
+                        },
+                        {
+                          "kind": "Attribute",
+                          "name": "aria-label",
+                          "span": "20:28-20:87",
+                          "value": {
+                            "kind": "Template",
+                            "parts": [
+                              "«monthName(point.month)»",
+                              ": ",
+                              "«money(point.cents)»",
+                            ],
+                            "span": "20:40-20:86",
+                          },
+                        },
+                      ],
+                      "children": [
+                        {
+                          "attributes": [
+                            {
+                              "kind": "StyleProperty",
+                              "property": "height",
+                              "span": "21:16-21:59",
+                              "value": {
+                                "kind": "Template",
+                                "parts": [
+                                  "«(point.cents / max) * 100»",
+                                  "%",
+                                ],
+                                "span": "21:30-21:58",
+                              },
+                            },
+                          ],
+                          "children": [],
+                          "classes": [
+                            "bar",
+                          ],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "div",
+                          "nameSpan": "21:11-21:11",
+                          "span": "21:11-21:60",
+                        },
+                        {
+                          "attributes": [
+                            {
+                              "kind": "Attribute",
+                              "name": "aria-hidden",
+                              "span": "22:21-22:39",
+                              "value": {
+                                "kind": "Template",
+                                "parts": [
+                                  "true",
+                                ],
+                                "span": "22:34-22:38",
+                              },
+                            },
+                          ],
+                          "children": [
+                            {
+                              "content": {
+                                "kind": "Template",
+                                "parts": [
+                                  "«monthName(point.month)»",
+                                ],
+                                "span": "22:41-22:65",
+                              },
+                              "kind": "Text",
+                              "source": "inline",
+                              "span": "22:41-22:65",
+                            },
+                          ],
+                          "classes": [
+                            "tick",
+                          ],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "span",
+                          "nameSpan": "22:11-22:15",
+                          "span": "22:11-22:65",
+                        },
+                        {
+                          "attributes": [
+                            {
+                              "kind": "Attribute",
+                              "name": "aria-hidden",
+                              "span": "23:20-23:38",
+                              "value": {
+                                "kind": "Template",
+                                "parts": [
+                                  "true",
+                                ],
+                                "span": "23:33-23:37",
+                              },
+                            },
+                          ],
+                          "children": [
+                            {
+                              "content": {
+                                "kind": "Template",
+                                "parts": [
+                                  "«money(point.cents)»",
+                                ],
+                                "span": "23:40-23:60",
+                              },
+                              "kind": "Text",
+                              "source": "inline",
+                              "span": "23:40-23:60",
+                            },
+                          ],
+                          "classes": [
+                            "tip",
+                          ],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "span",
+                          "nameSpan": "23:11-23:15",
+                          "span": "23:11-23:60",
+                        },
+                      ],
+                      "classes": [
+                        "band",
+                      ],
+                      "id": null,
+                      "kind": "Element",
+                      "name": "div",
+                      "nameSpan": "20:9-20:9",
+                      "span": "20:9-23:60",
+                    },
+                  ],
+                  "empty": null,
+                  "index": null,
+                  "item": "«point»",
+                  "iterable": "«points»",
+                  "key": "«point.month»",
+                  "kind": "For",
+                  "span": "18:7-23:60",
+                },
+              ],
+              "classes": [
+                "columns",
+              ],
+              "id": null,
+              "kind": "Element",
+              "name": "div",
+              "nameSpan": "17:5-17:5",
+              "span": "17:5-23:60",
+            },
+          ],
+          "classes": [
+            "plot",
+          ],
+          "id": null,
+          "kind": "Element",
+          "name": "div",
+          "nameSpan": "12:3-12:3",
+          "span": "12:3-23:60",
+        },
+        {
+          "attributes": [],
+          "children": [
+            {
+              "attributes": [],
+              "children": [
+                {
+                  "content": {
+                    "kind": "Template",
+                    "parts": [
+                      "Show as table",
+                    ],
+                    "span": "25:13-25:26",
+                  },
+                  "kind": "Text",
+                  "source": "inline",
+                  "span": "25:13-25:26",
+                },
+              ],
+              "classes": [],
+              "id": null,
+              "kind": "Element",
+              "name": "summary",
+              "nameSpan": "25:5-25:12",
+              "span": "25:5-25:26",
+            },
+            {
+              "attributes": [],
+              "children": [
+                {
+                  "attributes": [],
+                  "children": [
+                    {
+                      "attributes": [],
+                      "children": [
+                        {
+                          "attributes": [
+                            {
+                              "kind": "Attribute",
+                              "name": "scope",
+                              "span": "29:14-29:25",
+                              "value": {
+                                "kind": "Template",
+                                "parts": [
+                                  "col",
+                                ],
+                                "span": "29:21-29:24",
+                              },
+                            },
+                          ],
+                          "children": [
+                            {
+                              "content": {
+                                "kind": "Template",
+                                "parts": [
+                                  "Month",
+                                ],
+                                "span": "29:27-29:32",
+                              },
+                              "kind": "Text",
+                              "source": "inline",
+                              "span": "29:27-29:32",
+                            },
+                          ],
+                          "classes": [],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "th",
+                          "nameSpan": "29:11-29:13",
+                          "span": "29:11-29:32",
+                        },
+                        {
+                          "attributes": [
+                            {
+                              "kind": "Attribute",
+                              "name": "scope",
+                              "span": "30:21-30:32",
+                              "value": {
+                                "kind": "Template",
+                                "parts": [
+                                  "col",
+                                ],
+                                "span": "30:28-30:31",
+                              },
+                            },
+                          ],
+                          "children": [
+                            {
+                              "content": {
+                                "kind": "Template",
+                                "parts": [
+                                  "Revenue",
+                                ],
+                                "span": "30:34-30:41",
+                              },
+                              "kind": "Text",
+                              "source": "inline",
+                              "span": "30:34-30:41",
+                            },
+                          ],
+                          "classes": [
+                            "number",
+                          ],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "th",
+                          "nameSpan": "30:11-30:13",
+                          "span": "30:11-30:41",
+                        },
+                      ],
+                      "classes": [],
+                      "id": null,
+                      "kind": "Element",
+                      "name": "tr",
+                      "nameSpan": "28:9-28:11",
+                      "span": "28:9-30:41",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "thead",
+                  "nameSpan": "27:7-27:12",
+                  "span": "27:7-30:41",
+                },
+                {
+                  "attributes": [],
+                  "children": [
+                    {
+                      "children": [
+                        {
+                          "attributes": [],
+                          "children": [
+                            {
+                              "attributes": [],
+                              "children": [
+                                {
+                                  "content": {
+                                    "kind": "Template",
+                                    "parts": [
+                                      "«point.month»",
+                                    ],
+                                    "span": "34:16-34:29",
+                                  },
+                                  "kind": "Text",
+                                  "source": "inline",
+                                  "span": "34:16-34:29",
+                                },
+                              ],
+                              "classes": [],
+                              "id": null,
+                              "kind": "Element",
+                              "name": "td",
+                              "nameSpan": "34:13-34:15",
+                              "span": "34:13-34:29",
+                            },
+                            {
+                              "attributes": [],
+                              "children": [
+                                {
+                                  "content": {
+                                    "kind": "Template",
+                                    "parts": [
+                                      "«money(point.cents)»",
+                                    ],
+                                    "span": "35:23-35:43",
+                                  },
+                                  "kind": "Text",
+                                  "source": "inline",
+                                  "span": "35:23-35:43",
+                                },
+                              ],
+                              "classes": [
+                                "number",
+                              ],
+                              "id": null,
+                              "kind": "Element",
+                              "name": "td",
+                              "nameSpan": "35:13-35:15",
+                              "span": "35:13-35:43",
+                            },
+                          ],
+                          "classes": [],
+                          "id": null,
+                          "kind": "Element",
+                          "name": "tr",
+                          "nameSpan": "33:11-33:13",
+                          "span": "33:11-35:43",
+                        },
+                      ],
+                      "empty": null,
+                      "index": null,
+                      "item": "«point»",
+                      "iterable": "«points»",
+                      "key": "«point.month»",
+                      "kind": "For",
+                      "span": "32:9-35:43",
+                    },
+                  ],
+                  "classes": [],
+                  "id": null,
+                  "kind": "Element",
+                  "name": "tbody",
+                  "nameSpan": "31:7-31:12",
+                  "span": "31:7-35:43",
+                },
+              ],
+              "classes": [],
+              "id": null,
+              "kind": "Element",
+              "name": "table",
+              "nameSpan": "26:5-26:10",
+              "span": "26:5-35:43",
+            },
+          ],
+          "classes": [],
+          "id": null,
+          "kind": "Element",
+          "name": "details",
+          "nameSpan": "24:3-24:10",
+          "span": "24:3-35:43",
+        },
+      ],
+      "classes": [
+        "chart",
+      ],
+      "id": null,
+      "kind": "Element",
+      "name": "figure",
+      "nameSpan": "10:1-10:7",
+      "span": "10:1-35:43",
+    },
+  ],
+  "client": null,
+  "imports": [
+    {
+      "kind": "Import",
+      "source": "../../format",
+      "span": "1:1-1:72",
+      "statement": "«import { moneyCompact, money, monthName, niceMax } from "../../format"»",
+      "typeOnly": false,
+    },
+  ],
+  "kind": "File",
+  "props": {
+    "kind": "PropsSection",
+    "props": [
+      {
+        "defaultValue": null,
+        "kind": "Prop",
+        "name": "title",
+        "span": "4:3-4:16",
+        "type": "«string»",
+      },
+      {
+        "defaultValue": null,
+        "kind": "Prop",
+        "name": "points",
+        "span": "5:3-5:45",
+        "type": "«{ month: string, cents: number }[]»",
+      },
+    ],
+    "span": "3:1-5:45",
+  },
+  "server": null,
+  "span": "1:1-36:1",
+  "style": null,
+}
+`;

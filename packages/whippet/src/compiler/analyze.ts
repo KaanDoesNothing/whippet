@@ -1,0 +1,252 @@
+/**
+ * Checks a parsed file for problems the parser cannot see: features that are not built yet (WHIP9001),
+ * dynamic values where they would run as code (WHIP4001), duplicate attributes (WHIP3001), content in void
+ * elements (WHIP3004) and invalid style properties or local component parameters.
+ *
+ * Code generation runs only when this reports no errors, so it can trust the tree.
+ */
+import type { AttributeNode, Code, File, MarkupNode, Template } from "./ast";
+import { RAW_TEXT_ELEMENTS, STYLE_PROPERTY, VOID_ELEMENTS, isExecutableAttribute, tagName } from "./codegen/html";
+import { codeSpan } from "./codegen/positions";
+import { findCalls, splitParams } from "./codegen/scan";
+import type { Diagnostic, DiagnosticCode, Span } from "./diagnostics";
+
+interface Analysis {
+  readonly source: string;
+  readonly diagnostics: Diagnostic[];
+}
+
+function report(a: Analysis, code: DiagnosticCode, message: string, span: Span, suggestion?: string): void {
+  a.diagnostics.push(
+    suggestion === undefined
+      ? { code, severity: "error", message, span }
+      : { code, severity: "error", message, span, suggestion },
+  );
+}
+
+/** `what` includes its verb, as in "pending() is". */
+function notYet(a: Analysis, what: string, milestone: number, span: Span): void {
+  report(a, "WHIP9001", `${what} available in milestone ${milestone}.`, span);
+}
+
+function isDynamic(value: Template | Code | null): boolean {
+  if (value === null) return false;
+  return value.kind === "Code" || value.parts.some((part) => typeof part !== "string");
+}
+
+/** Every piece of embedded code in a template or code value, for the `pending()` check. */
+function codesOf(value: Template | Code | null): Code[] {
+  if (value === null) return [];
+  if (value.kind === "Code") return [value];
+  return value.parts.filter((part): part is Code => typeof part !== "string");
+}
+
+function checkPending(a: Analysis, code: Code): void {
+  for (const index of findCalls(code.code, "pending")) {
+    notYet(a, "pending() is", 4, codeSpan(a.source, code, index, "pending".length));
+  }
+}
+
+function attributeKey(attribute: AttributeNode): string | null {
+  switch (attribute.kind) {
+    case "Attribute":
+      return attribute.name === "class" || attribute.name === "style" ? null : attribute.name.toLowerCase();
+    case "ClassToggle":
+      return `.${attribute.className}`;
+    case "StyleProperty":
+      return `style:${attribute.property.toLowerCase()}`;
+    default:
+      return null;
+  }
+}
+
+function checkAttributes(
+  a: Analysis,
+  attributes: readonly AttributeNode[],
+  owner: { readonly element: string | null; readonly id: string | null },
+): void {
+  const seen = new Set<string>(owner.id === null ? [] : ["id"]);
+  // `class=` and `style=` merge with shorthand and toggles, but writing either twice is still a mistake.
+  const seenWhole = new Set<string>();
+  for (const attribute of attributes) {
+    const key = attributeKey(attribute);
+    const whole = attribute.kind === "Attribute" && key === null ? attribute.name : null;
+    if ((key !== null && seen.has(key)) || (whole !== null && seenWhole.has(whole))) {
+      report(a, "WHIP3001", "This attribute is already set on this element.", attribute.span, "Remove one of them.");
+    }
+    if (key !== null) seen.add(key);
+    if (whole !== null) seenWhole.add(whole);
+    checkAttribute(a, attribute, owner.element);
+  }
+}
+
+function checkAttribute(a: Analysis, attribute: AttributeNode, element: string | null): void {
+  switch (attribute.kind) {
+    case "Attribute": {
+      codesOf(attribute.value).forEach((code) => {
+        checkPending(a, code);
+      });
+      if (element === null) return;
+      if (attribute.name === "show") notYet(a, "show={...} is", 4, attribute.span);
+      else if (attribute.name === "modal" && element === "dialog") notYet(a, "dialog(modal) is", 4, attribute.span);
+      else if (isExecutableAttribute(attribute.name) && isDynamic(attribute.value)) {
+        report(
+          a,
+          "WHIP4001",
+          `The ${attribute.name} attribute cannot have a dynamic value, because the browser would run it as code.`,
+          attribute.span,
+          attribute.name.toLowerCase().startsWith("on")
+            ? `Use on:${attribute.name.slice(2)}={...} (available in milestone 4).`
+            : "Write the value as literal text.",
+        );
+      }
+      return;
+    }
+    case "Spread":
+      checkPending(a, attribute.expression);
+      return;
+    case "ClassToggle":
+    case "StyleProperty":
+      if (element === null) {
+        report(
+          a,
+          "WHIP2004",
+          `${attribute.kind === "ClassToggle" ? "Conditional classes" : "style: properties"} apply only to elements.`,
+          attribute.span,
+          "Pass a prop and use it on an element inside the component.",
+        );
+      } else if (attribute.kind === "StyleProperty" && !STYLE_PROPERTY.test(attribute.property)) {
+        report(a, "WHIP2004", `"${attribute.property}" is not a valid CSS property name.`, attribute.span);
+      }
+      codesOf(attribute.kind === "ClassToggle" ? attribute.expression : attribute.value).forEach((code) => {
+        checkPending(a, code);
+      });
+      return;
+    case "EventHandler":
+      notYet(a, "Event handlers (on:) are", 4, attribute.span);
+      return;
+    case "Binding":
+      notYet(a, "Bindings (bind:) are", 3, attribute.span);
+      return;
+  }
+}
+
+/** Reports dynamic content inside `script` or `style`, which would run as code. */
+function checkRawText(a: Analysis, node: MarkupNode, element: string): void {
+  const dynamic = (span: Span): void => {
+    report(
+      a,
+      "WHIP4001",
+      `<${element}> content cannot contain dynamic values, because the browser would run them as code.`,
+      span,
+      "Pass data in a data-* attribute, or move the code to a file.",
+    );
+  };
+  switch (node.kind) {
+    case "Text":
+      codesOf(node.content).forEach((code) => {
+        dynamic(code.span);
+      });
+      return;
+    case "RawHtml":
+    case "ComponentCall":
+    case "Children":
+    case "Render":
+      dynamic(node.span);
+      return;
+    default:
+      return;
+  }
+}
+
+function checkNodes(a: Analysis, nodes: readonly MarkupNode[], rawText: string | null): void {
+  for (const node of nodes) {
+    if (rawText !== null) checkRawText(a, node, rawText);
+    checkNode(a, node, rawText);
+  }
+}
+
+function checkNode(a: Analysis, node: MarkupNode, rawText: string | null): void {
+  switch (node.kind) {
+    case "Element": {
+      const name = tagName(node.name).toLowerCase();
+      checkAttributes(a, node.attributes, { element: name, id: node.id });
+      if (VOID_ELEMENTS.has(name) && node.children.length > 0) {
+        report(
+          a,
+          "WHIP3004",
+          `<${name}> is a void element and cannot have content.`,
+          node.children[0]?.span ?? node.span,
+          "Remove the content or use a different element.",
+        );
+      }
+      checkNodes(a, node.children, RAW_TEXT_ELEMENTS.has(name) ? name : rawText);
+      return;
+    }
+    case "ComponentCall":
+      checkAttributes(a, node.attributes, { element: null, id: null });
+      checkNodes(a, node.children, rawText);
+      for (const slot of node.slots) checkNodes(a, slot.children, rawText);
+      return;
+    case "Text":
+      codesOf(node.content).forEach((code) => {
+        checkPending(a, code);
+      });
+      return;
+    case "RawHtml":
+      checkPending(a, node.expression);
+      return;
+    case "If":
+      for (const branch of node.branches) {
+        if (branch.test !== null) checkPending(a, branch.test);
+        checkNodes(a, branch.children, rawText);
+      }
+      return;
+    case "For":
+      checkPending(a, node.iterable);
+      checkNodes(a, node.children, rawText);
+      if (node.empty !== null) checkNodes(a, node.empty, rawText);
+      return;
+    case "Match":
+      checkPending(a, node.subject);
+      for (const matchCase of node.cases) checkNodes(a, matchCase.children, rawText);
+      if (node.defaultCase !== null) checkNodes(a, node.defaultCase, rawText);
+      return;
+    case "Let":
+      checkPending(a, node.value);
+      return;
+    case "LocalComponent": {
+      const result = splitParams(node.params.code);
+      if ("error" in result) {
+        report(
+          a,
+          "WHIP2008",
+          "Each parameter of @component needs a plain name, as in `label: string` or `href?: string`.",
+          codeSpan(a.source, node.params, result.error, 1),
+        );
+      }
+      checkNodes(a, node.children, null);
+      return;
+    }
+    default:
+      return;
+  }
+}
+
+/**
+ * Analyzes a parsed file and returns its diagnostics in source order.
+ *
+ * @example
+ * ```ts
+ * const { file } = parse(source, "Login.whip");
+ * const problems = analyze(file, source);
+ * ```
+ */
+export function analyze(file: File, source: string): Diagnostic[] {
+  const a: Analysis = { source, diagnostics: [] };
+  if (file.server !== null) notYet(a, "Live components (@server) are", 3, file.server.span);
+  if (file.client !== null) notYet(a, "Client state (@client) is", 4, file.client.span);
+  if (file.style !== null) notYet(a, "Component styles (@style) are", 4, file.style.span);
+  checkNodes(a, file.body, null);
+  return a.diagnostics.sort((x, y) => x.span.start.offset - y.span.start.offset);
+}

@@ -1,0 +1,4 @@
+@let title = "Settings"
+@let href = "/settings"
+
+a({href} {title}) Open settings

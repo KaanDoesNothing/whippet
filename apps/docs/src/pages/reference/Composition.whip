@@ -1,0 +1,26 @@
+@import type { PageProps } from "../../../lib/site"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+
+  h2 Components, @children, @slot and @render
+  p A component is a .whip file, imported with <code>@import</code> and called by its capitalized name with attributes as props. This is <code>Card.whip</code>:
+  @html page.sample("reference/Card")
+  p And this calls it:
+  @html page.sample("reference/slots")
+  @html page.output("reference/slots")
+  p Lines indented below a component call are its default content, which the component outputs with <code>@children</code>. <code>@slot name</code> provides named content, which the component outputs with <code>@render name</code>.
+
+  h2 @component
+  @html page.sample("reference/local-component")
+  @html page.output("reference/local-component")
+  p <code>@component Name(props)</code> declares a small stateless component used only in its file.
+
+  h2 @doctype
+  @html page.sample("reference/doctype")
+  @html page.output("reference/doctype")
+  p <code>@doctype</code> writes the HTML doctype. Layouts usually start with it and output the page with <code>@children</code>.

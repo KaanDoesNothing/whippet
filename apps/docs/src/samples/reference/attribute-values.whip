@@ -1,0 +1,5 @@
+@let busy = true
+@let note = null
+
+button(type="submit" disabled={busy} title={note} aria-busy={busy} data-saved={false}) Save
+input(name="email" required)

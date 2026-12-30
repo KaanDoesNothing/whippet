@@ -1,0 +1,6 @@
+@import Card from "./Card.whip"
+
+// Card prints @render footer, not @render footr.
+Card(title="Orders")
+  @slot footr
+    a(href="/orders") All orders

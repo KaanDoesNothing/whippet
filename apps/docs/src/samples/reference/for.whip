@@ -1,0 +1,10 @@
+@let users = [
+  { id: 1, name: "Ada" },
+  { id: 2, name: "Grace" },
+]
+
+ul
+  @for user, index in users key user.id
+    li {index + 1}. {user.name}
+  @empty
+    li No users yet.

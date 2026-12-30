@@ -1,0 +1,5 @@
+@let name = "<script>alert(1)</script>"
+@let link = "javascript:alert(1)"
+
+p Hello {name}
+a(href={link}) Unsafe links are blocked

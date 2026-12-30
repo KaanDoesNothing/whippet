@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+/* Templates and the site script are the only places class names come from. */
+@source "./";
+@source "../client";
+
+/* client/theme.ts sets `.dark` on <html> from the reader's choice or the system setting, before first paint.
+   Without scripts the site stays light. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-sky-600);
+    outline-offset: 2px;
+  }
+}
+
+/* Page content is plain HTML written in .whip files, so it is styled by element, not by utility classes. */
+@layer components {
+  .doc {
+    line-height: 1.7;
+  }
+  .doc h1 {
+    margin-bottom: 1rem;
+    font-size: var(--text-3xl);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .doc h2 {
+    margin-top: 2.5rem;
+    margin-bottom: 0.75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--color-zinc-200);
+    font-size: var(--text-xl);
+    font-weight: 600;
+  }
+  .doc h3 {
+    margin-top: 1.75rem;
+    margin-bottom: 0.5rem;
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+  .doc p,
+  .doc ul,
+  .doc ol,
+  .doc table,
+  .doc .code,
+  .doc aside {
+    margin-block: 1rem;
+  }
+  .doc ul {
+    padding-left: 1.25rem;
+    list-style: disc;
+  }
+  .doc ol {
+    padding-left: 1.25rem;
+    list-style: decimal;
+  }
+  .doc a {
+    color: var(--color-sky-700);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .doc :not(pre) > code {
+    padding: 0.1rem 0.3rem;
+    border-radius: 0.25rem;
+    background: var(--color-zinc-100);
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+  }
+  .doc table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  .doc th,
+  .doc td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--color-zinc-200);
+    text-align: left;
+    vertical-align: top;
+  }
+  .dark .doc h2,
+  .dark .doc th,
+  .dark .doc td {
+    border-color: var(--color-zinc-800);
+  }
+  .dark .doc a {
+    color: var(--color-sky-400);
+  }
+  .dark .doc :not(pre) > code {
+    background: var(--color-zinc-800);
+  }
+
+  /* Highlighted code from Shiki, with a copy button added by the site script. */
+  .code {
+    position: relative;
+  }
+  .code pre {
+    overflow-x: auto;
+    padding: 1rem;
+    border: 1px solid var(--color-zinc-200);
+    border-radius: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+  }
+  .dark .code pre {
+    border-color: var(--color-zinc-800);
+  }
+  .dark .shiki,
+  .dark .shiki span {
+    color: var(--shiki-dark) !important;
+    background-color: var(--shiki-dark-bg) !important;
+  }
+  .code .copy {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    padding: 0.15rem 0.5rem;
+    border: 1px solid var(--color-zinc-300);
+    border-radius: 0.25rem;
+    background: var(--color-white);
+    color: var(--color-zinc-700);
+    font-size: var(--text-xs);
+  }
+  .dark .code .copy {
+    border-color: var(--color-zinc-700);
+    background: var(--color-zinc-900);
+    color: var(--color-zinc-300);
+  }
+}

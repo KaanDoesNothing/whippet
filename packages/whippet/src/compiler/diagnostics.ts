@@ -63,9 +63,11 @@ export const DIAGNOSTIC_CODES = {
   WHIP2008: "Invalid declaration",
   WHIP2009: "Invalid import",
   WHIP2010: "Expected content",
+  WHIP2011: "Unexpected content",
   WHIP3001: "Duplicate attribute",
   WHIP3002: "Missing @match case",
   WHIP3003: "Unknown slot",
+  WHIP3004: "Content inside a void element",
   WHIP4001: "Dynamic value in script, style or event attribute",
   WHIP9001: "Feature not available yet",
 } as const;

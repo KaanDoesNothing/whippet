@@ -17,13 +17,19 @@
     "apps/docs": {
       "name": "docs",
       "dependencies": {
-        "elysia": "^1.4.34",
         "whippet-lang": "workspace:*",
       },
       "devDependencies": {
         "@tailwindcss/cli": "^4.3.5",
         "shiki": "^4.8.3",
         "tailwindcss": "^4.3.5",
+      },
+    },
+    "examples/admin": {
+      "name": "whippet-example-admin",
+      "dependencies": {
+        "elysia": "^1.4.34",
+        "whippet-lang": "workspace:*",
       },
     },
     "packages/whippet": {
@@ -506,6 +512,8 @@
     "vfile-message": ["vfile-message@4.0.4", "", { "dependencies": { "@types/unist": "^3.0.0", "unist-util-stringify-position": "^4.0.0" } }, "sha512-66ycRswIkNmHH9PHku7ADtv5RVwgIrOcuv3J8Svz6h4qgGRrKVa+9/neuKyJZUXyOpYwLTvS+whZ4R2urHHgQg=="],
 
     "which": ["which@2.0.2", "", { "dependencies": { "isexe": "^2.0.0" }, "bin": { "node-which": "./bin/node-which" } }, "sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA=="],
+
+    "whippet-example-admin": ["whippet-example-admin@workspace:examples/admin"],
 
     "whippet-lang": ["whippet-lang@workspace:packages/whippet"],
 

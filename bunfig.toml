@@ -1,0 +1,9 @@
+# Compiles `.whip` imports for `bun` runs from the repository root, for example `bun examples/admin/server.ts`.
+preload = ["./packages/whippet/src/register.ts"]
+
+[test]
+# `bun test` reads only this list, not the top-level one.
+preload = ["./packages/whippet/src/register.ts"]
+# Compiled test modules are written to the temp directory; they are not source files.
+coveragePathIgnorePatterns = ["**/whippet-codegen-*/**", "**/*.tmp.ts", "**/test/**"]
+coverageSkipTestFiles = true

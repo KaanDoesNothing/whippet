@@ -1,0 +1,10 @@
+@import { greeting } from "./greeting"
+
+@props
+  name: string = "Ada"
+  count: number = 0
+
+// Comments start with two slashes and are never output.
+section
+  h1 {greeting(name)}
+  p You have {count} new messages.

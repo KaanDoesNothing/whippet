@@ -1,0 +1,5 @@
+@props
+  name: string = "world"
+
+h1 Hello {name}
+p.greeting(title="A greeting for {name}") Welcome to Whippet.

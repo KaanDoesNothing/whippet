@@ -1,0 +1,10 @@
+@props
+  status: "paid" | "pending" | "refunded"
+
+@match status
+  @case "paid"
+    span Paid
+  @case "pending"
+    span Pending
+  @case "refunded"
+    span Refunded

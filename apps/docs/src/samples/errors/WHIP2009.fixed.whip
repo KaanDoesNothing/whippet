@@ -1,0 +1,3 @@
+@import { date } from "./format"
+
+p Today is {date(new Date().toISOString())}

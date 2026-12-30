@@ -1,0 +1,13 @@
+/**
+ * `whippet-lang/runtime`: the helpers compiled `.whip` modules import as `$w`.
+ *
+ * This is an internal entry used only by generated code; it is not documented as public API (decision 0003).
+ * Everything here is pure and synchronous except component rendering.
+ */
+export { escape, raw, toText as str } from "./escape";
+export { AttrText, Spread, attr, attrs, classAttr, lit, spread, styleAttr, text } from "./attributes";
+export type { AttrEntry } from "./attributes";
+export { json } from "./json";
+export { BLOCKED_URL, isSafeUrl } from "./url";
+export { children, component, isComponent, renderComponent, slot } from "./component";
+export type { Component, ComponentDefinition, Content, RenderContext, RenderOptions } from "./component";

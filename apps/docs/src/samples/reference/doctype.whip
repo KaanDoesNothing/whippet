@@ -1,0 +1,10 @@
+@props
+  title: string = "Home"
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    title {title}
+  body
+    @children

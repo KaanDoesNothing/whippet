@@ -1,0 +1,8 @@
+@props
+  title: string = "Card"
+
+section.card
+  h2 {title}
+  @children
+  footer
+    @render footer

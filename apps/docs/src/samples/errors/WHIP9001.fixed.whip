@@ -1,0 +1,4 @@
+@props
+  count: number = 0
+
+p {count}

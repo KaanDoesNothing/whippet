@@ -1,0 +1,35 @@
+@import { requireRole } from "../auth"
+@import { getSettings, logActivity, saveSettings } from "../db"
+
+@server
+  guard requireRole(ctx, "admin")
+
+  state form: t.Object({
+    storeName: t.String({ maxLength: 80 }),
+    supportEmail: t.String({ maxLength: 254 }),
+    maintenance: t.Boolean(),
+  }) = getSettings()
+
+  action save()
+    const storeName = form.storeName.trim()
+    const supportEmail = form.supportEmail.trim()
+    if (storeName === "") return fail({ storeName: "Enter a store name." })
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)) return fail({ supportEmail: "Enter a valid email." })
+    form = { ...form, storeName, supportEmail }
+    saveSettings(form)
+    logActivity(ctx.user!.name, "Updated store settings")
+    dispatch("toast", { message: "Settings saved." })
+
+form.panel(on:submit.prevent={save()})
+  label
+    | Store name
+    input(bind:value={form.storeName} aria-invalid={!!errors.storeName} aria-describedby="store-error")
+  p#store-error.error {errors.storeName}
+  label
+    | Support email
+    input(type="email" bind:value={form.supportEmail} aria-invalid={!!errors.supportEmail} aria-describedby="email-error")
+  p#email-error.error {errors.supportEmail}
+  label.check
+    input(type="checkbox" bind:checked={form.maintenance})
+    | Maintenance mode
+  button.primary(type="submit" disabled={pending(save)}) Save settings

@@ -1,0 +1,31 @@
+// Render benchmark: a 100-row table with escaping in text, attributes and URLs.
+@props
+  count: number = 100
+
+@let rows = Array.from({ length: count }, (_, i) => ({
+  id: i,
+  name: `User <${i}> & "friends"`,
+  email: `user${i}@example.com`,
+  admin: i % 7 === 0,
+}))
+
+table
+  thead
+    tr
+      th(scope="col") Name
+      th(scope="col") Email
+      th(scope="col") Role
+  tbody
+    @for row in rows key row.id
+      tr(.admin={row.admin} data-id={row.id})
+        td
+          a(href="/users/{row.id}" title={row.name}) {row.name}
+        td {row.email}
+        td
+          @if row.admin
+            strong Admin
+          @else
+            | Staff
+    @empty
+      tr
+        td(colspan="3") No users.

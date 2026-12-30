@@ -1,0 +1,2 @@
+# Compiles `.whip` imports when the example runs from this folder (`bun server.ts`, `bun --hot server.ts`).
+preload = ["./preload.ts"]

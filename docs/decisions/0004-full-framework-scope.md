@@ -87,14 +87,14 @@ and enabled per collection. Untrusted Markdown, such as user comments, must not 
 
 ## Revised milestones
 
-| | Build | Done when |
-|---|---|---|
-| 1 | *(unchanged)* compiler core, static output, escaping, Bun loader, Elysia `render` | Login.whip renders; escaping and fuzz tests pass |
-| 2 | *(unchanged)* `whippet check`, typed props, ESLint parser and first rules, formatter, highlighting | as in the brief |
-| **3** | **Framework core:** config, file routes, nested layouts, `@route`, `notFound`, `public/`, `whippet dev/build/start`, drop-in mounting, sessions and auth helpers ([0006](0006-sessions-and-auth.md)) | An existing Elysia app and a fresh project both serve the same pages, with tests |
-| **4** | **Markdown and styles:** `.md` pages and imports, frontmatter schemas, `@markdown`, `::Component`, collections, prerendering, Tailwind, SCSS/Less/PostCSS and `@style` ([0005](0005-styles-and-preprocessors.md)) | The docs site is rebuilt as Markdown content and prerendered |
-| 5–8 | The brief's milestones 3–6: live server state, client state, the admin example, then the remaining tooling and `create-whippet` with the templates above | as in the brief |
-| 9 | The brief's milestone 7: a signals runtime replacing Alpine | as in the brief |
+|       | Build                                                                                                                                                                                                             | Done when                                                                        |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 1     | _(unchanged)_ compiler core, static output, escaping, Bun loader, Elysia `render`                                                                                                                                 | Login.whip renders; escaping and fuzz tests pass                                 |
+| 2     | _(unchanged)_ `whippet check`, typed props, ESLint parser and first rules, formatter, highlighting                                                                                                                | as in the brief                                                                  |
+| **3** | **Framework core:** config, file routes, nested layouts, `@route`, `notFound`, `public/`, `whippet dev/build/start`, drop-in mounting, sessions and auth helpers ([0006](0006-sessions-and-auth.md))              | An existing Elysia app and a fresh project both serve the same pages, with tests |
+| **4** | **Markdown and styles:** `.md` pages and imports, frontmatter schemas, `@markdown`, `::Component`, collections, prerendering, Tailwind, SCSS/Less/PostCSS and `@style` ([0005](0005-styles-and-preprocessors.md)) | The docs site is rebuilt as Markdown content and prerendered                     |
+| 5–8   | The brief's milestones 3–6: live server state, client state, the admin example, then the remaining tooling and `create-whippet` with the templates above                                                          | as in the brief                                                                  |
+| 9     | The brief's milestone 7: a signals runtime replacing Alpine                                                                                                                                                       | as in the brief                                                                  |
 
 Each milestone still ends with a review stop.
 

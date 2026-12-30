@@ -1,0 +1,4 @@
+@let trusted = "<em>written by the site, not by a user</em>"
+
+p
+  @html trusted

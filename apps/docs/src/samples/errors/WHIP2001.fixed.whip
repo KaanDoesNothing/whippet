@@ -1,0 +1,5 @@
+@props
+  ready: boolean
+
+@if ready
+  p Ready

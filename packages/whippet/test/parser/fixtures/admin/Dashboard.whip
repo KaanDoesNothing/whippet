@@ -1,0 +1,38 @@
+@import { requireUser } from "../auth"
+@import { getStats, recentActivity, revenueByMonth } from "../db"
+@import { date, moneyCompact } from "../format"
+@import ColumnChart from "./components/ColumnChart.whip"
+@import StatTile from "./components/StatTile.whip"
+
+@server
+  guard requireUser(ctx)
+  load stats = getStats()
+  load revenue = revenueByMonth()
+  load activity = recentActivity()
+
+  // Loads run again before every render, so an empty action is a refresh.
+  action refresh()
+
+.toolbar
+  button(type="button" disabled={pending(refresh)} on:click={refresh()}) Refresh
+
+section.tiles(aria-label="Key figures")
+  StatTile(label="Revenue, all time" value={moneyCompact(stats.revenueCents)})
+  StatTile(label="Orders" value={stats.orders.toLocaleString("en-US")} href="/admin/orders")
+  StatTile(label="Waiting for payment" value={stats.pending.toLocaleString("en-US")})
+  StatTile(label="Users" value={stats.users.toLocaleString("en-US")})
+
+section.panel
+  ColumnChart(title="Revenue by month, last 12 months" points={revenue})
+
+section.panel
+  h2 Recent activity
+  @if activity.length === 0
+    p.empty No changes yet.
+  @else
+    ul.activity
+      @for entry in activity key entry.id
+        li
+          strong {entry.actor}
+          span {entry.message}
+          time(datetime={entry.createdAt}) {date(entry.createdAt)}

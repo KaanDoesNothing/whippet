@@ -1,0 +1,12 @@
+@props
+  title: string
+  tone: "note" | "warning" = "note"
+
+// Tailwind variant classes such as dark:bg-sky-950 contain a colon, so they go in a class string rather than
+// the .class shorthand or a conditional class.
+@let toneClasses = tone === "warning" ? "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950" : "border-sky-300 bg-sky-50 dark:border-sky-800 dark:bg-sky-950"
+
+// The title carries the meaning, so the callout never depends on color alone.
+aside(class="rounded-lg border p-4 {toneClasses}")
+  p(class="font-semibold") {title}
+  @children

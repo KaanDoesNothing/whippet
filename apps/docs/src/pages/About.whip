@@ -1,0 +1,21 @@
+@import type { PageProps } from "../../lib/site"
+@import Callout from "../components/Callout.whip"
+@import DocsLayout from "../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  Callout(title="Made out of curiosity" tone="warning")
+    p Whippet is an experiment to see what AI can do. The design brief, compiler, tests and this site are written with Claude Code, an AI coding tool, and reviewed by a person at each milestone. It is not a product, has no stable release and should not be used in production.
+
+  h2 Built with Whippet
+  p Every page on this site is a .whip file under <code>apps/docs/src/pages</code>, rendered to static HTML at build time by the same compiler and Elysia <code>render</code> that apps use. Writing the site in Whippet is a way to find gaps in the language early.
+  p Every example is a file under <code>apps/docs/src/samples</code>. The build compiles each one, renders the ones that show output, and checks that each error example reports its code. If an example and the compiler disagree, the build fails.
+
+  h2 Site script
+  p Search, copy buttons and the theme toggle use one small hand-written script. It belongs to this site and is not Whippet's browser runtime. Pages work without it.
+
+  h2 For tools and agents
+  p Each page has a Markdown version: add .md to its address. <a href="/llms.txt">llms.txt</a> lists them all.

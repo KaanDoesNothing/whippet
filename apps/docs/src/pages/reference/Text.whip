@@ -1,0 +1,32 @@
+@import type { PageProps } from "../../../lib/site"
+@import Callout from "../../components/Callout.whip"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  @html page.sample("reference/text")
+  @html page.output("reference/text")
+
+  h2 Ways to write text
+  ul
+    li After the element name on the same line: <code>h1 Hello</code>.
+    li On a text line starting with a pipe: <code>| Hello</code>. Adjacent text lines are joined by one space.
+    li In a text block: an element name ending with a dot, such as <code>p.</code>, followed by indented lines.
+  p Literal HTML written in template text passes through unchanged. Values never do.
+
+  h2 Expressions
+  p <code>\{expr}</code> inserts the value of a TypeScript expression, escaped for where it appears. Write <code>&#92;\{</code> for a literal brace. An expression that is not valid TypeScript is <a href="/errors/whip2005">WHIP2005</a>.
+
+  h2 Escaping
+  @html page.sample("reference/escaping")
+  @html page.output("reference/escaping")
+  p Escaping depends on the context: text, quoted attributes, URL attributes, style properties and embedded JSON each have their own rules. URL attributes such as <code>href</code> block <code>javascript:</code> and other unsafe schemes.
+
+  h2 Raw HTML
+  @html page.sample("reference/raw-html")
+  @html page.output("reference/raw-html")
+  Callout(title="Only for HTML you trust" tone="warning")
+    p <code>@html</code> writes a value without escaping. Never pass it anything a user typed. Explain each use in a comment above it.

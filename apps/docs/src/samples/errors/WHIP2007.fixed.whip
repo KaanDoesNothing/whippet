@@ -1,0 +1,7 @@
+@props
+  empty: boolean
+
+@if empty
+  p Nothing to show.
+@else
+  p Something.

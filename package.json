@@ -2,13 +2,17 @@
   "name": "whippet-workspace",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*", "examples/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "examples/*",
+    "apps/*"
+  ],
   "scripts": {
     "check": "bun run format:check && bun run lint && bun run typecheck && bun run test:cov && bun run build && bun run bench:check && bun run docs:build",
     "test": "bun test",
     "test:cov": "bun test --coverage",
-    "typecheck": "tsc --noEmit -p .",
-    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p examples/admin",
+    "lint": "bun --bun eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "build": "bun run --filter whippet-lang build",

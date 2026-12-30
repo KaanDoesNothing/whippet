@@ -1,0 +1,52 @@
+@import type { User } from "../db"
+
+@props
+  title: string
+  user: User
+
+@client
+  state menuOpen = false
+  state toast = ""
+
+@let links = [
+  { href: "/admin", label: "Overview", adminOnly: false },
+  { href: "/admin/users", label: "Users", adminOnly: true },
+  { href: "/admin/orders", label: "Orders", adminOnly: false },
+  { href: "/admin/settings", label: "Settings", adminOnly: true },
+]
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title {title} · Admin
+    link(rel="stylesheet" href="/admin.css")
+    @whippetHead
+  body(on:toast.window={toast = $event.detail.message})
+    a.skip(href="#main") Skip to content
+    header.topbar
+      button.menu(
+        type="button"
+        aria-controls="nav"
+        aria-expanded={menuOpen}
+        on:click={menuOpen = !menuOpen}
+      ) Menu
+      strong Admin
+      form.account(method="post" action="/logout")
+        span {user.name}
+        button(type="submit") Log out
+
+    .shell
+      nav#nav(.open={menuOpen} aria-label="Main")
+        @for link in links key link.href
+          @if !link.adminOnly || user.role === "admin"
+            a(href={link.href} aria-current={link.label === title ? "page" : null}) {link.label}
+
+      main#main
+        h1 {title}
+        @children
+
+    .toast(role="status" show={toast !== ""})
+      span {toast}
+      button(type="button" on:click={toast = ""}) Dismiss

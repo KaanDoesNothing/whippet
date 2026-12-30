@@ -1,0 +1,33 @@
+@import type { PageProps } from "../../../lib/site"
+@import Callout from "../../components/Callout.whip"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  @if page.error
+    h1 {page.title}
+    p {page.error.summary}
+    @if page.error.unchecked
+      Callout(title="Example not checked yet" tone="warning")
+        p {page.error.unchecked} Until then, this example shows the intended behavior and has not been confirmed against the compiler.
+
+    h2 Example
+    @html page.sample("errors/" + page.error.code)
+    @if !page.error.unchecked
+      p The compiler reports:
+      pre
+        code {page.message("errors/" + page.error.code)}
+
+    h2 Why
+    @for paragraph in page.error.reason key paragraph
+      p {paragraph}
+
+    h2 Fix
+    @for paragraph in page.error.fix key paragraph
+      p {paragraph}
+    @html page.sample("errors/" + page.error.code + ".fixed")
+
+    p
+      a(href="/errors") All error codes

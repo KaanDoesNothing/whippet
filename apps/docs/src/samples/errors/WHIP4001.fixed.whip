@@ -1,0 +1,4 @@
+@props
+  id: number
+
+button.open(type="button" data-id={id}) Open

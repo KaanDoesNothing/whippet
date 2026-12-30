@@ -1,0 +1,147 @@
+@import { requireRole } from "../auth"
+@import { deleteUser, emailTaken, findUser, listUsers, logActivity, saveUser } from "../db"
+@import { date } from "../format"
+
+@server
+  guard requireRole(ctx, "admin")
+
+  // A `t.` schema makes a value bindable: the browser may propose it, and it is validated.
+  state q: t.String({ maxLength: 100 }) = ""
+  state role: t.UnionEnum(["all", "admin", "staff"]) = "all"
+  state form: t.Nullable(t.Object({
+    id: t.Nullable(t.Integer()),
+    name: t.String({ maxLength: 100 }),
+    email: t.String({ maxLength: 254 }),
+    role: t.UnionEnum(["admin", "staff"]),
+  })) = null
+
+  // Plain types are signed and can only change on the server.
+  state sort: "name" | "email" | "role" | "createdAt" = "name"
+  state descending = false
+  state page = 1
+
+  load users = listUsers({ q, role, sort, descending, page })
+
+  action filter()
+    page = 1
+
+  action sortBy(key: t.UnionEnum(["name", "email", "role", "createdAt"]))
+    descending = sort === key ? !descending : false
+    sort = key
+    page = 1
+
+  action goTo(target: t.Integer({ minimum: 1 }))
+    page = target
+
+  action create()
+    form = { id: null, name: "", email: "", role: "staff" }
+
+  action edit(id: t.Integer())
+    const user = findUser(id)
+    form = user && { id: user.id, name: user.name, email: user.email, role: user.role }
+
+  action close()
+    form = null
+
+  action save()
+    if (!form) return
+    const name = form.name.trim()
+    const email = form.email.trim().toLowerCase()
+    const problems: Record<string, string> = {}
+    if (name === "") problems.name = "Enter a name."
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problems.email = "Enter a valid email."
+    else if (emailTaken(email, form.id)) problems.email = "This email is already in use."
+    if (form.id === ctx.user!.id && form.role !== "admin") problems.role = "You cannot remove your own admin role."
+    if (Object.keys(problems).length > 0) return fail(problems)
+
+    saveUser({ id: form.id, name, email, role: form.role })
+    logActivity(ctx.user!.name, `${form.id === null ? "Added" : "Updated"} user ${name}`)
+    form = null
+    dispatch("toast", { message: "User saved." })
+
+  action remove(id: t.Integer())
+    if (id === ctx.user!.id) return fail({ list: "You cannot delete your own account." })
+    const user = findUser(id)
+    if (user && deleteUser(id)) {
+      logActivity(ctx.user!.name, `Deleted user ${user.name}`)
+      dispatch("toast", { message: "User deleted." })
+    }
+
+@client
+  state confirming: number | null = null
+
+@let columns = [
+  { key: "name", label: "Name" },
+  { key: "email", label: "Email" },
+  { key: "role", label: "Role" },
+  { key: "createdAt", label: "Created" },
+] as const
+
+.toolbar
+  label
+    | Search
+    input(type="search" bind:value={q} on:input.debounce.300ms={filter()})
+  label
+    | Role
+    select(bind:value={role} on:change={filter()})
+      option(value="all") All roles
+      option(value="admin") Admin
+      option(value="staff") Staff
+  button.primary(type="button" on:click={create()}) Add user
+
+@if errors.list
+  p.error(role="alert") {errors.list}
+
+section.panel.scroll(aria-busy={pending()})
+  table
+    thead
+      tr
+        @for column in columns key column.key
+          th(scope="col" aria-sort={sort !== column.key ? null : descending ? "descending" : "ascending"})
+            button.sort(type="button" on:click={sortBy(column.key)}) {column.label}
+        th(scope="col") Actions
+    tbody
+      @for user in users.rows key user.id
+        tr
+          td {user.name}
+          td {user.email}
+          td {user.role}
+          td {date(user.createdAt)}
+          td.actions
+            // `user.id` is a server value, so the compiler embeds only that number.
+            span(show={confirming !== user.id})
+              button(type="button" on:click={edit(user.id)}) Edit
+              button(type="button" on:click={confirming = user.id}) Delete
+            span(show={confirming === user.id})
+              button.danger(type="button" on:click={remove(user.id); confirming = null}) Confirm delete
+              button(type="button" on:click={confirming = null}) Cancel
+      @empty
+        tr
+          td.empty(colspan="5") No users match these filters.
+
+nav.pager(aria-label="Pages")
+  button(type="button" disabled={users.page <= 1} on:click={goTo(users.page - 1)}) Previous
+  span Page {users.page} of {users.pages} · {users.total} users
+  button(type="button" disabled={users.page >= users.pages} on:click={goTo(users.page + 1)}) Next
+
+@if form
+  dialog(modal aria-labelledby="form-title" on:cancel.prevent={close()})
+    form(on:submit.prevent={save()})
+      h2#form-title {form.id === null ? "Add user" : "Edit user"}
+      label
+        | Name
+        input(bind:value={form.name} autofocus aria-invalid={!!errors.name} aria-describedby="name-error")
+      p#name-error.error {errors.name}
+      label
+        | Email
+        input(type="email" bind:value={form.email} aria-invalid={!!errors.email} aria-describedby="email-error")
+      p#email-error.error {errors.email}
+      label
+        | Role
+        select(bind:value={form.role} aria-invalid={!!errors.role} aria-describedby="role-error")
+          option(value="staff") Staff
+          option(value="admin") Admin
+      p#role-error.error {errors.role}
+      .actions
+        button(type="button" on:click={close()}) Cancel
+        button.primary(type="submit" disabled={pending(save)}) Save

@@ -1,0 +1,38 @@
+@import StatTile from "./StatTile.whip"
+@import StatusBadge from "./StatusBadge.whip"
+
+@props
+  title: string
+  items: { id: number, name: string, status: "pending" | "paid" }[] = []
+  extra: Record<string, unknown> = {}
+  width: number = 50
+
+@component Card(heading: string, tone: string = "plain")
+  section.card(class={tone})
+    h2 {heading}
+    @children
+    @render footer
+
+@let count = items.length
+
+main#top(.empty={count === 0} {...extra} style:width="{width}%")
+  h1 {title}
+  p.
+    {count} items,
+    shown below.
+  StatTile(label="Items" value={String(count)} href="/items")
+  Card(heading="List")
+    ul
+      @for item, i in items key item.id
+        li(data-index={i} aria-current={i === 0})
+          | {item.name}
+          StatusBadge(status={item.status})
+      @empty
+        li None yet.
+    @slot footer
+      a(href="/more?page={2}") More
+  @match count
+    @case 0
+      p Empty
+    @default
+      p Some

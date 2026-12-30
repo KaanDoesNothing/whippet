@@ -1,0 +1,6 @@
+@props
+  names: string[]
+
+ul
+  @for name names
+    li {name}

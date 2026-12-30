@@ -1,0 +1,341 @@
+/**
+ * Declarations inside `@server` and `@client`: `guard`, `state`, `load` and `action`.
+ */
+import type { Action, ActionParam, Code, Guard, Load, ServerDeclaration, State } from "../ast";
+import { lineIndexAt } from "../lexer";
+import { buildCode, codeAt, codeLineEnd, reportUnclosed, validateCode } from "./code";
+import {
+  consumeThrough,
+  lineAt,
+  lineEndAt,
+  readIdentifier,
+  report,
+  skipSpaces,
+  span,
+  trimRange,
+  type Context,
+} from "./context";
+import { findTopLevel, matchBracket } from "./scan";
+import { closest } from "./suggest";
+
+const SERVER_KEYWORDS = ["guard", "state", "load", "action"];
+
+/** Parses one line of `@server`, with its continuation lines and action body. */
+export function parseServerDeclaration(ctx: Context, index: number): ServerDeclaration | null {
+  const line = lineAt(ctx, index);
+  const keywordEnd = readIdentifier(ctx.source, line.contentStart);
+  const keyword = ctx.source.slice(line.contentStart, keywordEnd);
+  switch (keyword) {
+    case "guard":
+      return parseGuard(ctx, index, keywordEnd);
+    case "state":
+      return parseState(ctx, index, keywordEnd);
+    case "load":
+      return parseLoad(ctx, index, keywordEnd);
+    case "action":
+      return parseAction(ctx, index, keywordEnd);
+    default:
+      unknownDeclaration(
+        ctx,
+        index,
+        keywordEnd,
+        SERVER_KEYWORDS,
+        "`@server` holds `guard`, `state`, `load` and `action`.",
+      );
+      return null;
+  }
+}
+
+/** Parses one line of `@client`, where only `state` is allowed. */
+export function parseClientDeclaration(ctx: Context, index: number): State | null {
+  const line = lineAt(ctx, index);
+  const keywordEnd = readIdentifier(ctx.source, line.contentStart);
+  if (ctx.source.slice(line.contentStart, keywordEnd) === "state") return parseState(ctx, index, keywordEnd);
+  unknownDeclaration(ctx, index, keywordEnd, ["state"], "`@client` holds only `state`; move the rest to `@server`.");
+  return null;
+}
+
+function unknownDeclaration(
+  ctx: Context,
+  index: number,
+  keywordEnd: number,
+  keywords: readonly string[],
+  hint: string,
+): void {
+  const line = lineAt(ctx, index);
+  const word = ctx.source.slice(line.contentStart, Math.max(keywordEnd, line.contentStart + 1));
+  const guess = closest(word, keywords);
+  report(
+    ctx,
+    "WHIP2008",
+    line.contentStart,
+    line.contentStart + word.length,
+    `\`${word}\` is not a declaration here.`,
+    guess !== null && guess !== word ? `Did you mean \`${guess}\`? ${hint}` : hint,
+  );
+  skipDeeper(ctx, index, codeLineEnd(ctx, line.contentStart).end, false);
+}
+
+/**
+ * Consumes a line, its continuation and any lines indented under it. Indented lines are reported
+ * unless the line was already reported as a whole.
+ */
+function skipDeeper(ctx: Context, index: number, end: number, reportExtra = true): void {
+  const base = lineAt(ctx, index).indentWidth;
+  consumeThrough(ctx, end);
+  let reported = !reportExtra;
+  while (ctx.cursor < ctx.lines.length) {
+    const line = lineAt(ctx, ctx.cursor);
+    if (!line.blank && line.indentWidth <= base) break;
+    if (!line.blank && !reported) {
+      reported = true;
+      report(
+        ctx,
+        "WHIP1003",
+        line.start,
+        line.contentStart,
+        "Only `action` can have indented lines in a section.",
+        "Remove the indentation, or keep the declaration on one line until its brackets close.",
+      );
+    }
+    ctx.cursor++;
+  }
+}
+
+/** Reads the name after a keyword; reports and returns `null` when it is missing. */
+function nameAfter(ctx: Context, keywordEnd: number, keyword: string, example: string): [string, number] | null {
+  const start = skipSpaces(ctx.source, keywordEnd, lineEndAt(ctx, keywordEnd));
+  const end = readIdentifier(ctx.source, start);
+  if (end === start || start === keywordEnd) {
+    report(
+      ctx,
+      "WHIP2008",
+      keywordEnd - keyword.length,
+      keywordEnd,
+      `\`${keyword}\` needs a name.`,
+      `Write \`${example}\`.`,
+    );
+    return null;
+  }
+  return [ctx.source.slice(start, end), end];
+}
+
+/** Offset of the first top-level `=` that is an assignment, not `==`, `=>`, `!=` or `<=`. */
+function findEquals(ctx: Context, from: number, to: number): number {
+  const s = ctx.source;
+  return findTopLevel(
+    s,
+    from,
+    to,
+    (i) => s[i] === "=" && s[i + 1] !== "=" && s[i + 1] !== ">" && s[i - 1] !== "=" && s[i - 1] !== "!",
+  );
+}
+
+function parseGuard(ctx: Context, index: number, keywordEnd: number): Guard {
+  const line = lineAt(ctx, index);
+  const { end } = codeLineEnd(ctx, keywordEnd);
+  consumeThrough(ctx, end);
+  const [s, e] = trimRange(ctx.source, keywordEnd, end);
+  if (s === e) {
+    report(
+      ctx,
+      "WHIP2008",
+      line.contentStart,
+      keywordEnd,
+      "`guard` needs an expression.",
+      "Write `guard requireUser(ctx)`.",
+    );
+  }
+  const expression = codeAt(ctx, s, e, "expression", s !== e);
+  skipDeeper(ctx, index, end);
+  return { kind: "Guard", expression, span: span(ctx, line.contentStart, e) };
+}
+
+function parseLoad(ctx: Context, index: number, keywordEnd: number): Load | null {
+  const line = lineAt(ctx, index);
+  const { end } = codeLineEnd(ctx, keywordEnd);
+  skipDeeper(ctx, index, end);
+  const named = nameAfter(ctx, keywordEnd, "load", "load items = listItems()");
+  if (named === null) return null;
+  const [name, nameEnd] = named;
+  const equals = skipSpaces(ctx.source, nameEnd, end);
+  if (ctx.source[equals] !== "=") {
+    report(
+      ctx,
+      "WHIP2008",
+      line.contentStart,
+      nameEnd,
+      `Expected \`=\` after \`load ${name}\`.`,
+      `Write \`load ${name} = expression\`.`,
+    );
+    return null;
+  }
+  const expression = codeAt(ctx, equals + 1, end, "expression");
+  return { kind: "Load", name, expression, span: span(ctx, line.contentStart, expression.span.end.offset) };
+}
+
+/** `state name = init`, `state name: Type = init` or `state name: t.Schema() = init`. */
+export function parseState(ctx: Context, index: number, keywordEnd: number): State | null {
+  const { source } = ctx;
+  const line = lineAt(ctx, index);
+  const { end } = codeLineEnd(ctx, keywordEnd);
+  skipDeeper(ctx, index, end);
+  const named = nameAfter(ctx, keywordEnd, "state", "state count = 0");
+  if (named === null) return null;
+  const [name, nameEnd] = named;
+  const after = skipSpaces(source, nameEnd, end);
+  const equals = findEquals(ctx, nameEnd, end);
+  const example = `Write \`state ${name} = value\` or \`state ${name}: Type = value\`.`;
+  if (source[after] !== ":" && source[after] !== "=") {
+    report(
+      ctx,
+      "WHIP2008",
+      after,
+      Math.max(after + 1, nameEnd),
+      `Expected \`:\` or \`=\` after \`state ${name}\`.`,
+      example,
+    );
+    return null;
+  }
+  if (equals === -1) {
+    report(
+      ctx,
+      "WHIP2008",
+      line.contentStart,
+      trimRange(source, line.contentStart, end)[1],
+      `\`state ${name}\` needs an initial value.`,
+      example,
+    );
+    return null;
+  }
+  let schema: Code | null = null;
+  let type: Code | null = null;
+  if (source[after] === ":") {
+    const [s, e] = trimRange(source, after + 1, equals);
+    if (s === e) {
+      report(ctx, "WHIP2008", after, equals + 1, "Expected a type or a `t.` schema after `:`.", example);
+    } else if (source.startsWith("t.", s)) schema = codeAt(ctx, s, e, "expression");
+    else type = codeAt(ctx, s, e, "type");
+  }
+  const init = codeAt(ctx, equals + 1, end, "expression");
+  return { kind: "State", name, schema, type, init, span: span(ctx, line.contentStart, init.span.end.offset) };
+}
+
+function parseAction(ctx: Context, index: number, keywordEnd: number): Action | null {
+  const { source } = ctx;
+  const line = lineAt(ctx, index);
+  const named = nameAfter(ctx, keywordEnd, "action", "action save()");
+  if (named === null) {
+    skipDeeper(ctx, index, line.end, false);
+    return null;
+  }
+  const [name, nameEnd] = named;
+  if (source[nameEnd] !== "(") {
+    report(
+      ctx,
+      "WHIP2008",
+      line.contentStart,
+      nameEnd,
+      `\`action ${name}\` needs a parameter list touching its name.`,
+      `Write \`action ${name}()\`.`,
+    );
+    skipDeeper(ctx, index, line.end, false);
+    return null;
+  }
+  const match = matchBracket(source, nameEnd, source.length);
+  let params: ActionParam[] = [];
+  let close = lineEndAt(ctx, nameEnd);
+  if (match.closed) {
+    close = match.end;
+    params = parseParams(ctx, nameEnd + 1, match.end - 1);
+  } else reportUnclosed(ctx, match.openAt);
+  const [restStart, restEnd] = trimRange(source, close, lineEndAt(ctx, Math.max(close - 1, nameEnd)));
+  if (restStart < restEnd) {
+    report(
+      ctx,
+      "WHIP2011",
+      restStart,
+      restEnd,
+      "Unexpected text after the parameter list.",
+      "Put the action's code on the lines below, indented.",
+    );
+  }
+  consumeThrough(ctx, Math.max(close - 1, nameEnd));
+  const body = parseBody(ctx, line.indentWidth);
+  return { kind: "Action", name, params, body, span: span(ctx, line.contentStart, body?.span.end.offset ?? close) };
+}
+
+function parseParams(ctx: Context, start: number, end: number): ActionParam[] {
+  const { source } = ctx;
+  const params: ActionParam[] = [];
+  let from = start;
+  for (;;) {
+    const comma = findTopLevel(source, from, end, (i) => source[i] === ",");
+    const to = comma === -1 ? end : comma;
+    const [s, e] = trimRange(source, from, to);
+    if (s < e) {
+      const param = parseParam(ctx, s, e);
+      if (param !== null) params.push(param);
+    } else if (comma !== -1) {
+      report(ctx, "WHIP2008", comma, comma + 1, "Expected a parameter before this comma.", "Remove the extra comma.");
+    }
+    if (comma === -1) return params;
+    from = comma + 1;
+  }
+}
+
+function parseParam(ctx: Context, start: number, end: number): ActionParam | null {
+  const { source } = ctx;
+  const nameEnd = readIdentifier(source, start);
+  const name = source.slice(start, nameEnd);
+  const colon = skipSpaces(source, nameEnd, end);
+  if (name === "" || source[colon] !== ":") {
+    report(
+      ctx,
+      "WHIP2008",
+      start,
+      end,
+      name === "" ? "Expected a parameter name." : `Parameter \`${name}\` needs a \`t\` schema.`,
+      `Write \`${name || "id"}: t.Integer()\`. Every action parameter is validated with a schema.`,
+    );
+    return null;
+  }
+  const schema = codeAt(ctx, colon + 1, end, "expression");
+  return { kind: "ActionParam", name, schema, span: span(ctx, start, end) };
+}
+
+/** The lines indented under an action, as statements. A multi-line string or bracket keeps going. */
+function parseBody(ctx: Context, base: number): Code | null {
+  let first = -1;
+  let last = -1;
+  let unclosed = false;
+  let k = ctx.cursor;
+  while (k < ctx.lines.length) {
+    const line = lineAt(ctx, k);
+    if (line.blank) {
+      k++;
+      continue;
+    }
+    if (line.indentWidth <= base) break;
+    if (line.tabAt !== -1) {
+      report(
+        ctx,
+        "WHIP1001",
+        line.tabAt,
+        line.tabAt + 1,
+        "Tabs are not allowed for indentation.",
+        "Indent with two spaces per level.",
+      );
+    }
+    if (first === -1) first = k;
+    const result = codeLineEnd(ctx, line.contentStart);
+    unclosed ||= !result.closed;
+    last = lineIndexAt(ctx.lines, result.end);
+    k = last + 1;
+  }
+  if (first === -1) return null;
+  ctx.cursor = last + 1;
+  const code = buildCode(ctx, lineAt(ctx, first).start, lineAt(ctx, last).end);
+  if (!unclosed) validateCode(ctx, code, "statements");
+  return code;
+}

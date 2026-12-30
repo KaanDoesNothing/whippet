@@ -1,0 +1,35 @@
+@import { moneyCompact, money, monthName, niceMax } from "../../format"
+
+@props
+  title: string
+  points: { month: string, cents: number }[]
+
+@let max = niceMax(Math.max(...points.map((point) => point.cents)))
+
+// One series, so the title names it and no legend is needed.
+figure.chart
+  figcaption {title}
+  .plot
+    .axis(aria-hidden="true")
+      span {moneyCompact(max)}
+      span {moneyCompact(max / 2)}
+      span $0
+    .columns
+      @for point in points key point.month
+        // The whole column band is the hover and focus target, not only the bar.
+        .band(tabindex="0" aria-label="{monthName(point.month)}: {money(point.cents)}")
+          .bar(style:height="{(point.cents / max) * 100}%")
+          span.tick(aria-hidden="true") {monthName(point.month)}
+          span.tip(aria-hidden="true") {money(point.cents)}
+  details
+    summary Show as table
+    table
+      thead
+        tr
+          th(scope="col") Month
+          th.number(scope="col") Revenue
+      tbody
+        @for point in points key point.month
+          tr
+            td {point.month}
+            td.number {money(point.cents)}

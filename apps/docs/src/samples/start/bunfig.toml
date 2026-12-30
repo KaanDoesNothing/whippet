@@ -1,0 +1,2 @@
+# Lets Bun import .whip files directly.
+preload = ["whippet-lang/register"]

@@ -1,0 +1,33 @@
+@import type { PageProps } from "../../lib/site"
+@import Callout from "../components/Callout.whip"
+@import DocsLayout from "../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 Whippet
+  p(class="text-xl text-zinc-600 dark:text-zinc-400") Lean templates. Live by default.
+
+  Callout(title="This is an experiment" tone="warning")
+    p Whippet was made out of curiosity, to see what AI can do. The language, the compiler and this site are designed and written with Claude Code, with a person reviewing each step.
+    p It is unfinished. Do not use it in production. Packages are not published yet.
+
+  p Whippet is an indentation-based template language for <a href="https://bun.sh">Bun</a> and <a href="https://elysiajs.com">Elysia</a>. It aims to combine Pug's readability, Livewire's server state and Alpine's instant interactions in one typed syntax.
+  p A template looks like this:
+  @html page.sample("start/Hello")
+  p And renders this HTML:
+  @html page.output("start/Hello")
+  p This site is itself written in Whippet: every page is a .whip file, and every example on it is compiled and rendered by the current compiler when the site is built.
+
+  h2 Where it stands
+  p Milestone 1 of 7 is being built: the compiler core, static HTML output, escaping, error messages, the Bun loader and Elysia's <code>render</code>. Live components, client state and editor tooling come in later milestones.
+  ul
+    li
+      a(href="/what-it-is") What it is, and when not to use it
+    li
+      a(href="/getting-started") Getting started
+    li
+      a(href="/reference/file-structure") Language reference
+    li
+      a(href="/errors") Error codes

@@ -1,0 +1,269 @@
+/**
+ * Code generation: a checked syntax tree in, the source of an ES module out (decision 0003).
+ *
+ * The module is TypeScript, because embedded expressions are TypeScript and the compiler does not strip
+ * types; the loader transpiles it (decision 0020). Output is deterministic: the same tree always gives the
+ * same text, so snapshots are stable.
+ */
+import type { ComponentCall, File, For, LocalComponent, Match, MarkupNode, PropsSection, Text } from "./ast";
+import { componentProps, emitAttributes, propKey } from "./codegen/attributes";
+import { VOID_ELEMENTS, tagName } from "./codegen/html";
+import type { Span } from "./diagnostics";
+import { splitParams, type Param } from "./codegen/scan";
+import { block, createWriter, expr, flush, fresh, html, js, line, type Writer } from "./codegen/writer";
+
+/** Options for {@link generate}. */
+export interface GenerateOptions {
+  /** Component name, from the file name. */
+  readonly name: string;
+  /** Stable component id, see `CompileOptions.id`. */
+  readonly id: string;
+  /** File name used in source comments. */
+  readonly filename: string;
+  /** Adds a source location comment before each block statement. */
+  readonly dev: boolean;
+}
+
+function location(w: Writer, options: GenerateOptions, node: { readonly span: Span }): void {
+  if (options.dev) line(w, `// ${options.filename}:${node.span.start.line}:${node.span.start.column}`);
+}
+
+function emitText(w: Writer, text: Text): void {
+  for (const part of text.content.parts) {
+    if (typeof part === "string") html(w, part);
+    else expr(w, `$w.escape(${js(part)})`);
+  }
+}
+
+/** A closure rendering `nodes`, for default content and slots passed to a component. */
+function contentClosure(w: Writer, nodes: readonly MarkupNode[], options: GenerateOptions): string {
+  const inner = createWriter(w.indent + 1, w.counter);
+  line(inner, `let $o = "";`);
+  emitNodes(inner, nodes, options);
+  line(inner, "return $o;");
+  return `async () => {\n${inner.lines.join("\n")}\n${"  ".repeat(w.indent)}}`;
+}
+
+function emitComponentCall(w: Writer, call: ComponentCall, options: GenerateOptions): void {
+  location(w, options, call);
+  const children = call.children.length === 0 ? "null" : contentClosure(w, call.children, options);
+  const slots = call.slots.map((slot) => `${propKey(slot.name)}: ${contentClosure(w, slot.children, options)}`);
+  const slotObject = slots.length === 0 ? "{}" : `{ ${slots.join(", ")} }`;
+  line(
+    w,
+    `$o += await $w.renderComponent(${call.name}, ${componentProps(call.attributes)}, ` +
+      `{ children: ${children}, slots: ${slotObject}, context: $ctx.context }, ${JSON.stringify(call.name)});`,
+  );
+}
+
+function emitFor(w: Writer, node: For, options: GenerateOptions): void {
+  location(w, options, node);
+  const counted = node.index !== null || node.empty !== null;
+  const counter = counted ? fresh(w, "$i") : "";
+  const loop = (): void => {
+    if (counted) line(w, `let ${counter} = 0;`);
+    block(w, `for (const ${node.item.code} of ${js(node.iterable)})`, () => {
+      if (node.index !== null) line(w, `const ${node.index} = ${counter}++;`);
+      else if (counted) line(w, `${counter}++;`);
+      emitNodes(w, node.children, options);
+    });
+    if (node.empty !== null) {
+      const empty = node.empty;
+      block(w, `if (${counter} === 0)`, () => {
+        emitNodes(w, empty, options);
+      });
+    }
+  };
+  // A block keeps the counter out of the surrounding scope.
+  if (counted) block(w, "", loop);
+  else loop();
+}
+
+function emitMatch(w: Writer, node: Match, options: GenerateOptions): void {
+  location(w, options, node);
+  block(w, `switch ${js(node.subject)}`, () => {
+    for (const matchCase of node.cases) {
+      block(w, `case ${js(matchCase.test)}:`, () => {
+        emitNodes(w, matchCase.children, options);
+        line(w, "break;");
+      });
+    }
+    if (node.defaultCase !== null) {
+      const defaultCase = node.defaultCase;
+      block(w, "default:", () => {
+        emitNodes(w, defaultCase, options);
+      });
+    }
+  });
+}
+
+function emitNode(w: Writer, node: MarkupNode, options: GenerateOptions): void {
+  switch (node.kind) {
+    case "Element": {
+      const tag = tagName(node.name);
+      html(w, `<${tag}`);
+      emitAttributes(w, node);
+      html(w, ">");
+      if (VOID_ELEMENTS.has(tag.toLowerCase())) return;
+      emitNodes(w, node.children, options);
+      html(w, `</${tag}>`);
+      return;
+    }
+    case "Text":
+      emitText(w, node);
+      return;
+    case "RawHtml":
+      expr(w, `$w.raw(${js(node.expression)})`);
+      return;
+    case "ComponentCall":
+      emitComponentCall(w, node, options);
+      return;
+    case "If":
+      location(w, options, node);
+      node.branches.forEach((branch, index) => {
+        const test = branch.test === null ? "" : ` ${js(branch.test)}`;
+        line(w, `${index === 0 ? "if" : branch.test === null ? "} else" : "} else if"}${test} {`);
+        w.indent += 1;
+        emitNodes(w, branch.children, options);
+        flush(w);
+        w.indent -= 1;
+      });
+      line(w, "}");
+      return;
+    case "For":
+      emitFor(w, node, options);
+      return;
+    case "Match":
+      emitMatch(w, node, options);
+      return;
+    case "Let":
+      location(w, options, node);
+      line(w, `const ${node.name} = ${js(node.value)};`);
+      return;
+    case "Children":
+      line(w, "$o += await $w.children($ctx);");
+      return;
+    case "Render":
+      line(w, `$o += await $w.slot($ctx, ${JSON.stringify(node.name)});`);
+      return;
+    case "Doctype":
+      html(w, "<!DOCTYPE html>");
+      return;
+    case "WhippetHead":
+    case "LocalComponent":
+      // Static pages need no runtime script; local components are hoisted to module scope.
+      return;
+  }
+}
+
+/** Siblings: adjacent text joins with one space, and nothing else adds whitespace. */
+function emitNodes(w: Writer, nodes: readonly MarkupNode[], options: GenerateOptions): void {
+  let previous: MarkupNode | null = null;
+  for (const node of nodes) {
+    if (node.kind === "Text" && previous?.kind === "Text") html(w, " ");
+    emitNode(w, node, options);
+    previous = node;
+  }
+}
+
+/** The props type and the destructuring that applies defaults. */
+function propsCode(params: readonly Param[]): { type: string; destructure: string | null } {
+  if (params.length === 0) return { type: "Record<string, never>", destructure: null };
+  const fields = params.map((param) => {
+    const optional = param.optional || param.defaultValue !== null ? "?" : "";
+    return `readonly ${param.name}${optional}: ${param.type ?? "unknown"}`;
+  });
+  const names = params.map((param) =>
+    param.defaultValue === null ? param.name : `${param.name} = (${param.defaultValue})`,
+  );
+  return { type: `{ ${fields.join("; ")} }`, destructure: `const { ${names.join(", ")} } = $props;` };
+}
+
+function fileParams(props: PropsSection | null): Param[] {
+  return (props?.props ?? []).map((prop) => ({
+    name: prop.name,
+    optional: false,
+    type: prop.type.code,
+    defaultValue: prop.defaultValue?.code ?? null,
+    offset: 0,
+  }));
+}
+
+/** The `render` method of a component, indented for its place in the module. */
+function renderMethod(
+  params: readonly Param[],
+  typeName: string,
+  body: readonly MarkupNode[],
+  options: GenerateOptions,
+  counter: { next: number },
+): string[] {
+  const w = createWriter(2, counter);
+  const { destructure } = propsCode(params);
+  if (destructure !== null) line(w, destructure);
+  line(w, `let $o = "";`);
+  emitNodes(w, body, options);
+  line(w, "return $o;");
+  flush(w);
+  return [`  async render($props: ${typeName}, $ctx: $w.RenderContext): Promise<string> {`, ...w.lines, "  },"];
+}
+
+function collectLocal(nodes: readonly MarkupNode[], found: LocalComponent[]): void {
+  for (const node of nodes) {
+    if (node.kind === "LocalComponent") found.push(node);
+    if (node.kind === "Element" || node.kind === "ComponentCall" || node.kind === "LocalComponent") {
+      collectLocal(node.children, found);
+    }
+  }
+}
+
+function localComponent(node: LocalComponent, options: GenerateOptions, counter: { next: number }): string[] {
+  const result = splitParams(node.params.code);
+  // Analysis already rejected invalid parameter lists, so this branch only guards against misuse.
+  const params = "params" in result ? result.params : [];
+  const { type } = propsCode(params);
+  return [
+    `const ${node.name} = $w.component<${type}>({`,
+    `  name: ${JSON.stringify(node.name)},`,
+    `  id: ${JSON.stringify(`${options.id}#${node.name}`)},`,
+    ...renderMethod(params, type, node.children, options, counter),
+    "});",
+    "",
+  ];
+}
+
+/**
+ * Generates the module source for a checked file.
+ *
+ * @example
+ * ```ts
+ * const code = generate(file, { name: "Login", id: "views/Login", filename: "Login.whip", dev: false });
+ * ```
+ */
+export function generate(file: File, options: GenerateOptions): string {
+  const counter = { next: 0 };
+  const params = fileParams(file.props);
+  const { type } = propsCode(params);
+  const imports = file.imports.map((node) => {
+    const statement = node.statement.code.trim();
+    return statement.endsWith(";") ? statement : `${statement};`;
+  });
+  const locals: LocalComponent[] = [];
+  collectLocal(file.body, locals);
+
+  const out = [
+    `// Generated by Whippet from ${options.filename}. Do not edit.`,
+    `import * as $w from "whippet-lang/runtime";`,
+    ...imports,
+    "",
+    `type $Props = ${type};`,
+    "",
+    ...locals.flatMap((node) => localComponent(node, options, counter)),
+    "export default $w.component<$Props>({",
+    `  name: ${JSON.stringify(options.name)},`,
+    `  id: ${JSON.stringify(options.id)},`,
+    ...renderMethod(params, "$Props", file.body, options, counter),
+    "});",
+    "",
+  ];
+  return out.join("\n");
+}

@@ -1,0 +1,5 @@
+@component badge(label: string)
+  span.badge {label}
+
+p
+  badge(label="New")

@@ -1,0 +1,10 @@
+@props
+  title: string = "Untitled"
+  tags: string[] = []
+  note: string | null = null
+
+article
+  h2 {title}
+  @if note
+    p {note}
+  p {tags.length} tags

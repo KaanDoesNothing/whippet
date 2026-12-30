@@ -1,0 +1,23 @@
+@import type { OrderStatus } from "../../db"
+
+@props
+  status: OrderStatus
+
+// Icon and label carry the meaning, so it never depends on color alone.
+@match status
+  @case "pending"
+    span.badge.warning
+      span(aria-hidden="true") ◷
+      | Pending
+  @case "paid"
+    span.badge.good
+      span(aria-hidden="true") ✓
+      | Paid
+  @case "shipped"
+    span.badge.neutral
+      span(aria-hidden="true") →
+      | Shipped
+  @case "refunded"
+    span.badge.critical
+      span(aria-hidden="true") ↩
+      | Refunded

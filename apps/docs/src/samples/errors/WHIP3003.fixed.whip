@@ -1,0 +1,5 @@
+@import Card from "./Card.whip"
+
+Card(title="Orders")
+  @slot footer
+    a(href="/orders") All orders

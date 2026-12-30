@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+bun.lock
+# Whippet templates have no Prettier plugin until milestone 2.
+*.whip
+bench/baseline.json
+# Copied verbatim from the design brief: the admin example is the acceptance test.
+examples/admin/admin.css

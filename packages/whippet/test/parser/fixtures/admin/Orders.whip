@@ -1,0 +1,75 @@
+@import { requireUser } from "../auth"
+@import { listOrders, logActivity, moveOrder, nextStatuses } from "../db"
+@import { date, money } from "../format"
+@import StatusBadge from "./components/StatusBadge.whip"
+
+@server
+  guard requireUser(ctx)
+
+  state status: t.UnionEnum(["all", "pending", "paid", "shipped", "refunded"]) = "all"
+  state page = 1
+
+  load orders = listOrders({ status, page })
+
+  action filter()
+    page = 1
+
+  action goTo(target: t.Integer({ minimum: 1 }))
+    page = target
+
+  action move(
+    id: t.Integer(),
+    from: t.UnionEnum(["pending", "paid", "shipped", "refunded"]),
+    to: t.UnionEnum(["pending", "paid", "shipped", "refunded"]),
+  )
+    if (!moveOrder(id, from, to)) return fail({ list: `Order ${id} was already changed. The list is now up to date.` })
+    logActivity(ctx.user!.name, `Marked order ${id} as ${to}`)
+    dispatch("toast", { message: `Order ${id} is now ${to}.` })
+
+.toolbar
+  label
+    | Status
+    select(bind:value={status} on:change={filter()})
+      option(value="all") All orders
+      option(value="pending") Pending
+      option(value="paid") Paid
+      option(value="shipped") Shipped
+      option(value="refunded") Refunded
+
+@if errors.list
+  p.error(role="alert") {errors.list}
+
+section.panel.scroll(aria-busy={pending()})
+  table
+    thead
+      tr
+        th(scope="col") Order
+        th(scope="col") Customer
+        th(scope="col") Date
+        th.number(scope="col") Total
+        th(scope="col") Status
+        th(scope="col") Actions
+    tbody
+      @for order in orders.rows key order.id
+        tr
+          td {order.id}
+          td {order.customer}
+          td {date(order.createdAt)}
+          td.number {money(order.totalCents)}
+          td
+            StatusBadge(status={order.status})
+          td.actions
+            @for next in nextStatuses(order.status) key next
+              button(
+                type="button"
+                disabled={pending(move)}
+                on:click={move(order.id, order.status, next)}
+              ) Mark {next}
+      @empty
+        tr
+          td.empty(colspan="6") No orders with this status.
+
+nav.pager(aria-label="Pages")
+  button(type="button" disabled={orders.page <= 1} on:click={goTo(orders.page - 1)}) Previous
+  span Page {orders.page} of {orders.pages} · {orders.total} orders
+  button(type="button" disabled={orders.page >= orders.pages} on:click={goTo(orders.page + 1)}) Next

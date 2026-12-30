@@ -1,0 +1,42 @@
+@import type { PageProps } from "../../../lib/site"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  @html page.sample("reference/elements")
+  @html page.output("reference/elements")
+
+  h2 Elements
+  p A line starts with a tag name, optionally followed by text: <code>h2 Hello</code>. Lines indented below it are its children. Line breaks between sibling elements produce no whitespace.
+  p <code>.card</code> adds a class and <code>#main</code> an id. Without a tag name the element is a <code>div</code>. A name starting with a capital letter is a component, as described in <a href="/reference/composition">composition</a>.
+
+  h2 Attributes
+  p Attributes go in parentheses, separated by spaces, with no commas. The opening parenthesis must touch the name: <code>p(note)</code> has an attribute, while <code>p (note)</code> is a paragraph with the text (note).
+  p A value is a quoted string, which may contain <code>\{expressions}</code>, or a TypeScript expression in braces. A bare value such as <code>href=/x</code> is <a href="/errors/whip2004">WHIP2004</a>, and the same attribute twice is <a href="/errors/whip3001">WHIP3001</a>.
+
+  h2 Values that are not strings
+  @html page.sample("reference/attribute-values")
+  @html page.output("reference/attribute-values")
+  ul
+    li <code>null</code>, <code>undefined</code> and <code>false</code> leave the attribute out.
+    li <code>true</code> writes it bare, as does an attribute written without a value, such as <code>required</code>.
+    li <code>aria-*</code> and <code>data-*</code> are the exception: they write "true" and "false", and only <code>null</code> or <code>undefined</code> leaves them out.
+
+  h2 Shorthand
+  @html page.sample("reference/shorthand")
+  @html page.output("reference/shorthand")
+  p <code>(\{href})</code> is short for <code>(href=\{href})</code>.
+
+  h2 Conditional classes, style properties and spreads
+  @html page.sample("reference/class-style")
+  @html page.output("reference/class-style")
+  ul
+    li <code>.active=\{on}</code> adds the class <code>active</code> when <code>on</code> is truthy.
+    li <code>style:width=\{w}</code> sets one style property, escaped for a style context.
+    li <code>\{...attrs}</code> spreads an object of attributes.
+
+  h2 Unsafe attributes
+  p Expressions inside <code>script</code> and <code>style</code> elements and inside <code>on*</code> attributes such as <code>onclick</code> cannot be escaped safely. They are <a href="/errors/whip4001">WHIP4001</a>.

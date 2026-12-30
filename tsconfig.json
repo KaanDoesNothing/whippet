@@ -17,6 +17,16 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["packages/*/src", "packages/*/test", "packages/*/*.ts", "examples", "bench", "apps/docs/.vitepress", "*.ts"],
-  "exclude": ["**/node_modules", "**/dist"]
+  "include": [
+    "packages/*/src",
+    "packages/*/test",
+    "packages/*/*.ts",
+    "examples",
+    "bench",
+    "apps/docs/*.ts",
+    "apps/docs/lib",
+    "apps/docs/client",
+    "*.ts"
+  ],
+  "exclude": ["**/node_modules", "**/dist", "examples/admin"]
 }

@@ -8,9 +8,11 @@ A `.whip` file compiles to an ES module:
 import * as $w from "whippet-lang/runtime";
 // user @import statements, unchanged
 export default $w.component({
-  name: "Login",            // from the file name
+  name: "Login", // from the file name
   id: "examples/admin/views/Login", // project-relative path without extension, given by the loader
-  async render(props, $ctx) { /* returns an HTML string */ },
+  async render(props, $ctx) {
+    /* returns an HTML string */
+  },
 });
 ```
 

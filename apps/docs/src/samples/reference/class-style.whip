@@ -1,0 +1,5 @@
+@let active = true
+@let width = 40
+@let extra = { id: "progress", role: "progressbar" }
+
+.bar(.active={active} style:width="{width}%" {...extra}) Loading

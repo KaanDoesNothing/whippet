@@ -1,0 +1,7 @@
+{
+  // Its own TypeScript project, like a real app: the `Context` augmentation in server.ts must not leak into
+  // the whippet-lang package, its tests or the docs, which share the root project.
+  "extends": "../../tsconfig.json",
+  "include": ["."],
+  "exclude": ["node_modules"]
+}

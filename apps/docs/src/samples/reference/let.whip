@@ -1,0 +1,7 @@
+@let prices = [
+  { label: "Tea", cents: 350 },
+  { label: "Cake", cents: 425 },
+]
+@let total = prices.reduce((sum, price) => sum + price.cents, 0)
+
+p Total: {(total / 100).toFixed(2)}

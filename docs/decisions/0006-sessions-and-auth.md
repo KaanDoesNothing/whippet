@@ -17,27 +17,30 @@ Make sign-in and sessions easy, as Nuxt does (`nuxt-auth-utils`: `useUserSession
 whippet({
   secret: Bun.env.WHIPPET_SECRET!,
   session: {
-    store: "cookie",            // or sqliteStore(db), memoryStore() for tests, or a custom { get, set, delete }
+    store: "cookie", // or sqliteStore(db), memoryStore() for tests, or a custom { get, set, delete }
     maxAge: "8h",
-    rolling: true,              // extends the expiry on activity
+    rolling: true, // extends the expiry on activity
   },
-})
+});
 ```
 
 The session type comes from augmenting an interface, in the same way as `Context`:
 
 ```ts
 declare module "whippet-lang" {
-  interface Session { userId: number; role: "admin" | "staff" }
+  interface Session {
+    userId: number;
+    role: "admin" | "staff";
+  }
 }
 ```
 
 ### Two stores, one API
 
-| Store | Where the data lives | Revoke a session at once | Best for |
-|---|---|---|---|
-| `cookie` (default) | **Encrypted** cookie (AES-256-GCM), at most about 4 KB | No: it lives until it expires | Small apps, no database |
-| `sqliteStore`, custom | Server; the cookie holds only a random id, stored hashed | Yes, and sign out everywhere | Apps with roles or admin areas |
+| Store                 | Where the data lives                                     | Revoke a session at once      | Best for                       |
+| --------------------- | -------------------------------------------------------- | ----------------------------- | ------------------------------ |
+| `cookie` (default)    | **Encrypted** cookie (AES-256-GCM), at most about 4 KB   | No: it lives until it expires | Small apps, no database        |
+| `sqliteStore`, custom | Server; the cookie holds only a random id, stored hashed | Yes, and sign out everywhere  | Apps with roles or admin areas |
 
 Unlike snapshots, cookie sessions are encrypted, because they hold identity data.
 
@@ -47,9 +50,9 @@ Available as `ctx.session` in routes, `guard`, `@route` (0004) and actions:
 
 ```ts
 await session.set({ userId: user.id, role: user.role }); // creates a new id on sign-in (prevents session fixation)
-session.data;                                            // Session | null, typed
-await session.clear();                                   // sign out
-await session.regenerate();                              // new id, same data; use after a role change
+session.data; // Session | null, typed
+await session.clear(); // sign out
+await session.regenerate(); // new id, same data; use after a role change
 ```
 
 `whippet-lang/auth` adds small helpers on top, used as guards:

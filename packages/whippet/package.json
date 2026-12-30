@@ -10,7 +10,8 @@
     "./elysia": "./src/elysia.ts",
     "./bun": "./src/bun.ts",
     "./runtime": "./src/server/runtime.ts",
-    "./compiler": "./src/compiler/index.ts"
+    "./compiler": "./src/compiler/index.ts",
+    "./register": "./src/register.ts"
   },
   "scripts": {
     "build": "bun build.ts"

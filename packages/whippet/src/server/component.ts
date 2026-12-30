@@ -1,0 +1,133 @@
+/**
+ * The shape of a compiled component and the helpers its `render` uses for composition (decision 0003).
+ */
+
+/** Rendered content passed to a component: default content (`@children`) or a named slot (`@render`). */
+export type Content = () => Promise<string>;
+
+/** What a component's `render` receives besides its props. */
+export interface RenderContext {
+  /** Default content from the caller, or `null`. */
+  readonly children: Content | null;
+  /** Named slots from the caller. Read them with {@link slot}, never by property access. */
+  readonly slots: Readonly<Record<string, Content>>;
+  /** Per-request data from the plugin's `context` option, passed unchanged to nested components. */
+  readonly context: unknown;
+}
+
+/** Options for {@link Component.render}. Everything is optional. */
+export interface RenderOptions {
+  readonly children?: Content | null;
+  readonly slots?: Readonly<Record<string, Content>>;
+  readonly context?: unknown;
+}
+
+const BRAND: unique symbol = Symbol.for("whippet.component");
+
+/**
+ * A compiled `.whip` component.
+ *
+ * @example
+ * ```ts
+ * import Login from "./views/Login.whip";
+ * const html = await Login.render({ error: null }, { context: { user: null } });
+ * ```
+ */
+export interface Component<Props> {
+  readonly [BRAND]: true;
+  /** The component name, from the file name or the `@component` declaration. */
+  readonly name: string;
+  /** Stable id: the project-relative path without extension; local components add `#Name`. */
+  readonly id: string;
+  /** Renders the component to an HTML string. */
+  readonly render: (props: Props, options?: RenderOptions) => Promise<string>;
+}
+
+/** What compiled code passes to {@link component}. */
+export interface ComponentDefinition<Props> {
+  readonly name: string;
+  readonly id: string;
+  readonly render: (props: Props, ctx: RenderContext) => Promise<string>;
+}
+
+const NO_SLOTS: Readonly<Record<string, Content>> = Object.freeze({});
+
+/**
+ * Creates a component from compiled code.
+ *
+ * @example
+ * ```ts
+ * export default component<{ name: string }>({
+ *   name: "Hello",
+ *   id: "views/Hello",
+ *   async render($props, $ctx) { return "<h1>Hello</h1>"; },
+ * });
+ * ```
+ */
+export function component<Props>(definition: ComponentDefinition<Props>): Component<Props> {
+  return Object.freeze({
+    [BRAND]: true as const,
+    name: definition.name,
+    id: definition.id,
+    render: (props: Props, options: RenderOptions = {}) =>
+      definition.render(props, {
+        children: options.children ?? null,
+        slots: options.slots ?? NO_SLOTS,
+        context: options.context,
+      }),
+  });
+}
+
+/**
+ * Whether a value is a compiled component.
+ *
+ * @example
+ * ```ts
+ * isComponent(Login); // true
+ * ```
+ */
+export function isComponent(value: unknown): value is Component<unknown> {
+  return typeof value === "object" && value !== null && BRAND in value;
+}
+
+/**
+ * Renders a component called from a template, as in `Card(title="Hi")`. Throws a `TypeError` naming the call
+ * when the value is not a component, for example a misspelled import.
+ *
+ * @example
+ * ```ts
+ * $o += await renderComponent(Card, { title: "Hi" }, { children: null, slots: {}, context: $ctx.context }, "Card");
+ * ```
+ */
+export function renderComponent(value: unknown, props: object, options: RenderOptions, name: string): Promise<string> {
+  if (!isComponent(value)) {
+    return Promise.reject(new TypeError(`${name} is not a Whippet component. Import it from a .whip file.`));
+  }
+  return value.render(props, options);
+}
+
+/**
+ * Output for `@children`: the caller's default content, or nothing.
+ *
+ * @example
+ * ```ts
+ * $o += await children($ctx);
+ * ```
+ */
+export async function children(ctx: RenderContext): Promise<string> {
+  return ctx.children === null ? "" : ctx.children();
+}
+
+/**
+ * Output for `@render name`: the caller's named slot, or nothing. Only own keys count, so a slot named
+ * `constructor` is never found on the prototype.
+ *
+ * @example
+ * ```ts
+ * $o += await slot($ctx, "actions");
+ * ```
+ */
+export async function slot(ctx: RenderContext, name: string): Promise<string> {
+  const content = Object.hasOwn(ctx.slots, name) ? ctx.slots[name] : undefined;
+  return content === undefined ? "" : content();
+}

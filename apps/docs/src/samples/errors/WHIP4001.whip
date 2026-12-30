@@ -1,0 +1,4 @@
+@props
+  id: number
+
+button(type="button" onclick={`open(${id})`}) Open

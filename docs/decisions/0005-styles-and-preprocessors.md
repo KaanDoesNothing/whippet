@@ -16,12 +16,12 @@ Support SCSS and similar stylesheet languages.
 through `@whippetHead`, with a content-hashed URL in production. Bun's bundler already handles plain CSS:
 `@import`, nesting, minification and CSS modules (`*.module.css`). Whippet only adds the preprocessors:
 
-| Language | Package | Installed by |
-|---|---|---|
+| Language      | Package                                 | Installed by           |
+| ------------- | --------------------------------------- | ---------------------- |
 | SCSS and Sass | `sass` (Dart Sass 2.x, pure JavaScript) | the project, when used |
-| Less | `less` 4 | the project, when used |
-| PostCSS | the project's `postcss.config.*` | the project, when used |
-| Tailwind | first-party integration, see 0004 | `tailwind: true` |
+| Less          | `less` 4                                | the project, when used |
+| PostCSS       | the project's `postcss.config.*`        | the project, when used |
+| Tailwind      | first-party integration, see 0004       | `tailwind: true`       |
 
 Preprocessors are **optional peer dependencies**. Whippet loads one only when a file needs it, and reports a
 clear error naming the package to install otherwise. A project that uses none of them installs nothing extra.

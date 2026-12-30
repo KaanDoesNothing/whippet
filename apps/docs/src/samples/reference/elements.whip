@@ -1,0 +1,5 @@
+@let user = { name: "Ada", url: "/users/1" }
+
+nav#main.menu
+  a.link(href={user.url} title="Profile of {user.name}") {user.name}
+  .note Plain classes make a div.

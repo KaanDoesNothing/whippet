@@ -1,0 +1,21 @@
+@import type { PageProps } from "../../../lib/site"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  p Every compiler error has a stable code, the line and column where it happened, a code frame and, where possible, a suggestion. Codes are never reused.
+  p Codes are grouped by range: 1xxx for indentation and layout, 2xxx for parsing, 3xxx for analysis, 4xxx for security and 9xxx for features that are not built yet.
+  table
+    thead
+      tr
+        th(scope="col") Code
+        th(scope="col") Meaning
+    tbody
+      @for error in page.errors key error.code
+        tr
+          td
+            a(href="/errors/{error.code.toLowerCase()}") {error.code}
+          td {error.summary}

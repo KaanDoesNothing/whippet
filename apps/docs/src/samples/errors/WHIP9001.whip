@@ -1,0 +1,4 @@
+@server
+  state count = 0
+
+p {count}

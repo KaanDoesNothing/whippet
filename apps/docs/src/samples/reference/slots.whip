@@ -1,0 +1,6 @@
+@import Card from "./Card.whip"
+
+Card(title="Orders")
+  p Three orders are waiting.
+  @slot footer
+    a(href="/orders") All orders

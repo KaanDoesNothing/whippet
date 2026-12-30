@@ -1,0 +1,6 @@
+@component Badge(label: string, tone?: string)
+  span(class="badge badge-{tone ?? 'neutral'}") {label}
+
+p
+  Badge(label="New" tone="good")
+  Badge(label="Draft")

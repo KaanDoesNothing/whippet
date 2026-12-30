@@ -1,0 +1,11 @@
+@let name = "Ada"
+
+h1 Hello {name}
+p
+  | Text lines start with a pipe.
+  | Adjacent lines are joined with one space.
+p.
+  A text block is every indented line
+  below an element whose name ends with a dot.
+p Write \{name} to show braces instead of a value.
+p Literal <strong>HTML</strong> in template text passes through.
