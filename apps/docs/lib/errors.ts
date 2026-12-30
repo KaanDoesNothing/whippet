@@ -1,7 +1,7 @@
 /**
  * The words on each error page. The failing and fixed examples live next to the pages as
- * `src/samples/errors/WHIPnnnn.whip` and `WHIPnnnn.fixed.whip`; the build compiles both and checks that the
- * first reports this code and the second reports nothing.
+ * `src/samples/errors/WHIPnnnn.whip` and `WHIPnnnn.fixed.whip` (`.md` for the Markdown codes, WHIP6xxx); the
+ * build compiles both and checks that the first reports this code and the second reports no errors.
  */
 import type { DiagnosticCode } from "../../../packages/whippet/src/compiler/diagnostics";
 
@@ -194,6 +194,18 @@ export const errorDocs: readonly ErrorDoc[] = [
     unchecked: null,
   },
   {
+    code: "WHIP3005",
+    summary: "A file outside a pages/ directory has a @route section.",
+    reason: [
+      "@route describes what a request passes to a page: path parameters, the query string and data loaded per request. Only pages have a request of their own, and a file is a page when it lives in a pages/ directory, such as app/pages/users/[id].whip.",
+      "A component elsewhere is rendered by its parent, so it cannot have route data. Its data comes in through @props.",
+    ],
+    fix: [
+      "Move the file into the pages/ directory if it is a page. If it is a component, remove @route and declare the data as props, which the page passes in.",
+    ],
+    unchecked: null,
+  },
+  {
     code: "WHIP4001",
     summary: "An expression is used inside a script element, a style element or an on* attribute.",
     reason: [
@@ -234,6 +246,73 @@ export const errorDocs: readonly ErrorDoc[] = [
     fix: ["Pass the prop, or give it a default value in the component's @props."],
     unchecked: null,
     typed: true,
+  },
+  {
+    code: "WHIP6001",
+    summary: "The YAML frontmatter of a Markdown file is not closed, not valid YAML, or not a mapping.",
+    reason: [
+      "The frontmatter is the YAML between a --- first line and the next --- line. It becomes the page's frontmatter export and is checked against the collection's schema, so it must be a mapping of names to values.",
+    ],
+    fix: [
+      "Close the frontmatter with a line holding only ---, write one name: value pair per line, and quote values that contain a colon followed by a space.",
+    ],
+    unchecked: null,
+  },
+  {
+    code: "WHIP6002",
+    summary: "An entry in a Markdown file's imports map is not a component name with a file path.",
+    reason: [
+      "The imports map in the frontmatter makes components available to :: directives. Each key becomes an import name, so it must be a component name, which starts with a capital letter, and each value must be the file to import.",
+    ],
+    fix: ["Write one Name: ./path/Name.whip pair per line, indented below imports:."],
+    unchecked: null,
+  },
+  {
+    code: "WHIP6003",
+    summary: "A line starting with :: in a Markdown file is not a valid component directive.",
+    reason: [
+      "A line that starts with :: calls a component: ::Name or ::Name(attributes), with the name right after :: and nothing after the closing parenthesis. Component names start with a capital letter.",
+    ],
+    fix: [
+      "Write the name right after ::. To pass Markdown to the component, put it on the lines below the directive, indented two spaces.",
+    ],
+    unchecked: null,
+  },
+  {
+    code: "WHIP6004",
+    summary: "A :: directive calls a component the Markdown file does not import.",
+    reason: [
+      "Markdown files import nothing automatically, so a misspelled or forgotten component is caught when the file compiles instead of failing on a request.",
+    ],
+    fix: ["Add the component to the imports map in the frontmatter, or fix the spelling of its name."],
+    unchecked: null,
+  },
+  {
+    code: "WHIP6005",
+    summary: "A :: directive uses a class toggle, style:, on: or bind: attribute.",
+    reason: [
+      "A directive passes props to a component. Class toggles, style: properties, event handlers and bindings describe elements, so they have no meaning on a component called from Markdown.",
+    ],
+    fix: ['Pass a plain prop, such as tone="warning", and let the component decide how to render it.'],
+    unchecked: null,
+  },
+  {
+    code: "WHIP6006",
+    summary: "The code highlighter failed on a fenced code block, which is shown without highlighting.",
+    reason: [
+      "Code blocks that name a language are highlighted when the Markdown compiles. When the highlighter throws, usually because it does not know the language, the block is shown as plain escaped code and this warning says why.",
+    ],
+    fix: ["Fix the language name after the opening fence, or register the language with the highlighter."],
+    unchecked: null,
+  },
+  {
+    code: "WHIP6007",
+    summary: "A Markdown link or image uses a URL scheme that is not allowed, so it was replaced.",
+    reason: [
+      "A javascript: or similar URL runs code when the link is followed. Markdown URLs pass the same allow list as template attributes: http, https, mailto, tel, sms, relative URLs and raster data: images. Anything else becomes a link that goes nowhere.",
+    ],
+    fix: ["Link to an http or https URL, or a relative path."],
+    unchecked: null,
   },
   {
     code: "WHIP9001",

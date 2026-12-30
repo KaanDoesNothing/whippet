@@ -1,0 +1,4 @@
+@route
+  load asked = query.from ?? "nowhere"
+
+p missing from {asked}

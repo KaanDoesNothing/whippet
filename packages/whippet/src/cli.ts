@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * The `whippet` command: `whippet check`, `whippet types` and `whippet fmt`.
+ * The `whippet` command: `whippet dev`, `build`, `start`, `check`, `types` and `fmt`.
  *
  * `check` and `types` need the optional peer dependency `typescript`, so they are loaded on demand and the
  * command explains what to install when it is missing.
@@ -19,13 +19,16 @@ export interface CliIo {
 const USAGE = `Usage: whippet <command> [options] [paths...]
 
 Commands:
-  check [paths...]   Compile and type-check .whip files and the TypeScript around them
-  types [paths...]   Write .whippet/types/**/*.d.whip.ts declarations for TypeScript importers
-  fmt [--check] [paths...]   Format .whip files
+  dev [--port <n>] [--root <dir>]     Serve the project, rebuild on change and reload open pages
+  build [--root <dir>]                Bundle the project into dist/ for production
+  start [--port <n>] [--root <dir>]   Serve the build in dist/ in production mode (PORT, HOST)
+  check [paths...]                    Compile and type-check .whip files and the TypeScript around them
+  types [paths...]                    Write .whippet/types/**/*.d.whip.ts declarations for TypeScript importers
+  fmt [--check] [paths...]            Format .whip files
 
-Options:
-  -p, --project <tsconfig.json>   TypeScript config to use (default: nearest to the first path)
-  -h, --help                      Show this help
+Options of check and types:
+  -p, --project <tsconfig.json>       TypeScript config to use (default: nearest to the first path)
+  -h, --help                          Show this help
 
 Whippet is an experiment: built out of curiosity to see what AI can do.`;
 
@@ -141,6 +144,10 @@ export async function main(args: readonly string[], io: CliIo): Promise<number> 
     return command === undefined ? 2 : 0;
   }
   if (command === "fmt") return runFmt(rest, io);
+  if (command === "dev" || command === "build" || command === "start") {
+    const { runServeCommand } = await import("./cli/commands");
+    return runServeCommand(command, rest, io);
+  }
   const parsed = parseArgs(rest);
   if (typeof parsed === "string") {
     io.stderr(`${parsed}\n\n${USAGE}`);

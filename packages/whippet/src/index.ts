@@ -1,5 +1,5 @@
 /**
- * Public entry of `whippet-lang`: the types an application writes against, and `redirect()`.
+ * Public entry of `whippet-lang`: the types an application writes against, `redirect()` and `notFound()`.
  *
  * The Elysia plugin lives in `whippet-lang/elysia`, the Bun loader in `whippet-lang/bun`.
  */
@@ -145,4 +145,64 @@ export function redirect(url: string): Redirect {
  */
 export function isRedirect(value: unknown): value is Redirect {
   return typeof value === "object" && value !== null && REDIRECT in value;
+}
+
+const NOT_FOUND = Symbol.for("whippet-lang.not-found");
+
+/**
+ * Thrown when a page or a route has nothing to show. The Elysia plugin answers it with `404 Not Found`, rendering
+ * the nearest `404.whip` of the pages directory when there is one. Create it with {@link notFound}; check for it
+ * with {@link isNotFound}.
+ *
+ * @example
+ * ```ts
+ * try {
+ *   findOrThrow(id);
+ * } catch (error) {
+ *   if (isNotFound(error)) console.log(error.status); // 404
+ * }
+ * ```
+ */
+export class NotFound extends Error {
+  /** Always 404. */
+  readonly status = 404;
+  // A registry symbol rather than `instanceof`, so two copies of this module still recognise each other.
+  readonly [NOT_FOUND] = true;
+
+  constructor(message = "Not found") {
+    super(message);
+    this.name = "NotFound";
+  }
+}
+
+/**
+ * Creates a {@link NotFound} to throw from a route, a guard or a component. Inside `@route`, `notFound()` is a
+ * built-in that throws by itself, so `load user = findUser(params.id) ?? notFound()` works (decision 0110).
+ *
+ * @example
+ * ```ts
+ * import { notFound } from "whippet-lang";
+ *
+ * app.get("/files/:name", ({ params }) => {
+ *   const file = findFile(params.name);
+ *   if (!file) throw notFound();
+ *   return file;
+ * });
+ * ```
+ */
+export function notFound(): NotFound {
+  return new NotFound();
+}
+
+/**
+ * Tells whether a thrown value is a {@link NotFound}, also across duplicate copies of `whippet-lang`.
+ *
+ * @example
+ * ```ts
+ * isNotFound(notFound()); // true
+ * isNotFound(new Error("boom")); // false
+ * ```
+ */
+export function isNotFound(value: unknown): value is NotFound {
+  return typeof value === "object" && value !== null && NOT_FOUND in value;
 }

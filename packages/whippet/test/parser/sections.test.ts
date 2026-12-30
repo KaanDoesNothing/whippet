@@ -210,33 +210,78 @@ describe("@style", () => {
 });
 
 describe("@route", () => {
-  test("is reserved for milestone 3 and its block is skipped", () => {
-    const { file, diagnostics } = parse("@route\n  params: t.Object({})\n  load x = {\n\np", "t.whip");
-    expect(diagnostics.map((d) => [d.code, d.message, d.span.start.column, d.span.end.column])).toEqual([
-      ["WHIP9001", "Route sections (@route) are available in milestone 3.", 1, 7],
+  test("params, query and loads, in source order", () => {
+    const source =
+      "@route\n  params: t.Object({ id: t.Integer() })\n  query: t.Object({\n    page: t.Optional(t.Integer()),\n  })\n" +
+      "  load user = findUser(params.id) ?? notFound()\n  load posts = await listPosts(user.id)\n\nh1 {user.name}";
+    const route = parseOk(source).route;
+    expect(route?.params?.schema.code).toBe("t.Object({ id: t.Integer() })");
+    expect(route?.query?.schema.code).toBe("t.Object({\n  page: t.Optional(t.Integer()),\n})");
+    expect(route?.loads.map((load) => [load.name, load.expression.code])).toEqual([
+      ["user", "findUser(params.id) ?? notFound()"],
+      ["posts", "await listPosts(user.id)"],
     ]);
-    expect(file.body).toHaveLength(1);
+    expect(sliceOf(source, route!.params!.schema)).toBe("t.Object({ id: t.Integer() })");
+    expect(route?.params?.span.start).toMatchObject({ line: 2, column: 3 });
+  });
+
+  test("an empty section and one with only loads", () => {
+    expect(parseOk("@route\np").route).toMatchObject({ params: null, query: null, loads: [] });
+    expect(parseOk("@route\n  load x = 1\np").route?.loads).toHaveLength(1);
+  });
+
+  test("errors name the line and suggest the syntax", () => {
+    const { diagnostics } = parse(
+      "@route\n  param: t.Object({})\n  params t.Object({})\n  query:\n  load\np",
+      "t.whip",
+    );
+    expect(diagnostics.map((d) => [d.code, d.span.start.line, d.message, d.suggestion])).toEqual([
+      [
+        "WHIP2008",
+        2,
+        "`param` is not a declaration here.",
+        "Did you mean `params`? `@route` holds `params: t.Object(...)`, `query: t.Object(...)` and `load name = expression`.",
+      ],
+      ["WHIP2008", 3, "Expected `:` after `params`.", "Write `params: t.Object({ id: t.Integer() })`."],
+      ["WHIP2008", 4, "`query` needs a `t` schema.", "Write `query: t.Object({ page: t.Optional(t.Integer()) })`."],
+      ["WHIP2008", 5, "`load` needs a name.", "Write `load items = listItems()`."],
+    ]);
+  });
+
+  test("a schema is written once", () => {
+    const { file, diagnostics } = parse(
+      "@route\n  query: t.Object({})\n  query: t.Object({ a: t.String() })\np",
+      "t.whip",
+    );
+    expect(diagnostics.map((d) => [d.code, d.span.start.line, d.message])).toEqual([
+      ["WHIP2008", 3, "`@route` has only one `query` schema."],
+    ]);
+    expect(file.route?.query?.schema.code).toBe("t.Object({})");
+  });
+
+  test("takes no argument and reports invalid code", () => {
+    expect(errors("@route now\np")).toEqual(["WHIP2011 1:8"]);
+    expect(errors("@route\n  load x = (1\np")).toEqual(["WHIP1004 2:12"]);
+    expect(errors("@route\n  params: t.Object({ id: })\np")).toEqual(["WHIP2005 2:26"]);
   });
 
   test("order violations", () => {
-    expect(errors("@server\n@route")).toEqual(["WHIP2002 2:1", "WHIP9001 2:1"]);
-    expect(errors("@route\n@props")).toEqual(["WHIP9001 1:1", "WHIP2002 2:1"]);
-    expect(errors("@route\n@route")).toEqual(["WHIP9001 1:1", "WHIP2002 2:1", "WHIP9001 2:1"]);
+    expect(errors("@server\n@route")).toEqual(["WHIP2002 2:1"]);
+    expect(errors("@route\n@props")).toEqual(["WHIP2002 2:1"]);
+    expect(errors("@route\n@route")).toEqual(["WHIP2002 2:1"]);
+    expect(parse("@server\n@route\n  load x = 1", "t.whip").file.route).not.toBeNull();
+    expect(parse("@route\n  load a = 1\n@route\n  load b = 2", "t.whip").file.route?.loads[0]?.name).toBe("a");
   });
 });
 
 describe("section order", () => {
   test("the full order is accepted", () => {
     const file = parseOk(
-      '@import { x } from "./x"\n@props\n  a: string\n@server\n  state s = 1\n@client\n  state c = 2\n@style\n  p { }\np',
+      '@import { x } from "./x"\n@props\n  a: string\n@route\n  load r = 1\n@server\n  state s = 1\n@client\n  state c = 2\n@style\n  p { }\np',
     );
-    expect([file.imports.length, file.props, file.server, file.client, file.style].map((v) => v !== null)).toEqual([
-      true,
-      true,
-      true,
-      true,
-      true,
-    ]);
+    expect(
+      [file.imports.length, file.props, file.route, file.server, file.client, file.style].map((v) => v !== null),
+    ).toEqual([true, true, true, true, true, true]);
   });
 
   test("violations", () => {

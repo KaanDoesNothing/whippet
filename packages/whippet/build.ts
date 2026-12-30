@@ -13,6 +13,8 @@ const here = (path: string): string => fileURLToPath(new URL(path, import.meta.u
 const entrypoints = [
   "./src/index.ts",
   "./src/elysia.ts",
+  "./src/config.ts",
+  "./src/app.ts",
   "./src/bun.ts",
   "./src/auth.ts",
   "./src/session/index.ts",

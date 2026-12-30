@@ -1,0 +1,6 @@
+@route
+  params: t.Object({ slug: t.String() })
+  load parts = params.slug.split("/")
+
+h1 Docs
+p You asked for {parts.join(" › ")}.

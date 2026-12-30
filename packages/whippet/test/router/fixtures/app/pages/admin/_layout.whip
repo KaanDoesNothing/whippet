@@ -1,0 +1,5 @@
+@route
+  load user = ctx.session.data ?? redirect("/login")
+
+div.admin(data-signed-in={user !== null})
+  @children

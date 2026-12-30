@@ -9,6 +9,7 @@
  * A sample that disagrees with the compiler stops the build; the docs never show unchecked output as real.
  */
 import { join, relative } from "node:path";
+import { compileMarkdown } from "../../../packages/whippet/src/compiler/markdown";
 import type { Highlight } from "./highlight";
 import { errorDocs } from "./errors";
 import { compileFile, describe, type Renderer } from "./render";
@@ -38,6 +39,36 @@ interface Checked {
   readonly source: string;
   readonly messages: string;
   readonly output: string | null;
+  /** Shiki language of the source; `whip` unless the sample is a Markdown file. */
+  readonly lang?: string;
+}
+
+/**
+ * Markdown error samples (`errors/WHIP6nnn.md` and `.fixed.md`): the first must report its code, the fixed one
+ * nothing at all, since the Markdown codes include warnings. They are compiled with the site's highlighter, so
+ * an unknown fence language fails as it would in a real build.
+ */
+async function checkMarkdownSamples(
+  dir: string,
+  highlight: Highlight,
+  checked: Map<string, Checked>,
+  problems: string[],
+): Promise<void> {
+  for await (const file of new Bun.Glob("errors/*.md").scan({ cwd: dir })) {
+    const name = file.replaceAll("\\", "/").replace(/\.md$/, "");
+    const path = join(dir, file);
+    const source = await Bun.file(path).text();
+    const display = relative(join(dir, "../../../.."), path).replaceAll("\\", "/");
+    const { diagnostics } = compileMarkdown(source, { filename: display, id: display, highlight });
+    const messages = diagnostics.map((d) => describe(source, path, d)).join("\n\n");
+    const expected = /^errors\/(WHIP\d{4})$/.exec(name)?.[1];
+    if (expected !== undefined && !diagnostics.some((d) => d.code === expected)) {
+      problems.push(`${display}: expected ${expected}, compiler reported ${messages || "nothing"}`);
+    } else if (expected === undefined && diagnostics.length > 0) {
+      problems.push(`${display}: expected nothing, compiler reported\n${messages}`);
+    }
+    checked.set(name, { source, messages, output: null, lang: "markdown" });
+  }
 }
 
 const unchecked = new Set(errorDocs.filter((doc) => doc.unchecked !== null).map((doc) => `errors/${doc.code}`));
@@ -77,6 +108,7 @@ export async function loadSamples(dir: string, highlight: Highlight, render: Ren
     const output = name.startsWith("errors/") ? null : await render(path, {});
     checked.set(name, { source, messages, output });
   }
+  await checkMarkdownSamples(dir, highlight, checked, problems);
 
   const snippets = new Map<string, string>();
   for await (const file of new Bun.Glob("**/*.{ts,toml,sh,html,json,txt}").scan({ cwd: dir })) {
@@ -93,7 +125,7 @@ export async function loadSamples(dir: string, highlight: Highlight, render: Ren
     return found;
   };
   return {
-    sample: (name) => highlight(get(name).source, "whip"),
+    sample: (name) => highlight(get(name).source, get(name).lang ?? "whip"),
     output: (name) => {
       const { output } = get(name);
       if (output === null) throw new Error(`Sample ${name} is not rendered, so it has no output`);

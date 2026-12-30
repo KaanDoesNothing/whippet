@@ -2,11 +2,17 @@
  * The Elysia plugin, published as `whippet-lang/elysia`.
  *
  * It provides `whippet` (the resolved context), `session` and `render` in every route, turns a thrown
- * `redirect()` into a 303, refuses cross-site requests that could change state, and hides error details in
- * production. The snapshot and action endpoint at `path` arrives with live components (decision 0032).
+ * `redirect()` into a 303 and `notFound()` into a 404, refuses cross-site requests that could change state, and
+ * hides error details in production. With `pages` it mounts file routes, with `public` it serves static files
+ * (decisions 0111 to 0113). The snapshot and action endpoint at `path` arrives with live components (decision 0032).
  */
 import { Elysia, type Context as ElysiaContext } from "elysia";
-import { isRedirect, redirect, type Component, type Context } from "./index";
+import { parseCookie } from "elysia/cookies";
+import { resolve as resolvePath } from "node:path";
+import { isNotFound, isRedirect, redirect, type Component, type Context } from "./index";
+import { InvalidQuery, renderEntry } from "./router/page";
+import { notFoundPage, scanPages, type PageTable } from "./router/scan";
+import { staticFiles } from "./router/static";
 import { isForbidden } from "./server/forbidden";
 import { checkSecret } from "./server/keys";
 import { crossSiteCheck, type CrossSiteOptions } from "./server/origin";
@@ -110,6 +116,16 @@ export interface BaseOptions {
    * turn it off.
    */
   readonly crossSite?: CrossSiteOptions | false;
+  /**
+   * A directory of file routes, for example `"./app/pages"`: `index.whip` is `/`, `users/[id].whip` is
+   * `/users/:id`, `_layout.whip` wraps the pages below it and `404.whip` answers unknown paths (decision 0111).
+   * It must be named `pages`. Relative to `root`.
+   */
+  readonly pages?: string;
+  /** A directory of static files served as they are, for example `"./public"` (decision 0113). Relative to `root`. */
+  readonly public?: string;
+  /** The directory `pages` and `public` are relative to. Defaults to the working directory. */
+  readonly root?: string;
 }
 
 /**
@@ -179,6 +195,14 @@ function checkLoginPath(path: string): string {
   }
 }
 
+const NOT_FOUND_PAGE =
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Not found</title></head>` +
+  `<body><h1>Not found</h1><p>There is no page at this address.</p></body></html>`;
+
+const BAD_REQUEST_PAGE =
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Bad request</title></head>` +
+  `<body><h1>Bad request</h1><p>The address has a query string this page does not accept.</p></body></html>`;
+
 const FORBIDDEN_PAGE =
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Forbidden</title></head>` +
   `<body><h1>Forbidden</h1><p>You do not have access to this page.</p></body></html>`;
@@ -232,6 +256,37 @@ function emptyContext(): Context {
   return Object.create(null) as Context;
 }
 
+/** The query string as Elysia passes it to routes without a schema: the last value of each name. */
+function queryOf(request: Request): Record<string, string> {
+  return Object.fromEntries(new URL(request.url).searchParams);
+}
+
+function redirectResponse(error: { readonly status: number; readonly location: string }): Response {
+  return new Response(null, { status: error.status, headers: { location: error.location } });
+}
+
+/**
+ * The 404 response: the nearest `404.whip` with its layouts, or a plain page. A `404.whip` that itself calls
+ * `notFound()` gets the plain page, so it can never loop; one that redirects (a signed-in layout) redirects.
+ */
+async function notFoundResponse(
+  table: PageTable | null,
+  request: Request,
+  context: ResolvedContext,
+): Promise<Response> {
+  const entry = table === null ? null : notFoundPage(table, new URL(request.url).pathname);
+  if (entry !== null) {
+    try {
+      const html = await renderEntry(entry, { params: {}, query: queryOf(request), context });
+      return htmlResponse(html, 404);
+    } catch (error) {
+      if (isRedirect(error)) return redirectResponse(error);
+      if (!isNotFound(error)) throw error;
+    }
+  }
+  return htmlResponse(NOT_FOUND_PAGE, 404);
+}
+
 function logError(error: unknown, id: string): void {
   console.error(`[whippet] error ${id}:`, error);
 }
@@ -269,27 +324,51 @@ export function whippet(options: WhippetOptions) {
   const loginPath = checkLoginPath(options.auth?.loginPath ?? DEFAULT_LOGIN_PATH);
   const sessions = options.session && sessionConfig(options.session, { secret: options.secret, production, loginPath });
   const crossSite = options.crossSite === false ? undefined : crossSiteCheck(options.crossSite);
+  const root = resolvePath(options.root ?? process.cwd());
+  // Scanned now, so a bad file name or a duplicate route stops the server from starting.
+  const table = options.pages === undefined ? null : scanPages(resolvePath(root, options.pages));
+  const serveStatic = options.public === undefined ? null : staticFiles(resolvePath(root, options.public));
+
+  // The resolved context of each request, so `onError` can render a 404 page with it.
+  const contexts = new WeakMap<Request, ResolvedContext>();
+  const resolveRequest = async (request: Omit<RequestContext, "session">): Promise<ResolvedContext> => {
+    const session = sessions
+      ? await openSession(sessions, cookieIO(request.cookie, sessions))
+      : disabledSession(loginPath);
+    const context = withSession(await resolveContext({ ...request, session }), session);
+    contexts.set(request.request, context);
+    return context;
+  };
 
   const plugin = new Elysia();
   // onRequest is always global in Elysia: it runs before routing, for every request the app receives.
   if (crossSite) plugin.onRequest(({ request }) => crossSite(request));
-  return plugin
-    .onError({ as: "global" }, ({ error, code }) => {
-      if (isRedirect(error)) {
-        return new Response(null, { status: error.status, headers: { location: error.location } });
-      }
+  if (serveStatic) plugin.onRequest(async ({ request }) => (await serveStatic(request)) ?? undefined);
+  const app = plugin
+    .onError({ as: "global" }, async ({ error, code, request, cookie, headers, set, server, path }) => {
+      if (isRedirect(error)) return redirectResponse(error);
       if (isForbidden(error)) return htmlResponse(FORBIDDEN_PAGE, 403);
+      if (error instanceof InvalidQuery) return htmlResponse(BAD_REQUEST_PAGE, 400);
+      const unrouted =
+        code === "NOT_FOUND" && table !== null && (request.method === "GET" || request.method === "HEAD");
+      if (isNotFound(error) || unrouted) {
+        // A request that matched no route never reached `resolve`, so its context is built here.
+        let context = contexts.get(request);
+        if (context === undefined) {
+          // Elysia leaves `cookie` undefined for a request that matched no route, whatever its type says.
+          const jar = (cookie as typeof cookie | undefined) ?? (await parseCookie(set, request.headers.get("cookie")));
+          context = await resolveRequest({ request, cookie: jar, headers, set, server, path });
+        }
+        return notFoundResponse(table, request, context);
+      }
       if (!production || !isServerFault(code)) return;
       const id = crypto.randomUUID();
       log(error, id);
       return htmlResponse(errorPage(id), 500);
     })
     .resolve({ as: "global" }, async ({ request, cookie, headers, set, server, path }) => {
-      const session = sessions ? await openSession(sessions, cookieIO(cookie, sessions)) : disabledSession(loginPath);
-      const context = withSession(
-        await resolveContext({ request, cookie, headers, set, server, path, session }),
-        session,
-      );
+      const context = await resolveRequest({ request, cookie, headers, set, server, path });
+      const session = context.session;
       const render: Render = async <Props, LayoutProps>(
         component: Component<Props>,
         props: Props,
@@ -304,4 +383,10 @@ export function whippet(options: WhippetOptions) {
       };
       return { whippet: context, session, render };
     });
+  for (const entry of table?.pages ?? []) {
+    app.get(entry.path, async ({ whippet: context, params, query }) =>
+      htmlResponse(await renderEntry(entry, { params, query, context })),
+    );
+  }
+  return app;
 }

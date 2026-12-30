@@ -1,7 +1,8 @@
 /**
- * Declarations inside `@server` and `@client`: `guard`, `state`, `load` and `action`.
+ * Declarations inside `@server`, `@client` and `@route`: `guard`, `state`, `load`, `action`, and the route's
+ * `params` and `query` schemas.
  */
-import type { Action, ActionParam, Code, Guard, Load, ServerDeclaration, State } from "../ast";
+import type { Action, ActionParam, Code, Guard, Load, RouteSchema, ServerDeclaration, State } from "../ast";
 import { lineIndexAt } from "../lexer";
 import { buildCode, codeAt, codeLineEnd, reportUnclosed, validateCode } from "./code";
 import {
@@ -19,6 +20,7 @@ import { findTopLevel, matchBracket } from "./scan";
 import { closest } from "./suggest";
 
 const SERVER_KEYWORDS = ["guard", "state", "load", "action"];
+const ROUTE_KEYWORDS = ["params", "query", "load"];
 
 /** Parses one line of `@server`, with its continuation lines and action body. */
 export function parseServerDeclaration(ctx: Context, index: number): ServerDeclaration | null {
@@ -53,6 +55,49 @@ export function parseClientDeclaration(ctx: Context, index: number): State | nul
   if (ctx.source.slice(line.contentStart, keywordEnd) === "state") return parseState(ctx, index, keywordEnd);
   unknownDeclaration(ctx, index, keywordEnd, ["state"], "`@client` holds only `state`; move the rest to `@server`.");
   return null;
+}
+
+/** Parses one line of `@route`: `params: schema`, `query: schema` or `load name = expression`. */
+export function parseRouteDeclaration(ctx: Context, index: number): RouteSchema | Load | null {
+  const line = lineAt(ctx, index);
+  const keywordEnd = readIdentifier(ctx.source, line.contentStart);
+  const keyword = ctx.source.slice(line.contentStart, keywordEnd);
+  if (keyword === "load") return parseLoad(ctx, index, keywordEnd);
+  if (keyword === "params" || keyword === "query") return parseRouteSchema(ctx, index, keyword, keywordEnd);
+  unknownDeclaration(
+    ctx,
+    index,
+    keywordEnd,
+    ROUTE_KEYWORDS,
+    "`@route` holds `params: t.Object(...)`, `query: t.Object(...)` and `load name = expression`.",
+  );
+  return null;
+}
+
+/** `params: t.Object({ ... })` or `query: t.Object({ ... })`; the schema may continue until its brackets close. */
+function parseRouteSchema(
+  ctx: Context,
+  index: number,
+  name: RouteSchema["name"],
+  keywordEnd: number,
+): RouteSchema | null {
+  const { source } = ctx;
+  const line = lineAt(ctx, index);
+  const { end } = codeLineEnd(ctx, keywordEnd);
+  skipDeeper(ctx, index, end);
+  const example = `Write \`${name}: t.Object({ ${name === "params" ? "id: t.Integer()" : "page: t.Optional(t.Integer())"} })\`.`;
+  const colon = skipSpaces(source, keywordEnd, end);
+  if (source[colon] !== ":") {
+    report(ctx, "WHIP2008", line.contentStart, keywordEnd, `Expected \`:\` after \`${name}\`.`, example);
+    return null;
+  }
+  const [s, e] = trimRange(source, colon + 1, end);
+  if (s === e) {
+    report(ctx, "WHIP2008", line.contentStart, colon + 1, `\`${name}\` needs a \`t\` schema.`, example);
+    return null;
+  }
+  const schema = codeAt(ctx, s, e, "expression");
+  return { kind: "RouteSchema", name, schema, span: span(ctx, line.contentStart, e) };
 }
 
 function unknownDeclaration(

@@ -1,0 +1,5 @@
+@route
+  load signedIn = ctx.session.data !== null
+
+div.root(data-signed-in={signedIn})
+  @children

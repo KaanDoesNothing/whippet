@@ -1,0 +1,232 @@
+/**
+ * Content collections: slugs, reading time, schema validation and decoding, sorting, tables of contents,
+ * and loading from disk.
+ */
+import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
+import { t } from "elysia";
+import { compileMarkdown } from "../../src/compiler/markdown";
+import {
+  collection,
+  CollectionError,
+  loadCollection,
+  readingTime,
+  slugFromPath,
+  tableOfContents,
+  type ContentSource,
+  type MarkdownComponent,
+} from "../../src/content";
+
+const FIXTURES = join(import.meta.dir, "fixtures");
+const RUNTIME = join(import.meta.dir, "../../src/server/runtime.ts").replaceAll("\\", "/");
+
+// A stand-in for the `.md` loader, which belongs to the Bun plugin: compiles fixture files on import.
+Bun.plugin({
+  name: "test-markdown-fixtures",
+  setup(build) {
+    build.onLoad({ filter: /[\\/]test[\\/]content[\\/]fixtures[\\/].*\.md$/ }, async ({ path }) => {
+      const { code } = compileMarkdown(await Bun.file(path).text(), { filename: path, id: path });
+      return { contents: code.replace(`from "whippet-lang/runtime"`, `from ${JSON.stringify(RUNTIME)}`), loader: "ts" };
+    });
+  },
+});
+
+const noPage = (): Promise<MarkdownComponent> => Promise.reject(new Error("not loaded in this test"));
+
+const source = (path: string, frontmatter: Record<string, unknown>, words = 10): ContentSource => ({
+  file: `content/blog/${path}`,
+  path,
+  frontmatter,
+  headings: [],
+  words,
+  load: noPage,
+});
+
+describe("entries", () => {
+  test("slugs come from the path", () => {
+    expect(slugFromPath("2026/hello.md")).toBe("2026/hello");
+    expect(slugFromPath("guide\\index.md")).toBe("guide");
+    expect(slugFromPath("index.md")).toBe("");
+    expect(slugFromPath("notes")).toBe("notes");
+  });
+
+  test("reading time is whole minutes, at least one", () => {
+    expect(readingTime(0)).toBe(1);
+    expect(readingTime(200)).toBe(1);
+    expect(readingTime(201)).toBe(2);
+    expect(readingTime(300, 100)).toBe(3);
+  });
+});
+
+describe("collection", () => {
+  const sources = [
+    source("old.md", { title: "Old", date: "2025-01-01" }, 450),
+    source("new.md", { title: "New", date: "2026-06-01" }),
+    source("undated.md", { title: "Undated" }),
+    source("mid.md", { title: "Mid", date: "2025-06-01", slug: "custom/mid" }),
+  ];
+
+  test("without a schema, data is the frontmatter, sorted by date, newest first, undated last", () => {
+    const entries = collection("blog", sources);
+    expect(entries.map((entry) => entry.slug)).toEqual(["new", "custom/mid", "old", "undated"]);
+    expect(entries[2]?.readingTime).toBe(3);
+    expect(entries[0]?.data).toEqual({ title: "New", date: "2026-06-01" });
+  });
+
+  test("order and sort key can be chosen", () => {
+    expect(collection("blog", sources, { order: "asc" }).map((e) => e.slug)).toEqual([
+      "old",
+      "custom/mid",
+      "new",
+      "undated",
+    ]);
+    expect(collection("blog", sources, { sort: "title", order: "asc" }).map((e) => e.slug)).toEqual([
+      "custom/mid",
+      "new",
+      "old",
+      "undated",
+    ]);
+  });
+
+  test("a compare function replaces the key", () => {
+    const entries = collection("blog", sources, { sort: (a, b) => a.words - b.words });
+    expect(entries.map((e) => e.slug)).toEqual(["custom/mid", "new", "undated", "old"]);
+  });
+
+  test("numbers, dates and other values compare sensibly", () => {
+    const mixed = [
+      source("a.md", { n: 2, d: new Date("2026-01-01"), o: { x: 1 } }),
+      source("b.md", { n: 10, d: new Date("2025-01-01"), o: { x: 2 } }),
+      source("c.md", { n: 2, d: new Date("2026-01-01"), o: null }),
+    ];
+    expect(collection("x", mixed, { sort: "n" }).map((e) => e.slug)).toEqual(["b", "a", "c"]);
+    expect(collection("x", mixed, { sort: "d", order: "asc" }).map((e) => e.slug)).toEqual(["b", "a", "c"]);
+    expect(collection("x", mixed, { sort: "o", order: "asc" }).map((e) => e.slug)).toEqual(["a", "b", "c"]);
+  });
+
+  test("a schema validates and decodes the frontmatter, and types the data", () => {
+    const schema = t.Object({ title: t.String(), date: t.Optional(t.Date()), slug: t.Optional(t.String()) });
+    const entries = collection("blog", sources, { schema });
+    // The schema's decoded type: a Date, not the YAML string.
+    const date = entries[0]?.data.date;
+    expect(date).toBeInstanceOf(Date);
+    expect(date?.toISOString()).toBe("2026-06-01T00:00:00.000Z");
+  });
+
+  test("every frontmatter problem is listed in one error", () => {
+    const schema = t.Object({ title: t.String(), date: t.String() });
+    const bad = [
+      source("a.md", { title: 3, date: "x" }),
+      source("b.md", { date: "y" }),
+      source("ok.md", { title: "", date: "" }),
+    ];
+    let error: unknown;
+    try {
+      collection("blog", bad, { schema });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(CollectionError);
+    const issues = error instanceof CollectionError ? error.issues : [];
+    expect(issues.map((issue) => [issue.file, issue.path])).toEqual([
+      ["content/blog/a.md", "/title"],
+      ["content/blog/b.md", "/title"],
+    ]);
+    expect(String(error)).toContain('The collection "blog" has 2 problem(s):');
+    expect(String(error)).toContain("content/blog/a.md /title: Expected string");
+  });
+
+  test("two entries with the same slug are an error", () => {
+    const twice = [source("a/index.md", {}), source("a.md", {})];
+    expect(() => collection("blog", twice)).toThrow('has the slug "a", already used by content/blog/a/index.md');
+  });
+});
+
+describe("tableOfContents", () => {
+  const headings = [
+    { depth: 1, text: "Title", id: "title" },
+    { depth: 2, text: "Install", id: "install" },
+    { depth: 3, text: "Bun", id: "bun" },
+    { depth: 4, text: "Deep", id: "deep" },
+    { depth: 2, text: "Use", id: "use" },
+    { depth: 4, text: "Skipped a level", id: "skipped" },
+  ];
+
+  test("nests levels 2 and 3 by default", () => {
+    expect(tableOfContents(headings)).toEqual([
+      {
+        depth: 2,
+        text: "Install",
+        id: "install",
+        children: [{ depth: 3, text: "Bun", id: "bun", children: [] }],
+      },
+      { depth: 2, text: "Use", id: "use", children: [] },
+    ]);
+  });
+
+  test("a skipped level nests under the nearest shallower heading", () => {
+    const toc = tableOfContents(headings, { minDepth: 1, maxDepth: 4 });
+    expect(toc[0]?.children.map((item) => item.id)).toEqual(["install", "use"]);
+    expect(toc[0]?.children[1]?.children.map((item) => item.id)).toEqual(["skipped"]);
+  });
+});
+
+describe("loadCollection", () => {
+  const schema = t.Object({
+    title: t.String(),
+    date: t.Date(),
+    tags: t.Optional(t.Array(t.String())),
+    slug: t.Optional(t.String()),
+  });
+
+  test("reads, compiles, validates and sorts every .md file", async () => {
+    const posts = await loadCollection(FIXTURES, "blog", { schema });
+    expect(posts.map((post) => [post.slug, post.path, post.file])).toEqual([
+      ["2026/second", "2026/second.md", "blog/2026/second.md"],
+      ["first", "first.md", "blog/first.md"],
+      ["guide", "2026/index.md", "blog/2026/index.md"],
+    ]);
+    expect(posts[1]?.headings.map((heading) => heading.id)).toEqual(["first-post", "details"]);
+    expect(posts[1]?.words).toBe(10);
+    expect(posts[0]?.data.tags).toEqual(["news"]);
+  });
+
+  test("an entry's page loads and renders", async () => {
+    const posts = await loadCollection(FIXTURES, "blog", { highlight: (code) => code, allowHtml: false });
+    const first = posts.find((post) => post.slug === "first");
+    const page = await first?.load();
+    expect(await page?.render({})).toBe(
+      '<h1 id="first-post">First post</h1>\n<p>Hello there, this is the first post.</p>\n<h2 id="details">Details</h2>\n',
+    );
+  });
+
+  test("a pattern selects files", async () => {
+    const posts = await loadCollection(FIXTURES, "blog", { pattern: "*.md" });
+    expect(posts.map((post) => post.slug)).toEqual(["first"]);
+  });
+
+  test("compile errors are collection errors with the compiler's message", async () => {
+    const error: unknown = await loadCollection(FIXTURES, "broken").catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(CollectionError);
+    expect(String(error)).toContain("error WHIP6004: `Missing` is not imported.");
+    expect(String(error)).toContain("--> broken/bad.md:5:3");
+  });
+
+  test("schema errors name the file", async () => {
+    const error: unknown = await loadCollection(FIXTURES, "invalid", { schema }).catch((caught: unknown) => caught);
+    const issues = error instanceof CollectionError ? error.issues : [];
+    expect(issues.map((issue) => issue.file)).toContain("invalid/a.md");
+    expect(issues.map((issue) => issue.file)).toContain("invalid/b.md");
+  });
+
+  test("a name must stay inside the content directory", async () => {
+    await expect(loadCollection(FIXTURES, "../fixtures")).rejects.toThrow(TypeError);
+    await expect(loadCollection(FIXTURES, join(FIXTURES, "blog"))).rejects.toThrow(TypeError);
+  });
+
+  test("without a .md loader, load() says the file is not a component", async () => {
+    // `unloaded/` is outside the stand-in loader's filter, as every .md file is until the Bun plugin handles them.
+    const [entry] = await loadCollection(import.meta.dir, "unloaded");
+    await expect(entry?.load()).rejects.toThrow("is not a Whippet component");
+  });
+});

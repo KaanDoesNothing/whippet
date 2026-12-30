@@ -1,0 +1,4 @@
+@route
+  load user = { name: "Ada" }
+
+p Hello {user.name}

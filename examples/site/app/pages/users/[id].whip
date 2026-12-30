@@ -1,0 +1,10 @@
+@import { findUser } from "../../users"
+
+@route
+  params: t.Object({ id: t.Integer({ minimum: 1 }) })
+  query: t.Object({ tab: t.Optional(t.Union([t.Literal("profile"), t.Literal("posts")])) })
+  load user = findUser(params.id) ?? notFound()
+
+h1 {user.name}
+p User {params.id}, showing the {query.tab ?? "profile"} tab.
+p {user.bio}

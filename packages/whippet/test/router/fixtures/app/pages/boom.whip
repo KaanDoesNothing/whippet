@@ -1,0 +1,4 @@
+@route
+  load value = JSON.parse("{") as unknown
+
+p {String(value)}

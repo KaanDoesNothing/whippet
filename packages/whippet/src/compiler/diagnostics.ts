@@ -46,7 +46,7 @@ export interface Diagnostic {
 /**
  * Every diagnostic code the compiler can emit, with a short title used by docs and tests.
  * Ranges: 1xxx lexing and layout, 2xxx parsing, 3xxx analysis and semantics, 4xxx security, 5xxx type errors
- * found by `whippet check`, 9xxx not yet built.
+ * found by `whippet check`, 6xxx Markdown files, 9xxx not yet built.
  * Codes are never reused once published; add new ones at the end of their range.
  */
 export const DIAGNOSTIC_CODES = {
@@ -69,10 +69,18 @@ export const DIAGNOSTIC_CODES = {
   WHIP3002: "Missing @match case",
   WHIP3003: "Unknown slot",
   WHIP3004: "Content inside a void element",
+  WHIP3005: "@route outside pages",
   WHIP4001: "Dynamic value in script, style or event attribute",
   WHIP5001: "Type error",
   WHIP5002: "Unknown prop",
   WHIP5003: "Missing required prop",
+  WHIP6001: "Invalid frontmatter",
+  WHIP6002: "Invalid component import in frontmatter",
+  WHIP6003: "Invalid component directive",
+  WHIP6004: "Component not imported",
+  WHIP6005: "Attribute not allowed in a directive",
+  WHIP6006: "Code highlighter failed",
+  WHIP6007: "Unsafe URL in a link or image",
   WHIP9001: "Feature not available yet",
 } as const;
 

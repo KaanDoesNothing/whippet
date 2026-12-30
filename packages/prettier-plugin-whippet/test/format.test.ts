@@ -121,6 +121,33 @@ describe("sections", () => {
     await formatsTo(text, text);
   });
 
+  test("route schemas and loads", async () => {
+    await formatsTo(
+      [
+        "@route",
+        "  params:t.Object({id:t.Integer()})",
+        "  query: t.Object({",
+        "    tab: t.Optional(t.String()),",
+        "  })",
+        "  load user=findUser( params.id )??notFound()",
+        "",
+        "h1 {user.name}",
+        "",
+      ].join("\n"),
+      [
+        "@route",
+        "  params: t.Object({ id: t.Integer() })",
+        "  query: t.Object({",
+        "    tab: t.Optional(t.String()),",
+        "  })",
+        "  load user = findUser(params.id) ?? notFound()",
+        "",
+        "h1 {user.name}",
+        "",
+      ].join("\n"),
+    );
+  });
+
   test("server declarations and action bodies", async () => {
     await formatsTo(
       [

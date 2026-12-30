@@ -1,0 +1,4 @@
+@props
+  user: { name: string }
+
+p Hello {user.name}

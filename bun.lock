@@ -38,6 +38,20 @@
         "whippet-lang": "workspace:*",
       },
     },
+    "examples/dropin": {
+      "name": "whippet-example-dropin",
+      "dependencies": {
+        "elysia": "^1.4.34",
+        "whippet-lang": "workspace:*",
+      },
+    },
+    "examples/site": {
+      "name": "whippet-example-site",
+      "dependencies": {
+        "elysia": "^1.4.34",
+        "whippet-lang": "workspace:*",
+      },
+    },
     "packages/eslint-plugin-whippet": {
       "name": "eslint-plugin-whippet",
       "version": "0.0.0",
@@ -576,6 +590,10 @@
     "which": ["which@2.0.2", "", { "dependencies": { "isexe": "^2.0.0" }, "bin": { "node-which": "./bin/node-which" } }, "sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA=="],
 
     "whippet-example-admin": ["whippet-example-admin@workspace:examples/admin"],
+
+    "whippet-example-dropin": ["whippet-example-dropin@workspace:examples/dropin"],
+
+    "whippet-example-site": ["whippet-example-site@workspace:examples/site"],
 
     "whippet-lang": ["whippet-lang@workspace:packages/whippet"],
 

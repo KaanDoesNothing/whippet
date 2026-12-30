@@ -2,7 +2,7 @@
  * Shared state of one parse run and the helpers every part of the parser uses to read lines and
  * report diagnostics. The state is a plain object owned by a single `parse` call.
  */
-import type { ClientSection, Import, PropsSection, ServerSection, StyleSection } from "../ast";
+import type { ClientSection, Import, PropsSection, RouteSection, ServerSection, StyleSection } from "../ast";
 import type { Diagnostic, DiagnosticCode, Span } from "../diagnostics";
 import { lineIndexAt, spanAt, type Line } from "../lexer";
 
@@ -10,6 +10,7 @@ import { lineIndexAt, spanAt, type Line } from "../lexer";
 export interface Sections {
   readonly imports: Import[];
   props: PropsSection | null;
+  route: RouteSection | null;
   server: ServerSection | null;
   client: ClientSection | null;
   style: StyleSection | null;
@@ -41,7 +42,7 @@ export function createContext(source: string, filename: string, lines: readonly 
     filename,
     lines,
     diagnostics: [],
-    sections: { imports: [], props: null, server: null, client: null, style: null },
+    sections: { imports: [], props: null, route: null, server: null, client: null, style: null },
     cursor: 0,
     phase: 0,
     checkedIndent: new Set(),

@@ -13,6 +13,8 @@ export interface RenderContext {
   readonly slots: Readonly<Record<string, Content>>;
   /** Per-request data from the plugin's `context` option, passed unchanged to nested components. */
   readonly context: unknown;
+  /** What the page's own `@route` section loaded; set by the router for pages and layouts only. */
+  readonly route?: unknown;
 }
 
 /** Options for {@link Component.render}. Everything is optional. */
@@ -20,6 +22,8 @@ export interface RenderOptions {
   readonly children?: Content | null;
   readonly slots?: Readonly<Record<string, Content>>;
   readonly context?: unknown;
+  /** The result of the component's `@route` section. Never passed on to nested components. */
+  readonly route?: unknown;
 }
 
 const BRAND: unique symbol = Symbol.for("whippet.component");
@@ -70,11 +74,17 @@ export function component<Props>(definition: ComponentDefinition<Props>): Compon
     name: definition.name,
     id: definition.id,
     render: (props: Props, options: RenderOptions = {}) =>
-      definition.render(props, {
-        children: options.children ?? null,
-        slots: options.slots ?? NO_SLOTS,
-        context: options.context,
-      }),
+      definition.render(
+        props,
+        options.route === undefined
+          ? { children: options.children ?? null, slots: options.slots ?? NO_SLOTS, context: options.context }
+          : {
+              children: options.children ?? null,
+              slots: options.slots ?? NO_SLOTS,
+              context: options.context,
+              route: options.route,
+            },
+      ),
   });
 }
 

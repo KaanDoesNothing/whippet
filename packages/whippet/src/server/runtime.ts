@@ -11,3 +11,5 @@ export { json } from "./json";
 export { BLOCKED_URL, isSafeUrl } from "./url";
 export { children, component, isComponent, renderComponent, slot } from "./component";
 export type { Component, ComponentDefinition, Content, RenderContext, RenderOptions } from "./component";
+export { route, routeData } from "./route";
+export type { PageRoute, RouteDefinition, RouteInput } from "./route";

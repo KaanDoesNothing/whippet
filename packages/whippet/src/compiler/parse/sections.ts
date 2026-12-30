@@ -2,7 +2,7 @@
  * File sections, in their required order: `@import`, `@props`, `@route`, `@server`, `@client`,
  * `@style`, then markup (decisions 0004 and 0005).
  */
-import type { Import, Prop, State, StyleSection } from "../ast";
+import type { Import, Load, Prop, RouteSchema, RouteSection, State, StyleSection } from "../ast";
 import { parseImport } from "../ts";
 import { MARKUP_PHASE, eachLine } from "./block";
 import { buildCode, codeAt, codeLineEnd, sourceOffset } from "./code";
@@ -19,7 +19,7 @@ import {
   trimRange,
   type Context,
 } from "./context";
-import { parseClientDeclaration, parseServerDeclaration } from "./declarations";
+import { parseClientDeclaration, parseRouteDeclaration, parseServerDeclaration } from "./declarations";
 import type { DirectiveHead } from "./directives";
 import { findTopLevel } from "./scan";
 import { closest } from "./suggest";
@@ -57,17 +57,12 @@ export function parseSection(ctx: Context, index: number, level: number, head: D
       if (keep) ctx.sections.props = { kind: "PropsSection", props, span: sectionSpan(ctx, head) };
       return;
     }
-    case "route":
-      report(
-        ctx,
-        "WHIP9001",
-        head.start,
-        head.lineEnd,
-        "Route sections (@route) are available in milestone 3.",
-        "Remove the `@route` section for now; pass route data as props through `render`.",
-      );
-      skipIndented(ctx, index);
+    case "route": {
+      noArgument(ctx, head);
+      const route = parseRoute(ctx, level, head);
+      if (keep) ctx.sections.route = route;
       return;
+    }
     case "server": {
       noArgument(ctx, head);
       const declarations: NonNullable<ReturnType<typeof parseServerDeclaration>>[] = [];
@@ -93,6 +88,32 @@ export function parseSection(ctx: Context, index: number, level: number, head: D
       if (keep) ctx.sections.style = style;
     }
   }
+}
+
+/** The lines of `@route`. `params` and `query` may each appear once, anywhere; loads keep their order. */
+function parseRoute(ctx: Context, level: number, head: DirectiveHead): RouteSection {
+  const schemas: { params: RouteSchema | null; query: RouteSchema | null } = { params: null, query: null };
+  const loads: Load[] = [];
+  eachLine(ctx, level + 1, (line) => {
+    const declaration = parseRouteDeclaration(ctx, line);
+    if (declaration === null) return;
+    if (declaration.kind === "Load") {
+      loads.push(declaration);
+    } else if (schemas[declaration.name] === null) {
+      schemas[declaration.name] = declaration;
+    } else {
+      const { start, end } = declaration.span;
+      report(
+        ctx,
+        "WHIP2008",
+        start.offset,
+        end.offset,
+        `\`@route\` has only one \`${declaration.name}\` schema.`,
+        `Merge both into one \`${declaration.name}: t.Object({ ... })\`.`,
+      );
+    }
+  });
+  return { kind: "RouteSection", ...schemas, loads, span: sectionSpan(ctx, head) };
 }
 
 function sectionSpan(ctx: Context, head: DirectiveHead): ReturnType<typeof span> {
@@ -137,6 +158,7 @@ function isEmptySlot(ctx: Context, name: string): boolean {
   const { sections } = ctx;
   if (name === "import") return true;
   if (name === "props") return sections.props === null;
+  if (name === "route") return sections.route === null;
   if (name === "server") return sections.server === null;
   if (name === "client") return sections.client === null;
   return name === "style" && sections.style === null;

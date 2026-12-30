@@ -1,7 +1,8 @@
 /**
  * Checks a parsed file for problems the parser cannot see: features that are not built yet (WHIP9001),
  * dynamic values where they would run as code (WHIP4001), duplicate attributes (WHIP3001), content in void
- * elements (WHIP3004) and invalid style properties or local component parameters.
+ * elements (WHIP3004), `@route` outside `pages/` (WHIP3005), names `@route` declares twice, and invalid style
+ * properties or local component parameters.
  *
  * Code generation runs only when this reports no errors, so it can trust the tree.
  */
@@ -234,16 +235,60 @@ function checkNode(a: Analysis, node: MarkupNode, rawText: string | null): void 
 }
 
 /**
- * Analyzes a parsed file and returns its diagnostics in source order.
+ * Whether a file lies in a `pages/` directory, where `@route` is allowed (decision 0004). Accepts project-relative
+ * and absolute paths with either separator.
+ *
+ * @example
+ * ```ts
+ * isPageFile("app/pages/users/[id].whip"); // true
+ * isPageFile("app/components/Card.whip"); // false
+ * ```
+ */
+export function isPageFile(filename: string): boolean {
+  return /(?:^|[\\/])pages[\\/]/.test(filename);
+}
+
+/** `@route` only in pages, and every name it brings into scope declared once (props included). */
+function checkRoute(a: Analysis, file: File, filename: string): void {
+  const route = file.route;
+  if (route === null) return;
+  if (!isPageFile(filename)) {
+    report(
+      a,
+      "WHIP3005",
+      "`@route` is only allowed in pages: files inside a `pages/` directory.",
+      route.span,
+      "Move the file into `pages/`, or remove `@route` and pass the data as props.",
+    );
+  }
+  const taken = new Set(["params", "query", ...(file.props?.props ?? []).map((prop) => prop.name)]);
+  for (const load of route.loads) {
+    if (taken.has(load.name)) {
+      report(
+        a,
+        "WHIP2008",
+        `\`${load.name}\` is already declared${load.name === "params" || load.name === "query" ? " by `@route`" : ""}.`,
+        load.span,
+        "Give the load another name.",
+      );
+    }
+    taken.add(load.name);
+  }
+}
+
+/**
+ * Analyzes a parsed file and returns its diagnostics in source order. `filename` decides whether `@route` is
+ * allowed (only under `pages/`).
  *
  * @example
  * ```ts
  * const { file } = parse(source, "Login.whip");
- * const problems = analyze(file, source);
+ * const problems = analyze(file, source, "views/Login.whip");
  * ```
  */
-export function analyze(file: File, source: string): Diagnostic[] {
+export function analyze(file: File, source: string, filename = ""): Diagnostic[] {
   const a: Analysis = { source, diagnostics: [] };
+  checkRoute(a, file, filename);
   if (file.server !== null) notYet(a, "Live components (@server) are", 3, file.server.span);
   if (file.client !== null) notYet(a, "Client state (@client) is", 4, file.client.span);
   if (file.style !== null) notYet(a, "Component styles (@style) are", 4, file.style.span);

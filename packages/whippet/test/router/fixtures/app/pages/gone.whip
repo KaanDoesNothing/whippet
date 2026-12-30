@@ -1,0 +1,4 @@
+@route
+  load nothing = notFound()
+
+p {String(nothing)}

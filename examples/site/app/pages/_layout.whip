@@ -1,0 +1,23 @@
+@route
+  load visitor = ctx.session.data
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title Whippet example site
+  body
+    header
+      nav(aria-label="Main")
+        a(href="/") Home
+        |
+        a(href="/about") About
+        |
+        a(href="/users") Users
+      @if visitor
+        p Signed in as {visitor.name}.
+      @else
+        p Not signed in.
+    main
+      @children

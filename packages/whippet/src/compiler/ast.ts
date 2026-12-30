@@ -36,6 +36,8 @@ export interface File {
   readonly kind: "File";
   readonly imports: readonly Import[];
   readonly props: PropsSection | null;
+  /** `@route`: what a request passes to a page (decision 0004). Only allowed in files under `pages/`. */
+  readonly route: RouteSection | null;
   readonly server: ServerSection | null;
   readonly client: ClientSection | null;
   readonly style: StyleSection | null;
@@ -79,6 +81,30 @@ export interface Prop {
   readonly name: string;
   readonly type: Code;
   readonly defaultValue: Code | null;
+  readonly span: Span;
+}
+
+/**
+ * `@route` in a page or layout under `pages/`: the `params` and `query` schemas, then per-request loads.
+ * It runs once per request on the server, before rendering (decisions 0004 and 0110).
+ */
+export interface RouteSection {
+  readonly kind: "RouteSection";
+  /** `params: t.Object({ ... })`, validated against the path's parameters. */
+  readonly params: RouteSchema | null;
+  /** `query: t.Object({ ... })`, validated against the query string. */
+  readonly query: RouteSchema | null;
+  /** `load name = expr`, run in source order after validation; each sees the ones before it. */
+  readonly loads: readonly Load[];
+  readonly span: Span;
+}
+
+/** `params: schema` or `query: schema` inside `@route`. */
+export interface RouteSchema {
+  readonly kind: "RouteSchema";
+  readonly name: "params" | "query";
+  /** The `t.` schema expression. */
+  readonly schema: Code;
   readonly span: Span;
 }
 

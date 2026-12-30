@@ -45,7 +45,7 @@ function sorted(diagnostics: readonly Diagnostic[]): Diagnostic[] {
 }
 
 function whipReport(file: ShadowFile, program: ts.Program): FileReport {
-  const own = [...file.parseDiagnostics, ...analyze(file.tree, file.source)];
+  const own = [...file.parseDiagnostics, ...analyze(file.tree, file.source, file.path)];
   const sourceFile = program.getSourceFile(shadowPath(file.path));
   // A file that does not parse would only add follow-up type errors.
   const typed =

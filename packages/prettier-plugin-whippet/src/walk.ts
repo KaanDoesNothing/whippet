@@ -127,6 +127,11 @@ export function eachCode(file: ast.File, visit: (code: ast.Code, role: Role) => 
     visit(prop.type, "verbatim");
     if (prop.defaultValue !== null) visit(prop.defaultValue, "expression");
   }
+  if (file.route !== null) {
+    if (file.route.params !== null) visit(file.route.params.schema, "expression");
+    if (file.route.query !== null) visit(file.route.query.schema, "expression");
+    for (const load of file.route.loads) visit(load.expression, "expression");
+  }
   for (const declaration of file.server?.declarations ?? []) {
     switch (declaration.kind) {
       case "Guard":

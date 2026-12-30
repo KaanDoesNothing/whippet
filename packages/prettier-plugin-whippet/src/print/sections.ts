@@ -1,5 +1,5 @@
 /**
- * File sections: `@import`, `@props`, `@server`, `@client` and `@style`, in the order the language requires.
+ * File sections: `@import`, `@props`, `@route`, `@server`, `@client` and `@style`, in the order the language requires.
  */
 import type { ast } from "whippet-lang/compiler";
 import { verbatim } from "../source";
@@ -22,6 +22,14 @@ export function printSections(ctx: PrintContext, file: ast.File, out: Entry[]): 
       const fallback = prop.defaultValue === null ? "" : ` = ${inlineCode(ctx, prop.defaultValue)}`;
       out.push(entry(prop.span.start.offset, 1, `${prop.name}: ${verbatim(ctx.source, prop.type)}${fallback}`));
     }
+  }
+  if (file.route !== null) {
+    const { route } = file;
+    out.push(entry(route.span.start.offset, 0, "@route"));
+    for (const node of [route.params, route.query]) {
+      if (node !== null) out.push(entry(node.span.start.offset, 1, `${node.name}: ${inlineCode(ctx, node.schema)}`));
+    }
+    for (const load of route.loads) printDeclaration(ctx, load, out);
   }
   if (file.server !== null) {
     out.push(entry(file.server.span.start.offset, 0, "@server"));

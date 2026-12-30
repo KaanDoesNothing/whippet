@@ -5,7 +5,18 @@
  * types; the loader transpiles it (decision 0020). Output is deterministic: the same tree always gives the
  * same text, so snapshots are stable.
  */
-import type { ComponentCall, File, For, LocalComponent, Match, MarkupNode, PropsSection, Text } from "./ast";
+import type {
+  ComponentCall,
+  File,
+  For,
+  LocalComponent,
+  Match,
+  MarkupNode,
+  PropsSection,
+  RouteSchema,
+  RouteSection,
+  Text,
+} from "./ast";
 import { componentProps, emitAttributes, propKey } from "./codegen/attributes";
 import { VOID_ELEMENTS, tagName } from "./codegen/html";
 import type { Span } from "./diagnostics";
@@ -199,6 +210,31 @@ function fileParams(props: PropsSection | null): Param[] {
   }));
 }
 
+/** Every name a `@route` section brings into the template: `params`, `query`, then each load. */
+function routeNames(route: RouteSection): string[] {
+  return ["params", "query", ...route.loads.map((load) => load.name)];
+}
+
+/**
+ * The `route` export (decision 0110): the schemas, built with the router's `t`, and an async `load` that runs
+ * each load in order with the built-ins in scope. Named `$route` inside the module so an import called `route`
+ * cannot clash with it.
+ */
+function routeExport(route: RouteSection): string[] {
+  const schema = (node: RouteSchema | null): string => (node === null ? "null" : `(${endable(node.schema.code)})`);
+  return [
+    "const $route = $w.route({",
+    `  schemas: (t) => ({ params: ${schema(route.params)}, query: ${schema(route.query)} }),`,
+    "  async load({ params, query, ctx, t, redirect, notFound }) {",
+    ...route.loads.map((load) => `    const ${load.name} = await (${endable(load.expression.code)});`),
+    `    return { ${routeNames(route).join(", ")} };`,
+    "  },",
+    "});",
+    "export { $route as route };",
+    "",
+  ];
+}
+
 /** The `render` method of a component, indented for its place in the module. */
 function renderMethod(
   params: readonly Param[],
@@ -206,10 +242,17 @@ function renderMethod(
   body: readonly MarkupNode[],
   options: GenerateOptions,
   counter: { next: number },
+  route: RouteSection | null = null,
 ): string[] {
   const w = createWriter(2, counter);
   const { destructure } = propsCode(params);
   if (destructure !== null) line(w, destructure);
+  if (route !== null) {
+    line(
+      w,
+      `const { ${routeNames(route).join(", ")} } = ` + `$w.routeData($ctx, $route, ${JSON.stringify(options.id)});`,
+    );
+  }
   line(w, `let $o = "";`);
   emitNodes(w, body, options);
   line(w, "return $o;");
@@ -268,10 +311,11 @@ export function generate(file: File, options: GenerateOptions): string {
     `type $Props = ${type};`,
     "",
     ...locals.flatMap((node) => localComponent(node, options, counter)),
+    ...(file.route === null ? [] : routeExport(file.route)),
     "export default $w.component<$Props>({",
     `  name: ${JSON.stringify(options.name)},`,
     `  id: ${JSON.stringify(options.id)},`,
-    ...renderMethod(params, "$Props", file.body, options, counter),
+    ...renderMethod(params, "$Props", file.body, options, counter, file.route),
     "});",
     "",
   ];

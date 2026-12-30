@@ -30,11 +30,12 @@ export function parse(source: string, filename: string): ParseResult {
   const { lines } = lex(source);
   const ctx = createContext(source, filename, lines);
   const body = parseBlock(ctx, 0);
-  const { imports, props, server, client, style } = ctx.sections;
+  const { imports, props, route, server, client, style } = ctx.sections;
   const file: File = {
     kind: "File",
     imports,
     props,
+    route,
     server,
     client,
     style,

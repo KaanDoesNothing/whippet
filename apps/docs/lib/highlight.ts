@@ -22,7 +22,8 @@ const EMBEDDED = ["typescript", "css", "scss", "sass", "less"];
 export async function createHighlight(): Promise<Highlight> {
   const highlighter = await createHighlighter({
     themes: ["github-light-default", "github-dark-default"],
-    langs: [grammar, ...EMBEDDED, "html", "bash", "toml", "json"],
+    // Markdown for the .md error samples; it highlights its YAML frontmatter with the yaml grammar.
+    langs: [grammar, ...EMBEDDED, "html", "bash", "toml", "json", "markdown", "yaml"],
   });
   return (source, lang) => {
     const html = highlighter.codeToHtml(source.replace(/\n$/, ""), {

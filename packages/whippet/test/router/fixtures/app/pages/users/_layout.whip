@@ -1,0 +1,6 @@
+@route
+  params: t.Object({ id: t.Optional(t.Integer()) })
+  load seen = params.id ?? "all"
+
+section.users(data-seen={String(seen)})
+  @children

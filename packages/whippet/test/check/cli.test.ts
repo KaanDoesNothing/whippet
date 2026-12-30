@@ -154,7 +154,7 @@ describe("usage", () => {
 
   test("unknown commands and options", async () => {
     const cases = [
-      [["build"], 'Unknown command "build"'],
+      [["deploy"], 'Unknown command "deploy"'],
       [["check", "--fast"], "Unknown option --fast"],
       [["check", "-p"], "-p needs a path to a tsconfig.json"],
     ] as const;

@@ -1,0 +1,6 @@
+@route
+  params: t.Object({ id: t.Integer({ minimum: 1 }) })
+  query: t.Object({ page: t.Integer({ default: 1, minimum: 1 }) })
+  load user = params.id === 7 ? notFound() : { id: params.id }
+
+p user {user.id} page {query.page}

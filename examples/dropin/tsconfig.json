@@ -1,0 +1,6 @@
+{
+  // Its own TypeScript project, like a real app; it includes the site's pages and its `Session` augmentation.
+  "extends": "../../tsconfig.json",
+  "include": [".", "../site/app", "../site/whippet.config.ts"],
+  "exclude": ["node_modules", ".whippet"]
+}

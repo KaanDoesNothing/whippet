@@ -97,6 +97,7 @@ export function file(body: MarkupNode[], options: Partial<Omit<File, "kind" | "b
     kind: "File",
     imports: options.imports ?? [],
     props: options.props ?? null,
+    route: options.route ?? null,
     server: options.server ?? null,
     client: options.client ?? null,
     style: options.style ?? null,

@@ -29,6 +29,18 @@ type Keys = Readonly<Record<string, readonly string[] | undefined>>;
  */
 const IMPLICIT_NAMES = ["ctx", "t", "fail", "dispatch", "redirect", "errors", "pending"];
 
+/** Implicit names of a file: `@route` adds `notFound`, and `params` and `query` when it gives them no schema. */
+function implicitNames(file: File): string[] {
+  const { route } = file;
+  if (route === null) return IMPLICIT_NAMES;
+  return [
+    ...IMPLICIT_NAMES,
+    "notFound",
+    ...(route.params === null ? ["params"] : []),
+    ...(route.query === null ? ["query"] : []),
+  ];
+}
+
 /** Parser services: those of `@typescript-eslint/parser` plus the Whippet syntax tree. */
 export interface WhipParserServices {
   readonly whippet: { readonly file: File };
@@ -145,9 +157,14 @@ function placeLeftovers(program: EsNode, keys: Keys, unplaced: Set<EsNode>, loca
  * Declares the implicit names, marks compiler-proved variables as used, and lets `getScope()` on a template
  * node find the scopes of the generated block it replaces.
  */
-function finishScopes(manager: ScopeManager, used: ReadonlySet<unknown>, targets: readonly [EsNode, WhipNode][]): void {
-  manager.addGlobals(IMPLICIT_NAMES);
-  for (const name of IMPLICIT_NAMES) {
+function finishScopes(
+  manager: ScopeManager,
+  names: readonly string[],
+  used: ReadonlySet<unknown>,
+  targets: readonly [EsNode, WhipNode][],
+): void {
+  manager.addGlobals([...names]);
+  for (const name of names) {
     const variable = manager.globalScope?.set.get(name);
     if (variable !== undefined) variable.eslintUsed = true;
   }
@@ -246,7 +263,7 @@ export function parseForESLint(code: string, options?: { readonly filePath?: str
     },
   };
   const body = virtual.build(resolver).sort((a, b) => a.range[0] - b.range[0]);
-  finishScopes(ts.scopeManager, used, scopeTargets);
+  finishScopes(ts.scopeManager, implicitNames(parsed.file), used, scopeTargets);
 
   const tokens = remapList(program.tokens, virtual.segments, locate);
   const comments = [

@@ -13,6 +13,13 @@ export type { Diagnostic, DiagnosticCode, Position, Span } from "./diagnostics";
 // The formatter (prettier-plugin-whippet) prints from the syntax tree, so it needs the parser and node types.
 export { parse, type ParseResult } from "./parser";
 export type * as ast from "./ast";
+export {
+  compileMarkdown,
+  type Highlight,
+  type MarkdownHeading,
+  type MarkdownOptions,
+  type MarkdownResult,
+} from "./markdown";
 // Shadow TypeScript for `whippet check` and the ESLint parser (decision 0050).
 export {
   declaration,
@@ -70,7 +77,7 @@ export function componentName(filename: string): string {
  */
 export function compile(source: string, options: CompileOptions): CompileResult {
   const parsed = parse(source, options.filename);
-  const diagnostics = [...parsed.diagnostics, ...analyze(parsed.file, source)];
+  const diagnostics = [...parsed.diagnostics, ...analyze(parsed.file, source, options.filename)];
   if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) return { code: "", diagnostics };
   const code = generate(parsed.file, {
     name: componentName(options.filename),

@@ -34,6 +34,19 @@ export interface WhipProp extends Base {
   defaultValue: EsNode | null;
 }
 
+/**
+ * `@route`: `params` and `query` are the declared identifiers (their schema is the initializer, in
+ * `paramsSchema` and `querySchema`), `null` when the section has no such line; then the loads.
+ */
+export interface WhipRoute extends Base {
+  type: "WhipRoute";
+  params: EsNode | null;
+  paramsSchema: EsNode | null;
+  query: EsNode | null;
+  querySchema: EsNode | null;
+  loads: WhipLoad[];
+}
+
 /** `@server`. */
 export interface WhipServer extends Base {
   type: "WhipServer";
@@ -278,6 +291,7 @@ export interface WhipNodes {
   WhipTemplate: WhipTemplate;
   WhipProps: WhipProps;
   WhipProp: WhipProp;
+  WhipRoute: WhipRoute;
   WhipServer: WhipServer;
   WhipClient: WhipClient;
   WhipGuard: WhipGuard;
@@ -324,6 +338,7 @@ export const WHIP_VISITOR_KEYS: Readonly<Record<keyof WhipNodes, readonly string
   WhipTemplate: ["parts"],
   WhipProps: ["props"],
   WhipProp: ["id", "typeAnnotation", "defaultValue"],
+  WhipRoute: ["params", "paramsSchema", "query", "querySchema", "loads"],
   WhipServer: ["body"],
   WhipClient: ["body"],
   WhipGuard: ["expression"],

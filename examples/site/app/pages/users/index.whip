@@ -1,0 +1,10 @@
+@import { listUsers } from "../../users"
+
+@route
+  load users = listUsers()
+
+h1 Users
+ul
+  @for user in users key user.id
+    li
+      a(href={`/users/${user.id}`}) {user.name}

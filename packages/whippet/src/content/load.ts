@@ -1,0 +1,91 @@
+/**
+ * Reads a collection from disk: every `.md` file under `<rootDir>/<name>`, compiled for its frontmatter,
+ * headings and word count, then validated and sorted by `collection`. The only module here that touches files.
+ */
+import { isAbsolute, join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
+import { compileMarkdown, type Highlight } from "../compiler/markdown";
+import { formatDiagnostic } from "../compiler/codeframe";
+import { isComponent, notAComponent } from "../server/component";
+import {
+  collection,
+  CollectionError,
+  type CollectionIssue,
+  type CollectionOptions,
+  type EntryData,
+} from "./collection";
+import type { ContentEntry, ContentSource, MarkdownComponent } from "./entry";
+import type { TSchema } from "elysia";
+
+/** Options for {@link loadCollection}: a collection's options plus how its files are compiled. */
+export interface LoadCollectionOptions<
+  Schema extends TSchema | undefined = undefined,
+> extends CollectionOptions<Schema> {
+  /** Files to include, relative to the collection directory. Defaults to every `.md` file below it. */
+  readonly pattern?: string;
+  /** Passed to the Markdown compiler, see `MarkdownOptions.allowHtml`. */
+  readonly allowHtml?: boolean;
+  /** Passed to the Markdown compiler; only affects `words`, not `load()`, which uses the loader's own. */
+  readonly highlight?: Highlight;
+}
+
+/** Imports a compiled `.md` file through the Bun loader and checks it is a component. */
+async function importPage(file: string): Promise<MarkdownComponent> {
+  const module: unknown = await import(pathToFileURL(file).href);
+  const page = typeof module === "object" && module !== null && "default" in module ? module.default : module;
+  if (!isComponent(page)) throw notAComponent(page, file);
+  return page;
+}
+
+/**
+ * Loads the collection `name` from `<rootDir>/<name>`. Throws {@link CollectionError} when a file does not
+ * compile or its frontmatter does not match the schema.
+ *
+ * @example
+ * ```ts
+ * const posts = await loadCollection("app/content", "blog", {
+ *   schema: t.Object({ title: t.String(), date: t.Date() }),
+ * });
+ * const Page = await posts[0]!.load();
+ * ```
+ */
+export async function loadCollection<Schema extends TSchema | undefined = undefined>(
+  rootDir: string,
+  name: string,
+  options: LoadCollectionOptions<Schema> = {},
+): Promise<ContentEntry<EntryData<Schema>>[]> {
+  if (isAbsolute(name) || name.split(/[\\/]/).includes("..")) {
+    throw new TypeError(`A collection name is a folder inside the content directory, not "${name}".`);
+  }
+  const dir = join(rootDir, name);
+  const files = await Array.fromAsync(new Bun.Glob(options.pattern ?? "**/*.md").scan({ cwd: dir }));
+  files.sort();
+  const sources: ContentSource[] = [];
+  const issues: CollectionIssue[] = [];
+  for (const path of files) {
+    const file = join(dir, path);
+    const display = relative(rootDir, file).replaceAll("\\", "/");
+    const source = await Bun.file(file).text();
+    const compiled = compileMarkdown(source, {
+      filename: display,
+      id: display.replace(/\.[^./]+$/, ""),
+      allowHtml: options.allowHtml ?? false,
+      ...(options.highlight === undefined ? {} : { highlight: options.highlight }),
+    });
+    const errors = compiled.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
+    for (const error of errors) {
+      issues.push({ file: display, path: "", message: formatDiagnostic(error, source, display) });
+    }
+    if (errors.length > 0) continue;
+    sources.push({
+      file: display,
+      path: path.replaceAll("\\", "/"),
+      frontmatter: compiled.frontmatter,
+      headings: compiled.headings,
+      words: compiled.words,
+      load: () => importPage(file),
+    });
+  }
+  if (issues.length > 0) throw new CollectionError(name, issues);
+  return collection(name, sources, options);
+}

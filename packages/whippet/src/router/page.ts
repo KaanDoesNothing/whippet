@@ -1,0 +1,190 @@
+/**
+ * Renders a page of the route table: imports the page and its layouts through the `.whip` loader, runs every
+ * `@route` section (layouts first, outermost first), then renders the page and wraps it in its layouts
+ * (decisions 0110 and 0112).
+ */
+import { getSchemaValidator, t } from "elysia";
+import { applySchemaDefaults } from "elysia/schema";
+import { pathToFileURL } from "node:url";
+import { notFound, redirect, type Component } from "../index";
+import { isComponent, notAComponent } from "../server/component";
+import { isPageRoute, type PageRoute, type RouteInput } from "../server/route";
+import type { ResolvedContext } from "../session/types";
+import type { PageEntry } from "./scan";
+
+/** A page or layout module as the loader compiles it. */
+interface PageModule {
+  readonly component: Component<Readonly<Record<string, unknown>>>;
+  readonly route: PageRoute<Readonly<Record<string, unknown>>> | null;
+}
+
+/** What a request brings to a page. */
+export interface PageRequest {
+  /** Path parameters as Elysia decoded them; a catch-all is under `*`. */
+  readonly params: Readonly<Record<string, string | undefined>>;
+  readonly query: Readonly<Record<string, unknown>>;
+  readonly context: ResolvedContext;
+}
+
+/**
+ * A query string that does not match the page's `query` schema. The plugin answers it with `400 Bad Request`;
+ * invalid path parameters are a `404` instead, because no such page exists (decision 0110).
+ *
+ * @example
+ * ```ts
+ * if (error instanceof InvalidQuery) return htmlResponse(BAD_REQUEST_PAGE, 400);
+ * ```
+ */
+export class InvalidQuery extends Error {
+  readonly status = 400;
+
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidQuery";
+  }
+}
+
+type ObjectSchema = ReturnType<typeof t.Object>;
+type Validator = ReturnType<typeof getSchemaValidator<ObjectSchema>>;
+
+interface Validators {
+  readonly params: Validator | null;
+  readonly query: Validator | null;
+}
+
+/**
+ * Validators per `@route` section, built once. Extra properties are allowed: a layout's schema describes only the
+ * parameters it uses, and a query may carry tracking parameters the page ignores.
+ */
+const validators = new WeakMap<object, Validators>();
+
+function validator(schema: unknown): Validator | null {
+  if (schema === null || schema === undefined) return null;
+  // `@route` schemas are written with `t`; Elysia reports anything else when it builds the validator.
+  return getSchemaValidator(schema as ObjectSchema, { coerce: true, additionalProperties: true });
+}
+
+function validatorsOf(route: PageRoute<unknown>): Validators {
+  let found = validators.get(route);
+  if (found === undefined) {
+    const schemas = route.schemas(t);
+    found = { params: validator(schemas.params), query: validator(schemas.query) };
+    validators.set(route, found);
+  }
+  return found;
+}
+
+function check(
+  check: Validator | null,
+  value: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> | null {
+  if (check === null) return value;
+  const result = check.safeParse(applySchemaDefaults(check, { ...value }));
+  // A successful parse of an object schema is an object.
+  return result.success ? result.data : null;
+}
+
+const throwRedirect = (url: string): never => {
+  throw redirect(url);
+};
+const throwNotFound = (): never => {
+  throw notFound();
+};
+
+/**
+ * Validates the request against one `@route` section and runs its loads. Invalid params throw `NotFound`, an
+ * invalid query throws {@link InvalidQuery}.
+ */
+async function runRoute(
+  route: PageRoute<Readonly<Record<string, unknown>>>,
+  params: Readonly<Record<string, unknown>>,
+  request: PageRequest,
+): Promise<Readonly<Record<string, unknown>>> {
+  const schemas = validatorsOf(route);
+  const validParams = check(schemas.params, params);
+  if (validParams === null) throw notFound();
+  const validQuery = check(schemas.query, request.query);
+  if (validQuery === null) throw new InvalidQuery("The query string does not match the page's `query` schema.");
+  const input: RouteInput = {
+    params: validParams,
+    query: validQuery,
+    ctx: request.context,
+    t,
+    redirect: throwRedirect,
+    notFound: throwNotFound,
+  };
+  return route.load(input);
+}
+
+const cache = new Map<string, Promise<PageModule>>();
+
+async function importPage(file: string): Promise<PageModule> {
+  const module: unknown = await import(pathToFileURL(file).href);
+  const component: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
+  if (!isComponent(component)) throw notAComponent(component, file);
+  const route: unknown = Reflect.get(module as object, "route");
+  return {
+    component,
+    route: isPageRoute(route) ? route : null,
+  };
+}
+
+/**
+ * Imports a page or layout once per process; Bun keeps modules for the life of the process anyway, and
+ * `whippet dev` restarts the server when a template changes. A failed import is retried on the next request.
+ */
+function loadPage(file: string): Promise<PageModule> {
+  let found = cache.get(file);
+  if (found === undefined) {
+    found = importPage(file);
+    cache.set(file, found);
+    found.catch(() => cache.delete(file));
+  }
+  return found;
+}
+
+/**
+ * Elysia names a catch-all `*` and leaves it percent-encoded; the page gets it decoded, under the name of its
+ * file, as in `[...rest].whip`. A malformed escape cannot name a page.
+ */
+function namedParams(entry: PageEntry, params: PageRequest["params"]): Readonly<Record<string, unknown>> {
+  if (entry.rest === null) return params;
+  const { "*": rest, ...named } = params;
+  try {
+    return { ...named, [entry.rest]: decodeURIComponent(rest ?? "") };
+  } catch {
+    throw notFound();
+  }
+}
+
+/**
+ * Renders a page with its layouts to HTML. Every `@route` section runs before anything renders, outermost layout
+ * first, so a layout can redirect signed-out visitors before the page loads its data.
+ *
+ * @example
+ * ```ts
+ * const html = await renderEntry(entry, { params: { id: "42" }, query: {}, context });
+ * ```
+ */
+export async function renderEntry(entry: PageEntry, request: PageRequest): Promise<string> {
+  const modules = await Promise.all([...entry.layouts, entry.file].map(loadPage));
+  const params = namedParams(entry, request.params);
+  const data: (Readonly<Record<string, unknown>> | undefined)[] = [];
+  for (const module of modules) {
+    data.push(module.route === null ? undefined : await runRoute(module.route, params, request));
+  }
+  let html = "";
+  for (let i = modules.length - 1; i >= 0; i--) {
+    const module = modules[i];
+    // `i` stays inside `modules`; the check satisfies noUncheckedIndexedAccess.
+    if (module === undefined) continue;
+    const inner = html;
+    const route = data[i];
+    const children = i === modules.length - 1 ? null : () => Promise.resolve(inner);
+    html = await module.component.render(
+      {},
+      route === undefined ? { children, context: request.context } : { children, context: request.context, route },
+    );
+  }
+  return html;
+}

@@ -1,0 +1,111 @@
+/**
+ * The runtime of a `whippet build` output. The server bundle imports every template, the config and
+ * `app/server.ts` statically, already compiled, and hands them to {@link serveBuilt}. It registers a Bun plugin that
+ * answers imports of those files from the bundle, then builds the app exactly as `whippet dev` does, with the
+ * output folder as the project root. The framework core can therefore find pages on disk and import them the same
+ * way in development and production, while no template is compiled at runtime (decision 0122).
+ */
+import { plugin } from "bun";
+import type { AnyElysia } from "elysia";
+import { join } from "node:path";
+import { buildApp, defaultFramework, type Framework } from "./framework";
+
+/**
+ * What the generated server entry passes to {@link serveBuilt}.
+ *
+ * @example
+ * ```ts
+ * import * as page0 from "../../app/pages/index.whip";
+ * await serveBuilt({ root: import.meta.dir, modules: { "app/pages/index.whip": page0 } });
+ * ```
+ */
+export interface BuiltApp {
+  /** The output folder: it holds the bundle, `public/` and a placeholder for every bundled file. */
+  readonly root: string;
+  /** Bundled modules by project-relative path with `/` separators. */
+  readonly modules: Readonly<Record<string, Record<string, unknown>>>;
+}
+
+const NAMESPACE = "whippet-built";
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Registers the plugin that serves bundled modules for their paths under `built.root`. Only those exact paths are
+ * matched, so every other import resolves as usual.
+ *
+ * @example
+ * ```ts
+ * registerBuiltModules({ root: import.meta.dir, modules: { "whippet.config.ts": config } });
+ * ```
+ */
+export function registerBuiltModules(built: BuiltApp): void {
+  const byPath = new Map<string, Record<string, unknown>>();
+  for (const [path, module] of Object.entries(built.modules)) byPath.set(join(built.root, path), module);
+  if (byPath.size === 0) return;
+  const filter = new RegExp(`^(?:${[...byPath.keys()].map(escapeRegExp).join("|")})$`);
+  plugin({
+    name: "whippet-built",
+    setup(build) {
+      // Claimed at resolution, into a namespace of their own: a `.whip` loader preloaded from the project's
+      // `bunfig.toml` registers first and would otherwise compile the placeholders at runtime (decision 0122).
+      build.onResolve({ filter }, (args) => ({ path: args.path, namespace: NAMESPACE }));
+      build.onLoad({ filter, namespace: NAMESPACE }, (args) => ({
+        exports: byPath.get(args.path) ?? {},
+        loader: "object",
+      }));
+    },
+  });
+}
+
+/**
+ * Builds the production app from a build output: registers the bundled modules and creates the app with
+ * `dev: false`. `NODE_ENV` becomes `production` unless it is set.
+ *
+ * @example
+ * ```ts
+ * const app = await createBuiltApp(built, defaultFramework);
+ * app.listen(3000);
+ * ```
+ */
+export async function createBuiltApp<Config>(built: BuiltApp, framework: Framework<Config>): Promise<AnyElysia> {
+  // `Bun.env`, not `process.env`: Bun.build inlines `process.env.NODE_ENV` as "production" in the bundle, so code
+  // that reads `Bun.env` must see the same. An empty value counts as unset.
+  if (Bun.env.NODE_ENV === undefined || Bun.env.NODE_ENV === "") Bun.env.NODE_ENV = "production";
+  registerBuiltModules(built);
+  return buildApp(framework, built.root, false);
+}
+
+/**
+ * Listen address of the production server: `PORT` (default 3000) and `HOST` (default all interfaces).
+ *
+ * @example
+ * ```ts
+ * listenOptions({ PORT: "8080" }); // { port: 8080, hostname: "0.0.0.0" }
+ * ```
+ */
+export function listenOptions(env: Readonly<Record<string, string | undefined>>): { port: number; hostname: string } {
+  const port = Number(env.PORT ?? "3000");
+  if (!Number.isInteger(port) || port < 0 || port > 65535)
+    throw new RangeError(`PORT must be a port number, not ${String(env.PORT)}.`);
+  return { port, hostname: env.HOST ?? "0.0.0.0" };
+}
+
+/**
+ * Entry of the generated server bundle: creates the app with the framework core (or `framework`, in tests) and
+ * starts listening.
+ *
+ * @example
+ * ```ts
+ * await serveBuilt({ root: import.meta.dir, modules });
+ * ```
+ */
+export async function serveBuilt<Config>(built: BuiltApp, framework?: Framework<Config>): Promise<AnyElysia> {
+  const app =
+    framework === undefined ? await createBuiltApp(built, defaultFramework) : await createBuiltApp(built, framework);
+  app.listen(listenOptions(process.env));
+  console.log(`Whippet: listening on ${app.server?.url.href ?? "?"}`);
+  return app;
+}

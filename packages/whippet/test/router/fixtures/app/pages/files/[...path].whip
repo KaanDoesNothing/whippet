@@ -1,0 +1,4 @@
+@route
+  params: t.Object({ path: t.String() })
+
+p file {params.path}

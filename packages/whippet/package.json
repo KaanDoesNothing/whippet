@@ -11,6 +11,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./elysia": "./src/elysia.ts",
+    "./config": "./src/config.ts",
+    "./app": "./src/app.ts",
     "./bun": "./src/bun.ts",
     "./auth": "./src/auth.ts",
     "./session": "./src/session/index.ts",

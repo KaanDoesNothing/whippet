@@ -1,13 +1,13 @@
 /**
- * Shadow code for the sections before the markup: imports, props, `@server` and `@client`, and the parameter
- * lists of `@component` declarations.
+ * Shadow code for the sections before the markup: imports, props, `@route`, `@server` and `@client`, and the
+ * parameter lists of `@component` declarations.
  *
  * `@server` and `@client` are typed as far as their meaning is settled: states are `let` variables (schema
  * states get the schema's static type), loads are awaited constants, actions are async functions whose
  * parameters have their schema types, and the built-ins (`ctx`, `t`, `fail`, `dispatch`, `redirect`,
  * `errors`, `pending`) have declared types. Where code runs is decided in milestones 3 and 4 (decision 0052).
  */
-import type { Code, File, LocalComponent, Prop, State } from "../ast";
+import type { Code, File, LocalComponent, Prop, RouteSchema, State } from "../ast";
 import { sourceOffset } from "../parse/code";
 import { splitParams, type Param } from "../codegen/scan";
 import { emit, emitCode, emitExpression, emitMapped, emitName, fresh, type Emitter } from "./emitter";
@@ -121,6 +121,57 @@ export function emitServer(e: Emitter, file: File): void {
       }
     }
   }
+}
+
+/** The type of `params` or `query` when `@route` gives no schema: what Elysia passes in. */
+const RAW_INPUT = {
+  params: "Readonly<Record<string, string>>",
+  query: "Readonly<Record<string, string | undefined>>",
+} as const;
+
+function emitRouteInput(e: Emitter, name: RouteSchema["name"], node: RouteSchema | null): void {
+  let type: string = RAW_INPUT[name];
+  if (node !== null) {
+    const schema = fresh(e, "schema");
+    emit(e, `const ${schema} = `);
+    emitExpression(e, node.schema);
+    emit(e, ";\n");
+    type = `$$Static<typeof ${schema}>`;
+  }
+  emit(e, "const ");
+  if (node === null) emit(e, name);
+  else emitMapped(e, name, node.span.start.offset, node.span.start.offset + name.length);
+  emit(e, ` = $$input<${type}>();\n`);
+}
+
+/**
+ * `@route` as a module-level async function, so its built-ins (`ctx`, `t`, `redirect`, `notFound`) stay out of
+ * the template's scope and cannot clash with those of `@server`. `params` and `query` have the static type of
+ * their schema; each load is an awaited constant that sees the ones before it (decision 0110).
+ */
+export function emitRoute(e: Emitter, file: File): void {
+  const route = file.route;
+  if (route === null) return;
+  emit(e, "async function $$routeLoad() {\nconst { ctx, t, redirect, notFound } = $$route();\n");
+  emitRouteInput(e, "params", route.params);
+  emitRouteInput(e, "query", route.query);
+  for (const load of route.loads) {
+    emit(e, "const ");
+    emitName(e, load.name, load.span.start.offset, load.expression.span.start.offset);
+    emit(e, " = await ");
+    emitExpression(e, load.expression);
+    emit(e, ";\n");
+  }
+  const names = ["params", "query", ...route.loads.map((load) => load.name)];
+  emit(e, `return { ${names.join(", ")} };\n}\n`);
+}
+
+/** Brings what `@route` returns into the template's scope. */
+export function emitRouteData(e: Emitter, file: File): void {
+  const route = file.route;
+  if (route === null) return;
+  const names = ["params", "query", ...route.loads.map((load) => load.name)];
+  emit(e, `const { ${names.join(", ")} } = await $$routeLoad();\n`);
 }
 
 /** `@client` states, which the template reads like server state. */

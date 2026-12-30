@@ -63,6 +63,7 @@ export function virtualModule(file: File, source: string): VirtualModule {
   const builds: Build<EsNode | N.WhipNode>[] = [];
   for (const statement of file.imports) builds.push(importDeclaration(c, statement.statement));
   if (file.props !== null) builds.push(props(c, file.props));
+  if (file.route !== null) builds.push(route(c, file.route));
   if (file.server !== null) builds.push(server(c, file.server));
   if (file.client !== null) builds.push(client(c, file.client));
   const { style } = file;
@@ -190,6 +191,51 @@ function props(c: Context, section: NonNullable<File["props"]>): Build<N.WhipPro
   return (r) => r.make<N.WhipProps>({ type: "WhipProps", props: list.map((b) => b(r)) }, ...range(section.span));
 }
 
+type LoadDeclaration = NonNullable<File["route"]>["loads"][number];
+
+/** `const name = (expression);` for a `load`, in `@route` or `@server`. */
+function load(c: Context, decl: LoadDeclaration): Build<N.WhipLoad> {
+  const at = nameAfter(c.source, decl.span.start.offset, "load");
+  const declared = declaration(c, "const", { text: decl.name, at }, null, decl.expression, decl.span);
+  return (r) => {
+    const d = declared(r);
+    r.used(d.id);
+    if (d.init === null) throw new Error("whippet eslint parser: a load without a value.");
+    return r.make<N.WhipLoad>({ type: "WhipLoad", id: d.id, expression: d.init }, ...range(decl.span));
+  };
+}
+
+/**
+ * `@route`: `params` and `query` become constants initialised with their schema, so the loads and the
+ * template see them declared; without a schema they are implicit names (see `parse.ts`).
+ */
+function route(c: Context, section: NonNullable<File["route"]>): Build<N.WhipRoute> {
+  const schema = (node: NonNullable<File["route"]>["params"]): Build<Declared> | null =>
+    node === null
+      ? null
+      : declaration(c, "const", { text: node.name, at: node.span.start.offset }, null, node.schema, node.span);
+  const params = schema(section.params);
+  const query = schema(section.query);
+  const loads = section.loads.map((decl) => load(c, decl));
+  return (r) => {
+    const p = params?.(r) ?? null;
+    const q = query?.(r) ?? null;
+    if (p !== null) r.used(p.id);
+    if (q !== null) r.used(q.id);
+    return r.make<N.WhipRoute>(
+      {
+        type: "WhipRoute",
+        params: p?.id ?? null,
+        paramsSchema: p?.init ?? null,
+        query: q?.id ?? null,
+        querySchema: q?.init ?? null,
+        loads: loads.map((b) => b(r)),
+      },
+      ...range(section.span),
+    );
+  };
+}
+
 type StateDeclaration = Extract<NonNullable<File["server"]>["declarations"][number], { kind: "State" }>;
 type ActionDeclaration = Extract<NonNullable<File["server"]>["declarations"][number], { kind: "Action" }>;
 
@@ -256,16 +302,8 @@ function server(c: Context, section: NonNullable<File["server"]>): Build<N.WhipS
       }
       case "State":
         return state(c, decl, "server");
-      case "Load": {
-        const at = nameAfter(c.source, decl.span.start.offset, "load");
-        const declared = declaration(c, "const", { text: decl.name, at }, null, decl.expression, decl.span);
-        return (r) => {
-          const d = declared(r);
-          r.used(d.id);
-          if (d.init === null) throw new Error("whippet eslint parser: a load without a value.");
-          return r.make<N.WhipLoad>({ type: "WhipLoad", id: d.id, expression: d.init }, ...range(decl.span));
-        };
-      }
+      case "Load":
+        return load(c, decl);
       case "Action":
         return action(c, decl);
     }

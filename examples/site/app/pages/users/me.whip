@@ -1,0 +1,5 @@
+@route
+  load me = ctx.session.data ?? redirect("/login")
+
+h1 {me.name}
+p This page is only for signed-in visitors.
