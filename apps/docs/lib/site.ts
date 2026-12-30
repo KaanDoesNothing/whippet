@@ -173,6 +173,7 @@ const NAV: readonly { title: string; header?: string; paths: readonly string[] }
       "/guides/tables",
       "/guides/modals-and-toasts",
       "/guides/styles",
+      "/guides/images-and-assets",
       "/guides/client-state",
       "/guides/shared-stores",
       "/guides/navigation",

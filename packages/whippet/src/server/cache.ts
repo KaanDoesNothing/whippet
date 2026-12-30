@@ -158,6 +158,9 @@ export async function fileResponse(request: Request, path: string, options: File
     "last-modified": new Date(stats.mtimeMs).toUTCString(),
   });
   if (options.cacheControl !== undefined) headers.set("cache-control", options.cacheControl);
+  // An SVG opened on its own is a document that may run scripts with the site's origin; `sandbox` gives it a
+  // unique origin and no scripts, and `<img>` ignores the header (decision 0373).
+  if (/^image\/svg\+xml\b/i.test(contentType)) headers.set("content-security-policy", "sandbox");
   const compressible = (options.compress ?? true) && isCompressible(contentType) && stats.size >= MIN_COMPRESS_SIZE;
   if (compressible) addVary(headers);
 

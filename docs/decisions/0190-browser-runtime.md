@@ -1,7 +1,9 @@
 # 0190: The browser runtime, first version, and its Alpine dependency
 
 **Status:** accepted, 2026-12-30. Implements milestone 5, item 4, against the contract in
-[0170](0170-live-protocol-contract.md).
+[0170](0170-live-protocol-contract.md). Alpine and its morph plugin were replaced by the runtime's own signals and
+morph in milestone 9: [0360](0360-signals-runtime.md), [0361](0361-own-dom-morph.md),
+[0364](0364-alpine-dependencies-removed.md).
 
 ## Dependencies
 

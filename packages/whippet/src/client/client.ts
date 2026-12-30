@@ -7,7 +7,7 @@
  * One effect per root applies all of its bindings, so a change of state, of a store or of `pending()` updates the
  * DOM, and so does a morph of a live component around or inside it, which calls {@link connectAll}.
  */
-import { effect, reactive, release } from "./alpine";
+import { effect, reactive, release } from "./signals";
 import { useAnimator } from "./animate/hooks";
 import { setShown } from "./dialog";
 import { boundValue } from "./fields";

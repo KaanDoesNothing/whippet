@@ -3,7 +3,7 @@
  * component that declares the store, kept outside the DOM so morphs never reset it, and saved to
  * `sessionStorage` or `localStorage` when the store asks for it.
  */
-import { effect, reactive } from "./alpine";
+import { effect, reactive } from "./signals";
 import { storeInfo, type StoreInfo } from "./store";
 
 const instances = new Map<string, Record<string, unknown>>();

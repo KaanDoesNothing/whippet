@@ -1,6 +1,7 @@
 # 0273: Runtime size after client components, and a note for milestone 9
 
-**Status:** accepted, 2026-12-30.
+**Status:** accepted, 2026-12-30. Carried out in milestone 9: [0360](0360-signals-runtime.md) to
+[0365](0365-runtime-size-after-signals.md).
 
 ## Measured
 

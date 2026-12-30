@@ -19,9 +19,9 @@ export interface AnimatorHost {
  *
  * @example
  * ```ts
- * const after = animator()?.morphing(root);
- * morph(root, next);
- * after?.();
+ * const animated = animator()?.morphing(root);
+ * morph(root, next, { removing: (node) => animated?.removing(node) ?? true });
+ * animated?.after();
  * ```
  */
 export interface Animator {
@@ -35,12 +35,21 @@ export interface Animator {
   /** Plays `element`'s leave animation, then calls `done`. Returns `false`, without calling `done`, when it has none. */
   leave(element: Element, done: () => void): boolean;
   /**
-   * A live update is about to morph `root`. Returns the function to call right after the morph, which plays the
-   * enter, leave and `animate:flip` animations of what changed.
+   * A live update is about to morph `root`. Returns the morph's `removing` hook, which keeps an element with a
+   * leave transition in place until it played, and the function to call right after the morph, which plays the
+   * enter, server `show` and `animate:flip` animations of what changed (decision 0362).
    */
-  morphing(root: Element): () => void;
+  morphing(root: Element): MorphAnimations;
   /** The classes a class-based transition added to `element`, which a morph must keep. */
   classes(element: Element): readonly string[];
+}
+
+/** What {@link Animator.morphing} returns for one live update. */
+export interface MorphAnimations {
+  /** Before the morph removes `node`: `false` when its leave plays first (the animator removes it after). */
+  readonly removing: (node: Node) => boolean;
+  /** Right after the morph. */
+  readonly after: () => void;
 }
 
 let current: Animator | null = null;

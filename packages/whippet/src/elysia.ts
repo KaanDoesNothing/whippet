@@ -26,6 +26,8 @@ import { healthCheck } from "./server/health";
 import type { PageStyles } from "./server/head";
 import { htmlResponse, renderPage } from "./server/render";
 import { createPageStyles } from "./styles/page";
+import { createAssetServer } from "./assets/serve";
+import { setAssetBase } from "./assets/value";
 import { createRuntimeAsset } from "./client/asset";
 import { createClientAsset } from "./client/bundle";
 import { createNavigationAsset, navigationConfig, type NavigationOption } from "./client/navigate/server";
@@ -507,6 +509,9 @@ export function whippet(options: WhippetOptions) {
     client: client.script,
     ...(navigation === null ? {} : { navigation: navigation.head }),
   });
+  // Imported images and fonts under `<path>/assets/` (decisions 0370 and 0371).
+  setAssetBase(options.path ?? DEFAULT_PATH);
+  const serveAssets = createAssetServer({ root, production, path: options.path ?? DEFAULT_PATH, compress });
   // `content("blog")` in a `@route` load reads the collections of the app that was created last (decision 0163).
   configureContent({ root, content: options.content ?? {}, markdown: options.markdown ?? {} });
 
@@ -536,6 +541,7 @@ export function whippet(options: WhippetOptions) {
   if (serveStatic) plugin.onRequest(async ({ request }) => (await serveStatic(request)) ?? undefined);
   // Only a production build has extracted stylesheets to serve.
   if (production) plugin.onRequest(async ({ request }) => (await pageStyles.serve(request)) ?? undefined);
+  plugin.onRequest(async ({ request }) => (await serveAssets(request)) ?? undefined);
   plugin.onRequest(async ({ request }) => {
     const script =
       (await runtime.serve(request)) ?? (await client.serve(request)) ?? (await navigation?.serve(request)) ?? null;

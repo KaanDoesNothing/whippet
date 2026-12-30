@@ -119,5 +119,5 @@ Requests are handled independently: two requests carrying the same snapshot each
 
 - Only the action endpoint limits its body size. Other routes rely on Bun's server limit (128 MiB by default, `maxRequestBodySize`).
 - Snapshots are not tied to a page or a tab, only to an identity, so one can be used from any tab of the same session.
-- A Content Security Policy is opt-in, see above. A strict policy without `'unsafe-eval'` arrives with the signals runtime in milestone 9.
+- A Content Security Policy is opt-in, see above. When you turn it on, `script-src 'self'` without `'unsafe-eval'` is enough for everything Whippet runs in the browser.
 - Rate limits are per process; a shared store for several instances is a later option.

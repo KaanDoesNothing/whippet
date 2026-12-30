@@ -1,0 +1,9 @@
+<img src="/_whippet/assets/harbour.dc66a8e360bdd350.jpg" alt="A harbour at dusk, drawn as a gradient"
+  width="1600" height="900"
+  srcset="/_whippet/assets/harbour.dc66a8e360bdd350.320w.jpg 320w,
+          /_whippet/assets/harbour.dc66a8e360bdd350.640w.jpg 640w,
+          /_whippet/assets/harbour.dc66a8e360bdd350.960w.jpg 960w,
+          /_whippet/assets/harbour.dc66a8e360bdd350.1280w.jpg 1280w,
+          /_whippet/assets/harbour.dc66a8e360bdd350.jpg 1600w"
+  sizes="(min-width: 48rem) 48rem, 100vw" loading="eager" fetchpriority="high">
+<img src="/_whippet/assets/whippet.b3fcc5b1dad1b024.svg" alt="The Whippet logo" width="160" height="48">

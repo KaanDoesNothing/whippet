@@ -13,7 +13,7 @@
  */
 import { keyframesFor } from "./builtins";
 import { activeClasses, runClasses } from "./css";
-import type { Animator, AnimatorHost } from "./hooks";
+import type { Animator, AnimatorHost, MorphAnimations } from "./hooks";
 import { DEFAULT_EASING, flipDuration, parseFlip, parseSpec, type Spec } from "./spec";
 
 /** Elements with a transition for either direction. */
@@ -158,53 +158,43 @@ function removeNow(element: Element): void {
   remove?.();
 }
 
-/** Puts a removed element back where it was, for its leave animation. */
-function putBack(element: Element, parent: Node, next: Node | null, previous: Node | null): void {
-  if (next?.parentNode === parent) parent.insertBefore(element, next);
-  else if (previous?.parentNode === parent) parent.insertBefore(element, previous.nextSibling);
-  else parent.appendChild(element);
-}
-
 /** What a morph needs to know about an element with a transition, from before it ran. */
 interface Before {
   readonly element: Element;
-  readonly parent: Node | null;
-  readonly next: Node | null;
-  readonly previous: Node | null;
   readonly shown: boolean;
-  readonly modal: boolean;
 }
 
-/** After a morph: elements it removed leave, elements it added or unhid enter, and server `show` changes animate. */
+/**
+ * The morph is about to remove `node`. A shown element with a leave transition stays where it is (a modal stays
+ * modal, on top), inert and hidden from assistive technology, until its leave ends; then it goes. The morph tells
+ * only the outermost removed node, so a transition inside a removed `@if` block does not play (decision 0353).
+ */
+function keepLeaving(node: Node, shown: ReadonlySet<Element>): boolean {
+  if (!(node instanceof Element) || !shown.has(node) || specFor(node, "out") === null) return false;
+  const remove = () => {
+    leaving.delete(node);
+    node.remove();
+  };
+  node.setAttribute("inert", "");
+  node.setAttribute("aria-hidden", "true");
+  node.setAttribute("data-w-leaving", "");
+  if (!play(node, "out", remove)) {
+    for (const name of ["inert", "aria-hidden", "data-w-leaving"]) node.removeAttribute(name);
+    return false;
+  }
+  leaving.set(node, remove);
+  return true;
+}
+
+/** After a morph: elements it added or unhid enter, and server `show` changes animate. */
 function afterMorph(root: Element, before: readonly Before[]): void {
   const known = new Set<Element>();
   const entering: Element[] = [];
   for (const item of before) {
-    const { element, parent } = item;
+    const { element } = item;
     known.add(element);
-    if (!element.isConnected) {
-      if (!item.shown || parent === null || !parent.isConnected || specFor(element, "out") === null) continue;
-      putBack(element, parent, item.next, item.previous);
-      element.setAttribute("inert", "");
-      element.setAttribute("aria-hidden", "true");
-      element.setAttribute("data-w-leaving", "");
-      if (item.modal && element instanceof HTMLDialogElement) {
-        // Taken out of the page, the dialog stopped being modal; it fades out on top, as it was.
-        element.removeAttribute("open");
-        try {
-          element.showModal();
-        } catch {
-          // Not modal again (an old browser): it fades out where it stands.
-        }
-      }
-      const remove = () => {
-        leaving.delete(element);
-        element.remove();
-      };
-      leaving.set(element, remove);
-      if (!play(element, "out", remove)) remove();
-      continue;
-    }
+    // Removed, or kept by `keepLeaving` while it leaves.
+    if (!element.isConnected || leaving.has(element)) continue;
     // `show` with only server values: the morph changed `hidden` (client `show` goes through `show()` below).
     if (element.hasAttribute("data-w-show")) continue;
     const shown = !element.hasAttribute("hidden");
@@ -292,25 +282,25 @@ export const animator: Animator = {
   leave(element, done) {
     return play(element, "out", done);
   },
-  morphing(root) {
+  morphing(root): MorphAnimations {
     for (const element of [...leaving.keys()]) if (root.contains(element)) removeNow(element);
     const before: Before[] = [...root.querySelectorAll(ANY)].map((element) => ({
       element,
-      parent: element.parentNode,
-      next: element.nextSibling,
-      previous: element.previousSibling,
       shown: !element.hasAttribute("hidden") && rendered(element),
-      modal: element instanceof HTMLDialogElement && element.matches(":modal"),
     }));
+    const shown = new Set(before.filter((item) => item.shown).map((item) => item.element));
     const moved = new Map<Element, DOMRect>();
     for (const element of root.querySelectorAll("[data-w-flip]")) {
       // Measured where it is on screen, mid-move included, before the move is stopped.
       moved.set(element, element.getBoundingClientRect());
       flipping.get(element)?.cancel();
     }
-    return () => {
-      afterMorph(root, before);
-      flip(moved);
+    return {
+      removing: (node) => !keepLeaving(node, shown),
+      after: () => {
+        afterMorph(root, before);
+        flip(moved);
+      },
     };
   },
   classes: activeClasses,

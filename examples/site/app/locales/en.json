@@ -23,6 +23,8 @@
   "about": {
     "title": "About",
     "description": "What Whippet is: an experiment, built out of curiosity to see what AI can do.",
-    "body": "Whippet is an experiment, built out of curiosity to see what AI can do."
+    "body": "Whippet is an experiment, built out of curiosity to see what AI can do.",
+    "photo": "A harbour at dusk, drawn as a gradient",
+    "logo": "The Whippet logo"
   }
 }

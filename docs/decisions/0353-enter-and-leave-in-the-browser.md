@@ -2,7 +2,8 @@
 
 **Status:** accepted, 2026-12-30. Part of [0012](0012-animations.md). Checked against MDN (`Element.animate`,
 `Animation.reverse`, `fill`, `composite`, `pseudoElement`), Vue's `<Transition>` class sequence and Svelte's
-transition and `animate:flip` behaviour.
+transition and `animate:flip` behaviour. "Live updates (morph)" amended by [0362](0362-animations-use-the-morph-hook.md):
+leaves now use the own morph's `removing` hook.
 
 ## Web Animations
 

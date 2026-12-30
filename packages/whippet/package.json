@@ -18,6 +18,7 @@
     "./session": "./src/session/index.ts",
     "./content": "./src/content/index.ts",
     "./i18n": "./src/i18n/index.ts",
+    "./image": "./src/image.ts",
     "./runtime": "./src/server/runtime.ts",
     "./client": "./src/client/store.ts",
     "./compiler": "./src/compiler/index.ts",
@@ -27,8 +28,6 @@
     "build": "bun build.ts"
   },
   "dependencies": {
-    "@alpinejs/morph": "3.17.6",
-    "alpinejs": "3.17.6",
     "oxc-parser": "^0.165.1"
   },
   "peerDependencies": {

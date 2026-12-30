@@ -23,7 +23,7 @@
     "docs:dev": "bun run --filter docs dev",
     "docs:build": "bun run --filter docs build",
     "docs:a11y": "bun run --filter docs a11y",
-    "e2e": "bun test ./examples/todo/test/runtime.e2e.ts ./examples/todo/test/todo.e2e.ts ./examples/todo/test/client.e2e.ts ./examples/todo/test/islands.e2e.ts ./examples/navigation/test/navigation.e2e.ts ./examples/animations/test/animations.e2e.ts ./examples/admin/test/admin.e2e.ts ./apps/playground/test/playground.e2e.ts ./apps/docs/test/one-click.e2e.ts ./apps/docs/test/tutorial.e2e.ts",
+    "e2e": "bun test ./packages/whippet/test/client/morph.e2e.ts ./examples/todo/test/runtime.e2e.ts ./examples/todo/test/todo.e2e.ts ./examples/todo/test/client.e2e.ts ./examples/todo/test/islands.e2e.ts ./examples/navigation/test/navigation.e2e.ts ./examples/animations/test/animations.e2e.ts ./examples/admin/test/admin.e2e.ts ./apps/playground/test/playground.e2e.ts ./apps/docs/test/one-click.e2e.ts ./apps/docs/test/tutorial.e2e.ts",
     "playground": "bun run --filter playground dev"
   },
   "devDependencies": {

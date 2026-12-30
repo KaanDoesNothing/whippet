@@ -1,0 +1,10 @@
+dist/
+  _whippet/assets/
+    harbour.dc66a8e360bdd350.jpg
+    harbour.dc66a8e360bdd350.320w.jpg
+    harbour.dc66a8e360bdd350.640w.jpg
+    harbour.dc66a8e360bdd350.960w.jpg
+    harbour.dc66a8e360bdd350.1280w.jpg
+    whippet.b3fcc5b1dad1b024.svg         (under 1 KB; a larger SVG also gets .br, .gz and .zst)
+  server.js
+  ...

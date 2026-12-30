@@ -8,6 +8,8 @@
 import type { BunPlugin } from "bun";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setupAssets } from "./assets/loader";
+import type { AssetGraph } from "./assets/value";
 import { clientSources, type ClientSources } from "./client/bundle";
 import { formatDiagnostic } from "./compiler/codeframe";
 import { compile, compileMarkdown, type Diagnostic } from "./compiler/index";
@@ -17,6 +19,7 @@ import { setupStylesheets, styleImports, type StyleGraph } from "./styles/loader
 
 export type { StyleGraph, StyleRecord } from "./styles/loader";
 export type { ClientSource, ClientSources } from "./client/bundle";
+export type { AssetGraph, AssetRecord } from "./assets/value";
 
 /**
  * Options of {@link whippetPlugin}.
@@ -46,6 +49,11 @@ export interface WhippetPluginOptions {
    * one to bundle each page's client code; by default the process-wide record the Elysia plugin reads is used.
    */
   readonly clients?: ClientSources;
+  /**
+   * Filled with every imported image and font by served name (decision 0370). `whippet build` passes one to copy
+   * them into the output; by default the process-wide record the Elysia plugin serves from is used.
+   */
+  readonly assets?: AssetGraph;
 }
 
 /**
@@ -206,6 +214,9 @@ export function whippetPlugin(options: WhippetPluginOptions = {}): BunPlugin {
 
       // Stylesheets imported from templates (decision 0151).
       setupStylesheets(build, root, RUNTIME_PATH, options.styles);
+
+      // Images and fonts imported from templates or TypeScript (decision 0370).
+      setupAssets(build, options.assets);
     },
   };
 }

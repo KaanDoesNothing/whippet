@@ -36,7 +36,7 @@ export function contentHash(text: string): string {
 }
 
 /**
- * Bundles the browser runtime: one minified ES module for browsers, Alpine and morph included.
+ * Bundles the browser runtime: one minified ES module for browsers, with no dependencies (decision 0360).
  *
  * @example
  * ```ts

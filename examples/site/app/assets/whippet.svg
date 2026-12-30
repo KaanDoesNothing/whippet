@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 48" role="img">
+  <title>Whippet</title>
+  <rect width="160" height="48" rx="8" fill="#0f766e"/>
+  <path d="M14 34c8-14 18-20 30-20 6 0 10 3 14 7l8-3-3 7c-2 5-7 9-14 9H24z" fill="#f0fdfa"/>
+  <text x="74" y="31" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#f0fdfa">Whippet</text>
+</svg>

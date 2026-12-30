@@ -109,6 +109,18 @@ describe("the fresh project and the drop-in app serve the same pages", () => {
     expect(body).toContain('<meta property="og:title" content="About">');
   });
 
+  test("the about page's imported images are responsive and served by both apps (decision 0370)", async () => {
+    const { body } = await ask(site, "/about");
+    expect(body).toMatch(/<img src="\/_whippet\/assets\/harbour\.[a-f0-9]{16}\.jpg" alt="A harbour at dusk[^"]*"/);
+    expect(body).toContain('width="1600" height="900" srcset="/_whippet/assets/harbour.');
+    expect(body).toContain('loading="eager" fetchpriority="high"');
+    for (const url of [...body.matchAll(/\/_whippet\/assets\/[\w.-]+/g)].map((match) => match[0])) {
+      for (const app of [site, dropin]) {
+        expect((await app.handle(new Request(`http://localhost${url}`))).status).toBe(200);
+      }
+    }
+  });
+
   test("the sitemap lists static pages, not excluded or parameterised ones", async () => {
     const { body } = await ask(site, "/sitemap.xml");
     expect(body).toContain("<loc>https://example.com/</loc>");

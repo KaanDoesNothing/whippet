@@ -315,8 +315,10 @@ describe("the navigation asset", () => {
     expect(response?.headers.get("cache-control")).toContain("immutable");
     const code = (await response?.text()) ?? "";
     expect(code).toContain("whippet:navigated");
-    // No Alpine and no morph: pages without live components stay light.
+    // No reactivity and no morph: pages without live components stay light. `data-w-key` is a string only the
+    // morph uses, so it survives minifying.
     expect(code).not.toContain("morph");
+    expect(code).not.toContain("data-w-key");
     expect(await asset.serve(new Request(`https://a.test${src}`, { method: "HEAD" })).then((r) => r?.status)).toBe(200);
     expect(await asset.serve(new Request(`https://a.test${src}`, { method: "POST" }))).toBeNull();
     expect(await asset.serve(new Request("https://a.test/_w/navigate/0000000000000000.js"))).toBeNull();

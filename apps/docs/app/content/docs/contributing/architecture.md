@@ -47,7 +47,7 @@ Every diagnostic has a code from `diagnostics.ts`, a span and, where possible, a
 
 ## In the browser
 
-`client/` is the browser runtime: it binds handlers, sends actions, morphs answers into the page, and runs `@client` functions. It is built on Alpine and its morph plugin, but that is an implementation detail: Alpine never appears in templates, errors or public APIs. A page that needs none of this loads no script.
+`client/` is the browser runtime: it binds handlers, sends actions, morphs answers into the page, and runs `@client` functions. It has no dependencies. `signals.ts` is its reactivity: signals, computed values, effects and a deep reactive proxy for client state and stores. `morph.ts` patches the page into the server's new HTML, matching elements by `data-w-key` and `id` so focus, typed text and open dialogs survive. The whole runtime is about 10 kB gzipped, and nothing in it evaluates strings, so it runs under a policy without `'unsafe-eval'`. A page that needs none of this loads no script.
 
 ::Callout(title="Where to start reading" tone="tip")
   `compiler/index.ts`, then `compiler/ast.ts`. The tree is the contract between the parser, code generation, the formatter, the ESLint parser and the editor.

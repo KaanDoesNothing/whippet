@@ -60,7 +60,8 @@ bench/                       benchmarks and baseline
 - Comments explain why. Every public export has TSDoc with an example.
 - Every compiler error has a stable `WHIPnnnn` code, exact line and column, a code frame, a suggestion where
   possible, and a page under `apps/docs/errors/`. The parser recovers and reports several errors per run.
-- Alpine (later milestones) is an implementation detail: never visible in templates, errors or public APIs.
+- The browser runtime (`src/client`, own signals and morph since milestone 9) is an implementation detail: never visible
+  in templates, errors or public APIs. No `eval` or `new Function`: every page must work under a strict CSP.
 - Each new dependency gets a decision record.
-- Check current Bun, Elysia, Alpine and ESLint docs rather than memory.
+- Check current Bun, Elysia, ESLint and web platform (MDN) docs rather than memory.
 - Work one milestone at a time; stop for review when its acceptance checks pass.

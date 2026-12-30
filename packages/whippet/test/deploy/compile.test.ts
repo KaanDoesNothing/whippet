@@ -140,6 +140,12 @@ describe("whippet build --compile on examples/site", () => {
       const health = await fetch(`${url}_whippet/health`);
       expect(health.status).toBe(200);
       expect(((await health.json()) as { status: string }).status).toBe("ok");
+      // Imported images, from the copy of the build (decision 0371): immutable, and SVG sandboxed.
+      const logo = readdirSync(join(outdir, "_whippet", "assets")).find((file) => /^whippet\.\w+\.svg$/.test(file));
+      const asset = await fetch(`${url}_whippet/assets/${logo ?? "missing"}`);
+      expect(asset.status).toBe(200);
+      expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+      expect(asset.headers.get("content-security-policy")).toBe("sandbox");
       // The build was copied out of the executable into the temp folder, not into the working folder.
       expect(readdirSync(temp).some((entry) => entry.startsWith("whippet-"))).toBe(true);
       expect(readdirSync(cwd)).toEqual([]);

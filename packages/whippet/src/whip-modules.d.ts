@@ -61,3 +61,72 @@ declare module "*.less" {
   const sheet: import("./server/styles").Stylesheet;
   export default sheet;
 }
+
+/**
+ * An imported image (decision 0370): its content-hashed URL, type, intrinsic size and resized copies. Pass it to
+ * `image()` from `whippet-lang/image` for a responsive `<img>`.
+ *
+ * @example
+ * ```ts
+ * import hero from "./hero.jpg"; // in a .whip file: @import hero from "./hero.jpg"
+ * hero.src; // "/_whippet/assets/hero.3f9a0c1d2e4b5a6c.jpg"
+ * ```
+ */
+declare module "*.png" {
+  const image: import("./assets/value").ImageAsset;
+  export default image;
+}
+/** See `*.png`. */
+declare module "*.jpg" {
+  const image: import("./assets/value").ImageAsset;
+  export default image;
+}
+/** See `*.png`. */
+declare module "*.jpeg" {
+  const image: import("./assets/value").ImageAsset;
+  export default image;
+}
+/** See `*.png`. */
+declare module "*.webp" {
+  const image: import("./assets/value").ImageAsset;
+  export default image;
+}
+/** See `*.png`. */
+declare module "*.avif" {
+  const image: import("./assets/value").ImageAsset;
+  export default image;
+}
+/** See `*.png`. */
+declare module "*.gif" {
+  const image: import("./assets/value").ImageAsset;
+  export default image;
+}
+/** See `*.png`. */
+declare module "*.svg" {
+  const image: import("./assets/value").ImageAsset;
+  export default image;
+}
+
+/**
+ * An imported file that is not read as an image (decision 0370): its content-hashed URL and type.
+ *
+ * @example
+ * ```ts
+ * import inter from "./inter.woff2";
+ * inter.src; // "/_whippet/assets/inter.3f9a0c1d2e4b5a6c.woff2"
+ * ```
+ */
+declare module "*.woff2" {
+  const file: import("./assets/value").Asset;
+  export default file;
+}
+/** See `*.woff2`. */
+declare module "*.woff" {
+  const file: import("./assets/value").Asset;
+  export default file;
+}
+/** See `*.woff2`. */
+declare module "*.ico" {
+  const file: import("./assets/value").Asset;
+  export default file;
+}

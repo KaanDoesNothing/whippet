@@ -190,7 +190,7 @@
     },
     "browser runtime (gzip)": {
       "unit": "bytes",
-      "value": 29192
+      "value": 10412
     },
     "navigation script (gzip)": {
       "unit": "bytes",

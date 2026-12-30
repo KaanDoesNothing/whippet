@@ -3,6 +3,9 @@
  * The server is the brief's `server.ts`, run in this process (./server.ts), so tests can change sessions, roles
  * and orders behind the browser's back through the example's own `db.ts`, as another person would.
  *
+ * Every page is served with a Content Security Policy without `unsafe-eval` or inline scripts (decision 0363),
+ * added on the way to the browser because the brief's `server.ts` stays as written; a violation fails the test.
+ *
  * Run with `bun run e2e` (Chromium once: `bunx playwright install chromium`).
  */
 import AxeBuilder from "@axe-core/playwright";
@@ -22,6 +25,28 @@ let browser: Browser;
 let server: AdminServer;
 /** Every context a test opened; closed after it. */
 let contexts: BrowserContext[] = [];
+/** Content Security Policy violations the pages of the current test reported. */
+let violations: string[] = [];
+
+/**
+ * The policy the admin pages run under: scripts only from the app, no `unsafe-eval`. Styles allow `unsafe-inline`
+ * only because development inlines component styles (decision 0152), as in the todo example.
+ */
+const POLICY =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'";
+
+/** Adds {@link POLICY} to every page the context loads from the example (GET documents; redirects pass as they are). */
+async function enforcePolicy(context: BrowserContext): Promise<void> {
+  await context.route(`${server.url}/**`, async (route) => {
+    const request = route.request();
+    if (request.resourceType() !== "document" || request.method() !== "GET") {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch({ maxRedirects: 0 });
+    await route.fulfill({ response, headers: { ...response.headers(), "content-security-policy": POLICY } });
+  });
+}
 
 beforeAll(async () => {
   browser = await chromium.launch();
@@ -35,6 +60,9 @@ afterAll(async () => {
 afterEach(async () => {
   await Promise.all(contexts.map((context) => context.close()));
   contexts = [];
+  // Nothing any test did may have been blocked by the policy.
+  expect(violations).toEqual([]);
+  violations = [];
 });
 
 const url = (path: string) => `${server.url}${path}`;
@@ -63,11 +91,15 @@ async function visit(
 ): Promise<Page> {
   const context = await browser.newContext(options);
   contexts.push(context);
+  await enforcePolicy(context);
   if (email !== null) {
     const token = await server.sessionFor(email);
     await context.addCookies([{ name: "session", value: token, url: server.url, httpOnly: true, sameSite: "Lax" }]);
   }
   const page = await context.newPage();
+  page.on("console", (message) => {
+    if (message.text().includes("Content Security Policy")) violations.push(message.text());
+  });
   await page.goto(url(path));
   return page;
 }
@@ -818,4 +850,23 @@ describe("the overview", () => {
 beforeEach(() => {
   // Every test starts with the seeded admin as an admin, whatever an earlier failure left behind.
   db.query("UPDATE users SET role = 'admin' WHERE email = $email").run({ email: ADMIN_EMAIL });
+});
+
+describe("the Content Security Policy", () => {
+  test("is enforced on every page: an inline script is refused, and the live pages above all worked", async () => {
+    const page = await visit(ADMIN_EMAIL, "/admin/users");
+    const response = await page.reload();
+    expect(response?.headers()["content-security-policy"]).toBe(POLICY);
+    expect(POLICY).not.toContain("unsafe-eval");
+    const ran = await page.evaluate(() => {
+      const script = document.createElement("script");
+      script.textContent = "document.body.dataset.inline = 'ran'";
+      document.head.append(script);
+      return document.body.dataset.inline ?? "blocked";
+    });
+    expect(ran).toBe("blocked");
+    await poll(() => violations.length).toBeGreaterThan(0);
+    // The probe's own violation is expected; afterEach checks that nothing else was blocked.
+    violations = [];
+  });
 });

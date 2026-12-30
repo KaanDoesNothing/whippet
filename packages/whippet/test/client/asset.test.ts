@@ -14,11 +14,12 @@ const empty = await mkdtemp(join(tmpdir(), "whippet-runtime-"));
 describe("the runtime bundle", () => {
   test("is one minified module that puts nothing on window", async () => {
     const code = await bundleRuntime();
-    // Minified: most of it is Alpine, about 75 kB before gzip.
+    // Minified, about 28 kB before gzip since the runtime has its own signals and morph (decision 0360).
     expect(code.length).toBeGreaterThan(10_000);
-    expect(code.length).toBeLessThan(150_000);
-    // Alpine is bundled but never started or exposed (decision 0190).
-    expect(/\bwindow\.Alpine\s*=/.test(code)).toBe(false);
+    expect(code.length).toBeLessThan(40_000);
+    // Nothing evaluates strings, so a policy without `unsafe-eval` holds (decision 0363).
+    expect(/\beval\(|new Function\(/.test(code)).toBe(false);
+    expect(/\bwindow\.\w+\s*=/.test(code)).toBe(false);
   });
 });
 

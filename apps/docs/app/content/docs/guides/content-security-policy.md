@@ -35,6 +35,6 @@ Nothing else is required. Add what your own pages use: image hosts in `img-src`,
 - `render()` in a hand-written Elysia route has no page file, so its component styles are inlined in production too. Prefer pages under `app/pages` when you use a strict `style-src`.
 
 ::Callout(title="Tested under a strict policy" tone="note")
-  The todo and navigation examples in the repository run their browser tests with `script-src 'self'` and no `'unsafe-eval'`, and the navigation example also with `style-src 'self'`. A violation fails those tests.
+  Every browser test in the repository runs under `script-src 'self'` without `'unsafe-eval'`: the todo, navigation, animations and admin examples, the playground, the tutorial's finished app and the walkthrough on this site. The client component fixtures, the navigation and animations examples and the tutorial's app also use `style-src 'self'`. A violation fails those tests. The browser runtime evaluates nothing from strings: its reactivity and DOM patching are Whippet's own small modules, and every expression in a template is compiled to a function before the page is served.
 
 See [security headers](/concepts/security#security-headers) for the other headers Whippet sends, and what the policy does and does not protect.

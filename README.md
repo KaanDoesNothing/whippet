@@ -60,22 +60,25 @@ p.note(title="Greeting for {name}") Plain HTML from the server. No JavaScript on
   Playwright. See `examples/admin`.
 - **Animations.** `transition:fade`, `in:`/`out:`, class-based and custom transitions, and `animate:flip` for
   keyed lists, through the Web Animations API.
-- **Next:** a small signals runtime replacing Alpine (milestone 9), then the production-readiness list in
+- **A small runtime of its own.** Signals, a deep reactive proxy and a keyed DOM morph, about 10 kB gzipped with no
+  dependencies. Nothing is evaluated from strings, so every page works under `script-src 'self'` without
+  `'unsafe-eval'`, and every browser test runs under such a policy.
+- **Next:** the production-readiness list in
   [docs/plans/after-milestone-9.md](docs/plans/after-milestone-9.md).
 
 ## Status
 
-| #   | Milestone                                                                    | State   |
-| --- | ---------------------------------------------------------------------------- | ------- |
-| 1   | Compiler core, static HTML, escaping, diagnostics, Bun loader, Elysia        | Built   |
-| 2   | `whippet check`, typed props, ESLint plugin, formatter, highlighting         | Built   |
-| 3   | Framework: config, file routes, layouts, `@route`, sessions, dev and build   | Built   |
-| 4   | Markdown pages and content, `@style` with preprocessors, Tailwind, prerender | Built   |
-| 5   | Live server state: `@server`, signed snapshots, actions, morphing            | Built   |
-| 6   | Client state: `@client`, `show`, `pending`, modals, events                   | Built   |
-| 7   | The complete admin example passing its Playwright checklist                  | Built   |
-| 8   | Remaining lint rules, full docs, playground, `create-whippet`, VS Code       | Built   |
-| 9   | A signals runtime that works under a strict Content Security Policy          | Planned |
+| #   | Milestone                                                                    | State |
+| --- | ---------------------------------------------------------------------------- | ----- |
+| 1   | Compiler core, static HTML, escaping, diagnostics, Bun loader, Elysia        | Built |
+| 2   | `whippet check`, typed props, ESLint plugin, formatter, highlighting         | Built |
+| 3   | Framework: config, file routes, layouts, `@route`, sessions, dev and build   | Built |
+| 4   | Markdown pages and content, `@style` with preprocessors, Tailwind, prerender | Built |
+| 5   | Live server state: `@server`, signed snapshots, actions, morphing            | Built |
+| 6   | Client state: `@client`, `show`, `pending`, modals, events                   | Built |
+| 7   | The complete admin example passing its Playwright checklist                  | Built |
+| 8   | Remaining lint rules, full docs, playground, `create-whippet`, VS Code       | Built |
+| 9   | A signals runtime that works under a strict Content Security Policy          | Built |
 
 Plans live in [docs/plans](docs/plans). Every design choice and every dependency has a record in
 [docs/decisions](docs/decisions); start with [0004](docs/decisions/0004-full-framework-scope.md) (framework scope)

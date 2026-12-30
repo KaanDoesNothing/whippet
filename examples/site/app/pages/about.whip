@@ -1,4 +1,7 @@
 @import { t, translate } from "whippet-lang/i18n"
+@import { image } from "whippet-lang/image"
+@import harbour from "../assets/harbour.jpg"
+@import logo from "../assets/whippet.svg"
 
 @route
   load title = translate("about.title")
@@ -6,3 +9,5 @@
 
 h1 {t("about.title")}
 p {t("about.body")}
+img({...image(harbour, { alt: t("about.photo"), sizes: "(min-width: 48rem) 48rem, 100vw", priority: true })})
+img(src={logo.src} alt={t("about.logo")} width={logo.width} height={logo.height})

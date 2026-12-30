@@ -5,15 +5,16 @@
  * Requests of one component run one after another, each with the snapshot the previous answer signed, so
  * overlapping clicks are applied in order and none works on stale state. Components do not wait for each other.
  */
-import { effect, morph, reactive, release } from "./alpine";
 import { animator } from "./animate/hooks";
 import type { LiveLink } from "./client";
 import { boundValue } from "./fields";
 import { listen } from "./handlers";
 import { parseBindings, parsePending, pendingValue } from "./markup";
+import { morph } from "./morph";
 import { hideNotice, showNotice } from "./notice";
 import { inputCount, restoreView, saveView } from "./preserve";
 import { redirectTarget, sendAction, type DispatchedEvent } from "./protocol";
+import { effect, reactive, release } from "./signals";
 
 const OFFLINE_MESSAGE = "Could not reach the server. Nothing you typed is lost; try again when you are back online.";
 const ERROR_MESSAGE = "Something went wrong and the change was not saved. Please try again.";
@@ -44,6 +45,17 @@ function applyPending(root: Element, pending: Pending, restoreFocus: { element: 
     if (back.isConnected) back.focus();
   }
 }
+
+/** Morph hooks of a live update: what the server's HTML does not know about the page stays. */
+const LIVE_UPDATE = {
+  updating: (element: Element, next: Element) => {
+    // An open dialog stays open: the server's HTML never has `open`, and removing it would break a modal.
+    if (element instanceof HTMLDialogElement && element.open) next.setAttribute("open", "");
+    // A class-based transition in progress keeps its classes (decision 0353).
+    const classes = animator()?.classes(element) ?? [];
+    if (classes.length > 0) next.classList.add(...classes);
+  },
+};
 
 /** Fires each dispatched event on the root; it bubbles to the document and `window`. */
 function dispatchAll(root: Element, events: readonly DispatchedEvent[]): void {
@@ -108,11 +120,11 @@ export function connect(root: Element, endpoint: string, hooks: LiveHooks): Live
     const view = saveView(root, sentAt);
     // Leaving elements go now; positions for `animate:flip` are measured before anything moves (decision 0352).
     const animated = animator()?.morphing(root);
-    morph(root, target);
+    morph(root, target, animated === undefined ? LIVE_UPDATE : { ...LIVE_UPDATE, removing: animated.removing });
     restoreView(view);
     handlers.refresh();
     hooks.morphed(root);
-    animated?.();
+    animated?.after();
     applyPending(root, pending, restoreFocus);
     dispatchAll(root, events);
   };

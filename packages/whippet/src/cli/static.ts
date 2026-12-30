@@ -14,6 +14,7 @@ import { STATIC_ENV } from "../prerender/not-found";
 import { scanPages } from "../router/scan";
 import { readSettings } from "../settings";
 import { STYLES_DIR } from "../styles/manifest";
+import { ASSETS_DIR } from "../assets/names";
 import { contentHash, RUNTIME_CSS, RUNTIME_FILE } from "../client/asset";
 import { CLIENT_DIR } from "../client/bundle";
 import { NAVIGATION_FILE } from "../client/navigate/server";
@@ -232,6 +233,13 @@ export async function runStaticBuild(options: BuildOptions): Promise<number> {
         await mkdir(target, { recursive: true });
         await cp(join(styles, name), join(target, name));
       }
+    }
+    // Imported images and fonts (decision 0371), at the URL the pages use.
+    const assets = join(stage, ...ASSETS_DIR.split("/"));
+    if (existsSync(assets)) {
+      const target = join(publicDir, ...(await pluginPath(root)).split("/").filter(Boolean), "assets");
+      await mkdir(target, { recursive: true });
+      await cp(assets, target, { recursive: true });
     }
     const path = await pluginPath(root);
     await copyBrowserAssets(stage, publicDir, path);

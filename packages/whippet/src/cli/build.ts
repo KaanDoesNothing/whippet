@@ -13,6 +13,9 @@ import { cp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { whippetPlugin, type StyleGraph } from "../bun";
+import { ASSETS_DIR } from "../assets/names";
+import { writeAssets } from "../assets/variants";
+import type { AssetGraph } from "../assets/value";
 import { RUNTIME_FILE, bundleRuntime } from "../client/asset";
 import { extractClient, type ClientSources } from "../client/bundle";
 import { NAVIGATION_FILE, bundleNavigation, configUsesNavigation } from "../client/navigate/server";
@@ -191,6 +194,8 @@ export async function runBuild(options: BuildOptions): Promise<number> {
   const styles: StyleGraph = new Map();
   // Every component's client module, for one script per page (decision 0271).
   const clients: ClientSources = new Map();
+  // Every imported image and font, copied with its resized copies (decision 0370).
+  const assets: AssetGraph = new Map();
   const result = await Bun.build({
     entrypoints: [entry],
     outdir: stage,
@@ -198,7 +203,7 @@ export async function runBuild(options: BuildOptions): Promise<number> {
     format: "esm",
     naming: "server.js",
     sourcemap: "linked",
-    plugins: [externalsPlugin(root, EXTERNAL), whippetPlugin({ root, dev: false, styles, settings, clients })],
+    plugins: [externalsPlugin(root, EXTERNAL), whippetPlugin({ root, dev: false, styles, settings, clients, assets })],
     external: EXTERNAL,
     throw: false,
   });
@@ -215,6 +220,12 @@ export async function runBuild(options: BuildOptions): Promise<number> {
     const styleConfig = await readStyleConfig(root);
     const sheets = await extractStyles({ root, outdir: stage, graph: styles, config: styleConfig });
     if (sheets > 0) options.log(`whippet build: ${String(sheets)} stylesheets extracted`);
+    // Before prerendering, which serves them; under the plugin root, where the built server looks (0371).
+    const assetFiles = await writeAssets(
+      assets,
+      join(stage, relative(root, resolve(root, styleConfig.root ?? ".")), ASSETS_DIR),
+    );
+    if (assetFiles > 0) options.log(`whippet build: ${String(assetFiles)} asset files written`);
     // The browser runtime, where the built server's plugin looks for it, when a template is live (decision 0191),
     // and the pages' client bundles, which import it by its hash (decision 0271).
     if (clients.size > 0 || (await hasLiveTemplate(root, files))) {
@@ -250,7 +261,10 @@ export async function runBuild(options: BuildOptions): Promise<number> {
     return 1;
   }
   // After prerendering, so the pages it wrote get variants too (decision 0254).
-  const precompressed = (await precompressDir(join(stage, "public"))) + (await precompressDir(join(stage, STYLES_DIR)));
+  const precompressed =
+    (await precompressDir(join(stage, "public"))) +
+    (await precompressDir(join(stage, STYLES_DIR))) +
+    (await precompressDir(join(stage, ASSETS_DIR)));
   if (precompressed > 0) options.log(`whippet build: ${String(precompressed)} files precompressed`);
   await rm(outdir, { recursive: true, force: true });
   await rename(stage, outdir);
