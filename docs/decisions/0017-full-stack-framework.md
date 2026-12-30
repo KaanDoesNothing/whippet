@@ -30,3 +30,23 @@ back-end half that Laravel, Sails and Meteor are known for. Each item is built i
    change (model events published through the real-time hub, 0420s), with authorization re-checked.
 6. **Developer tools:** `whippet make:page|component|model|migration|job|policy|...` generators producing code that
    follows the conventions, `whippet console` (a REPL with the app loaded), logging channels, maintenance mode.
+
+## Addition: custom handlers in the accounts system (same day)
+
+The user asked for the accounts system to support custom handlers. Every step is replaceable or extendable
+without forking the built-in flow:
+
+- **Hooks around each step:** `accounts: { hooks: { beforeSignUp, afterSignUp, beforeSignIn, afterSignIn,
+afterSignOut, beforePasswordReset, afterPasswordReset, afterEmailVerified, onFailedSignIn } }`. A `before*`
+  hook can change the input, add field errors (the same shape as `fail()`), or refuse with a message; an
+  `after*` hook runs side effects (welcome email, audit log, analytics) and can redirect.
+- **Replaceable handlers:** `accounts: { handlers: { signUp, signIn, verifyPassword, findUser, createUser,
+sendResetEmail, sendVerificationEmail, ... } }` replace one built-in piece each (for example signing in against
+  LDAP or an existing user table), with typed inputs and outputs and the built-in as the default.
+- **Custom providers:** `defineAuthProvider({ id, signIn })` adds a sign-in method next to passwords and OAuth
+  (magic links, one-time codes, passkeys/WebAuthn, or an external SSO), and it gets the same session handling,
+  rate limiting and hooks.
+- **Pages and routes:** the ready pages can be replaced one by one (`app/pages/auth/sign-in.whip` wins over the
+  built-in), and each route can be turned off or moved.
+- **Security stays built in:** session fixation protection, rate limits, constant-time comparisons, generic error
+  messages and token expiry apply whatever the handlers do; a handler cannot turn them off silently.
