@@ -1,63 +1,136 @@
 # Whippet
 
-**Lean templates. Live by default.** An indentation-based template language for [Bun](https://bun.sh) and
-[Elysia](https://elysiajs.com).
+**Lean templates. Live by default.** An indentation-based template language and framework for
+[Bun](https://bun.sh) and [Elysia](https://elysiajs.com), with typed props, precise compile errors and secure
+defaults.
 
 > [!WARNING]
-> **This is an experiment.** Whippet was made out of curiosity, to see what AI can do. The design, the compiler,
-> the tests and the docs are written with [Claude Code](https://claude.com/claude-code), with a person reviewing
-> each milestone. It is unfinished, unpublished and not for production use. Expect breaking changes.
+> **This is an experiment.** Whippet exists out of curiosity, to see what AI can do. The design brief was written
+> by a person; the compiler, tooling, tests, docs and design decisions are written by
+> [Claude Code](https://claude.com/claude-code), working through the milestones with several agents in parallel.
+> Nothing is published to npm, APIs change without notice, and it is **not for production use**.
 
 ```pug
+@import StatTile from "./StatTile.whip"
+
 @props
   name: string = "world"
+  orders: number
 
 h1 Hello {name}
-p.greeting(title="A greeting for {name}") Welcome to Whippet.
+section.tiles(aria-label="Key figures")
+  StatTile(label="Orders" value={orders.toLocaleString("en-US")})
+p.note(title="Greeting for {name}") Plain HTML from the server. No JavaScript on this page.
 ```
 
-renders
+## What it is
 
-```html
-<h1>Hello world</h1>
-<p class="greeting" title="A greeting for world">Welcome to Whippet.</p>
-```
+- **A template language.** Pug-like indentation, `.class` and `#id` shorthand, typed `@props`, `@if`, `@for` and
+  `@match`, components, slots and layouts. Every value is escaped for its context: text, attributes, URLs, styles
+  and JSON.
+- **Compiled, with real errors.** A `.whip` file compiles to a TypeScript module. Errors have a stable code, the
+  exact line and column, a code frame and a suggestion, and the parser reports several at once.
+- **Typed end to end.** `whippet check` type-checks every expression in its real scope. A misspelled prop fails at
+  its line and column, both in templates and in the TypeScript routes that render them:
+
+  ```text
+  error WHIP5002: StatTile has no prop named "lable".
+    --> views/Overview.whip:7:12
+     |
+   7 |   StatTile(lable="Orders" value={orders.toLocaleString("en-US")})
+     |            ^^^^^
+     = help: Did you mean "label"?
+  ```
+
+- **A framework on Elysia.** File routes under `app/pages`, nested layouts, `@route` loads with validated params,
+  encrypted sessions, sign-in helpers, cross-site request checks, and `whippet dev`, `build` and `start`. Or drop
+  it into an existing Elysia app with `app.use(whippet({ ... }))`.
+- **Tooling.** An ESLint plugin with template rules, a Prettier plugin behind `whippet fmt`, and a TextMate grammar.
+- **Planned:** Markdown content and scoped `@style` (SCSS, Less, Tailwind), then **live components**: server state
+  in a signed snapshot and actions called from the browser, then client state, all without writing an API.
 
 ## Status
 
-Milestones 1–3 of 9 are built: the lexer and parser, static HTML output, context-aware escaping, diagnostics
-with codes and code frames, the Bun loader and Elysia's `render`; then `whippet check` and typed props, the ESLint
-plugin, the formatter (`whippet fmt`) and syntax highlighting; then the framework core: file routes under
-`app/pages` with `@route`, nested layouts, `whippet.config.ts`, encrypted sessions and sign-in helpers,
-cross-site request checks, and `whippet dev`, `build` and `start`. Markdown and styles, live server state and
-client state arrive in later milestones; see [docs/plans](docs/plans) and [docs/decisions](docs/decisions),
-especially [0004](docs/decisions/0004-full-framework-scope.md).
+| #   | Milestone                                                                    | State                 |
+| --- | ---------------------------------------------------------------------------- | --------------------- |
+| 1   | Compiler core, static HTML, escaping, diagnostics, Bun loader, Elysia        | Built                 |
+| 2   | `whippet check`, typed props, ESLint plugin, formatter, highlighting         | Built                 |
+| 3   | Framework: config, file routes, layouts, `@route`, sessions, dev and build   | Core built, finishing |
+| 4   | Markdown pages and content, `@style` with preprocessors, Tailwind, prerender | In progress           |
+| 5   | Live server state: `@server`, signed snapshots, actions, morphing            | Planned               |
+| 6   | Client state: `@client`, `show`, `pending`, modals, events                   | Planned               |
+| 7   | The complete admin example passing its Playwright checklist                  | Planned               |
+| 8   | Remaining lint rules, full docs, playground, `create-whippet`, VS Code       | Planned               |
+| 9   | A signals runtime that works under a strict Content Security Policy          | Planned               |
+
+Plans live in [docs/plans](docs/plans). Every design choice and every dependency has a record in
+[docs/decisions](docs/decisions); start with [0004](docs/decisions/0004-full-framework-scope.md) (framework scope)
+and [0008](docs/decisions/0008-continuous-milestones.md) (how the milestones are built).
 
 ## Try it
 
-You need Bun 1.4.5 or later. Packages are not published, so work from a checkout:
+You need [Bun](https://bun.sh) 1.5 or later. Nothing is on npm, so work from a checkout:
 
 ```bash
+git clone https://github.com/KaanDoesNothing/whippet.git
+cd whippet
 bun install
-bun run docs:dev     # the docs site, written in Whippet, at http://localhost:4321
+bun run docs:dev            # the docs site, itself written in Whippet, at http://localhost:4321
 ```
 
-The admin example in `examples/admin` is the language's acceptance test. `examples/site` is a fresh Whippet project with
-sign-in (`bun run dev` in its folder, with `WHIPPET_SECRET` set to 32 or more random characters), and
-`examples/dropin` an existing Elysia app that mounts the same pages.
+Run the fresh-project example:
+
+```bash
+cd examples/site
+WHIPPET_SECRET="$(openssl rand -hex 32)" bun run dev
+```
+
+| Example           | What it shows                                                                  |
+| ----------------- | ------------------------------------------------------------------------------ |
+| `examples/site`   | A fresh project: file routes, layouts, `@route`, `404.whip`, `public/`         |
+| `examples/dropin` | An existing Elysia app mounting the same pages, tested to serve identical HTML |
+| `examples/admin`  | The acceptance test from the brief; its live views need milestone 5            |
+
+## Repository layout
+
+```text
+packages/
+  whippet/                  whippet-lang: compiler, runtime, Elysia plugin, Bun loader, CLI
+  eslint-plugin-whippet/    ESLint parser and rules for .whip files
+  prettier-plugin-whippet/  the formatter behind `whippet fmt`
+  vscode-whippet/           TextMate grammar (the full extension comes later)
+apps/docs/                  documentation site, written in Whippet with Tailwind CSS
+examples/                   site, dropin, admin
+docs/
+  brief.md                  the original design brief, the source of truth for syntax
+  decisions/                one record per design decision
+  plans/                    one plan per milestone
+bench/                      compile and render benchmarks with a recorded baseline
+```
 
 ## Development
 
 ```bash
-bun run check        # everything CI runs: format, lint, types, tests, build, benchmarks, docs
+bun run check        # everything CI runs: format, lint, types, tests with coverage, build, benchmarks, docs, a11y
 bun run test         # bun test
-bun run lint         # ESLint (strictTypeChecked + stylisticTypeChecked), no warnings allowed
+bun run typecheck    # tsc, plus whippet types and check for the examples
+bun run lint         # ESLint with strictTypeChecked and stylisticTypeChecked, no warnings allowed
 bun run format       # Prettier
 bun run bench        # compile time and render throughput against bench/baseline.json
-bun run docs:build   # build the docs into apps/docs/dist
+bun run docs:build   # static docs into apps/docs/dist
+bun run docs:a11y    # axe, 360 px and keyboard checks on every page (needs `bunx playwright install chromium`)
 ```
 
-`CLAUDE.md` has the layout and rules. Each design decision and each dependency has a record in `docs/decisions`.
+The quality bar: strict TypeScript (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, no `any`), at least
+95% line coverage in the compiler and server, a fuzzed parser that never crashes or hangs, a test for every
+security requirement, and accessible docs. [CONTRIBUTING.md](CONTRIBUTING.md) explains how the project is worked
+on, and [CLAUDE.md](CLAUDE.md) holds the rules the AI follows.
+
+## Security
+
+Whippet escapes output by context, encrypts cookie sessions with AES-256-GCM, derives a separate key per purpose
+from one secret, and refuses cross-site requests. It has not been audited. Read [SECURITY.md](SECURITY.md) before
+relying on any of it.
 
 ## License
 
