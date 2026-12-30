@@ -3,6 +3,7 @@
  * Used by the Elysia plugin's `render`; kept free of Elysia so it can be tested and reused on its own.
  */
 import type { Component, Context } from "../index";
+import { isComponent, notAComponent } from "./component";
 
 /**
  * A layout and its props. The page is passed to the layout as its default content (`@children`).
@@ -33,6 +34,9 @@ export async function renderPage<Props, LayoutProps>(
   context: Context,
   layout?: LayoutCall<LayoutProps>,
 ): Promise<string> {
+  // Checked here because route code is plain TypeScript: a missing loader passes type checks.
+  if (!isComponent(component)) throw notAComponent(component, "render()");
+  if (layout && !isComponent(layout.component)) throw notAComponent(layout.component, "render() layout");
   const page = await component.render(props, { context });
   if (!layout) return page;
   return layout.component.render(layout.props, { children: () => Promise.resolve(page), context });

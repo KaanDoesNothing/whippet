@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { Elysia } from "elysia";
 import { whippet, type WhippetOptions } from "../../src/elysia";
 import { isRedirect, redirect, type Component, type Context } from "../../src/index";
@@ -239,4 +239,36 @@ describe("redirect()", () => {
 test("no route is registered at path before milestone 3", async () => {
   const res = await app().handle(new Request("http://localhost/_whippet", { method: "POST" }));
   expect(res.status).toBe(404);
+});
+
+describe("defaults", () => {
+  test("without a log option, production errors go to console.error with their id", async () => {
+    const spy = spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const res = await app({ production: true })
+        .get("/", () => {
+          throw new Error("boom");
+        })
+        .handle(get("/"));
+      const body = await res.text();
+      expect(res.status).toBe(500);
+      const call: unknown[] = spy.mock.calls[0] ?? [];
+      const [prefix, error] = call;
+      expect(String(prefix)).toMatch(/^\[whippet\] error [0-9a-f-]{36}:$/);
+      expect(error).toBeInstanceOf(Error);
+      expect(body).toContain(String(prefix).slice("[whippet] error ".length, -1));
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test("without a context option, routes receive an empty context", async () => {
+    // Only valid while Context has no required field, which holds for this test program (decision 0030).
+    const options = { secret: SECRET, production: false } as WhippetOptions;
+    const res = await new Elysia()
+      .use(whippet(options))
+      .get("/", ({ whippet: ctx }) => Object.keys(ctx).length.toString())
+      .handle(get("/"));
+    expect(await res.text()).toBe("0");
+  });
 });

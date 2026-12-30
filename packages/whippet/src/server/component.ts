@@ -100,10 +100,27 @@ export function isComponent(value: unknown): value is Component<unknown> {
  * ```
  */
 export function renderComponent(value: unknown, props: object, options: RenderOptions, name: string): Promise<string> {
-  if (!isComponent(value)) {
-    return Promise.reject(new TypeError(`${name} is not a Whippet component. Import it from a .whip file.`));
-  }
+  if (!isComponent(value)) return Promise.reject(notAComponent(value, name));
   return value.render(props, options);
+}
+
+/**
+ * The error for a value used as a component that is not one. Without the `.whip` loader, Bun imports a
+ * `.whip` file as its path string, which would otherwise fail later as "render is not a function".
+ *
+ * @example
+ * ```ts
+ * if (!isComponent(Page)) throw notAComponent(Page, "render()");
+ * ```
+ */
+export function notAComponent(value: unknown, name: string): TypeError {
+  if (typeof value === "string" && value.endsWith(".whip")) {
+    return new TypeError(
+      `${name} received the path ${JSON.stringify(value)} instead of a component: the .whip loader is not ` +
+        `registered. Add preload = ["whippet-lang/register"] to bunfig.toml, and also under [test] for bun test.`,
+    );
+  }
+  return new TypeError(`${name} is not a Whippet component. Import it from a .whip file.`);
 }
 
 /**
