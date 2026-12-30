@@ -16,7 +16,7 @@ export interface NavGroup {
   readonly items: readonly NavItem[];
 }
 
-/** A labeled sidebar section such as "Guides". `primary` sections also get a link in the header. */
+/** A labeled sidebar section such as "Guides". Sections with a `header` label also get a link in the header. */
 export interface NavSection {
   readonly title: string;
   readonly items: readonly NavItem[];
@@ -32,14 +32,6 @@ export interface PageLinks {
   readonly parents: readonly NavItem[];
   readonly prev: NavItem | null;
   readonly next: NavItem | null;
-}
-
-/** One header link: the first page of a section. */
-export interface HeaderLink {
-  readonly title: string;
-  readonly path: string;
-  /** The section it opens; the link is marked current on every page of that section. */
-  readonly section: string;
 }
 
 interface Placed {
@@ -80,26 +72,3 @@ export function pageLinks(nav: readonly NavSection[], path: string): PageLinks {
     next: order[index + 1]?.item ?? null,
   };
 }
-
-/**
- * The header's section links, from the sections that set `header`.
- *
- * @example
- * headerLinks(nav); // [{ title: "Docs", path: "/what-it-is", section: "Start" }, ...]
- */
-export function headerLinks(nav: readonly NavSection[]): HeaderLink[] {
-  return nav.flatMap((section) => {
-    const first = section.items[0];
-    return section.header !== undefined && first
-      ? [{ title: section.header, path: first.path, section: section.title }]
-      : [];
-  });
-}
-
-/**
- * Whether a sidebar group holds the current page, so it starts open.
- *
- * @example
- * groupHolds(group, "/errors/whip1001"); // true for the 1xxx group
- */
-export const groupHolds = (group: NavGroup, path: string): boolean => group.items.some((item) => item.path === path);
