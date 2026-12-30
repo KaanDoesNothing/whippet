@@ -1,0 +1,5 @@
+@import Todos from "../components/Todos.whip"
+
+h1 Todo
+p The smallest live Whippet app: the list below runs on the server, and the page never reloads.
+Todos()

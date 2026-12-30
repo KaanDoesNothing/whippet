@@ -1,6 +1,6 @@
 # 0032: No snapshot or action route before milestone 3
 
-**Status:** accepted, 2026-12-30
+**Status:** superseded by [0182](0182-action-endpoint.md) in milestone 5.
 
 The plugin accepts `path` (default `/_whippet`) and `identity` now, as the brief's API shows, but registers no route
 at `path` in milestone 1. Snapshots, actions and the browser runtime are milestone 3, and an endpoint without them

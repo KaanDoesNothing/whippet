@@ -14,7 +14,7 @@
   { icon: "shield", title: "Escaped by default", text: "Every interpolation is escaped. Raw HTML needs @html, and dynamic script or event attributes are compile errors." },
   { icon: "warning", title: "Errors that explain", text: "Each error has a stable WHIP code, the line and column, a code frame, a fix and its own page." },
   { icon: "route", title: "Pages, layouts, sessions", text: "Files under app/pages are routes, with layouts, typed loads, sessions, sign-in, and dev, build and start." },
-  { icon: "bolt", title: "Live by default, soon", text: "Server state and actions on live components are the next big milestone. They are designed, not built yet." },
+  { icon: "bolt", title: "Live by default", text: "Server state in a signed snapshot and actions called from the browser, with no API to write. Client state comes next." },
 ] satisfies { icon: "indent" | "braces" | "shield" | "warning" | "route" | "bolt"; title: string; text: string }[]
 
 @let milestones = [
@@ -22,7 +22,7 @@
   { n: 2, title: "Type checking and tooling", state: "Built" },
   { n: 3, title: "Framework core", state: "Built" },
   { n: 4, title: "Markdown and styles", state: "In progress" },
-  { n: 5, title: "Live server state", state: "Planned" },
+  { n: 5, title: "Live server state", state: "Built" },
   { n: 6, title: "Client state", state: "Planned" },
   { n: 7, title: "Complete admin example", state: "Planned" },
   { n: 8, title: "Tooling and starters", state: "Planned" },
@@ -80,7 +80,7 @@ BaseLayout(page={page})
               Icon(name="flask" size="size-5")
             div(class="space-y-2 text-sm leading-6 text-amber-950 dark:text-amber-100")
               h2#experiment-title(class="text-base font-semibold") This is an experiment
-              p Whippet was made out of curiosity, to see what AI can do. The language, the compiler and this site are designed and written with Claude Code, with a person reviewing each step.
+              p Whippet was made out of curiosity, to see what AI can do. The language, the compiler and this site are designed and written with Claude Code.
               p It is unfinished. Do not use it in production. Packages are not published yet. <a href="/what-it-is" class="font-medium underline underline-offset-2">What it is, and when not to use it</a>
 
     // A template next to what it renders
@@ -161,7 +161,7 @@ BaseLayout(page={page})
         div(class="max-w-2xl")
           p(class={eyebrow}) Honest status
           h2#status-title(class="mt-2 {heading}") Where it stands
-          p(class="mt-4 text-zinc-600 dark:text-zinc-400") Three of nine milestones are built, and the fourth is in progress. Live components come later; until then Whippet renders on the server only.
+          p(class="mt-4 text-zinc-600 dark:text-zinc-400") Four of nine milestones are built, including live components with server state. Markdown and styles work; the docs site is moving onto them next.
         div(class="mt-8 flex gap-1.5" aria-hidden="true")
           @for milestone in milestones key milestone.n
             span(

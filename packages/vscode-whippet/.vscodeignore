@@ -1,0 +1,8 @@
+# Only the built extension, the grammar and the configuration ship. dist/ holds the bundled client and server, and
+# dist/node_modules the one native module the server needs. Package with `vsce package --no-dependencies`.
+src/**
+test/**
+build.ts
+tsconfig.json
+**/*.map
+node_modules/**

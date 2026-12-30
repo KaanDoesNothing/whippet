@@ -13,9 +13,13 @@ import { cp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { whippetPlugin, type StyleGraph } from "../bun";
+import { RUNTIME_FILE, bundleRuntime } from "../client/asset";
 import { CONFIG_FILES } from "../config";
+import { routeModuleFiles } from "../router/api-scan";
 import { DEFAULT_CONTENT_DIR, readSettings } from "../settings";
 import { buildPrerenderMode, runPrerender } from "./prerender";
+import { precompressDir } from "./precompress";
+import { STYLES_DIR } from "../styles/manifest";
 import { extractStyles, readStyleConfig } from "../styles/extract";
 import { listFiles, serverEntry } from "./project";
 
@@ -51,14 +55,22 @@ const posix = (path: string): string => path.split(sep).join("/");
 
 /**
  * The project files that go into the bundle, by project-relative path: every template, every Markdown file under
- * `app/` and the content directory (decision 0160), the config and `app/server.ts`. Markdown elsewhere, such as
- * a README, is not part of the app.
+ * `app/` and the content directory (decision 0160), the config, `app/server.ts`, and the server routes and
+ * middleware (decision 0216). Markdown elsewhere, such as a README, is not part of the app.
  *
  * @example
  * ```ts
  * await bundledFiles("/repo/site"); // ["app/pages/index.whip", "app/content/blog/hello.md", "whippet.config.ts"]
  * ```
  */
+/** Whether any bundled `.whip` file has a `@server` section, so the build needs the browser runtime. */
+async function hasLiveTemplate(root: string, files: readonly string[]): Promise<boolean> {
+  for (const file of files) {
+    if (file.endsWith(".whip") && /^@server\b/m.test(await readFile(join(root, file), "utf8"))) return true;
+  }
+  return false;
+}
+
 export async function bundledFiles(root: string, contentDir = DEFAULT_CONTENT_DIR): Promise<string[]> {
   const files = (await listFiles(root, ".whip")).map((file) => posix(relative(root, file)));
   const markdownDirs = [join(root, "app"), resolve(root, contentDir)].filter((dir) => existsSync(dir));
@@ -71,19 +83,27 @@ export async function bundledFiles(root: string, contentDir = DEFAULT_CONTENT_DI
   const config = CONFIG_FILES.find((name) => existsSync(join(root, name)));
   if (config !== undefined) files.push(config);
   if (serverEntry(root) !== null) files.push("app/server.ts");
+  // Server routes and middleware are found on disk at startup like pages, so they get placeholders too (0216).
+  files.push(...routeModuleFiles(root));
   return files;
 }
 
 /**
  * Source of the generated server entry: static imports of `files` (so `Bun.build` compiles and bundles them)
- * and a call to `serveBuilt` with the output folder as root.
+ * and a call to `serveBuilt` with the output folder as root. It sets `WHIPPET_BUILD_ID` to `buildId` unless the
+ * environment already has one, so every process started from one build accepts its snapshots (decision 0181).
  *
  * @example
  * ```ts
  * serverEntrySource("/repo/site", ["app/pages/index.whip"]);
  * ```
  */
-export function serverEntrySource(root: string, files: readonly string[], framework?: string): string {
+export function serverEntrySource(
+  root: string,
+  files: readonly string[],
+  framework?: string,
+  buildId: string = crypto.randomUUID(),
+): string {
   const spec = (path: string): string => JSON.stringify(posix(path));
   const imports = files.map((file, i) => `import * as m${String(i)} from ${spec(join(root, file))};`);
   const entries = files.map((file, i) => `    ${JSON.stringify(file)}: m${String(i)},`);
@@ -92,6 +112,7 @@ export function serverEntrySource(root: string, files: readonly string[], framew
 import { serveBuilt } from ${spec(SERVE_BUILT)};
 ${imports.join("\n")}
 
+process.env.WHIPPET_BUILD_ID ||= ${JSON.stringify(buildId)};
 export default await serveBuilt({
   root: import.meta.dir,
   modules: {
@@ -160,8 +181,14 @@ export async function runBuild(options: BuildOptions): Promise<number> {
 
   if (existsSync(join(root, "public"))) await cp(join(root, "public"), join(stage, "public"), { recursive: true });
   try {
-    const sheets = await extractStyles({ root, outdir: stage, graph: styles, config: await readStyleConfig(root) });
+    const styleConfig = await readStyleConfig(root);
+    const sheets = await extractStyles({ root, outdir: stage, graph: styles, config: styleConfig });
     if (sheets > 0) options.log(`whippet build: ${String(sheets)} stylesheets extracted`);
+    // The browser runtime, where the built server's plugin looks for it, when a template is live (decision 0191).
+    if (await hasLiveTemplate(root, files)) {
+      const pluginRoot = resolve(root, styleConfig.root ?? ".");
+      await Bun.write(join(stage, relative(root, pluginRoot), RUNTIME_FILE), await bundleRuntime());
+    }
   } catch (error) {
     options.error(`whippet build: ${error instanceof Error ? error.message : String(error)}`);
     options.error(`whippet build: failed; ${posix(relative(root, outdir))}/ was not changed.`);
@@ -175,6 +202,9 @@ export async function runBuild(options: BuildOptions): Promise<number> {
     await rm(stage, { recursive: true, force: true });
     return 1;
   }
+  // After prerendering, so the pages it wrote get variants too (decision 0254).
+  const precompressed = (await precompressDir(join(stage, "public"))) + (await precompressDir(join(stage, STYLES_DIR)));
+  if (precompressed > 0) options.log(`whippet build: ${String(precompressed)} files precompressed`);
   await rm(outdir, { recursive: true, force: true });
   await rename(stage, outdir);
   options.log(`whippet build: ${String(files.length)} files bundled into ${posix(relative(root, outdir))}/server.js`);

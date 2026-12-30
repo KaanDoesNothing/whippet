@@ -4,6 +4,7 @@
  * content-hashed stylesheets `whippet build` wrote, and the plugin serves them.
  */
 import { join } from "node:path";
+import { fileResponse } from "../server/cache";
 import { inlineStyles, type PageStyles } from "../server/head";
 import { collectStyles, styleElement } from "../server/styles";
 import { STYLES_DIR, pageKey, readManifest, type StyleManifest } from "./manifest";
@@ -24,6 +25,8 @@ export interface PageStylesOptions {
   /** The plugin's `path`; stylesheets are served under `<path>/styles/`. */
   readonly path: string;
   readonly tailwind?: TailwindOption;
+  /** The tag that loads the browser runtime on pages with a live component (decision 0192). */
+  readonly live?: () => Promise<string>;
 }
 
 /** The page styles of one plugin, and the handler that serves extracted stylesheets. */
@@ -64,6 +67,7 @@ export function createPageStyles(options: PageStylesOptions): PluginStyles {
   const prefix = `${path}/styles/`;
 
   const styles: PageStyles = {
+    ...(options.live === undefined ? {} : { live: options.live }),
     async head(roots, page) {
       const built = await manifest;
       const files = page === null ? undefined : built?.pages[pageKey(page, root)];
@@ -83,14 +87,13 @@ export function createPageStyles(options: PageStylesOptions): PluginStyles {
     const built = await manifest;
     const name = pathname.slice(prefix.length);
     if (built === null || !/^[a-f0-9]+\.css$/.test(name)) return null;
-    const file = Bun.file(join(root, STYLES_DIR, name));
-    if (!(await file.exists())) return null;
-    return new Response(request.method === "HEAD" ? null : file, {
-      headers: {
-        "content-type": "text/css; charset=utf-8",
-        // The name is a hash of the content, so it never changes.
-        "cache-control": "public, max-age=31536000, immutable",
-      },
+    const path = join(root, STYLES_DIR, name);
+    if (!(await Bun.file(path).exists())) return null;
+    // With the precompressed variants `whippet build` wrote next to it (decision 0253).
+    return fileResponse(request, path, {
+      contentType: "text/css; charset=utf-8",
+      // The name is a hash of the content, so it never changes.
+      cacheControl: "public, max-age=31536000, immutable",
     });
   };
   return { styles, serve };

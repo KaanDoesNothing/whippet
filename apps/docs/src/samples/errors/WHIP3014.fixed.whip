@@ -1,0 +1,7 @@
+@props
+  title: string
+
+@server
+  state page = 1
+
+h1 {title}

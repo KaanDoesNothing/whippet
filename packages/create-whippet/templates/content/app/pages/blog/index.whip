@@ -1,0 +1,15 @@
+@import { content } from "whippet-lang/content"
+
+@route
+  load title = "Blog"
+  load posts = content("blog")
+
+h1 {title}
+ul
+  @for entry in posts key entry.slug
+    li
+      a(href="/blog/{entry.slug}") {entry.data.title}
+      |  · {entry.data.date.toISOString().slice(0, 10)} · {entry.readingTime} min
+      p {entry.data.description}
+  @empty
+    li No posts yet.

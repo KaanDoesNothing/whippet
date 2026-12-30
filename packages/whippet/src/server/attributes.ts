@@ -162,10 +162,18 @@ function classPart(value: unknown): string {
  */
 export function classAttr(staticHtml: string, parts: readonly unknown[]): string {
   const names = new Set<string>();
-  for (const part of [staticHtml, ...parts.map(classPart)]) {
-    for (const name of part.split(/\s+/)) if (name !== "") names.add(name);
-  }
+  addClassNames(names, staticHtml);
+  for (const part of parts) addClassNames(names, classPart(part));
   return names.size === 0 ? "" : ` class="${[...names].join(" ")}"`;
+}
+
+const SPACE = /\s/;
+
+function addClassNames(names: Set<string>, part: string): void {
+  if (part === "") return;
+  // A single class name, the usual case, needs no split (decision 0251).
+  if (!SPACE.test(part)) names.add(part);
+  else for (const name of part.split(/\s+/)) if (name !== "") names.add(name);
 }
 
 function trimDeclarations(html: string): string {

@@ -1,0 +1,48 @@
+@import { addTodo, listTodos, removeTodo, secretNote } from "./store"
+
+@props
+  title: string
+  limit: number = 10
+
+@server
+  guard ctx
+  state draft: t.String({ maxLength: 20 }) = ""
+  state form: t.Object({ name: t.String(), done: t.Boolean() }) = { name: title, done: false }
+  state page = 1
+  load todos = listTodos(page, limit)
+
+  action add()
+    const text = draft.trim()
+    if (text === "") return fail({ draft: "Enter a task." })
+    addTodo(text)
+    draft = ""
+    dispatch("added", { text })
+
+  action remove(id: t.Integer())
+    removeTodo(id)
+
+  action next(step: t.Integer({ minimum: 1 }))
+    // A local named like a state hides it: this `page` is not the state.
+    {
+      const page = step * 100
+      secretNote(String(page))
+    }
+    page += step
+
+  action rename()
+    form = { ...form, name: form.name.toUpperCase() }
+
+h1 {title}
+form(on:submit.prevent={add()})
+  input(bind:value={draft} aria-invalid={!!errors.draft})
+  input(type="checkbox" bind:checked={form.done})
+  button(type="submit" disabled={pending(add)}) Add
+  @if errors.draft
+    p.error {errors.draft}
+ul(aria-busy={pending()})
+  @for todo in todos key todo.id
+    li
+      | {todo.text}
+      button(type="button" on:click={remove(todo.id)}) Remove
+button(type="button" on:click={next(page)}) Next
+button(type="button" on:click={rename()}) Rename

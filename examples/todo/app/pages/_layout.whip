@@ -1,0 +1,17 @@
+@style global
+  body { max-width: 36rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.5 system-ui, sans-serif; color: #1f2328; background: #ffffff; }
+  footer { margin-top: 3rem; font-size: 0.875rem; color: #57606a; }
+  :focus-visible { outline: 2px solid #0969da; outline-offset: 2px; }
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title Whippet todo example
+    @whippetHead
+  body
+    main
+      @children
+    footer
+      p Whippet is an experiment, built out of curiosity to see what AI can do. Do not use it in production.

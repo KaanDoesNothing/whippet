@@ -9,6 +9,13 @@ import { resolve } from "node:path";
 import type { WhippetConfig } from "./config";
 import { whippet } from "./elysia";
 
+export { defineRoute } from "./router/api-route";
+export type { ApiContext, ApiHandler, ApiResult, DefinedRoute, RouteDefinition } from "./router/api-route";
+export { defineMiddleware } from "./router/middleware";
+export type { Middleware, MiddlewareContext } from "./router/middleware";
+export type { ErrorPageProps } from "./router/error-page";
+export type { SiteOptions } from "./router/site";
+
 /**
  * Options of {@link createApp}.
  *
@@ -25,8 +32,8 @@ export interface CreateAppOptions {
 }
 
 /**
- * Creates the Elysia app of a project: the `whippet()` plugin with `app/pages` and `public/` mounted when they
- * exist, unless the config names other directories. Typed {@link WhippetApp}, so routes added to it see `session`,
+ * Creates the Elysia app of a project: the `whippet()` plugin with `app/pages`, `app/api`, `app/middleware` and
+ * `public/` mounted when they exist, unless the config names other directories. Typed {@link WhippetApp}, so routes added to it see `session`,
  * `whippet` and `render` (decision 0130). The `.whip` loader must already be registered (a `bunfig.toml` preload,
  * or `whippet dev`).
  *
@@ -44,11 +51,16 @@ export async function createApp(config: WhippetConfig, options: CreateAppOptions
   const root = resolve(options.root, config.root ?? ".");
   const pages = config.pages ?? (existsSync(resolve(root, "app/pages")) ? "app/pages" : undefined);
   const publicDir = config.public ?? (existsSync(resolve(root, "public")) ? "public" : undefined);
+  // Server routes and global middleware (decisions 0210 and 0212), found the same way as pages.
+  const api = config.api ?? (existsSync(resolve(root, "app/api")) ? "app/api" : undefined);
+  const middleware = config.middleware ?? (existsSync(resolve(root, "app/middleware")) ? "app/middleware" : undefined);
   const plugin = whippet({
     ...config,
     root,
     ...(pages === undefined ? {} : { pages }),
     ...(publicDir === undefined ? {} : { public: publicDir }),
+    ...(api === undefined ? {} : { api }),
+    ...(middleware === undefined ? {} : { middleware }),
     production: config.production ?? options.dev !== true,
   });
   // Async to keep room for work at startup, such as building styles in milestone 4, without changing the contract.

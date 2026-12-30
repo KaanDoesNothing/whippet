@@ -1,0 +1,11 @@
+@route
+  query: t.Object({ error: t.Optional(t.String({ maxLength: 16 })) })
+
+h1 Sign in
+@if query.error
+  p(role="alert") Sign-in did not complete. If it keeps failing, quote this reference: {query.error}
+ul
+  li
+    a(href="/auth/github?returnTo=/account") Sign in with GitHub
+  li
+    a(href="/auth/google?returnTo=/account") Sign in with Google

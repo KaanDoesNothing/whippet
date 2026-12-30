@@ -1,0 +1,6 @@
+@route
+  load title = "Home"
+  load description = 'The "home" page & more'
+  load image = "/og/home.png"
+
+p home

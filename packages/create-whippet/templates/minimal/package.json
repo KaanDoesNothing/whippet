@@ -1,0 +1,20 @@
+{
+  "name": "whippet-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "whippet dev",
+    "build": "whippet build",
+    "start": "whippet start",
+    "check": "whippet check"
+  },
+  "dependencies": {
+    "elysia": "^1.4.34",
+    "whippet-lang": "0.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "typescript": "~6.0.3"
+  }
+}

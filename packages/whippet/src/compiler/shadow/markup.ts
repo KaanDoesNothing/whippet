@@ -58,7 +58,12 @@ function emitElementAttribute(e: Emitter, attribute: AttributeNode): void {
       emit(e, "\n});\n");
       return;
     case "Binding":
-      emitStatement(e, attribute.target);
+      // In a live component a bound value must be one the browser can show: text or a number, or a boolean.
+      if (e.live && (attribute.property === "value" || attribute.property === "checked")) {
+        emit(e, attribute.property === "value" ? "$$bindValue(" : "$$bindChecked(");
+        emitExpression(e, attribute.target);
+        emit(e, ");\n");
+      } else emitStatement(e, attribute.target);
       return;
   }
 }
@@ -110,6 +115,12 @@ function emitPropValue(e: Emitter, value: Template | Code | null, attributeStart
 function emitComponentCall(e: Emitter, call: ComponentCall): void {
   const name = { start: call.nameSpan.start.offset, end: call.nameSpan.end.offset };
   const role = { kind: "props", component: call.name } as const;
+  if (e.live) {
+    // A live component re-renders on every action and would lose the state of a live component inside it.
+    emit(e, "$$notLive(");
+    emitSource(e, name.start, name.end, { kind: "live", component: call.name });
+    emit(e, ");\n");
+  }
   emit(e, "$$props(");
   emitSource(e, name.start, name.end);
   emit(e, ", ");

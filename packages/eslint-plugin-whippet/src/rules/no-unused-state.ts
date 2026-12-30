@@ -13,6 +13,14 @@ function isInside(node: { range?: [number, number] | undefined }, container: EsN
   return node.range !== undefined && node.range[0] >= container.range[0] && node.range[1] <= container.range[1];
 }
 
+/**
+ * Loads the router reads from a page for its layouts and head tags (decisions 0161 and 0214), so a page need not
+ * use them itself.
+ */
+const ROUTER_READ_LOADS: ReadonlySet<string> = new Set(["title", "description", "image"]);
+
+const isPageFile = (filename: string): boolean => /(^|[\\/])pages[\\/]/.test(filename);
+
 export default defineRule({
   meta: {
     type: "suggestion",
@@ -46,6 +54,8 @@ export default defineRule({
         report(node.id, "state", (ref) => ref.isRead());
       },
       WhipLoad(node) {
+        const name = typeof node.id.name === "string" ? node.id.name : "";
+        if (ROUTER_READ_LOADS.has(name) && isPageFile(context.filename)) return;
         report(node.id, "load", (ref) => ref.isRead());
       },
       WhipAction(node) {

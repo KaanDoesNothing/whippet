@@ -13,6 +13,7 @@ import { isPageRoute, type PageRoute, type RouteInput } from "../server/route";
 import type { ResolvedContext } from "../session/types";
 import { pageExports, pageInfo, type PageExports } from "./page-info";
 import type { PageEntry } from "./scan";
+import { headTags } from "./seo";
 
 /** A page or layout module as the loader compiles it. */
 interface PageModule {
@@ -32,6 +33,10 @@ export interface PageRequest {
   readonly styles?: PageStyles;
   /** The URL path, for the layouts' `page.path`. Defaults to `/`. */
   readonly path?: string;
+  /** Props of the page itself: `{ status, message, id }` for `error.whip` (decision 0213). Defaults to `{}`. */
+  readonly props?: Readonly<Record<string, unknown>>;
+  /** The site's public origin (`site.url`), for `page.url` and the head tags (decision 0214). */
+  readonly site?: string | null;
 }
 
 /**
@@ -53,7 +58,8 @@ export class InvalidQuery extends Error {
 }
 
 type ObjectSchema = ReturnType<typeof t.Object>;
-type Validator = ReturnType<typeof getSchemaValidator<ObjectSchema>>;
+/** A compiled `t` schema of a `@route` section or a server route (decision 0211). */
+export type Validator = ReturnType<typeof getSchemaValidator<ObjectSchema>>;
 
 interface Validators {
   readonly params: Validator | null;
@@ -66,7 +72,15 @@ interface Validators {
  */
 const validators = new WeakMap<object, Validators>();
 
-function validator(schema: unknown): Validator | null {
+/**
+ * A coercing validator that allows extra properties, as `@route` and server routes use for `params` and `query`.
+ *
+ * @example
+ * ```ts
+ * const params = validator(t.Object({ id: t.Integer() }));
+ * ```
+ */
+export function validator(schema: unknown): Validator | null {
   if (schema === null || schema === undefined) return null;
   // `@route` schemas are written with `t`; Elysia reports anything else when it builds the validator.
   return getSchemaValidator(schema as ObjectSchema, { coerce: true, additionalProperties: true });
@@ -185,7 +199,7 @@ export async function renderEntry(entry: PageEntry, request: PageRequest): Promi
   // The page is the last module; layouts get what it says about itself as their `page` prop (decision 0161).
   const last = modules.length - 1;
   const own = modules[last];
-  const page = pageInfo(own?.exports ?? pageExports(null), data[last], request.path ?? "/");
+  const page = pageInfo(own?.exports ?? pageExports(null), data[last], request.path ?? "/", request.site ?? null);
   const render = async (): Promise<string> => {
     let html = "";
     for (let i = modules.length - 1; i >= 0; i--) {
@@ -196,12 +210,13 @@ export async function renderEntry(entry: PageEntry, request: PageRequest): Promi
       const route = data[i];
       const children = i === modules.length - 1 ? null : () => Promise.resolve(inner);
       html = await module.component.render(
-        i === last ? {} : { page },
+        i === last ? (request.props ?? {}) : { page },
         route === undefined ? { children, context: request.context } : { children, context: request.context, route },
       );
     }
     return html;
   };
   const roots = modules.map((module) => module.component);
-  return renderWithHead(roots, entry.file, request.styles, render);
+  // The page's description, canonical link and Open Graph tags go into `@whippetHead` (decision 0214).
+  return renderWithHead(roots, entry.file, request.styles, render, headTags(page));
 }

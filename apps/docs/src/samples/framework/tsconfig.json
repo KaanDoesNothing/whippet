@@ -12,7 +12,11 @@
     "noEmit": true,
     "types": ["bun"],
     // An app depends on elysia itself; the docs package does not, so its copy comes from whippet-lang.
-    "paths": { "elysia": ["../../../../../packages/whippet/node_modules/elysia"] }
+    // whippet-lang-oauth is not a dependency of the docs package either; the OAuth guide quotes it from source.
+    "paths": {
+      "elysia": ["../../../../../packages/whippet/node_modules/elysia"],
+      "whippet-lang-oauth": ["../../../../../packages/whippet-lang-oauth/src/index.ts"]
+    }
   },
   "include": ["**/*.ts", "**/*.whip"]
 }

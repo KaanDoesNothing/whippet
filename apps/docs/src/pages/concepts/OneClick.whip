@@ -1,0 +1,81 @@
+@import type { PageProps } from "../../../lib/site"
+@import Callout from "../../components/Callout.whip"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  p This page follows one click on a live component from the browser to the server and back. The component is the todo list from the project brief:
+  @html page.snippet("concepts/todos-server.txt")
+
+  h2 1. The first render
+  p A page that uses the component renders on the server like any other. When the renderer reaches the live component, it runs, in this order:
+  ol
+    li <strong>The guard.</strong> <code>requireUser(ctx)</code> redirects a signed-out visitor; nothing else runs for them.
+    li <strong>The state initialisers</strong>, once: <code>draft</code> is <code>""</code>, <code>page</code> is 1.
+    li <strong>The loads</strong>: <code>todos</code> is read from the database.
+    li <strong>The template</strong>, with state and loads.
+  p The HTML is wrapped in one element that carries the signed <a href="/concepts/snapshot">snapshot</a> and the component id. It has <code>display: contents</code>, so it does not change the layout.
+  Callout(title="One live component cannot hold another" tone="note")
+    p Rendering a live component inside another is an error, because the outer one re-renders on every action and would create a new inner one each time, with its state lost. Put them side by side, or make one of them a plain component.
+
+  h2 2. The click
+  p The visitor types "Buy milk" and presses the button. The browser runtime sends one request, with the snapshot, the values of <code>bind:</code> inputs that changed, the action name and its arguments:
+  @html page.snippet("concepts/action-request.json")
+  p It goes as <code>POST /_whippet</code> (the plugin's <code>path</code> option) with <code>content-type: application/json</code>. Requests of one component are queued, so a second click waits for the first answer.
+
+  h2 3. The checks
+  p The server trusts nothing in the request. It checks, in this order, and stops at the first failure:
+  table
+    thead
+      tr
+        th(scope="col") Check
+        th(scope="col") On failure
+    tbody
+      tr
+        td The request comes from the app's own pages (<code>Sec-Fetch-Site</code>, <code>Origin</code>), even when <code>crossSite</code> is off for the rest of the app
+        td 403
+      tr
+        td The body is at most <code>live.maxBody</code> bytes, counted as they arrive
+        td 413
+      tr
+        td The body is a JSON object, and the snapshot's signature is valid under one of the keys
+        td 400
+      tr
+        td The snapshot has not expired, and comes from this build
+        td 409, and the page reloads
+      tr
+        td The snapshot's identity is the current request's
+        td 403
+      tr
+        td Every binding names schema-backed state by a declared path, and the new value matches its schema
+        td 400, or 422 for a value that does not match
+      tr
+        td The action is one the component declares. Names such as <code>constructor</code>, <code>__proto__</code> and <code>toString</code> never are.
+        td 400
+      tr
+        td There is one argument per parameter, each matching its <code>t</code> schema
+        td 422
+      tr
+        td The <code>live.rateLimit</code> hook, if given, allows it
+        td 429
+      tr
+        td The guard passes
+        td 403 for <code>Forbidden</code>, or a redirect
+  p In production, every refusal and every error answers with a generic message and an id; the details go to the server log under that id.
+
+  h2 4. The action, the loads, the render
+  p Only now does the action run, with the bound state. <code>add()</code> creates the todo and sets <code>draft</code> to <code>""</code>. Then the loads run again, so <code>todos</code> includes the new one, and the template renders. The new state is checked against its schemas and signed into a fresh snapshot, with the same instance id and a new expiry:
+  @html page.snippet("concepts/action-response.json")
+  ul
+    li <code>errors</code> holds what <code>fail()</code> recorded, the first message per key. The template shows it as <code>errors.draft</code> until the next action.
+    li <code>events</code> holds what <code>dispatch()</code> sent; the browser fires them as DOM events on the component.
+    li <code>redirect()</code> in the guard or the action answers <code>\{"redirect": "/login"}</code> instead, and the browser navigates.
+
+  h2 5. Back in the browser
+  p The runtime morphs the component's HTML into the page, keeping focus, the text selection, scroll positions and anything typed since the request left. It keeps the new snapshot for the next action. A network failure shows a message that can be dismissed, and keeps the input.
+
+  h2 Configuration
+  @html page.snippet("concepts/live-options.ts")

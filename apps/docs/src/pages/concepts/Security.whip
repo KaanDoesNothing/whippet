@@ -8,14 +8,15 @@
 DocsLayout(page={page})
   h1 {page.title}
   Callout(title="A start, for an experiment" tone="warning")
-    p This is the beginning of Whippet's threat model, written while milestone 3 of 9 is built. Live components, whose state travels through the browser, arrive in milestone 5 and will extend it. Whippet has had no independent security review. Do not rely on it to protect anything real.
+    p This is Whippet's threat model as it stands while milestone 5 of 9 is built, now including live components, whose state travels through the browser. Whippet has had no independent security review. Do not rely on it to protect anything real.
 
   p Each defence below has tests in the repository. The page says what Whippet does, what it assumes, and what is left to your code.
 
   h2 What we assume about an attacker
   ul
     li They can send any request, with any method, headers, cookies and body, as often as they like.
-    li They can read everything the server sends them: HTML, cookies they hold, and, from milestone 5, the state of live components.
+    li They can read everything the server sends them: HTML, cookies they hold, and the state of live components.
+    li They can keep anything they were sent, such as an old snapshot, and send it again later.
     li They can run a website that your signed-in visitors open, and may control a sibling subdomain of yours (shared hosting, user content).
     li They cannot read the server's memory, files or environment, and in particular not <code>secret</code>.
 
@@ -31,7 +32,7 @@ DocsLayout(page={page})
         td Text and quoted attributes
         td <code>&amp; &lt; &gt; " '</code> become entities. Attributes are always written with double quotes.
       tr
-        td URL attributes: <code>href</code>, <code>src</code>, <code>action</code>, <code>srcset</code> and others
+        td URL attributes: <code>href</code>, <code>src</code>, <code>action</code>, <code>srcset</code>, the SVG animation values <code>to</code>, <code>from</code> and <code>values</code>, and others
         td The scheme must be on an allow list: <code>http</code>, <code>https</code>, <code>mailto</code>, <code>tel</code>, <code>sms</code>, relative URLs, and base64 <code>data:</code> raster images (never SVG). Anything else, such as <code>javascript:</code>, becomes <code>about:invalid#whippet-unsafe-url</code>. The check reads the URL as a browser does, so tabs, line breaks and character references cannot hide a scheme.
       tr
         td Inline styles
@@ -55,6 +56,29 @@ DocsLayout(page={page})
     li Without <code>Sec-Fetch-Site</code>, a request without <code>Origin</code> passes (no other page started it), one with <code>Origin: null</code> is refused, and any other passes only when its host equals the request's <code>Host</code>.
   p A refusal is 403 with a plain-text body. No token is needed, so plain HTML forms keep working. GET requests are not checked, so a GET must never change anything. Behind a proxy that rewrites <code>Host</code>, browsers without <code>Sec-Fetch-Site</code> are refused; keep the header, or list the public origin.
 
+  h2 Security headers
+  p Every response of the app gets these headers, including static files, refusals and error pages. Change one or turn it off with <code>false</code> in the plugin's <code>securityHeaders</code> option, or turn them all off with <code>securityHeaders: false</code>. A route that sets one of them itself keeps its own value.
+  table
+    thead
+      tr
+        th(scope="col") Header
+        th(scope="col") Default
+    tbody
+      tr
+        td <code>X-Content-Type-Options</code>
+        td <code>nosniff</code>: a file is never guessed into a script or a page.
+      tr
+        td <code>Referrer-Policy</code>
+        td <code>strict-origin-when-cross-origin</code>: other sites see your origin, never paths or query strings.
+      tr
+        td <code>X-Frame-Options</code>
+        td <code>SAMEORIGIN</code>: other sites cannot frame your pages (clickjacking).
+      tr
+        td <code>Cross-Origin-Opener-Policy</code>
+        td <code>same-origin</code>: a site that opens yours in a window gets no handle on it. Sign-in popups from another origin need <code>same-origin-allow-popups</code>.
+  Callout(title="Content Security Policy is opt-in for now" tone="warning")
+    p Pass <code>securityHeaders.contentSecurityPolicy</code> with directives such as <code>"default-src": ["'self'"]</code> to send a policy, or set <code>reportOnly: true</code> to try one first. It is off by default because the browser runtime evaluates expressions at runtime and needs <code>'unsafe-eval'</code> in <code>script-src</code> until the signals runtime of milestone 9 replaces it, and pages in development inline their styles. A source containing <code>;</code>, <code>,</code> or whitespace stops the server from starting, so a value cannot inject another directive.
+
   h2 Keys
   p <code>secret</code> is never used directly. Each key is turned into one key per purpose with HKDF-SHA-256 and a label (<code>whippet-lang session v1</code>, <code>whippet-lang snapshot v1</code>, <code>whippet-lang csrf v1</code>), so a value made for one purpose is never accepted for another. Keys shorter than 32 bytes stop the server from starting.
   p With several keys, the first one signs and encrypts and all of them verify and decrypt, which allows rotation without signing anyone out. Signatures are checked with WebCrypto's verify, which compares in constant time; tags are never compared as strings.
@@ -73,22 +97,67 @@ DocsLayout(page={page})
   ul
     li <code>hashPassword</code> uses argon2id with a random salt, through <code>Bun.password</code>.
     li <code>verifyPassword</code> checks an unknown user against a dummy hash, so response times do not reveal which accounts exist.
-    li <code>rateLimit</code> counts in memory, per process, in fixed windows. Its default key is the client address as Bun sees it. <strong>Behind a proxy that is the proxy's address</strong>, so every visitor would share one limit: give it a key that reads the address your proxy forwards, or the account name. Several instances each count on their own.
+    li <code>rateLimit</code> counts in memory, per process, in fixed windows. Its default key is the client address as Bun sees it, with IPv6 addresses counted by their /64 network (one subscriber usually holds a whole /64). It never reads request headers, so a client cannot choose its own key. <strong>Behind a proxy that is the proxy's address</strong>, so every visitor would share one limit: give it a key that reads the address your proxy forwards, or the account name. With <code>X-Forwarded-For</code>, take the entry your own proxy appended (the last one behind a single proxy), never the first, which the client writes; <code>addressKey(address)</code> applies the same /64 rule. Several instances each count on their own.
 
-  h2 Live component state (milestone 5)
+  h2 Live component state
   Callout(title="Snapshots are signed, not encrypted" tone="warning")
-    p From milestone 5, a live component's state travels to the browser and back as a snapshot. Snapshots are signed with HMAC-SHA-256, so they cannot be changed, but they are <strong>not encrypted: anyone who receives the page can read them</strong>. Never put secrets in a live component's state or props; the ESLint rule <a href="/tooling/eslint/no-sensitive-state">no-sensitive-state</a> flags names such as <code>password</code> and <code>token</code>.
-  p A valid snapshot can be <strong>replayed</strong> until it expires: an attacker can send the same state again, or an old one. So an action must check permissions and current data itself, such as whether an order may still move to the next status, rather than trust that the state it receives is the latest. Snapshots are tied to the identity of the session that created them, by default the session's public id, so one cannot be replayed from another account.
+    p A live component's props and state travel to the browser and back as a <a href="/concepts/snapshot">snapshot</a>. Snapshots are signed with HMAC-SHA-256, so they cannot be changed, but they are <strong>not encrypted: anyone who receives the page can read them</strong>. Never put secrets in a live component's state or props; the ESLint rule <a href="/tooling/eslint/no-sensitive-state">no-sensitive-state</a> flags names such as <code>password</code> and <code>token</code>.
+  p A valid snapshot can be <strong>replayed</strong> until it expires (two hours by default, <code>live.expiry</code>): an attacker can send the same state again, or an old one. So an action must check permissions and current data itself, such as whether an order may still move to the next status, rather than trust that the state it receives is the latest. Snapshots are tied to the identity of the session that created them, by default the session's public id, so one cannot be replayed from another account, and signing out ends them on the next action.
+
+  h2 The action endpoint
+  p Live components call their actions with <code>POST /_whippet</code> (the <code>path</code> option). <a href="/concepts/one-click">One click, browser to server and back</a> walks through a request; this is what each check defends against.
+  table
+    thead
+      tr
+        th(scope="col") Threat
+        th(scope="col") Defence
+    tbody
+      tr
+        td Another site makes a visitor's browser call an action
+        td The origin check runs on the endpoint even when <code>crossSite</code> is <code>false</code>, and <code>crossSite.skip</code> never applies to it. The body must be <code>application/json</code>, which a plain form cannot send.
+      tr
+        td Huge or endless request bodies
+        td Bodies over <code>live.maxBody</code> (1 MiB by default) get 413. The limit counts the bytes as they arrive, so a missing or false <code>Content-Length</code> does not help.
+      tr
+        td A changed or forged snapshot
+        td The signature is checked in constant time before the payload is parsed. A key from another app, or a key for sessions, does not verify.
+      tr
+        td An old snapshot from before a deploy
+        td The build id must match; otherwise 409 and the page reloads. <code>whippet build</code> gives every process of one build the same id; without it, set <code>live.buildId</code> when several processes serve one deployment.
+      tr
+        td A snapshot taken from another account, or kept after signing out
+        td The snapshot's identity must equal the current one, or 403.
+      tr
+        td Setting state the page never offered to change
+        td Bindings may only reach state with a <code>t</code> schema, by paths the schema declares. Segments such as <code>__proto__</code>, <code>constructor</code> and <code>prototype</code> are always refused, and the result must match the schema. Plain-typed state changes only in actions.
+      tr
+        td Calling something that is not an action
+        td Only the component's own declared actions are callable. <code>constructor</code>, <code>__proto__</code>, <code>toString</code>, <code>hasOwnProperty</code> and every other name on <code>Object.prototype</code> are refused, whatever the component declares.
+      tr
+        td Arguments of the wrong type or number
+        td Exactly one argument per parameter, each checked against its <code>t</code> schema without coercion, or 422.
+      tr
+        td A user whose rights changed since the page loaded
+        td The guard runs before every action, after all the checks above.
+      tr
+        td Too many actions
+        td The <code>live.rateLimit</code> hook runs before the guard of every action; returning <code>false</code> answers 429.
+      tr
+        td Error details leaking
+        td In production every refusal and error answers with a generic message and an id; the details go to the log.
+  p Requests are handled independently: two requests carrying the same snapshot each start from it, and neither sees the other's changes. The browser runtime queues a component's requests, but the server does not rely on it.
 
   h2 Other defences
   ul
-    li <strong>Redirects</strong> accept paths, relative URLs and absolute <code>http(s)</code> URLs only; <code>javascript:</code> and protocol-relative targets throw, and so do line breaks in a target.
-    li <strong>Static files</strong> are served only from <code>public/</code>: each path segment is decoded on its own, and encoded slashes, <code>..</code>, hidden files such as <code>.env</code>, drive letters and stream names, names ending in a dot or a space, and symbolic links pointing outside are refused.
+    li <strong>Redirects</strong> accept paths, relative URLs and absolute <code>http(s)</code> URLs only; <code>javascript:</code>, protocol-relative targets (<code>//host</code>, <code>/\host</code>) and tabs or line breaks throw. An absolute URL may name any host, so check a target taken from the request, such as <code>?next=</code>, starts with <code>/</code> before passing it on.
+    li <strong>Static files</strong> are served only from <code>public/</code>: each path segment is decoded on its own, and encoded slashes, <code>..</code>, hidden files such as <code>.env</code>, drive letters and stream names, names ending in a dot or a space, and symbolic links pointing outside are refused. The real path is checked for hidden names as well, so a Windows short name such as <code>ENV~1</code> cannot open <code>.env</code>.
     li <strong>Errors in production</strong> show a generic page with an id; the details go to the server log.
+    li <strong>Dependencies</strong> are checked against known advisories by <code>bun audit</code> in CI on every change.
     li <strong>Query and route parameters</strong> are validated against their schemas before a load runs.
 
   h2 Not covered yet
   ul
-    li A limit on request body size, and the action endpoint's own checks, arrive with live components in milestone 5.
-    li There is no guidance on Content Security Policy yet.
+    li Only the action endpoint limits its body size. Other routes rely on Bun's server limit (128 MiB by default, <code>maxRequestBodySize</code>).
+    li Snapshots are not tied to a page or a tab, only to an identity, so one can be used from any tab of the same session.
+    li A Content Security Policy is opt-in, see above. A strict policy without <code>'unsafe-eval'</code> arrives with the signals runtime in milestone 9.
     li Rate limits are per process; a shared store for several instances is a later option.

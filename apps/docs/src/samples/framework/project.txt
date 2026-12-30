@@ -5,7 +5,10 @@ my-site/
       _layout.whip       wraps every page
       index.whip         /
       404.whip           pages that do not exist
+      error.whip         server errors
       users/[id].whip    /users/42
+    api/                 server routes: users/[id].ts is /api/users/42, answering JSON
+    middleware/          runs before every page and server route
     server.ts            optional: extra Elysia routes, plugins and hooks
   public/                static files: /robots.txt, /favicon.ico
   package.json

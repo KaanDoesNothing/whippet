@@ -111,8 +111,7 @@ describe("errors", () => {
     });
     expect(result.code).toBe("");
     expect(result.diagnostics.map((d) => [d.code, d.span.start.line])).toEqual([
-      ["WHIP9001", 1],
-      ["WHIP9001", 4],
+      ["WHIP3009", 4],
       ["WHIP4001", 5],
     ]);
   });

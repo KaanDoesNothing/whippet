@@ -1,0 +1,6 @@
+{
+  "html": "<form>…<li>Buy milk</li>…</form>",
+  "snapshot": "eyJjIjoiYXBwL2NvbXBvbmVudHMvVG9kb3MiLCJpIjoi….bC6Dw2AhpIMYybOBYa8a8JaQ4TXRUn2bRkO18uAY-Uc",
+  "events": [{ "name": "added", "detail": { "title": "Buy milk" } }],
+  "errors": {}
+}

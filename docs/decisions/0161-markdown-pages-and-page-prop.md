@@ -40,3 +40,6 @@ there is one layout mechanism. The key is ordinary data that reaches layouts as 
 layout can switch on it (`@if page.frontmatter.layout === "wide"`). Rejected: naming a layout file in the
 frontmatter (a second, path-based layout system that `.whip` pages would not have) and `layout: false` (a page
 without its layouts has no document around it).
+
+**Update (after milestone 9):** `PageInfo` also has `description`, `image` and `url`, set the same way as `title`; see
+[0214](0214-head-and-seo.md). `error.whip` is no longer a route; see [0213](0213-error-pages.md).

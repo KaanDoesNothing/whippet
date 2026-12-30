@@ -188,6 +188,9 @@ describe("page info", () => {
     expect(pageInfo({ frontmatter: {}, headings: [] }, undefined, "/x")).toEqual({
       title: null,
       path: "/x",
+      description: null,
+      image: null,
+      url: null,
       frontmatter: {},
       headings: [],
     });

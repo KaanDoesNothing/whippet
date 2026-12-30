@@ -1,0 +1,40 @@
+@import type { PageProps } from "../../../lib/site"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  p Search engines and link previews read a page's title, description, canonical address and Open Graph tags. A Whippet page sets them with <code>@route</code> loads of a few known names, or with the same keys in a Markdown page's frontmatter. There is no special syntax.
+
+  h2 Title and description
+  @html page.snippet("examples/site/app/pages/about.whip")
+  ul
+    li <code>load title</code> becomes <code>page.title</code> in every layout above the page. A Markdown page uses its frontmatter <code>title</code>, else its first <code>#</code> heading.
+    li <code>load description</code> becomes <code>page.description</code>; in Markdown, the frontmatter <code>description</code>.
+    li <code>load image</code>, or the frontmatter <code>image</code>, is the preview image for link previews.
+  p Each must be a string. ESLint does not report these loads as unused in pages, because the router reads them.
+
+  h2 The layout writes the head
+  p The layout writes <code>&lt;title&gt;</code> itself, so it decides the site name and the separator, and <code>@whippetHead</code> writes the rest:
+  @html page.snippet("examples/site/app/pages/_layout.whip")
+  p For an about page with a description and an image, and <code>site.url</code> set, the head then holds:
+  @html page.snippet("framework/head-output.txt")
+  ul
+    li The meta description and <code>og:description</code> come from <code>description</code>.
+    li The canonical link and <code>og:url</code> are <code>site.url</code> followed by the path, without the query string. They need <code>site.url</code>, because a server behind a proxy cannot know its public address.
+    li <code>og:image</code> is made absolute against the page's address. A relative image without <code>site.url</code>, or an address that is not <code>http</code> or <code>https</code>, is left out.
+    li A page with no description, no image and no <code>site.url</code> gets no tags at all.
+  p Every value is escaped. A layout that needs other tags, such as <code>robots</code>, writes them from <code>page</code>, which holds all of these values, plus the frontmatter.
+
+  h2 site.url
+  @html page.snippet("framework/config-site.ts")
+
+  h2 sitemap.xml
+  p With <code>site.url</code> set, <code>/sitemap.xml</code> lists every page without route parameters and every path <code>prerender.routes</code> lists, as full URLs. <code>sitemap.exclude</code> leaves paths out, with a final <code>*</code> matching the rest of the path; <code>sitemap: false</code> turns it off.
+  p When <code>whippet build</code> prerenders (see <a href="/guides/prerendering">Prerendering</a>), it writes <code>dist/public/sitemap.xml</code> from the pages it wrote, links it followed included, so a static host serves it too. A <code>public/sitemap.xml</code> of your own always wins.
+
+  h2 robots.txt
+  p <code>robots.txt</code> is one static file: put it in <code>public/</code> and point it at the sitemap.
+  @html page.snippet("framework/robots.txt")

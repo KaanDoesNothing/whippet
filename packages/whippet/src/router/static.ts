@@ -6,6 +6,7 @@
 import { realpathSync } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { fileResponse, type FileOptions } from "../server/cache";
 
 // Separators, Windows drive and stream syntax, NUL and other control characters.
 // eslint-disable-next-line no-control-regex -- matching control characters is the point of this pattern.
@@ -45,8 +46,19 @@ function inside(root: string, path: string): boolean {
 }
 
 /**
+ * Whether a resolved path inside `root` reaches a hidden file or directory. The request's own segments were
+ * checked already, but on Windows an 8.3 short name such as `ENV~1` opens `.env`, and a symbolic link may point
+ * at a hidden file, so the real path is checked again (decision 0201).
+ */
+function hidden(root: string, real: string): boolean {
+  return relative(root, real)
+    .split(sep)
+    .some((name) => name.startsWith("."));
+}
+
+/**
  * Serves files from a directory. Returns the file response for `GET` and `HEAD` requests whose path names a
- * regular file inside `dir`, and `null` otherwise.
+ * regular file inside `dir`, and `null` otherwise. `options` sets `Cache-Control` and compression (decision 0253).
  *
  * @example
  * ```ts
@@ -54,7 +66,7 @@ function inside(root: string, path: string): boolean {
  * app.onRequest(async ({ request }) => (await serve(request)) ?? undefined);
  * ```
  */
-export function staticFiles(dir: string): (request: Request) => Promise<Response | null> {
+export function staticFiles(dir: string, options: FileOptions = {}): (request: Request) => Promise<Response | null> {
   const root = realpathSync(resolve(dir));
   return async (request) => {
     if (request.method !== "GET" && request.method !== "HEAD") return null;
@@ -65,8 +77,9 @@ export function staticFiles(dir: string): (request: Request) => Promise<Response
     try {
       // The real path catches symbolic links that point outside the directory.
       const real = await realpath(path);
-      if (!inside(root, real) || !(await stat(real)).isFile()) return null;
-      return new Response(Bun.file(real));
+      if (!inside(root, real) || hidden(root, real) || !(await stat(real)).isFile()) return null;
+      // ETag, Last-Modified, 304s and compression (decision 0253).
+      return await fileResponse(request, real, options);
     } catch {
       return null;
     }

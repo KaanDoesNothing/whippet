@@ -6,4 +6,6 @@ export default defineConfig({
   secret: Bun.env.WHIPPET_SECRET ?? "",
   // Sessions in an encrypted cookie; the layout reads `ctx.session` in its `@route`.
   session: {},
+  // The public address, for canonical links, Open Graph URLs and /sitemap.xml (decisions 0214 and 0215).
+  site: { url: "https://example.com", sitemap: { exclude: ["/login", "/oops", "/users/me"] } },
 });

@@ -9,9 +9,16 @@ import config from "../site/whippet.config";
 import signIn from "../site/app/server";
 import { listUsers } from "../site/app/users";
 
+// The site's directories, relative to this folder: pages, server routes and middleware (decisions 0210 and 0212).
+const site = {
+  root: import.meta.dir,
+  pages: "../site/app/pages",
+  api: "../site/app/api",
+  middleware: "../site/app/middleware",
+  public: "../site/public",
+};
+
 // `signIn` takes a `WhippetApp`: an app right after `.use(whippet(...))`, before it has other routes.
-export const app = signIn(
-  new Elysia().use(whippet({ ...config, root: import.meta.dir, pages: "../site/app/pages", public: "../site/public" })),
-)
-  // The app's own route, next to the file routes.
+export const app = signIn(new Elysia().use(whippet({ ...config, ...site })))
+  // The app's own route, next to the site's server routes under /api.
   .get("/api/users", () => listUsers());

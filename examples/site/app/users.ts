@@ -39,3 +39,8 @@ export async function findLogin(email: string): Promise<{ user: User; passwordHa
   demoHash ??= hashPassword(DEMO_PASSWORD);
   return { user, passwordHash: await demoHash };
 }
+
+/** Throws on purpose: the `/oops` page calls it to show `error.whip`. */
+export function failOnPurpose(): string {
+  throw new Error("The /oops page fails on purpose.");
+}

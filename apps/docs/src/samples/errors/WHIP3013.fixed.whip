@@ -1,0 +1,4 @@
+@server
+  state page = 1
+
+p Page {page}

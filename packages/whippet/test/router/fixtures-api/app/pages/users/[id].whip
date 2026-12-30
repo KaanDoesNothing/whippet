@@ -1,0 +1,4 @@
+@route
+  params: t.Object({ id: t.Integer() })
+
+p user {params.id}

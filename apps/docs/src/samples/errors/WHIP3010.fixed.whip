@@ -1,0 +1,9 @@
+@import { archive } from "../tooling/archive"
+
+@server
+  state id = 1
+
+  action remove()
+    archive(id)
+
+button(type="button" on:click={remove()}) Archive

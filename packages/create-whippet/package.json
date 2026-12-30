@@ -1,0 +1,19 @@
+{
+  "name": "create-whippet",
+  "version": "0.0.0",
+  "description": "Starts a new Whippet project: bun create whippet my-app. An experiment.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "bin": {
+    "create-whippet": "./src/cli.ts"
+  },
+  "files": [
+    "src",
+    "templates"
+  ],
+  "devDependencies": {
+    "elysia": "^1.4.34",
+    "whippet-lang": "workspace:*"
+  }
+}

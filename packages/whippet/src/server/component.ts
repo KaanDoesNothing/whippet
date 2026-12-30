@@ -3,6 +3,9 @@
  */
 
 import type { StyleNode } from "./styles";
+import { registerLive } from "../live/registry";
+import { renderLive } from "../live/render";
+import type { LiveDefinition } from "../live/types";
 
 /** Rendered content passed to a component: default content (`@children`) or a named slot (`@render`). */
 export type Content = () => Promise<string>;
@@ -49,6 +52,8 @@ export interface Component<Props> {
   readonly render: (props: Props, options?: RenderOptions) => Promise<string>;
   /** Its `@style` CSS and the imports that may carry styles (decision 0151); absent when it has neither. */
   readonly styles?: StyleNode;
+  /** Present on a live component (`@server`, decision 0170); its `render` then runs through the live server. */
+  readonly live?: LiveDefinition;
 }
 
 /** What compiled code passes to {@link component}. */
@@ -56,7 +61,10 @@ export interface ComponentDefinition<Props> {
   readonly name: string;
   readonly id: string;
   readonly styles?: StyleNode;
+  /** Unused when `live` is given: a live component renders through `live.render` (decision 0180). */
   readonly render: (props: Props, ctx: RenderContext) => Promise<string>;
+  /** Makes the component live and registers it under `id`, so the action endpoint can find it. */
+  readonly live?: LiveDefinition;
 }
 
 const NO_SLOTS: Readonly<Record<string, Content>> = Object.freeze({});
@@ -74,6 +82,20 @@ const NO_SLOTS: Readonly<Record<string, Content>> = Object.freeze({});
  * ```
  */
 export function component<Props>(definition: ComponentDefinition<Props>): Component<Props> {
+  const { live } = definition;
+  if (live !== undefined) {
+    const entry = { id: definition.id, name: definition.name, live };
+    registerLive(entry);
+    return Object.freeze({
+      [BRAND]: true as const,
+      name: definition.name,
+      id: definition.id,
+      ...(definition.styles === undefined ? {} : { styles: definition.styles }),
+      live,
+      // Children and slots are ignored: an action re-renders without the caller, so they could not be repeated.
+      render: (props: Props, options: RenderOptions = {}) => renderLive(entry, props, options.context),
+    });
+  }
   return Object.freeze({
     [BRAND]: true as const,
     name: definition.name,

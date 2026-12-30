@@ -94,6 +94,12 @@ export const pages: readonly PageEntry[] = [
     description: "What works in milestone 1 and how to try it from the repository.",
   },
   {
+    path: "/create-a-project",
+    source: "pages/CreateProject.whip",
+    title: "Create a project",
+    description: "create-whippet: the minimal, content and app templates, the questions it asks and its flags.",
+  },
+  {
     path: "/guides/routing",
     source: "pages/guides/Routing.whip",
     title: "Pages and routing",
@@ -127,10 +133,41 @@ export const pages: readonly PageEntry[] = [
       "whippet build --prerender: which pages become HTML files, routes, crawling, and how start serves them.",
   },
   {
+    path: "/guides/server-routes",
+    source: "pages/guides/ServerRoutes.whip",
+    title: "Server routes",
+    description: "JSON endpoints as files under app/api: methods, defineRoute with t schemas, status codes and errors.",
+  },
+  {
+    path: "/guides/middleware",
+    source: "pages/guides/Middleware.whip",
+    title: "Middleware",
+    description: "app/middleware and _middleware.ts: redirects, early answers, headers, and the order they run in.",
+  },
+  {
+    path: "/guides/error-pages",
+    source: "pages/guides/ErrorPages.whip",
+    title: "Error pages",
+    description: "404.whip and error.whip: where they apply, their props, production and development, and fallbacks.",
+  },
+  {
+    path: "/guides/head-and-seo",
+    source: "pages/guides/HeadAndSeo.whip",
+    title: "Head and SEO",
+    description:
+      "Titles, descriptions, Open Graph tags and canonical links from @route loads, site.url and sitemap.xml.",
+  },
+  {
     path: "/guides/sessions",
     source: "pages/guides/Sessions.whip",
     title: "Sessions and sign-in",
     description: "Session stores, a complete sign-in, requireSession and requireRole, rolling sessions and the cookie.",
+  },
+  {
+    path: "/guides/oauth",
+    source: "pages/guides/OAuth.whip",
+    title: "Sign in with GitHub or Google",
+    description: "whippet-lang-oauth: GitHub, Google and OpenID Connect sign-in with PKCE, state and ID token checks.",
   },
   {
     path: "/guides/configuration",
@@ -149,6 +186,12 @@ export const pages: readonly PageEntry[] = [
     source: "pages/guides/Deploying.whip",
     title: "Deploying",
     description: "whippet build, what dist/ holds, whippet start and the environment variables.",
+  },
+  {
+    path: "/guides/performance",
+    source: "pages/guides/Performance.whip",
+    title: "Performance",
+    description: "What the benchmarks measure and their numbers, response compression, ETags and Cache-Control.",
   },
   {
     path: "/reference/file-structure",
@@ -243,6 +286,18 @@ export const pages: readonly PageEntry[] = [
     error,
   })),
   {
+    path: "/concepts/one-click",
+    source: "pages/concepts/OneClick.whip",
+    title: "One click, browser to server and back",
+    description: "What happens when a visitor clicks a live component: the request, the checks and the answer.",
+  },
+  {
+    path: "/concepts/snapshot",
+    source: "pages/concepts/Snapshot.whip",
+    title: "The snapshot",
+    description: "How a live component keeps its state: signed, not encrypted, and replayable until it expires.",
+  },
+  {
     path: "/concepts/security",
     source: "pages/concepts/Security.whip",
     title: "Security model",
@@ -290,7 +345,7 @@ const errorGroups = errorRanges(errorDocs).map((range) => ({
  * nested under their index page and start collapsed unless they hold the current page.
  */
 export const nav: readonly NavSection[] = [
-  { title: "Start", header: "Docs", items: ["/what-it-is", "/getting-started"].map(navItem) },
+  { title: "Start", header: "Docs", items: ["/what-it-is", "/getting-started", "/create-a-project"].map(navItem) },
   {
     title: "Guides",
     header: "Guides",
@@ -300,13 +355,19 @@ export const nav: readonly NavSection[] = [
       "/guides/styles",
       "/guides/markdown",
       "/guides/prerendering",
+      "/guides/server-routes",
+      "/guides/middleware",
+      "/guides/error-pages",
+      "/guides/head-and-seo",
       "/guides/sessions",
+      "/guides/oauth",
       "/guides/configuration",
       "/guides/existing-app",
       "/guides/deploying",
+      "/guides/performance",
     ].map(navItem),
   },
-  { title: "Concepts", items: ["/concepts/security"].map(navItem) },
+  { title: "Concepts", items: ["/concepts/one-click", "/concepts/snapshot", "/concepts/security"].map(navItem) },
   {
     title: "Reference",
     header: "Reference",

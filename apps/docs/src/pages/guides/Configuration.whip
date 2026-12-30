@@ -42,6 +42,18 @@ DocsLayout(page={page})
         td <code>"app/pages"</code> when it exists
         td The folder of file routes. It must be named <code>pages</code>. See <a href="/guides/routing">pages and routing</a>.
       tr
+        td <code>api</code>
+        td <code>"app/api"</code> when it exists
+        td The folder of server routes, served under <code>/api</code>. It must be named <code>api</code>. See <a href="/guides/server-routes">server routes</a>.
+      tr
+        td <code>middleware</code>
+        td <code>"app/middleware"</code> when it exists
+        td A folder of middleware that runs before every page and server route. See <a href="/guides/middleware">middleware</a>.
+      tr
+        td <code>site</code>
+        td none
+        td <code>\{ url, sitemap }</code>: the site's public address, for canonical links, Open Graph URLs and <code>/sitemap.xml</code>. See <a href="/guides/head-and-seo">head and SEO</a>.
+      tr
         td <code>public</code>
         td <code>"public"</code> when it exists
         td A folder of static files, served as they are at the site's root.
@@ -56,7 +68,7 @@ DocsLayout(page={page})
       tr
         td <code>log</code>
         td <code>console.error</code>
-        td Receives each server error in production, with the id shown to the visitor, so a report can be matched to the log.
+        td Receives each server error in production, with the id shown to the visitor, so a report can be matched to the log. In development it receives the errors that <code>error.whip</code> or a server route answers.
       tr
         td <code>context</code>
         td an empty object

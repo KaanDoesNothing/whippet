@@ -1,0 +1,10 @@
+@route
+  load title = "Welcome to %APP_NAME%"
+
+h1 {title}
+p Sign up, then keep notes that only you can see. Accounts, sessions and notes are stored in SQLite.
+p
+  a(href="/signup") Create an account
+  |  or
+  a(href="/login") sign in
+  | .

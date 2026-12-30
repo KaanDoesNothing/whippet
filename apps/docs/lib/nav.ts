@@ -55,20 +55,27 @@ function flatten(nav: readonly NavSection[]): Placed[] {
 }
 
 /**
- * Finds a page's section, parents and neighbours in reading order.
+ * Finds a page's section, parents and neighbours in reading order. Sidebar titles can be short (an error page is
+ * listed by its code alone), so `titles` may give the full page titles for the previous and next links.
  *
  * @example
  * pageLinks(nav, "/guides/layouts"); // { section: "Guides", parents: [], prev: { title: "Pages and routing", ... }, ... }
  */
-export function pageLinks(nav: readonly NavSection[], path: string): PageLinks {
+export function pageLinks(
+  nav: readonly NavSection[],
+  path: string,
+  titles: ReadonlyMap<string, string> = new Map(),
+): PageLinks {
   const order = flatten(nav);
   const index = order.findIndex((placed) => placed.item.path === path);
   const here = order[index];
   if (!here) return { section: null, parents: [], prev: null, next: null };
+  const full = (item: NavItem | undefined): NavItem | null =>
+    item ? { title: titles.get(item.path) ?? item.title, path: item.path } : null;
   return {
     section: here.section,
     parents: here.parents,
-    prev: order[index - 1]?.item ?? null,
-    next: order[index + 1]?.item ?? null,
+    prev: full(order[index - 1]?.item),
+    next: full(order[index + 1]?.item),
   };
 }

@@ -1,0 +1,8 @@
+@props
+  status: number
+  message: string
+  id: string
+
+h1 Error {status}
+p.message {message}
+p.id {id}

@@ -1,0 +1,11 @@
+my-blog/
+  app/
+    pages/
+      _layout.whip       navigation, title and description from frontmatter
+      index.whip         an @markdown block and the latest posts
+      about.md           a Markdown page: /about
+      blog/index.whip    every post: /blog
+      blog/[slug].whip   one post: /blog/hello-world
+    content/blog/        hello-world.md, writing-posts.md
+    blog.ts              the frontmatter schema of a post
+  whippet.config.ts      the blog collection and prerender routes

@@ -35,7 +35,8 @@ export function declaration(file: File, options: DeclarationOptions): string {
       return statement.endsWith(";") ? statement : `${statement};`;
     }),
     `import type { Component as $$Component } from "whippet-lang";`,
-    `declare const $$default: $$Component<${type}>;`,
+    // A live component is marked as in its shadow (decision 0171).
+    `declare const $$default: $$Component<${type}>${file.server === null ? "" : " & { readonly live: object }"};`,
     "export default $$default;",
     "",
   ].join("\n");

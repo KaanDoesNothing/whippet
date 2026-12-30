@@ -1,0 +1,6 @@
+@server
+  state items = ["Milk", "Bread"]
+
+ul
+  @for item in items
+    li {item}

@@ -1,0 +1,38 @@
+@import type { PageInfo } from "whippet-lang"
+
+@props
+  page: PageInfo
+
+@route
+  load visitor = ctx.session.data
+
+@style global
+  body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.5; color: #1f2328; }
+  header, main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+  header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+  header nav { display: flex; gap: 1rem; }
+  main form { display: grid; gap: 0.75rem; max-width: 24rem; }
+  label { display: grid; gap: 0.25rem; }
+  [role="alert"] { color: #b42318; }
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title {page.title === null ? "%APP_NAME%" : page.title + " · %APP_NAME%"}
+    @whippetHead
+  body
+    header
+      nav(aria-label="Main")
+        a(href="/") Home
+        a(href="/notes") Notes
+      @if visitor
+        form(method="post" action="/logout")
+          button(type="submit") Sign out {visitor.name}
+      @else
+        nav(aria-label="Account")
+          a(href="/login") Sign in
+          a(href="/signup") Sign up
+    main
+      @children

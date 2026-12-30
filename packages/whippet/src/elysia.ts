@@ -4,21 +4,28 @@
  * It provides `whippet` (the resolved context), `session` and `render` in every route, turns a thrown
  * `redirect()` into a 303 and `notFound()` into a 404, refuses cross-site requests that could change state, and
  * hides error details in production. With `pages` it mounts file routes, with `public` it serves static files
- * (decisions 0111 to 0113). The snapshot and action endpoint at `path` arrives with live components (decision 0032).
+ * (decisions 0111 to 0113). Live components post their actions to `path` (decisions 0170 and 0182).
  */
 import { Elysia, type Context as ElysiaContext } from "elysia";
 import { parseCookie } from "elysia/cookies";
 import { resolve as resolvePath } from "node:path";
 import { isNotFound, isRedirect, redirect, type Component, type Context } from "./index";
 import { InvalidQuery, renderEntry } from "./router/page";
-import { notFoundPage, scanPages, type PageTable } from "./router/scan";
+import { errorPageFor, notFoundPage, scanPages, type PageTable } from "./router/scan";
 import { staticFiles } from "./router/static";
+import { DEFAULT_PUBLIC_CACHE_CONTROL, type HttpOptions } from "./server/cache";
+import { compressResponse } from "./server/compress";
 import { isForbidden } from "./server/forbidden";
-import { checkSecret } from "./server/keys";
+import { checkSecret, hmacKeys } from "./server/keys";
+import { liveConfig, attachLive, type LiveOptions } from "./live/config";
+import { handleAction } from "./live/endpoint";
+import { identityFor } from "./session/identity";
 import { crossSiteCheck, type CrossSiteOptions } from "./server/origin";
+import { securityHeaders, type SecurityHeadersOptions } from "./server/headers";
 import type { PageStyles } from "./server/head";
 import { htmlResponse, renderPage } from "./server/render";
 import { createPageStyles } from "./styles/page";
+import { createRuntimeAsset } from "./client/asset";
 import type { TailwindOption } from "./styles/tailwind";
 import { disabledSession, openSession, sessionConfig, type CookieIO, type SessionConfig } from "./session/handle";
 import type { ResolvedContext, SessionHandle, SessionOptions } from "./session/types";
@@ -26,6 +33,16 @@ import type { ContentConfig } from "./content/config";
 import { configureContent } from "./content/registry";
 import type { PrerenderOptions } from "./prerender/options";
 import type { MarkdownConfig } from "./settings";
+import { isApiPath, scanApi } from "./router/api-scan";
+import { handleApi, jsonError, METHODS } from "./router/api-route";
+import { errorPageResponse, errorProps } from "./router/error-page";
+import { answerPage, apiError, apiFallbacks, checkPagesOutsideApi } from "./router/file-routes";
+import { listMiddleware } from "./router/middleware";
+import { checkSiteUrl, type SiteOptions } from "./router/site";
+import { sitemapHandler } from "./router/sitemap";
+
+export type { ContentSecurityPolicy, CspDirective, SecurityHeadersOptions } from "./server/headers";
+export type { HttpOptions } from "./server/cache";
 
 /**
  * The parts of Elysia's request context that the `context` option receives, and the request's session.
@@ -104,8 +121,13 @@ export interface BaseOptions {
    * signs, all of them verify. Every key is checked, and a short one stops the server from starting.
    */
   readonly secret: string | readonly string[];
-  /** Where the browser runtime sends actions (milestone 3). Defaults to `/_whippet`. */
+  /** Where the browser runtime sends actions of live components. Defaults to `/_whippet`. */
   readonly path?: string;
+  /**
+   * Live components (decision 0181): how long a snapshot stays valid (`expiry`, default `"2h"`), the largest
+   * action body (`maxBody`, default 1 MiB), the `buildId`, and a `rateLimit` hook called before every action.
+   */
+  readonly live?: LiveOptions;
   /** Hide error details from responses. Defaults to `NODE_ENV === "production"`. */
   readonly production?: boolean;
   /** Receives server errors in production together with the id shown to the user. Defaults to `console.error`. */
@@ -124,6 +146,12 @@ export interface BaseOptions {
    */
   readonly crossSite?: CrossSiteOptions | false;
   /**
+   * Security headers on every response (decision 0202): `X-Content-Type-Options`, `Referrer-Policy`,
+   * `X-Frame-Options` and `Cross-Origin-Opener-Policy` by default, each turned off with `false`, and an opt-in
+   * `contentSecurityPolicy`. `false` turns them all off. A response that sets one of them itself keeps its value.
+   */
+  readonly securityHeaders?: SecurityHeadersOptions | false;
+  /**
    * A directory of file routes, for example `"./app/pages"`: `index.whip` is `/`, `users/[id].whip` is
    * `/users/:id`, `_layout.whip` wraps the pages below it and `404.whip` answers unknown paths (decision 0111).
    * It must be named `pages`. Relative to `root`.
@@ -133,6 +161,12 @@ export interface BaseOptions {
   readonly public?: string;
   /** The directory `pages` and `public` are relative to. Defaults to the working directory. */
   readonly root?: string;
+  /**
+   * Compression and caching (decisions 0252 and 0253). Text responses of 1 KB or more are compressed with Brotli,
+   * zstd or gzip when the browser accepts it, and `public/` files get an `ETag`, `Last-Modified` and
+   * `Cache-Control: no-cache`. Turn compression off with `{ compress: false }`.
+   */
+  readonly http?: HttpOptions;
   /**
    * Builds Tailwind CSS 4 and adds it to every page through `@whippetHead` (decision 0154): `true` for
    * `@import "tailwindcss"` with automatic source detection from `root`, which scans `.whip` and `.md` files, or
@@ -156,6 +190,21 @@ export interface BaseOptions {
    * --prerender` turns it on for one build.
    */
   readonly prerender?: boolean | PrerenderOptions;
+  /**
+   * A directory of server routes, for example `"./app/api"`: `users/[id].ts` is `/api/users/:id` and exports
+   * `GET`, `POST`, ... handlers that answer JSON (decision 0210). It must be named `api`. Relative to `root`.
+   */
+  readonly api?: string;
+  /**
+   * A directory of middleware that runs before every page and server route, in file name order, for example
+   * `"./app/middleware"` (decision 0212). Relative to `root`.
+   */
+  readonly middleware?: string;
+  /**
+   * The site's public address, for canonical links and Open Graph URLs in `@whippetHead` and for `/sitemap.xml`
+   * (decisions 0214 and 0215).
+   */
+  readonly site?: SiteOptions;
 }
 
 /**
@@ -279,6 +328,11 @@ function contextOption(options: Partial<ContextOptions>): ContextOptions["contex
   return options.context ?? emptyContext;
 }
 
+/** The `identity` option, read through `Partial` like {@link contextOption}. */
+function identityOption(options: Partial<ContextOptions>): ContextOptions["identity"] | undefined {
+  return options.identity;
+}
+
 /** Default `context`. The option is only optional while Context has no required field (see WhippetOptions). */
 function emptyContext(): Context {
   // Only reached while Context has no required field (see WhippetOptions), so an empty object is a valid Context.
@@ -347,25 +401,52 @@ function logError(error: unknown, id: string): void {
  * ```
  */
 export function whippet(options: WhippetOptions) {
-  // The path is unused until live components exist, but bad values must stop startup today.
   checkSecret(options.secret);
-  checkPath(options.path ?? DEFAULT_PATH);
+  const actionPath = checkPath(options.path ?? DEFAULT_PATH);
   const production = options.production ?? Bun.env.NODE_ENV === "production";
   const log = options.log ?? logError;
   const resolveContext = contextOption(options);
   const loginPath = checkLoginPath(options.auth?.loginPath ?? DEFAULT_LOGIN_PATH);
   const sessions = options.session && sessionConfig(options.session, { secret: options.secret, production, loginPath });
   const crossSite = options.crossSite === false ? undefined : crossSiteCheck(options.crossSite);
+  // The action endpoint always checks the origin, even with `crossSite: false`; `skip` never applies to it.
+  const actionCrossSite = crossSiteCheck(
+    options.crossSite ? { allowOrigins: options.crossSite.allowOrigins ?? [] } : {},
+  );
+  const live = liveConfig(options.live ?? {}, {
+    keys: hmacKeys(options.secret, "snapshot"),
+    identity: identityFor(identityOption(options), sessions !== undefined),
+    production,
+    log,
+  });
+  const extraHeaders = securityHeaders(options.securityHeaders);
   const root = resolvePath(options.root ?? process.cwd());
   // Scanned now, so a bad file name or a duplicate route stops the server from starting.
   const table = options.pages === undefined ? null : scanPages(resolvePath(root, options.pages));
-  const serveStatic = options.public === undefined ? null : staticFiles(resolvePath(root, options.public));
+  // Server routes, global middleware and the site address (decisions 0210 to 0215), checked at startup too.
+  const apiTable = options.api === undefined ? null : scanApi(resolvePath(root, options.api));
+  if (apiTable !== null && table !== null) checkPagesOutsideApi(table);
+  const globalMiddleware =
+    options.middleware === undefined ? [] : listMiddleware(resolvePath(root, options.middleware));
+  const site = options.site === undefined ? null : checkSiteUrl(options.site.url);
+  const sitemap = sitemapHandler(table, options.site, options.prerender);
+  const compress = options.http?.compress ?? true;
+  const serveStatic =
+    options.public === undefined
+      ? null
+      : staticFiles(resolvePath(root, options.public), {
+          compress,
+          cacheControl: options.http?.publicCacheControl ?? DEFAULT_PUBLIC_CACHE_CONTROL,
+        });
+  // The browser runtime, linked from `@whippetHead` on pages with a live component (decisions 0191 and 0192).
+  const runtime = createRuntimeAsset({ root, production, path: options.path ?? DEFAULT_PATH });
   // Component styles and Tailwind for `@whippetHead`, and the stylesheets a build extracted (decision 0152).
   const pageStyles = createPageStyles({
     root,
     production,
     path: options.path ?? DEFAULT_PATH,
     ...(options.tailwind === undefined ? {} : { tailwind: options.tailwind }),
+    live: runtime.script,
   });
   // `content("blog")` in a `@route` load reads the collections of the app that was created last (decision 0163).
   configureContent({ root, content: options.content ?? {}, markdown: options.markdown ?? {} });
@@ -377,36 +458,69 @@ export function whippet(options: WhippetOptions) {
       ? await openSession(sessions, cookieIO(request.cookie, sessions))
       : disabledSession(loginPath);
     const context = withSession(await resolveContext({ ...request, session }), session);
+    attachLive(context, live);
     contexts.set(request.request, context);
     return context;
   };
 
   const plugin = new Elysia();
   // onRequest is always global in Elysia: it runs before routing, for every request the app receives.
+  // Headers go first, so the refusals and files answered by the hooks below carry them too.
+  if (Object.keys(extraHeaders).length > 0) {
+    plugin.onRequest(({ set }) => void Object.assign(set.headers, extraHeaders));
+  }
   if (crossSite) plugin.onRequest(({ request }) => crossSite(request));
   if (serveStatic) plugin.onRequest(async ({ request }) => (await serveStatic(request)) ?? undefined);
   // Only a production build has extracted stylesheets to serve.
   if (production) plugin.onRequest(async ({ request }) => (await pageStyles.serve(request)) ?? undefined);
+  plugin.onRequest(async ({ request }) => {
+    const script = await runtime.serve(request);
+    // Answered before routing, so the compression hook below never sees it.
+    return script === null ? undefined : compress ? compressResponse(request, script) : script;
+  });
+  // Pages, errors and the app's own responses; the files answered above compress themselves (decision 0252).
+  if (compress) {
+    plugin.mapResponse({ as: "global" }, ({ request, responseValue }) =>
+      responseValue instanceof Response ? compressResponse(request, responseValue) : undefined,
+    );
+  }
   const app = plugin
     .onError({ as: "global" }, async ({ error, code, request, cookie, headers, set, server, path }) => {
       if (isRedirect(error)) return redirectResponse(error);
+      // Everything under /api answers in JSON once the app has server routes (decision 0213).
+      if (apiTable !== null && isApiPath(new URL(request.url).pathname)) {
+        return apiError(error, code, { production, log });
+      }
       if (isForbidden(error)) return htmlResponse(FORBIDDEN_PAGE, 403);
       if (error instanceof InvalidQuery) return htmlResponse(BAD_REQUEST_PAGE, 400);
       const unrouted =
         code === "NOT_FOUND" && table !== null && (request.method === "GET" || request.method === "HEAD");
+      // A request that matched no route never reached `resolve`, so its context is built here.
+      const contextOf = async (): Promise<ResolvedContext> => {
+        const found = contexts.get(request);
+        if (found !== undefined) return found;
+        // Elysia leaves `cookie` undefined for a request that matched no route, whatever its type says.
+        const jar = (cookie as typeof cookie | undefined) ?? (await parseCookie(set, request.headers.get("cookie")));
+        return resolveRequest({ request, cookie: jar, headers, set, server, path });
+      };
       if (isNotFound(error) || unrouted) {
-        // A request that matched no route never reached `resolve`, so its context is built here.
-        let context = contexts.get(request);
-        if (context === undefined) {
-          // Elysia leaves `cookie` undefined for a request that matched no route, whatever its type says.
-          const jar = (cookie as typeof cookie | undefined) ?? (await parseCookie(set, request.headers.get("cookie")));
-          context = await resolveRequest({ request, cookie: jar, headers, set, server, path });
-        }
-        return notFoundResponse(table, request, context, pageStyles.styles);
+        return notFoundResponse(table, request, await contextOf(), pageStyles.styles);
       }
-      if (!production || !isServerFault(code)) return;
+      if (!isServerFault(code)) return;
+      // The nearest error.whip answers in development too, with the error's message (decision 0213).
+      const custom = table !== null && errorPageFor(table, new URL(request.url).pathname) !== null ? table : null;
+      if (!production && custom === null) return;
       const id = crypto.randomUUID();
       log(error, id);
+      const props = errorProps(error, id, production);
+      const page =
+        custom === null
+          ? null
+          : await contextOf()
+              .then((context) => errorPageResponse(custom, request, context, pageStyles.styles, props, site))
+              .catch(() => null);
+      if (page !== null) return page;
+      if (!production) return;
       return htmlResponse(errorPage(id), 500);
     })
     .resolve({ as: "global" }, async ({ request, cookie, headers, set, server, path }) => {
@@ -426,18 +540,34 @@ export function whippet(options: WhippetOptions) {
       };
       return { whippet: context, session, render };
     });
+  // Not parsed by Elysia: the endpoint reads the body itself, so it can stop at `maxBody` (decision 0182).
+  app.post(actionPath, ({ request, whippet: context }) => handleAction(request, context, live, actionCrossSite), {
+    parse: "none",
+  });
   for (const entry of table?.pages ?? []) {
-    app.get(entry.path, async ({ whippet: context, params, query, request }) =>
-      htmlResponse(
-        await renderEntry(entry, {
-          params,
-          query,
-          context,
-          styles: pageStyles.styles,
-          path: new URL(request.url).pathname,
-        }),
-      ),
+    app.get(entry.path, ({ whippet: context, params, query, request }) =>
+      answerPage(entry, {
+        request,
+        params,
+        query,
+        context,
+        styles: pageStyles.styles,
+        middleware: globalMiddleware,
+        site,
+      }),
     );
   }
+  // Every method a server route may export is registered, so a missing one is a 405 with `Allow` (decision 0210).
+  for (const entry of apiTable?.routes ?? []) {
+    for (const method of METHODS) {
+      app.route(method, entry.path, ({ whippet: context, params, query, body, request }) =>
+        handleApi(entry, { request, params, query, body, context, middleware: globalMiddleware }),
+      );
+    }
+  }
+  for (const path of apiTable === null ? [] : apiFallbacks(apiTable)) {
+    for (const method of METHODS) app.route(method, path, () => jsonError(404, "Not found"));
+  }
+  if (sitemap !== null) app.get("/sitemap.xml", sitemap);
   return app;
 }

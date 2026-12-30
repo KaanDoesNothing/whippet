@@ -5,8 +5,10 @@
  *
  * Each piece is wrapped in a little scaffold so oxc parses it in the right grammar. The scaffold ends
  * with a line break before its closing token, so a trailing `//` comment cannot swallow it.
+ *
+ * Since live components (decision 0171) it also hands out the syntax tree of a piece, for scope analysis.
  */
-import { parseSync } from "oxc-parser";
+import { parseSync, visitorKeys } from "oxc-parser";
 import type { Program } from "oxc-parser";
 
 /** The grammatical role of a piece of embedded TypeScript. */
@@ -67,6 +69,7 @@ function run(source: string): { program: Program | null; problems: TsProblem[] }
  * ```
  */
 export function checkCode(code: string, kind: CodeKind): TsProblem[] {
+  if (isSimpleCode(code, kind)) return [];
   const [prefix, suffix] = SCAFFOLD[kind];
   const wrapped = prefix + code + suffix;
   const { program, problems } = run(wrapped);
@@ -79,6 +82,37 @@ export function checkCode(code: string, kind: CodeKind): TsProblem[] {
     return [{ message: EXPECTED[kind], start: 0, end: code.length, help: null }];
   }
   return [];
+}
+
+/** An ASCII name, optionally followed by `.name` or `?.name` steps: `user`, `row.id`, `user?.address.city`. */
+const SIMPLE_PATH = /^[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*$/;
+const SIMPLE_NAME = /^[A-Za-z_$][\w$]*$/;
+/** `null`, `true`, `false`, a decimal number without a leading zero, or a quoted string without escapes. */
+const SIMPLE_LITERAL = /^(?:null|true|false|(?:0|[1-9]\d*)(?:\.\d+)?|"[^"\\\r\n]*"|'[^'\\\r\n]*')$/;
+
+/**
+ * Words that cannot start an expression or name a binding in a strict-mode module. `this`, `null`, `true` and
+ * `false` can, but they are listed too so that only plain names take the fast path.
+ */
+const RESERVED = new Set(
+  (
+    "await break case catch class const continue debugger default delete do else enum export extends false finally " +
+    "for function if implements import in instanceof interface let new null package private protected public " +
+    "return static super switch this throw true try typeof var void while with yield arguments eval"
+  ).split(" "),
+);
+
+/**
+ * Whether `code` is a plain name or property path that is certainly valid in its role, so oxc need not parse
+ * it. Most template expressions are such paths, and one oxc call costs far more than this test (decision 0251).
+ * Anything else, including every reserved word, goes to oxc as before.
+ */
+function isSimpleCode(code: string, kind: CodeKind): boolean {
+  if (kind === "expression" && SIMPLE_LITERAL.test(code)) return true;
+  const pattern = kind === "expression" ? SIMPLE_PATH : kind === "pattern" ? SIMPLE_NAME : null;
+  if (!pattern?.test(code)) return false;
+  const end = code.search(/\?|\./);
+  return !RESERVED.has(end === -1 ? code : code.slice(0, end));
 }
 
 /** True when the program is exactly the scaffold, so the code did not close it early and add more. */
@@ -122,4 +156,127 @@ export function parseImport(code: string): { info: ImportInfo | null; problems: 
     info: { source: statement.source.value, typeOnly: statement.importKind === "type" },
     problems: [],
   };
+}
+
+/**
+ * A node of oxc's ESTree-shaped syntax tree, seen structurally: its `type`, its range and its fields. Scope
+ * analysis walks any node through {@link childKeys}, so it never needs oxc's full node union.
+ */
+export interface AstNode {
+  readonly type: string;
+  readonly start: number;
+  readonly end: number;
+  readonly [field: string]: unknown;
+}
+
+/** The roles {@link parseCode} returns a tree for. */
+export type TreeKind = "expression" | "statements" | "pattern";
+
+/**
+ * Whether a field holds a child node: an object with a string `type`.
+ *
+ * @example
+ * ```ts
+ * isNode({ type: "Identifier", start: 0, end: 1, name: "a" }); // true
+ * ```
+ */
+export function isNode(value: unknown): value is AstNode {
+  return typeof value === "object" && value !== null && "type" in value && typeof value.type === "string";
+}
+
+/**
+ * The fields of a node type that hold child nodes, in source order.
+ *
+ * @example
+ * ```ts
+ * childKeys("MemberExpression"); // ["object", "property"]
+ * ```
+ */
+export function childKeys(type: string): readonly string[] {
+  return visitorKeys[type] ?? [];
+}
+
+/**
+ * The child nodes of `node` in source order, each with the field it sits in.
+ *
+ * @example
+ * ```ts
+ * children(member).map(([key]) => key); // ["object", "property"]
+ * ```
+ */
+export function children(node: AstNode): [string, AstNode][] {
+  const out: [string, AstNode][] = [];
+  for (const key of childKeys(node.type)) {
+    const value = node[key];
+    if (Array.isArray(value)) {
+      for (const item of value as unknown[]) if (isNode(item)) out.push([key, item]);
+    } else if (isNode(value)) out.push([key, value]);
+  }
+  return out;
+}
+
+/** Moves every `start` and `end` in a tree by `-delta`, so offsets refer to the piece instead of the scaffold. */
+function shift(node: AstNode, delta: number): void {
+  // oxc returns plain mutable objects; `AstNode` only shows them read-only to the rest of the compiler.
+  const mutable = node as { start: number; end: number };
+  mutable.start -= delta;
+  mutable.end -= delta;
+  for (const [, child] of children(node)) shift(child, delta);
+}
+
+/** The node a scaffold wraps: the parenthesized expression, the function body, or the loop's binding. */
+function inner(statement: AstNode, kind: TreeKind): AstNode | null {
+  if (kind === "expression") {
+    const wrapped = statement.expression;
+    return isNode(wrapped) && isNode(wrapped.expression) ? wrapped.expression : null;
+  }
+  if (kind === "statements") return isNode(statement.body) ? statement.body : null;
+  const left = statement.left;
+  const declarations = isNode(left) && Array.isArray(left.declarations) ? (left.declarations as unknown[]) : [];
+  const first = declarations[0];
+  return isNode(first) && isNode(first.id) ? first.id : null;
+}
+
+/**
+ * Parses a piece of embedded TypeScript in its role and returns its syntax tree with offsets into the piece:
+ * the expression itself, the block holding the statements, or the binding pattern. Returns `null` when the
+ * piece does not parse; the parser has reported that already.
+ *
+ * @example
+ * ```ts
+ * parseCode("edit(user.id)", "expression")?.type; // "CallExpression"
+ * ```
+ */
+export function parseCode(code: string, kind: TreeKind): AstNode | null {
+  const [prefix, suffix] = SCAFFOLD[kind];
+  const { program, problems } = run(prefix + code + suffix);
+  if (program === null || problems.length > 0) return null;
+  const statement: unknown = program.body[0];
+  const node = isNode(statement) ? inner(statement, kind) : null;
+  if (node !== null) shift(node, prefix.length);
+  return node;
+}
+
+/**
+ * The local names an import statement binds to values; `import type` and `type` specifiers bind none.
+ * Returns an empty list for anything that is not one valid import statement.
+ *
+ * @example
+ * ```ts
+ * importNames('import Card, { type User, date as d } from "./x"'); // ["Card", "d"]
+ * ```
+ */
+export function importNames(code: string): string[] {
+  const { program, problems } = run(code);
+  const statement: unknown = program?.body[0];
+  if (problems.length > 0 || !isNode(statement) || statement.type !== "ImportDeclaration") return [];
+  if (statement.importKind === "type") return [];
+  const specifiers = Array.isArray(statement.specifiers) ? (statement.specifiers as unknown[]) : [];
+  return specifiers
+    .filter(isNode)
+    .filter((specifier) => specifier.importKind !== "type")
+    .map((specifier) =>
+      isNode(specifier.local) && typeof specifier.local.name === "string" ? specifier.local.name : "",
+    )
+    .filter((name) => name !== "");
 }

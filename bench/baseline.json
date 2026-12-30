@@ -1,54 +1,90 @@
 {
-  "recordedAt": "2026-12-30T03:41:06.167Z",
+  "recordedAt": "2026-12-30T12:15:09.093Z",
   "machine": "win32 x64, AMD Ryzen 7 5800 8-Core Processor, Bun 1.5.0",
   "results": {
     "compile examples/admin/views/AdminLayout.whip": {
       "unit": "ms",
-      "value": 0.46651981351981353
+      "value": 0.5910439528023598
     },
     "compile examples/admin/views/Dashboard.whip": {
       "unit": "ms",
-      "value": 0.46108294930875576
+      "value": 1.2226298780487803
     },
     "compile examples/admin/views/Login.whip": {
       "unit": "ms",
-      "value": 0.1471302205882353
+      "value": 0.13307906208718626
     },
     "compile examples/admin/views/Orders.whip": {
       "unit": "ms",
-      "value": 0.9579354066985647
+      "value": 2.024741414141414
     },
     "compile examples/admin/views/Settings.whip": {
       "unit": "ms",
-      "value": 0.4167035416666667
+      "value": 1.0505801047120418
     },
     "compile examples/admin/views/Users.whip": {
       "unit": "ms",
-      "value": 1.8704598130841124
+      "value": 3.215257142857143
     },
     "compile examples/admin/views/components/ColumnChart.whip": {
       "unit": "ms",
-      "value": 0.5239502617801047
+      "value": 0.5992811940298508
     },
     "compile examples/admin/views/components/StatTile.whip": {
       "unit": "ms",
-      "value": 0.1479762573964497
+      "value": 0.11524847438111688
     },
     "compile examples/admin/views/components/StatusBadge.whip": {
       "unit": "ms",
-      "value": 0.16783078859060402
+      "value": 0.15883235527359238
     },
     "compile bench/fixtures/Table.whip": {
       "unit": "ms",
-      "value": 0.3655253649635037
+      "value": 0.21211887592788972
+    },
+    "compile bench/fixtures/site/pages/_layout.whip": {
+      "unit": "ms",
+      "value": 0.14766715867158672
+    },
+    "compile bench/fixtures/site/pages/blog/index.whip": {
+      "unit": "ms",
+      "value": 0.18959791666666664
+    },
+    "compile bench/fixtures/site/pages/blog/_layout.whip": {
+      "unit": "ms",
+      "value": 0.0713095900178253
+    },
+    "parse generated 2,000-line template": {
+      "unit": "ms",
+      "value": 19.436463636363637
+    },
+    "escape plain text x1000": {
+      "unit": "ms",
+      "value": 0.016629963418689723
+    },
+    "escape special text x1000": {
+      "unit": "ms",
+      "value": 0.23913201911589008
     },
     "render examples/admin/views/Login.whip": {
       "unit": "ops/s",
-      "value": 9437141.754298948
+      "value": 7470984.352347148
     },
     "render bench/fixtures/Table.whip": {
       "unit": "ops/s",
-      "value": 5467.762877528591
+      "value": 8739.43630635824
+    },
+    "http GET /blog (identity)": {
+      "unit": "ops/s",
+      "value": 5739.77680310917
+    },
+    "http GET /blog (br)": {
+      "unit": "ops/s",
+      "value": 4132.983104245129
+    },
+    "browser runtime (gzip)": {
+      "unit": "bytes",
+      "value": 26784
     }
   }
 }

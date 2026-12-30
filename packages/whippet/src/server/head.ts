@@ -7,7 +7,13 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { collectStyles, styleElement } from "./styles";
 
-const marker = new AsyncLocalStorage<string>();
+/** The page being rendered: its marker, and whether a live component rendered in it (decision 0192). */
+interface PageRender {
+  readonly token: string;
+  live: boolean;
+}
+
+const marker = new AsyncLocalStorage<PageRender>();
 
 /**
  * Output of `@whippetHead`: the current page's marker, or nothing outside a page renderer.
@@ -18,7 +24,23 @@ const marker = new AsyncLocalStorage<string>();
  * ```
  */
 export function head(): string {
-  return marker.getStore() ?? "";
+  return marker.getStore()?.token ?? "";
+}
+
+/**
+ * Records that the page being rendered contains a live component, so its `@whippetHead` links the browser runtime
+ * (decision 0192). The live server calls it when it renders a component root; outside a page renderer it does
+ * nothing.
+ *
+ * @example
+ * ```ts
+ * useLiveRuntime();
+ * return `<div data-whippet="${snapshot}" data-whippet-component="${id}">${html}</div>`;
+ * ```
+ */
+export function useLiveRuntime(): void {
+  const page = marker.getStore();
+  if (page !== undefined) page.live = true;
 }
 
 /**
@@ -36,6 +58,8 @@ export interface PageStyles {
    * `page` is the page file for file routes, `null` for `render()` in a hand-written route.
    */
   readonly head: (roots: readonly unknown[], page: string | null) => Promise<string>;
+  /** The tag that loads the browser runtime, added after the styles on pages with a live component (0192). */
+  readonly live?: () => Promise<string>;
 }
 
 /**
@@ -57,8 +81,9 @@ export function inlineStyles(roots: readonly unknown[]): string {
 const INLINE: PageStyles = { head: (roots) => Promise.resolve(inlineStyles(roots)) };
 
 /**
- * Renders a page and fills its `@whippetHead` with the page's styles. Only the first marker is filled; a second
- * `@whippetHead` writes nothing.
+ * Renders a page and fills its `@whippetHead` with `tags` (a file route's description, canonical link and Open
+ * Graph tags, decision 0214) and the page's styles. Only the first marker is filled; a second `@whippetHead`
+ * writes nothing.
  *
  * @example
  * ```ts
@@ -70,11 +95,14 @@ export async function renderWithHead(
   page: string | null,
   styles: PageStyles | undefined,
   render: () => Promise<string>,
+  tags = "",
 ): Promise<string> {
   const token = `<!--whippet-head-${crypto.randomUUID()}-->`;
-  const html = await marker.run(token, render);
+  const state: PageRender = { token, live: false };
+  const html = await marker.run(state, render);
   const at = html.indexOf(token);
   if (at === -1) return html;
-  const content = await (styles ?? INLINE).head(roots, page);
+  const runtime = state.live && styles?.live !== undefined ? await styles.live() : "";
+  const content = tags + (await (styles ?? INLINE).head(roots, page)) + runtime;
   return html.slice(0, at) + content + html.slice(at + token.length).replaceAll(token, "");
 }

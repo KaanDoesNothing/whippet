@@ -115,6 +115,13 @@ export function mapShadowDiagnostic(diagnostic: ts.Diagnostic, file: ShadowFile)
   const name = file.source.slice(range.start, range.end);
   let described: Described | null = null;
   if (role?.kind === "props") described = describeProps(diagnostic, text, role.component, name);
+  if (role?.kind === "live") {
+    described = {
+      code: "WHIP5004",
+      message: `${role.component} is a live component, and a live component cannot render another one.`,
+      suggestion: "Render it next to this component, or remove `@server` from one of them.",
+    };
+  }
   if (role?.kind === "match") {
     const match = describeMatch(diagnostic, text);
     if (match === "skip") return null;

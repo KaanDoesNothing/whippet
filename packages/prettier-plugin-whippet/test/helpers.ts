@@ -74,7 +74,9 @@ export async function expectSameMeaning(written: string, formatted: string, file
   if (before.code === "") return;
   const normalize = async (code: string): Promise<string> => {
     try {
-      return await prettier.format(code, { parser: "typescript" });
+      // `collapse`: live action bodies are copied as written, and an object the formatter wrapped would otherwise
+      // stay expanded only because of where its first line breaks (decision 0171).
+      return await prettier.format(code, { parser: "typescript", objectWrap: "collapse" });
     } catch {
       // Code generation can emit invalid TypeScript for odd input (a line comment ending a prop type); then
       // compare the modules without whitespace.

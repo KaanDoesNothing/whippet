@@ -5,9 +5,12 @@
  * `@server` and `@client` are typed as far as their meaning is settled: states are `let` variables (schema
  * states get the schema's static type), loads are awaited constants, actions are async functions whose
  * parameters have their schema types, and the built-ins (`ctx`, `t`, `fail`, `dispatch`, `redirect`,
- * `errors`, `pending`) have declared types. Where code runs is decided in milestones 3 and 4 (decision 0052).
+ * `errors`, `pending`) have declared types (decision 0052). Since live components, `errors` has exactly the keys
+ * of the `fail()` calls and `pending()` takes only this component's actions (decision 0171). Where code runs is
+ * decided by analysis, not by the type checker.
  */
 import type { Code, File, LocalComponent, Prop, RouteSchema, State } from "../ast";
+import { failKeys } from "../live/errors";
 import { sourceOffset } from "../parse/code";
 import { splitParams, type Param } from "../codegen/scan";
 import { emit, emitCode, emitExpression, emitMapped, emitName, fresh, type Emitter } from "./emitter";
@@ -81,7 +84,14 @@ function emitState(e: Emitter, state: State): void {
 /** Declarations of `@server`: the built-ins first, then each declaration in source order. */
 export function emitServer(e: Emitter, file: File): void {
   if (file.server === null) return;
-  emit(e, "const { ctx, t, fail, dispatch, redirect, errors, pending } = $$server();\n");
+  emit(e, "const { ctx, t, fail, dispatch, redirect } = $$server();\n");
+  const keys = failKeys(file);
+  const keyType =
+    keys === null ? "string" : keys.length === 0 ? "never" : keys.map((k) => JSON.stringify(k)).join(" | ");
+  emit(e, `const errors = $$errors<${keyType}>();\n`);
+  // Action functions are hoisted, so their types can be named before they are declared.
+  const actions = file.server.declarations.flatMap((d) => (d.kind === "Action" ? [`typeof ${d.name}`] : []));
+  emit(e, `const pending = $$pending<${actions.length === 0 ? "never" : actions.join(" | ")}>();\n`);
   for (const declaration of file.server.declarations) {
     switch (declaration.kind) {
       case "Guard":

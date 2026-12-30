@@ -46,8 +46,15 @@ p.note(title="Greeting for {name}") Plain HTML from the server. No JavaScript on
   encrypted sessions, sign-in helpers, cross-site request checks, and `whippet dev`, `build` and `start`. Or drop
   it into an existing Elysia app with `app.use(whippet({ ... }))`.
 - **Tooling.** An ESLint plugin with template rules, a Prettier plugin behind `whippet fmt`, and a TextMate grammar.
-- **Planned:** Markdown content and scoped `@style` (SCSS, Less, Tailwind), then **live components**: server state
-  in a signed snapshot and actions called from the browser, then client state, all without writing an API.
+- **Live components.** `@server` state kept in a signed snapshot, actions called from the browser with validated
+  arguments, and DOM morphing that keeps focus and typed text. See `examples/todo`.
+- **Content and styles.** Markdown pages and typed content collections, `@markdown` blocks, scoped `@style` with
+  SCSS, Sass, Less, PostCSS or Tailwind, and prerendering to static HTML.
+- **More framework.** `app/api` JSON routes, middleware, `error.whip`, head and SEO tags, `sitemap.xml`,
+  compression and caching, security headers, `create-whippet` starters, an OAuth add-on and a VS Code language
+  server.
+- **Next:** client state (`@client`, `show`, shared stores), the full admin example, and a runtime that works
+  under a strict Content Security Policy.
 
 ## Status
 
@@ -55,9 +62,9 @@ p.note(title="Greeting for {name}") Plain HTML from the server. No JavaScript on
 | --- | ---------------------------------------------------------------------------- | --------------------- |
 | 1   | Compiler core, static HTML, escaping, diagnostics, Bun loader, Elysia        | Built                 |
 | 2   | `whippet check`, typed props, ESLint plugin, formatter, highlighting         | Built                 |
-| 3   | Framework: config, file routes, layouts, `@route`, sessions, dev and build   | Core built, finishing |
-| 4   | Markdown pages and content, `@style` with preprocessors, Tailwind, prerender | In progress           |
-| 5   | Live server state: `@server`, signed snapshots, actions, morphing            | Planned               |
+| 3   | Framework: config, file routes, layouts, `@route`, sessions, dev and build   | Built                 |
+| 4   | Markdown pages and content, `@style` with preprocessors, Tailwind, prerender | Built; docs migrating |
+| 5   | Live server state: `@server`, signed snapshots, actions, morphing            | Built                 |
 | 6   | Client state: `@client`, `show`, `pending`, modals, events                   | Planned               |
 | 7   | The complete admin example passing its Playwright checklist                  | Planned               |
 | 8   | Remaining lint rules, full docs, playground, `create-whippet`, VS Code       | Planned               |

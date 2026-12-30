@@ -1,0 +1,75 @@
+@import type { PageProps } from "../../../lib/site"
+@import Callout from "../../components/Callout.whip"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  p What Whippet measures, the numbers it got, and the compression and caching it does for you. Whippet is an experiment, and these numbers come from one desktop machine, not from production traffic.
+
+  h2 What is measured
+  p <code>bun run bench</code> runs <code>bench/run.ts</code>. Every number is the median of five rounds of about 200 ms after a warm-up, and <code>bun run check</code> fails when one is more than 25% worse than <code>bench/baseline.json</code>.
+  ul
+    li Compile time of every template in the admin example and in <code>bench/fixtures</code>.
+    li Parser throughput on one generated template of about 2,000 lines.
+    li Render throughput of a login page and of a 100-row table whose rows need escaping in text, attributes and URLs.
+    li 1,000 calls of <code>escape</code> on text with nothing to escape, and on text full of it.
+    li A request for a 20 KB page inside two layouts, through Elysia, without compression and with a browser's <code>Accept-Encoding</code>.
+    li The size of the browser runtime, gzipped.
+  p <code>bun bench/phases.ts</code> splits compile time into parsing, analysis and code generation for each admin template.
+
+  h2 Numbers
+  p Measured on an AMD Ryzen 7 5800 (8 cores) with Windows 11 and Bun 1.5.0, on 30 December 2026. The machine was otherwise nearly idle; runs a minute apart still differ by up to a quarter, so read these as orders of magnitude.
+  table
+    thead
+      tr
+        th(scope="col") Benchmark
+        th(scope="col") Result
+    tbody
+      tr
+        td Compile <code>Login.whip</code> (a form page)
+        td 0.15 ms
+      tr
+        td Compile <code>Users.whip</code> (the largest admin page, with live components)
+        td 3.9 ms
+      tr
+        td Parse a 2,000-line template
+        td 19 ms
+      tr
+        td Render the 100-row table
+        td about 11,600 renders per second
+      tr
+        td <code>escape</code> on plain and on special text, per call
+        td 15 ns and 226 ns
+      tr
+        td <code>GET</code> of a 20 KB page with two layouts, uncompressed
+        td about 5,500 requests per second
+      tr
+        td The same request with Brotli
+        td about 4,300 requests per second, 931 bytes sent instead of 20,727
+  p Compile time matters in development only: <code>whippet build</code> compiles every template once, and the built server compiles nothing.
+
+  h2 Compression
+  p Text responses of 1 KB or more are compressed when the browser accepts it: HTML, CSS, JavaScript, JSON, XML, SVG, plain text, CSV and Markdown. Whippet picks Brotli, then zstd, then gzip from the request's <code>Accept-Encoding</code>, and adds <code>Vary: Accept-Encoding</code> so caches keep the versions apart. Pages, <code>render</code>, error pages, your own routes that return a <code>Response</code>, files from <code>public/</code> and the browser runtime are all covered.
+  p Responses that are small, binary, already encoded, partial (<code>Range</code>), event streams, or marked <code>Cache-Control: no-transform</code> are sent as they are. To have JSON from your own routes compressed, return <code>Response.json(data)</code> rather than a plain object.
+  p <code>whippet build</code> writes <code>.br</code>, <code>.zst</code> and <code>.gz</code> files next to every text file of 1 KB or more in <code>dist/public</code> (your static files and prerendered pages) and next to the extracted stylesheets, at the highest levels. <code>whippet start</code> sends those files without compressing anything per request, and static hosts that understand precompressed files can do the same.
+
+  Callout(title="Secrets in compressed pages" tone="warning")
+    p Compressing a page that holds a secret next to text an attacker can choose lets the attacker guess the secret from the response size (the BREACH attack). Whippet itself puts no secret in pages. If your pages contain tokens or keys and also echo request input, turn compression off or mask those values.
+
+  h2 Caching
+  p Files from <code>public/</code> and prerendered pages carry an <code>ETag</code> (a hash of the content) and <code>Last-Modified</code>. A browser that asks again with <code>If-None-Match</code> or <code>If-Modified-Since</code> gets <code>304 Not Modified</code> and no body when the file has not changed.
+  @html page.snippet("framework/http-headers.txt")
+  ul
+    li Files from <code>public/</code> default to <code>Cache-Control: no-cache</code>: the browser keeps them but checks each time. Their names do not change when their content does, so a longer lifetime could serve old files after a deploy.
+    li Prerendered pages use <code>no-cache</code> too.
+    li Extracted stylesheets and the browser runtime have a hash of their content in their name, so they are cached for a year as <code>immutable</code>.
+
+  h2 Options
+  p Both are set with <code>http</code> in <code>whippet.config.ts</code> or in the plugin's options.
+  @html page.snippet("framework/http-options.ts")
+  ul
+    li <code>compress</code>: <code>false</code> turns compression off for pages, routes, the runtime and <code>public/</code>. Defaults to <code>true</code>.
+    li <code>publicCacheControl</code>: the <code>Cache-Control</code> of files from <code>public/</code>. Defaults to <code>"no-cache"</code>. Use a long lifetime only for files whose names change with their content.

@@ -1,22 +1,37 @@
 {
   "name": "vscode-whippet",
   "displayName": "Whippet",
-  "description": "Syntax highlighting for Whippet (.whip) templates. Part of an experiment; not published.",
+  "description": "Whippet (.whip) templates: highlighting, diagnostics, types, completion and formatting. Part of an experiment; not published.",
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
   "publisher": "whippet",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KaanDoesNothing/whippet.git",
+    "directory": "packages/vscode-whippet"
+  },
   "engines": {
-    "vscode": "^1.90.0"
+    "vscode": "^1.100.0"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Linters",
+    "Formatters"
+  ],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onLanguage:whippet"
   ],
   "exports": {
     "./syntaxes/whip.tmLanguage.json": "./syntaxes/whip.tmLanguage.json",
     "./language-configuration.json": "./language-configuration.json",
     "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "bun build.ts",
+    "vscode:prepublish": "bun build.ts"
   },
   "contributes": {
     "languages": [
@@ -45,9 +60,44 @@
           "meta.embedded.block.less": "less"
         }
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Whippet",
+      "properties": {
+        "whippet.docsUrl": {
+          "type": "string",
+          "default": "http://localhost:4321",
+          "markdownDescription": "Where error codes such as `WHIP5002` link to: the root of a Whippet docs site. The default is the site `bun run docs:dev` serves from a checkout of the repository."
+        },
+        "whippet.typeCheckDelay": {
+          "type": "number",
+          "default": 250,
+          "minimum": 0,
+          "markdownDescription": "Milliseconds to wait after the last edit before type-checking open `.whip` files."
+        },
+        "whippet.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Log the messages between VS Code and the Whippet language server."
+        }
+      }
+    }
   },
   "devDependencies": {
-    "shiki": "^4.8.3"
+    "@types/vscode": "1.100.0",
+    "oxc-parser": "^0.165.1",
+    "prettier": "^3.10.3",
+    "prettier-plugin-whippet": "workspace:*",
+    "shiki": "^4.8.3",
+    "typescript": "~6.0.3",
+    "vscode-languageclient": "12.0.0",
+    "vscode-languageserver": "11.0.2",
+    "vscode-languageserver-textdocument": "1.0.16",
+    "whippet-lang": "workspace:*"
   }
 }

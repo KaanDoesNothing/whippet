@@ -1,4 +1,4 @@
-@server
-  state count = 0
+@client
+  state open = false
 
-p {count}
+p Menu

@@ -1,0 +1,10 @@
+@props
+  label: string
+  value: string
+  href: string | null = null
+
+.tile
+  span.label {label}
+  strong {value}
+  @if href
+    a(href={href}) View

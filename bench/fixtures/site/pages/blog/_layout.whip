@@ -1,0 +1,9 @@
+// HTTP benchmark: an inner layout, so the page renders inside two.
+.blog
+  aside
+    h2 Categories
+    ul
+      @for name in ["Releases", "Guides", "Notes"] key name
+        li {name}
+  article
+    @children

@@ -1,0 +1,7 @@
+@import { failOnPurpose } from "../users"
+
+@route
+  load title = "Oops"
+  load value = failOnPurpose()
+
+p {value}

@@ -1,0 +1,5 @@
+@server
+  guard page > 0
+  state page = 1
+
+p Page {page}

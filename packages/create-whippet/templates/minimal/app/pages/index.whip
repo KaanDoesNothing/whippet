@@ -1,0 +1,6 @@
+@route
+  load title = "Hello from %APP_NAME%"
+
+h1 {title}
+p This page is app/pages/index.whip. Edit it and save: the browser reloads by itself.
+p Add a page by adding a file: app/pages/about.whip is served at /about.

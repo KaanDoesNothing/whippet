@@ -84,6 +84,8 @@ export interface Opened {
  * ```
  */
 export async function open(keys: Keyring, value: string): Promise<Opened | null> {
+  // `seal` never writes more than this, so a longer value is forged; refusing it first bounds the work per request.
+  if (value.length > MAX_COOKIE_BYTES) return null;
   if (!value.startsWith(PREFIX) || !/^[\w-]+$/.test(value.slice(PREFIX.length))) return null;
   const bytes = new Uint8Array(Buffer.from(value.slice(PREFIX.length), "base64url"));
   if (bytes.byteLength < IV_BYTES + TAG_BYTES) return null;

@@ -17,8 +17,7 @@ describe("features from later milestones (WHIP9001)", () => {
       "",
     );
     expect(diagnostics.map((d) => [d.code, d.message, d.span.start.offset])).toEqual([
-      ["WHIP9001", "Live components (@server) are available in milestone 3.", 10],
-      ["WHIP9001", "Client state (@client) is available in milestone 4.", 30],
+      ["WHIP9001", "Client state (@client) is available in milestone 6.", 30],
     ]);
   });
 
@@ -34,12 +33,13 @@ describe("features from later milestones (WHIP9001)", () => {
     expect(codes([el("div", { attrs: [attr("modal")] })])).toEqual([]);
   });
 
-  test("pending() anywhere in markup, with its exact position", () => {
+  test("pending() outside a live component, with its exact position", () => {
     const source = `button(disabled={pending(save)})`;
     const expression = code("pending(save)", 17);
     const diagnostics = analyze(file([el("button", { attrs: [attr("disabled", expression)] })]), source);
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0]?.message).toBe("pending() is available in milestone 4.");
+    expect(diagnostics[0]?.code).toBe("WHIP3013");
+    expect(diagnostics[0]?.message).toBe("`pending()` is only available in live components, which have `@server`.");
     expect(diagnostics[0]?.span.start).toEqual({ offset: 17, line: 1, column: 18 });
     expect(diagnostics[0]?.span.end.offset).toBe(24);
   });
@@ -95,7 +95,7 @@ describe("dynamic code contexts (WHIP4001)", () => {
 
   test("suggestions name the right fix", () => {
     const [handler] = analyze(file([el("a", { attrs: [attr("onclick", code("x"))] })]), "");
-    expect(handler?.suggestion).toBe("Use on:click={...} (available in milestone 4).");
+    expect(handler?.suggestion).toBe("Use on:click={...} to call an action of a live component.");
     const [srcdoc] = analyze(file([el("iframe", { attrs: [attr("srcdoc", code("x"))] })]), "");
     expect(srcdoc?.suggestion).toBe("Write the value as literal text.");
   });
@@ -156,7 +156,7 @@ describe("other checks", () => {
           { kind: "EventHandler", event: "click", modifiers: [], handler: code("x()"), span: SPAN },
         ]),
       ]),
-    ).toEqual(["WHIP2004", "WHIP2004", "WHIP9001"]);
+    ).toEqual(["WHIP9001", "WHIP2004", "WHIP2004"]);
   });
 
   test("invalid local component parameters (WHIP2008)", () => {
@@ -171,7 +171,7 @@ describe("other checks", () => {
   test("results are sorted by position", () => {
     const diagnostics = analyze(
       file([el("a", { attrs: [{ ...attr("onclick", code("x")), span: at(20, 25) }] })], {
-        server: { kind: "ServerSection", declarations: [], span: at(5, 10) },
+        client: { kind: "ClientSection", states: [], span: at(5, 10) },
       }),
       "",
     );

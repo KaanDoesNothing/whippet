@@ -1,0 +1,15 @@
+GET /guides/routing HTTP/1.1
+Accept-Encoding: gzip, deflate, br, zstd
+
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Content-Encoding: br
+Vary: Accept-Encoding
+ETag: W/"5a3c-1x9k2m7q0f3"
+Last-Modified: Wed, 30 Dec 2026 12:00:00 GMT
+Cache-Control: no-cache
+
+GET /guides/routing HTTP/1.1
+If-None-Match: W/"5a3c-1x9k2m7q0f3"
+
+HTTP/1.1 304 Not Modified

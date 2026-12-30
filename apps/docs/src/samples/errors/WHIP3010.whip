@@ -1,0 +1,8 @@
+@import { archive } from "../tooling/archive"
+
+@server
+  state id = 1
+
+  action reload()
+
+button(type="button" on:click={archive(id)}) Archive

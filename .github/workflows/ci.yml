@@ -17,6 +17,9 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
+      # Known advisories in any installed package, moderate and above (decision 0203). Needs the registry, so it
+      # runs here rather than inside `bun run check`, which works offline.
+      - run: bun run audit
       # The docs accessibility check (part of `bun run check`) drives Chromium.
       - run: bunx playwright install --with-deps chromium
       # One command runs format, lint, types, tests with coverage, build, benchmark check and docs.

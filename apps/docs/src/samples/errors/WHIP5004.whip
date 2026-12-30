@@ -1,0 +1,6 @@
+@import LiveCounter from "./LiveCounter.whip"
+
+@server
+  state open = true
+
+LiveCounter

@@ -1,3 +1,8 @@
+@import type { PageInfo } from "whippet-lang"
+
+@props
+  page: PageInfo
+
 @route
   load visitor = ctx.session.data
 
@@ -6,7 +11,8 @@ html(lang="en")
   head
     meta(charset="utf-8")
     meta(name="viewport" content="width=device-width, initial-scale=1")
-    title Whippet example site
+    title {page.title === null ? "Whippet example site" : `${page.title} · Whippet example site`}
+    @whippetHead
   body
     header
       nav(aria-label="Main")

@@ -231,6 +231,79 @@ export const errorDocs: readonly ErrorDoc[] = [
     unchecked: null,
   },
   {
+    code: "WHIP3008",
+    summary: "A @for loop in a live component has no key.",
+    reason: [
+      "After every action the browser replaces the component's HTML with the new render and keeps what it can: focus, selection and typed text. The key tells it which element belongs to which item, so a row that moved keeps its own focus instead of handing it to its neighbour.",
+    ],
+    fix: [
+      "Add key followed by a value that is unique per item at the end of the @for line, usually an id: @for user in users key user.id.",
+    ],
+    unchecked: null,
+  },
+  {
+    code: "WHIP3009",
+    summary: "Server state, a load or a prop is changed outside an action.",
+    reason: [
+      "Server state lives in the signed snapshot, and only the server changes it, in an action. Handlers run in the browser, and the markup, guards and loads run on every render, so a change there would be lost or would differ from one render to the next.",
+    ],
+    fix: [
+      "Declare an action that makes the change, and call it from the handler: on:click={next()}. Loads and props cannot be changed at all; change the state they are computed from.",
+    ],
+    unchecked: null,
+  },
+  {
+    code: "WHIP3010",
+    summary: "A handler calls a function imported with @import.",
+    reason: [
+      "Handlers run in the browser, but imports are server code: the database, the file system and secrets are only there.",
+    ],
+    fix: ["Call the function in an action, and call the action from the handler."],
+    unchecked: null,
+  },
+  {
+    code: "WHIP3011",
+    summary: "bind: names something other than server state with a t schema.",
+    reason: [
+      "A binding lets the browser propose a new value. The server accepts it only after checking it against the state's t schema, so state without a schema, loads, props and template values cannot be bound.",
+    ],
+    fix: [
+      'Declare the state with a schema, for example state sort: t.UnionEnum(["name", "email"]) = "name", or bind another state.',
+    ],
+    unchecked: null,
+  },
+  {
+    code: "WHIP3012",
+    summary: "A handler or pending() names an action the component does not declare.",
+    reason: [
+      "The browser can only call the actions declared in the component's @server section, and pending() only tracks them.",
+    ],
+    fix: ["Fix the spelling, or declare the action with action name() in @server."],
+    unchecked: null,
+  },
+  {
+    code: "WHIP3013",
+    summary: "A name is used where it has no value yet, or where it does not exist.",
+    reason: [
+      "The parts of a live component run at different times. The guard runs first, before state is created and before every action, so it sees props and ctx only. State is created before the first loads, and actions run before the loads, so neither sees a load. Client state exists only in the browser. pending() exists only in live components, and @children and @render are not available in one, because an action re-renders it without its caller.",
+    ],
+    fix: [
+      "Move the code to where the value exists: a check on state belongs in an action, and a value computed from loads belongs in a load or in the markup.",
+    ],
+    unchecked: null,
+  },
+  {
+    code: "WHIP3014",
+    summary: "A page with @route also has @server.",
+    reason: [
+      "The route's loads run once per request, but an action re-renders a live component on its own, without the request that rendered the page, so the route data would be missing.",
+    ],
+    fix: [
+      "Keep @route in the page and move the live part into its own component. Render that component from the page and pass it what it needs as props.",
+    ],
+    unchecked: null,
+  },
+  {
     code: "WHIP4001",
     summary: "An expression is used inside a script element, a style element or an on* attribute.",
     reason: [
@@ -280,6 +353,18 @@ export const errorDocs: readonly ErrorDoc[] = [
       "A prop without a default value, whose type does not allow undefined, must be passed. Without it the component would render undefined.",
     ],
     fix: ["Pass the prop, or give it a default value in the component's @props."],
+    unchecked: null,
+    typed: true,
+  },
+  {
+    code: "WHIP5004",
+    summary: "A live component renders another live component.",
+    reason: [
+      "A live component renders again after every action. A live component inside it would be created anew each time and lose its state, so the server refuses it, and whippet check reports it at the call when the imported component is live.",
+    ],
+    fix: [
+      "Render the inner component next to the outer one, for example both from the page, or remove @server from one of them.",
+    ],
     unchecked: null,
     typed: true,
   },
@@ -365,9 +450,11 @@ export const errorDocs: readonly ErrorDoc[] = [
     code: "WHIP9001",
     summary: "The template uses a feature that is designed but not built yet.",
     reason: [
-      "Live features such as @server, @client, on:, bind:, show and pending are part of the design but arrive in later milestones. The message names the milestone.",
+      "Client features such as @client, show, dialog(modal), $event and handlers that do more than call one action are part of the design but arrive in a later milestone. The message names the milestone.",
     ],
-    fix: ["Remove the feature for now, or render that part on the server with the static features."],
+    fix: [
+      "Remove the feature for now. In a live component, move the work into an action and call it from the handler: on:click={save()}.",
+    ],
     unchecked: null,
   },
 ];

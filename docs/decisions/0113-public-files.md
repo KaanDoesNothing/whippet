@@ -18,3 +18,6 @@ A request path maps to a file only when it is safe, checked in `src/router/stati
 The directory's own real path is resolved at startup, so a missing `public` directory stops the server.
 Tests cover each case, including encoded traversal and a symbolic link pointing out (skipped where Windows does
 not allow creating one). Caching headers are left to a later milestone.
+
+Amended by [0201](0201-hardening-fixes.md): the real path below the directory must not contain a hidden name either,
+which stops Windows 8.3 short names (`ENV~1` for `.env`) and links to hidden files.

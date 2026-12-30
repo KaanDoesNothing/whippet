@@ -1,0 +1,11 @@
+@import type { PageInfo } from "../../../../../src/index"
+
+@props
+  page: PageInfo
+
+html
+  head
+    title {page.title ?? "Fixture"}
+    @whippetHead
+  body
+    @children

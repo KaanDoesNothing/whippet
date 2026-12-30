@@ -1,6 +1,6 @@
 # 0023: Lexical checks on embedded code in milestone 1
 
-**Status:** accepted, 2026-12-30. Revisit in milestone 3.
+**Status:** accepted, 2026-12-30. Superseded for `pending()` and where code runs by [0171](0171-live-compiler.md): those checks use the oxc syntax tree and scope analysis.
 
 Two milestone 1 jobs need to look inside embedded TypeScript: finding `pending(...)` calls (WHIP9001) and
 splitting a `@component` parameter list into names, types and defaults.

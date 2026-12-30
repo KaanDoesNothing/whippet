@@ -1,0 +1,10 @@
+@server
+  guard requireUser(ctx)
+  state draft: t.String({ maxLength: 200 }) = ""
+  state page = 1
+  load todos = listTodos(ctx.user!.id, page)
+
+  action add()
+    if (draft.trim() === "") return fail({ draft: "Enter a task." })
+    createTodo(ctx.user!.id, draft.trim())
+    draft = ""

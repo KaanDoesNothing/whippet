@@ -88,7 +88,7 @@ export async function extractStyles(options: ExtractOptions): Promise<number> {
   };
   const shared = add(tailwind);
   const manifest: Record<string, string[]> = {};
-  for (const entry of [...table.pages, ...table.notFound.values()]) {
+  for (const entry of [...table.pages, ...table.notFound.values(), ...table.errors.values()]) {
     const css = orderStyles(
       [...entry.layouts, entry.file].map((path) => resolve(path)),
       (path) => path,

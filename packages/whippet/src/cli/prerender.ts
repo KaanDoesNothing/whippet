@@ -6,6 +6,7 @@
 import type { AnyElysia } from "elysia";
 import { join } from "node:path";
 import { planPrerender, prerender, type PrerenderMode } from "../prerender/run";
+import { writeSitemap } from "../router/sitemap";
 import type { Framework } from "./framework";
 
 /** The environment variable that turns a server bundle into a prerender pass, with its mode as value. */
@@ -39,12 +40,16 @@ export async function prerenderBuilt<Config>(
   root: string,
   mode: PrerenderMode,
 ): Promise<number> {
-  const plan = await planPrerender(await framework.loadConfig(root), root, mode);
+  const config = await framework.loadConfig(root);
+  const plan = await planPrerender(config, root, mode);
   const result = await prerender((request) => app.handle(request), plan, join(root, "public"));
   for (const warning of result.warnings) console.error(`warning: ${warning}`);
   for (const error of result.errors) console.error(`error: ${error}`);
   console.log(`prerendered ${String(result.written.length)} pages`);
-  return result.errors.length > 0 ? 1 : 0;
+  if (result.errors.length > 0) return 1;
+  // The prerendered pages, crawled links included, become the static site's sitemap (decision 0215).
+  if ((await writeSitemap(config, join(root, "public"), result.written)) !== null) console.log("wrote sitemap.xml");
+  return 0;
 }
 
 /** A frontmatter line `prerender: true`, before the closing `---`. */

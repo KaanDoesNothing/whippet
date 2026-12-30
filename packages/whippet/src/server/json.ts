@@ -1,5 +1,6 @@
 /**
- * Serializes a value as JSON that is safe inside a `<script>` element or an HTML attribute.
+ * Serializes a value as JSON that is safe inside a `<script>` element. The result still contains `"`, so in an
+ * HTML attribute it must also go through the attribute escaping (`attr()` or `escape()`), like any other value.
  *
  * `<`, `>` and `&` are written as `\u003c`, `\u003e` and `\u0026`, so the text can never close the script
  * element or start a comment or character reference. U+2028 and U+2029 are escaped because older JavaScript

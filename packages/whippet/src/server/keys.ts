@@ -143,6 +143,10 @@ export async function sign(keys: Keyring, data: string | Uint8Array): Promise<st
 export async function verify(keys: Keyring, data: string | Uint8Array, tag: string): Promise<boolean> {
   if (!/^[\w-]{43}$/.test(tag)) return false;
   const bytes = new Uint8Array(Buffer.from(tag, "base64url"));
+  // 43 characters hold 258 bits for a 256-bit tag, so the last character has 2 unused bits and 4 spellings. Only the
+  // canonical one is accepted, so a tag can serve as a unique id (a replay cache key, a log entry). This compares
+  // the tag with its own re-encoding, which reveals nothing about the key (decision 0201).
+  if (Buffer.from(bytes).toString("base64url") !== tag) return false;
   const message = encode(data);
   for (const key of keys.all) {
     // crypto.subtle.verify compares the HMAC in constant time; never compare tags with `===`.

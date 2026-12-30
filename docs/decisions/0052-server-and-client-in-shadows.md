@@ -1,6 +1,6 @@
 # 0052: `@server` and `@client` in shadow TypeScript
 
-**Status:** accepted, 2026-12-30. Revisit in milestones 3 and 4.
+**Status:** accepted, 2026-12-30. `fail`, `errors`, `pending`, bindings and nested live components are typed more precisely since [0171](0171-live-compiler.md).
 
 Live components are milestone 3 and client state milestone 4, but the admin example already uses both, and its
 markup refers to states, loads, actions, `errors` and `pending`. Skipping the sections would report every such name

@@ -1,2 +1,6 @@
+@route
+  load title = "About"
+  load description = "What Whippet is: an experiment, built out of curiosity to see what AI can do."
+
 h1 About
 p Whippet is an experiment, built out of curiosity to see what AI can do.

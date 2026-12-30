@@ -1,0 +1,54 @@
+@import type { PageProps } from "../../../lib/site"
+@import Callout from "../../components/Callout.whip"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  p A server route is a TypeScript file under <code>app/api</code> that answers with JSON. The file's path is the URL: <code>app/api/users/[id].ts</code> answers <code>/api/users/:id</code>. Each file exports one function per HTTP method.
+  @html page.snippet("framework/app/api/health.ts")
+
+  h2 File names
+  p Server routes follow the rules of <a href="/guides/routing">pages</a>, with <code>.ts</code> files instead of <code>.whip</code> files:
+  ul
+    li <code>api/health.ts</code> is <code>/api/health</code>, and <code>api/users/index.ts</code> is <code>/api/users</code>.
+    li <code>[id]</code> is a parameter, in a file or a folder name, and <code>[...path].ts</code> matches the rest of the path.
+    li Static names win over parameters, which win over catch-alls. Two files for one URL stop the server at startup.
+    li Files starting with <code>_</code>, such as a shared <code>_db.ts</code>, are not routes, and neither are <code>.test.ts</code>, <code>.spec.ts</code> and <code>.d.ts</code> files.
+  p The folder must be named <code>api</code>, and its routes are always served under <code>/api</code>, so the URL is always the file's path under <code>app/</code>. A page under <code>app/pages/api</code> stops the server: <code>/api</code> belongs to the server routes.
+
+  h2 Methods and answers
+  p A module exports <code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code> or <code>OPTIONS</code>. <code>HEAD</code> requests use <code>GET</code>. What the handler returns decides the answer:
+  ul
+    li A value, such as an object, an array or a string: <code>200</code> with that value as JSON.
+    li Nothing (<code>undefined</code>): <code>204 No Content</code>.
+    li A <code>Response</code>: sent as it is. Use <code>Response.json(value, \{ status: 201 })</code> for another status.
+  p A method the module does not export is answered with <code>405</code> and an <code>Allow</code> header that lists the ones it does.
+  p The handler receives one object: <code>request</code>, <code>url</code>, <code>params</code>, <code>query</code>, <code>body</code> (parsed JSON, form fields or text), <code>ctx</code> (the request's context, with <code>ctx.session</code>, as in <code>@route</code>), <code>session</code>, <code>headers</code> to add to the answer, and <code>redirect()</code> and <code>notFound()</code>, which throw. Type it with <code>ApiContext</code> from <code>whippet-lang/app</code>.
+
+  h2 Validation with defineRoute
+  p <code>defineRoute</code> takes <code>t</code> schemas for <code>params</code>, <code>query</code> and <code>body</code>. They type the handler and are checked before it runs:
+  @html page.snippet("framework/app/api/users/[id].ts")
+  ul
+    li <code>params</code> and <code>query</code> are converted as in <code>@route</code>: <code>"42"</code> becomes <code>42</code> for <code>t.Integer()</code>, and schema defaults apply. Extra query parameters are allowed.
+    li Invalid <code>params</code> are a <code>404</code>: the URL names nothing. An invalid <code>query</code> is a <code>400</code>.
+    li The <code>body</code> is not converted, and properties the schema does not name are removed, so a client cannot set a field you did not ask for. An invalid body is a <code>422</code> with an <code>issues</code> list of paths and messages. Values are never repeated in it, so a wrong password does not come back in the answer.
+
+  h2 Errors are JSON
+  p Once a project has <code>app/api</code>, every error under <code>/api</code> is JSON with the status in the body, including URLs no route matches:
+  @html page.snippet("framework/api-responses.txt")
+  p A server error answers <code>500</code> with an id. In production the message is generic and the error goes to the <code>log</code> option with that id; in development the message is the error's own. See <a href="/guides/error-pages">Error pages</a>.
+
+  h2 An example
+  p <code>examples/site</code> has a user API, and a folder that only signed-in visitors may use. Its <code>_middleware.ts</code> is described in <a href="/guides/middleware">Middleware</a>.
+  @html page.snippet("examples/site/app/api/users/[id].ts")
+  @html page.snippet("examples/site/app/api/me/index.ts")
+
+  h2 Development and builds
+  p <code>whippet dev</code> restarts the app when a route file changes, as it does for pages. A route module is loaded on its first request, so an error in it shows up as a JSON <code>500</code> with its message rather than in the error overlay. <code>whippet build</code> bundles every server route and middleware in the default folders, <code>app/api</code> and <code>app/middleware</code>.
+  p An existing Elysia app mounts the same files with <code>whippet(\{ api: "./app/api" })</code>; its own routes keep working next to them. See <a href="/guides/existing-app">Adding Whippet to an existing Elysia app</a>.
+
+  Callout(title="Cross-site requests are refused here too")
+    p The plugin's cross-site check covers server routes: a <code>POST</code>, <code>PUT</code>, <code>PATCH</code> or <code>DELETE</code> from another site's page is refused with <code>403</code> before the handler runs. Requests without browser headers, such as from <code>curl</code> or another server, are not affected.

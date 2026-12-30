@@ -24,6 +24,8 @@ interface Answer {
   readonly status: number;
   readonly type: string | null;
   readonly location: string | null;
+  /** Set by `app/middleware/language.ts` on every page and server route (decision 0212). */
+  readonly language: string | null;
   readonly body: string;
 }
 
@@ -33,7 +35,9 @@ async function ask(app: { handle(request: Request): Promise<Response> }, path: s
     status: response.status,
     type: response.headers.get("content-type"),
     location: response.headers.get("location"),
-    body: await response.text(),
+    language: response.headers.get("content-language"),
+    // The error id is random per request; everything else must match.
+    body: (await response.text()).replace(/<code>[\w-]{36}<\/code>/, "<code>id</code>"),
   };
 }
 
@@ -56,6 +60,14 @@ const CASES: readonly (readonly [string, number, string])[] = [
   ["/robots.txt", 200, "User-agent: *"],
   ["/%2e%2e/whippet.config.ts", 404, "<h1>Page not found</h1>"],
   ["/..%2fwhippet.config.ts", 404, "<h1>Page not found</h1>"],
+  // Server routes, middleware, error pages, head tags and the sitemap (decisions 0210 to 0215).
+  ["/api/users/1", 200, '{"id":1,"name":"Ada Lovelace"'],
+  ["/api/users/abc", 404, '{"status":404,"error":"Not found"}'],
+  ["/api/users/99", 404, '{"status":404,"error":"Not found"}'],
+  ["/api/nothing", 404, '{"status":404,"error":"Not found"}'],
+  ["/api/me", 401, '{"status":401,"error":"Sign in first."}'],
+  ["/oops", 500, "<p>Error: The /oops page fails on purpose.</p>"],
+  ["/sitemap.xml", 200, "<loc>https://example.com/about</loc>"],
 ];
 
 describe("the fresh project and the drop-in app serve the same pages", () => {
@@ -75,6 +87,36 @@ describe("the fresh project and the drop-in app serve the same pages", () => {
 
   test("a page for signed-in visitors redirects the others to /login", async () => {
     expect((await ask(site, "/users/me")).location).toBe("/login");
+  });
+
+  test("pages and server routes carry the middleware's header; 404 pages do not", async () => {
+    expect((await ask(site, "/")).language).toBe("en");
+    expect((await ask(site, "/api/users/1")).language).toBe("en");
+    expect((await ask(site, "/no/such/page")).language).toBeNull();
+  });
+
+  test("a page's title and description reach the head through the layout and @whippetHead", async () => {
+    const { body } = await ask(site, "/about");
+    expect(body).toContain("<title>About · Whippet example site</title>");
+    expect(body).toContain('<meta name="description" content="What Whippet is: an experiment');
+    expect(body).toContain('<link rel="canonical" href="https://example.com/about">');
+    expect(body).toContain('<meta property="og:title" content="About">');
+  });
+
+  test("the sitemap lists static pages, not excluded or parameterised ones", async () => {
+    const { body } = await ask(site, "/sitemap.xml");
+    expect(body).toContain("<loc>https://example.com/</loc>");
+    expect(body).not.toContain("/login");
+    expect(body).not.toContain("/users/me");
+    expect(body).not.toContain(":id");
+  });
+
+  test("/api/me answers a signed-in visitor", async () => {
+    const response = await site.handle(post("/login", ADA));
+    const me = await site.handle(
+      new Request("http://localhost/api/me", { headers: { cookie: sessionCookie(response) } }),
+    );
+    expect(await me.json()).toEqual({ name: "Ada Lovelace" });
   });
 });
 

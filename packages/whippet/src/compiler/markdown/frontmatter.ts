@@ -128,7 +128,8 @@ const lineSource = (state: MarkdownState, line: Line): string => state.source.sl
 
 /** The span of the YAML key `name` at or after line `from`, or of the line `from` itself. */
 function keySpan(state: MarkdownState, yamlLines: readonly Line[], name: string, from: number): Span {
-  const pattern = new RegExp(`^\\s*["']?${name.replace(/[$]/g, "\\$")}["']?\\s*:`);
+  // Every special character is escaped: a key such as `(` or `a(b+)+c` is text from the file, not a pattern.
+  const pattern = new RegExp(`^\\s*["']?${name.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&")}["']?\\s*:`);
   for (let index = from; index < yamlLines.length; index++) {
     const line = yamlLines[index];
     if (line !== undefined && pattern.test(lineSource(state, line))) {

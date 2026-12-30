@@ -2,15 +2,19 @@
  * Checks a parsed file for problems the parser cannot see: features that are not built yet (WHIP9001),
  * dynamic values where they would run as code (WHIP4001), duplicate attributes (WHIP3001), content in void
  * elements (WHIP3004), `@route` outside `pages/` (WHIP3005), `{expr}` inside `@style` (WHIP4002), names `@route`
- * declares twice, and invalid style properties or local component parameters.
+ * declares twice, and invalid style properties or local component parameters. The rules of live components and
+ * of where code runs (`@server`, `on:`, `bind:`, `pending()`, keys) are in `live/` (decision 0171).
  *
  * Code generation runs only when this reports no errors, so it can trust the tree.
  */
 import type { AttributeNode, Code, File, MarkupNode, StyleSection, Template } from "./ast";
 import { RAW_TEXT_ELEMENTS, STYLE_PROPERTY, VOID_ELEMENTS, isExecutableAttribute, tagName } from "./codegen/html";
 import { codeSpan } from "./codegen/positions";
-import { findCalls, splitParams } from "./codegen/scan";
+import { splitParams } from "./codegen/scan";
 import type { Diagnostic, DiagnosticCode, Span } from "./diagnostics";
+import { checkMarkup } from "./live/check-markup";
+import { checkServer, type LiveCheck } from "./live/check-server";
+import { fileNames } from "./live/names";
 import { findInterpolations } from "./style/interpolation";
 
 interface Analysis {
@@ -36,17 +40,11 @@ function isDynamic(value: Template | Code | null): boolean {
   return value.kind === "Code" || value.parts.some((part) => typeof part !== "string");
 }
 
-/** Every piece of embedded code in a template or code value, for the `pending()` check. */
+/** Every piece of embedded code in a template or code value. */
 function codesOf(value: Template | Code | null): Code[] {
   if (value === null) return [];
   if (value.kind === "Code") return [value];
   return value.parts.filter((part): part is Code => typeof part !== "string");
-}
-
-function checkPending(a: Analysis, code: Code): void {
-  for (const index of findCalls(code.code, "pending")) {
-    notYet(a, "pending() is", 4, codeSpan(a.source, code, index, "pending".length));
-  }
 }
 
 function attributeKey(attribute: AttributeNode): string | null {
@@ -85,12 +83,9 @@ function checkAttributes(
 function checkAttribute(a: Analysis, attribute: AttributeNode, element: string | null): void {
   switch (attribute.kind) {
     case "Attribute": {
-      codesOf(attribute.value).forEach((code) => {
-        checkPending(a, code);
-      });
       if (element === null) return;
-      if (attribute.name === "show") notYet(a, "show={...} is", 4, attribute.span);
-      else if (attribute.name === "modal" && element === "dialog") notYet(a, "dialog(modal) is", 4, attribute.span);
+      if (attribute.name === "show") notYet(a, "show={...} is", 6, attribute.span);
+      else if (attribute.name === "modal" && element === "dialog") notYet(a, "dialog(modal) is", 6, attribute.span);
       else if (isExecutableAttribute(attribute.name) && isDynamic(attribute.value)) {
         report(
           a,
@@ -98,14 +93,13 @@ function checkAttribute(a: Analysis, attribute: AttributeNode, element: string |
           `The ${attribute.name} attribute cannot have a dynamic value, because the browser would run it as code.`,
           attribute.span,
           attribute.name.toLowerCase().startsWith("on")
-            ? `Use on:${attribute.name.slice(2)}={...} (available in milestone 4).`
+            ? `Use on:${attribute.name.slice(2)}={...} to call an action of a live component.`
             : "Write the value as literal text.",
         );
       }
       return;
     }
     case "Spread":
-      checkPending(a, attribute.expression);
       return;
     case "ClassToggle":
     case "StyleProperty":
@@ -120,15 +114,10 @@ function checkAttribute(a: Analysis, attribute: AttributeNode, element: string |
       } else if (attribute.kind === "StyleProperty" && !STYLE_PROPERTY.test(attribute.property)) {
         report(a, "WHIP2004", `"${attribute.property}" is not a valid CSS property name.`, attribute.span);
       }
-      codesOf(attribute.kind === "ClassToggle" ? attribute.expression : attribute.value).forEach((code) => {
-        checkPending(a, code);
-      });
       return;
     case "EventHandler":
-      notYet(a, "Event handlers (on:) are", 4, attribute.span);
-      return;
     case "Binding":
-      notYet(a, "Bindings (bind:) are", 3, attribute.span);
+      // Where handlers and bindings may appear, and what they may do, is checked in `live/check-markup.ts`.
       return;
   }
 }
@@ -204,33 +193,16 @@ function checkNode(a: Analysis, node: MarkupNode, rawText: string | null): void 
       checkNodes(a, node.children, rawText);
       for (const slot of node.slots) checkNodes(a, slot.children, rawText);
       return;
-    case "Text":
-    case "Markdown":
-      codesOf(node.content).forEach((code) => {
-        checkPending(a, code);
-      });
-      return;
-    case "RawHtml":
-      checkPending(a, node.expression);
-      return;
     case "If":
-      for (const branch of node.branches) {
-        if (branch.test !== null) checkPending(a, branch.test);
-        checkNodes(a, branch.children, rawText);
-      }
+      for (const branch of node.branches) checkNodes(a, branch.children, rawText);
       return;
     case "For":
-      checkPending(a, node.iterable);
       checkNodes(a, node.children, rawText);
       if (node.empty !== null) checkNodes(a, node.empty, rawText);
       return;
     case "Match":
-      checkPending(a, node.subject);
       for (const matchCase of node.cases) checkNodes(a, matchCase.children, rawText);
       if (node.defaultCase !== null) checkNodes(a, node.defaultCase, rawText);
-      return;
-    case "Let":
-      checkPending(a, node.value);
       return;
     case "LocalComponent": {
       const result = splitParams(node.params.code);
@@ -305,9 +277,11 @@ function checkRoute(a: Analysis, file: File, filename: string): void {
 export function analyze(file: File, source: string, filename = ""): Diagnostic[] {
   const a: Analysis = { source, diagnostics: [] };
   checkRoute(a, file, filename);
-  if (file.server !== null) notYet(a, "Live components (@server) are", 3, file.server.span);
-  if (file.client !== null) notYet(a, "Client state (@client) is", 4, file.client.span);
+  if (file.client !== null) notYet(a, "Client state (@client) is", 6, file.client.span);
   if (file.style !== null) checkStyle(a, file.style);
+  const live: LiveCheck = { source, names: fileNames(file), diagnostics: a.diagnostics };
+  checkServer(live, file);
+  checkMarkup(live, file.body);
   checkNodes(a, file.body, null);
   return a.diagnostics.sort((x, y) => x.span.start.offset - y.span.start.offset);
 }

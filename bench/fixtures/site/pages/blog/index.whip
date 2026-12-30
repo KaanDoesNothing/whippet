@@ -1,0 +1,19 @@
+// HTTP benchmark: a typical page of about 20 KB with escaped text, attributes and URLs.
+@let posts = Array.from({ length: 60 }, (_, i) => ({
+  id: i,
+  title: `Post ${i}: what's new & "improved"`,
+  summary: "A short summary of the post, long enough to look like real text on a real page.",
+  tags: ["release", "notes", i % 3 === 0 ? "featured" : "archive"],
+}))
+
+h1 Blog
+p.lead All posts, newest first.
+ul.posts
+  @for post in posts key post.id
+    li.post(.featured={post.id % 3 === 0} data-id={post.id})
+      h3
+        a(href="/blog/{post.id}" title={post.title}) {post.title}
+      p {post.summary}
+      ul.tags
+        @for tag in post.tags key tag
+          li {tag}

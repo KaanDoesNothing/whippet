@@ -1,8 +1,11 @@
 /**
  * What a page tells its layouts (decision 0161): a title, the URL path and, for Markdown pages, the frontmatter
  * and headings. Layouts receive it as their one prop, `page`, so a layout can fill `<title>`, mark the current
- * link or print a table of contents without a page-to-layout channel of its own.
+ * link or print a table of contents without a page-to-layout channel of its own. Decision 0214 adds the
+ * description, preview image and canonical URL.
  */
+import { siteUrl } from "./site";
+
 /**
  * A heading of a Markdown page. The same shape as the compiler's `MarkdownHeading`, written out so this module,
  * which the public types reach, does not pull the compiler (and Bun's Markdown types) into an app's type check.
@@ -37,6 +40,15 @@ export interface PageInfo {
   readonly title: string | null;
   /** The URL path of the request, for example `/docs/intro`. */
   readonly path: string;
+  /**
+   * The page's description for search engines and link previews (decision 0214): a `.whip` page's `@route` load
+   * named `description`, else a `.md` page's frontmatter `description`; `null` when there is none.
+   */
+  readonly description: string | null;
+  /** A preview image for link previews: a `@route` load or frontmatter key named `image`; `null` without one. */
+  readonly image: string | null;
+  /** The canonical absolute URL, `site.url` followed by the path; `null` when the config has no `site.url`. */
+  readonly url: string | null;
   /** A Markdown page's frontmatter without `imports`; `{}` for a `.whip` page. */
   readonly frontmatter: Readonly<Record<string, unknown>>;
   /** A Markdown page's headings in document order, with their ids; `[]` for a `.whip` page. */
@@ -80,12 +92,14 @@ export function pageExports(module: unknown): PageExports {
  * @example
  * ```ts
  * pageInfo({ frontmatter: { title: "About" }, headings: [] }, undefined, "/about").title; // "About"
+ * pageInfo(exports, undefined, "/about", "https://example.com").url; // "https://example.com/about"
  * ```
  */
 export function pageInfo(
   exports: PageExports,
   route: Readonly<Record<string, unknown>> | undefined,
   path: string,
+  site: string | null = null,
 ): PageInfo {
   const fromRoute = route?.title;
   const fromFrontmatter = exports.frontmatter.title;
@@ -96,5 +110,25 @@ export function pageInfo(
       : typeof fromFrontmatter === "string"
         ? fromFrontmatter
         : (firstHeading ?? null);
-  return { title, path, frontmatter: exports.frontmatter, headings: exports.headings };
+  return {
+    title,
+    path,
+    description: textOf("description", route, exports),
+    image: textOf("image", route, exports),
+    url: site === null ? null : siteUrl(site, path),
+    frontmatter: exports.frontmatter,
+    headings: exports.headings,
+  };
+}
+
+/** A `@route` load named `key` when it is a string, else the frontmatter's `key` when it is a string. */
+function textOf(
+  key: string,
+  route: Readonly<Record<string, unknown>> | undefined,
+  exports: PageExports,
+): string | null {
+  const fromRoute = route?.[key];
+  if (typeof fromRoute === "string") return fromRoute;
+  const fromFrontmatter = exports.frontmatter[key];
+  return typeof fromFrontmatter === "string" ? fromFrontmatter : null;
 }

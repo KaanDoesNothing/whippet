@@ -1,0 +1,7 @@
+GET /api/users/1          200 {"id":1,"name":"Ada","role":"admin"}
+GET /api/users/abc        404 {"status":404,"error":"Not found"}
+GET /api/users?limit=999  400 {"status":400,"error":"The query string does not match the route's schema."}
+PATCH /api/users/1 {}     422 {"status":422,"error":"The body does not match the route's schema.","issues":[...]}
+POST /api/health          405 {"status":405,"error":"Method not allowed"}   Allow: GET
+GET /api/nothing          404 {"status":404,"error":"Not found"}
+GET /api/broken (prod)    500 {"status":500,"error":"Something went wrong on our side. ...","id":"…"}

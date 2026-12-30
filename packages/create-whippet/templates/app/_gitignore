@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.dist-build/
+.whippet/
+# Holds WHIPPET_SECRET. Never commit it.
+.env
+.env.*
+!.env.example
+*.sqlite*

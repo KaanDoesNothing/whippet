@@ -1,0 +1,7 @@
+@route
+  load title = "Orders"
+
+@server
+  state page = 1
+
+h1 {title}

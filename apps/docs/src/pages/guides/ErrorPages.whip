@@ -1,0 +1,36 @@
+@import type { PageProps } from "../../../lib/site"
+@import Callout from "../../components/Callout.whip"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  p Two files in <code>app/pages</code> answer requests that went wrong: <code>404.whip</code> when there is no page, and <code>error.whip</code> when the server failed. Both render inside their layouts and can be placed in any folder: the deepest one whose folder matches the start of the URL answers.
+
+  h2 404.whip
+  p It answers a URL that matches no page, a <code>notFound()</code> from a <code>@route</code> load, and <code>params</code> that do not match their schema. It receives no props. See <a href="/guides/routing">Pages and routing</a>.
+
+  h2 error.whip
+  p It answers <code>500</code> when a load, a component or a route throws an error that is not a redirect or <code>notFound()</code>. It receives three props:
+  @html page.sample("framework/app/pages/error")
+  ul
+    li <code>status</code>: <code>500</code>.
+    li <code>message</code>: in production, a generic sentence. In development, the error's name and message. The stack stays in the terminal.
+    li <code>id</code>: a random id. The error is passed to the <code>log</code> option with the same id, so a visitor who reports it gives you something to search the logs for.
+  p <code>examples/site</code> has one, and a page, <code>/oops</code>, that fails on purpose to show it:
+  @html page.snippet("examples/site/app/pages/error.whip")
+  p <code>error.whip</code> is not a route: a page at <code>/error</code> needs another name.
+
+  h2 Fallbacks
+  ul
+    li Without <code>error.whip</code>, production answers with a small built-in page that shows the id, and development keeps Elysia's own answer.
+    li When <code>error.whip</code> throws itself, the built-in page answers, so an error page can never loop.
+    li Middleware does not run for error pages.
+
+  h2 Server routes
+  p Under <code>/api</code> errors are JSON instead: <code>\{ "status": 500, "error": message, "id": id }</code>, with the same rules for the message. See <a href="/guides/server-routes">Server routes</a>.
+
+  Callout(title="Keep secrets out of messages" tone="warning")
+    p Development shows the error's message on the page. Production never does, but a message written for logs, such as one with a database address, should still leave out secrets: logs travel further than you expect.

@@ -1,0 +1,18 @@
+@import { content } from "whippet-lang/content"
+
+@route
+  load title = "Welcome to %APP_NAME%"
+  load posts = content("blog")
+
+h1 {title}
+@markdown
+  This page is `app/pages/index.whip`. The [about page](/about) is plain Markdown in `app/pages/about.md`,
+  and every post lives in `app/content/blog`.
+
+h2 Latest posts
+ul
+  @for entry in posts.slice(0, 3) key entry.slug
+    li
+      a(href="/blog/{entry.slug}") {entry.data.title}
+  @empty
+    li No posts yet.

@@ -1,0 +1,4 @@
+@import LiveCounter from "./LiveCounter.whip"
+
+main
+  LiveCounter

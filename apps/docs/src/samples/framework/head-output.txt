@@ -1,0 +1,9 @@
+<title>About · My site</title>
+<meta name="description" content="Who we are and why.">
+<link rel="canonical" href="https://example.com/about">
+<meta property="og:title" content="About">
+<meta property="og:description" content="Who we are and why.">
+<meta property="og:url" content="https://example.com/about">
+<meta property="og:image" content="https://example.com/og/about.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">

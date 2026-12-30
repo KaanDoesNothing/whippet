@@ -64,6 +64,7 @@ async function build(): Promise<void> {
 
   const index: SearchEntry[] = [];
   const ranges = errorRanges(errorDocs);
+  const titles = new Map(pages.map((page) => [page.path, page.title]));
   const llms: string[] = [
     "# Whippet",
     "",
@@ -77,7 +78,7 @@ async function build(): Promise<void> {
       description: page.description,
       path: page.path,
       nav,
-      links: pageLinks(nav, page.path),
+      links: pageLinks(nav, page.path, titles),
       toc: [],
       editUrl: editUrl(page),
       sample: samples.sample,

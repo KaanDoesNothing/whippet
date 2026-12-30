@@ -72,7 +72,9 @@ const COMMENT = /^<!--[\s\S]*?-->$/;
 // eslint-disable-next-line no-control-regex -- NUL is the marker, see MARK.
 const LEADING_COMMENTS = /^(?:\u0000[^\u0000]*\u0000\n)+/;
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
-const EMAIL = /^[^\s@/:?#]+@[^\s@/:?#]+\.[^\s@/:?#]+$/;
+// Domain labels exclude `.`, so each `.` is matched in one way only: `[^.]+\.[^.]+` with `.` in both classes took
+// quadratic time on `a@......` (decision 0201).
+const EMAIL = /^[^\s@/:?#]+@[^\s@/:?#.]+(?:\.[^\s@/:?#.]+)+$/;
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}'’_-]*/gu;
 
 /** Undoes {@link escape}; the text callback is the only producer of what this reads. */

@@ -1,0 +1,31 @@
+@import type { PageInfo } from "whippet-lang"
+
+@props
+  page: PageInfo
+
+@style global
+  body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.6; color: #1f2328; }
+  header, main, footer { max-width: 42rem; margin: 0 auto; padding: 1rem; }
+  header nav { display: flex; gap: 1rem; }
+  a { color: #0b57d0; }
+  pre { overflow-x: auto; padding: 1rem; background: #f6f8fa; }
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title {page.title === null ? "%APP_NAME%" : page.title + " · %APP_NAME%"}
+    @if typeof page.frontmatter.description === "string"
+      meta(name="description" content={page.frontmatter.description})
+    @whippetHead
+  body
+    header
+      nav(aria-label="Main")
+        a(href="/") Home
+        a(href="/blog") Blog
+        a(href="/about") About
+    main
+      @children
+    footer
+      p Built with Whippet, an experiment.

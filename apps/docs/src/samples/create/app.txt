@@ -1,0 +1,12 @@
+my-app/
+  app/
+    pages/
+      _layout.whip     Sign in and Sign up, or Sign out for a signed-in visitor
+      index.whip       /
+      signup.whip      a form that posts to /signup
+      login.whip       a form that posts to /login
+      notes.whip       only for signed-in visitors; a form that posts to /notes
+    server.ts          handles the four forms with defineServer
+    db.ts              bun:sqlite: users, notes (and, through sqliteStore, sessions)
+    session.ts         what a session holds: userId and name
+  whippet.config.ts    session: { store: sqliteStore(db) }

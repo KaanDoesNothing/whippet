@@ -7,6 +7,7 @@ import { realpathSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { safeSegments } from "../router/static";
+import { fileResponse, type FileOptions } from "../server/cache";
 
 /**
  * The file a prerendered page of `pathname` is written to, relative to the output folder's `public/`, or `null`
@@ -27,6 +28,8 @@ export function prerenderedPath(pathname: string): string[] | null {
 
 /**
  * Answers `GET` and `HEAD` requests without a query string from prerendered pages in `dir`; `null` otherwise.
+ * Responses carry an `ETag` and `Last-Modified`, use the precompressed variants `whippet build` wrote, and are
+ * `Cache-Control: no-cache` unless `options` says otherwise.
  *
  * @example
  * ```ts
@@ -34,7 +37,10 @@ export function prerenderedPath(pathname: string): string[] | null {
  * app.onRequest(async ({ request }) => (await serve(request)) ?? undefined);
  * ```
  */
-export function prerenderedFiles(dir: string): (request: Request) => Promise<Response | null> {
+export function prerenderedFiles(
+  dir: string,
+  options: FileOptions = { cacheControl: "no-cache" },
+): (request: Request) => Promise<Response | null> {
   const root = realpathSync(resolve(dir));
   return async (request) => {
     if (request.method !== "GET" && request.method !== "HEAD") return null;
@@ -49,6 +55,7 @@ export function prerenderedFiles(dir: string): (request: Request) => Promise<Res
     } catch {
       return null;
     }
-    return new Response(Bun.file(file), { headers: { "content-type": "text/html; charset=utf-8" } });
+    // `no-cache`: browsers revalidate with the ETag and get a 304 until the next build (decision 0253).
+    return fileResponse(request, file, { ...options, contentType: "text/html; charset=utf-8" });
   };
 }

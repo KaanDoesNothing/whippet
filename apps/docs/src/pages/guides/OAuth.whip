@@ -1,0 +1,145 @@
+@import type { PageProps } from "../../../lib/site"
+@import Callout from "../../components/Callout.whip"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  Callout(title="An experiment" tone="warning")
+    p Whippet is an experiment, and <code>whippet-lang-oauth</code> is an optional package next to it. Neither is published. Its flows are tested against a fake provider, not yet against GitHub and Google themselves.
+
+  p <code>whippet-lang-oauth</code> adds "Sign in with GitHub", "Sign in with Google" and any other OpenID Connect provider to a Whippet app. It does the redirects, the checks and the token exchange, then gives you the verified profile and the request's session. You decide who that is in your app and call <code>session.set()</code>, exactly as in <a href="/guides/sessions">a password sign-in</a>.
+
+  h2 Register your app with the provider
+  p Each provider sends the visitor back to one fixed callback URL, which you register when you create the app. It is your public origin, then <code>/auth/</code>, the provider's id and <code>/callback</code>. The provider compares it character by character, so register it exactly:
+  table
+    thead
+      tr
+        th(scope="col") Provider
+        th(scope="col") Where
+        th(scope="col") Callback URL to register
+    tbody
+      tr
+        td GitHub
+        td Settings, Developer settings, OAuth Apps
+        td <code>https://example.com/auth/github/callback</code>
+      tr
+        td Google
+        td Google Cloud console, APIs and Services, Credentials, OAuth client ID (Web application)
+        td <code>https://example.com/auth/google/callback</code>
+  p Keep the client secrets in environment variables, never in the repository. For development, register a second app with <code>http://localhost:3000</code> as its origin: plain <code>http</code> is accepted for <code>localhost</code> only.
+
+  h2 Add the routes
+  p <code>oauth()</code> is an Elysia plugin. Use it in <code>app/server.ts</code>, so it comes after the Whippet plugin and its routes receive the session. Sessions must be on in the config (<code>session: \{}</code> is enough).
+  @html page.snippet("framework/oauth/server.ts")
+  ul
+    li <code>redirectBase</code> is your public origin. Callback URLs are built from it, never from the request's <code>Host</code> header, which a client controls.
+    li <code>secret</code> is the same secret as the config's. A key for sign-ins is derived from it under its own label, so it never opens a session cookie.
+    li Accounts are found by provider and the provider's id. An email address can change owner, so never use it alone to find an account, and use it at all only when <code>profile.emailVerified</code> is true.
+  p The sign-in page only needs links. <code>returnTo</code> says where to go afterwards; it must be a path on your site, anything else is ignored:
+  @html page.sample("framework/app/pages/login")
+
+  h2 What onSignIn receives
+  table
+    thead
+      tr
+        th(scope="col") Field
+        th(scope="col") What it is
+    tbody
+      tr
+        td <code>provider</code>
+        td The provider's id: <code>"github"</code>, <code>"google"</code>, or the id you gave <code>oidc()</code>
+      tr
+        td <code>profile</code>
+        td <code>id</code>, <code>email</code>, <code>emailVerified</code>, <code>name</code>, <code>avatarUrl</code>, and <code>raw</code> with everything the provider said
+      tr
+        td <code>tokens</code>
+        td The access token, and the refresh and ID tokens when there are any. Most apps need none of them after the profile is read.
+      tr
+        td <code>session</code>
+        td The request's session. <code>session.set()</code> starts a new session under a new id, which prevents session fixation.
+      tr
+        td <code>returnTo</code>
+        td Where the visitor asked to go, or <code>redirectTo</code> (default <code>/</code>)
+  p Return a path to go somewhere else, or nothing to go to <code>returnTo</code>. To turn a visitor away (an account that is not on your list, say), do not call <code>session.set()</code>, and return <code>"/login?denied=1"</code> or throw <code>redirect()</code>.
+
+  h2 What is checked for you
+  ul
+    li <strong>PKCE with S256.</strong> A random verifier is kept on your server's side; the provider only sees its hash. A stolen code is useless without it.
+    li <strong>State, bound to the browser.</strong> A random <code>state</code> goes to the provider and, with the verifier and nonce, into a short-lived encrypted cookie. The callback must bring the same <code>state</code> back to the same browser within 10 minutes. The cookie is removed at the first callback, so a callback cannot be replayed. This stops another site from signing your visitor in to the attacker's account.
+    li <strong>The ID token</strong> (Google and other OpenID Connect providers) is verified before <code>onSignIn</code> runs: its signature against the provider's published keys, the issuer, that it was issued to your client, its expiry and the <code>nonce</code> from the sign-in cookie. Unsigned and HMAC tokens are refused.
+    li <strong>The issuer of the response</strong>, when the provider names it (Google does), must be the one you configured, and each provider has its own callback URL. Together they stop one provider's answer from being used at another.
+    li <strong>The exact redirect URI</strong> is sent with both the authorization and the token request.
+    li <strong>No tokens in URLs or logs.</strong> The code is exchanged over a direct server request, and both routes answer with <code>Cache-Control: no-store</code> and <code>Referrer-Policy: no-referrer</code>.
+  p The sign-in cookie is named <code>whippet_oauth</code>, or <code>__Host-whippet_oauth</code> when <code>redirectBase</code> uses HTTPS. It is <code>HttpOnly</code> and <code>SameSite=Lax</code>: the provider sends the visitor back with a top-level GET, which <code>Lax</code> allows. That GET is not refused by the <a href="/concepts/security">cross-site check</a>, which covers only methods that change state.
+  p One sign-in can be in progress per browser. Starting a second one, in another tab, replaces the first, which then fails with "Sign-in did not complete".
+
+  h2 When sign-in fails
+  p The visitor sees a short page, "Sign-in did not complete", with a reference such as <code>Hk3x9_Qa</code>, and no details. With <code>errorPath: "/login"</code> they are sent to <code>/login?error=Hk3x9_Qa</code> instead, so your own page can say it. The same reference goes to the log with a fixed reason:
+  @html page.snippet("framework/oauth/log.txt")
+  p Reasons include <code>state_missing</code> (no sign-in cookie: another browser, or it expired), <code>state_mismatch</code>, <code>provider_error:access_denied</code> (the visitor said no), <code>token_failed:...</code>, and <code>id_token_...</code> for each ID token check. They never contain a code, a token or the provider's response. Pass <code>onError</code> to send them elsewhere; it also gets the underlying error, for example when <code>onSignIn</code> threw.
+
+  h2 Providers
+  table
+    thead
+      tr
+        th(scope="col") Function
+        th(scope="col") Default scopes
+        th(scope="col") Notes
+    tbody
+      tr
+        td <code>github(\{ clientId, clientSecret })</code>
+        td <code>read:user user:email</code>
+        td <code>email</code> is the primary address, and only when GitHub has verified it. <code>baseUrl</code> and <code>apiUrl</code> point it at GitHub Enterprise Server.
+      tr
+        td <code>google(\{ clientId, clientSecret })</code>
+        td <code>openid email profile</code>
+        td <code>hostedDomain: "example.com"</code> accepts only that Google Workspace domain, checked in the ID token, not just asked for.
+      tr
+        td <code>oidc(\{ id, issuer, clientId, clientSecret })</code>
+        td <code>openid email profile</code>
+        td Any OpenID Connect provider (Keycloak, Auth0, Okta, Microsoft Entra ID). Its endpoints are read from <code>issuer</code> + <code>/.well-known/openid-configuration</code> on first use, and that document must name the same issuer.
+  p Every provider also takes <code>scopes</code> and <code>authorizationParams</code>, such as <code>\{ prompt: "select_account" }</code>. Extra parameters can never replace <code>state</code>, the PKCE challenge, the nonce or the redirect URI.
+
+  h2 Options
+  table
+    thead
+      tr
+        th(scope="col") Option
+        th(scope="col") Default
+        th(scope="col") What it does
+    tbody
+      tr
+        td <code>providers</code>
+        td (required)
+        td The providers, each with a different id
+      tr
+        td <code>secret</code>
+        td (required)
+        td The app's secret, or a list of keys with the newest first, as in the config
+      tr
+        td <code>redirectBase</code>
+        td (required)
+        td Your public origin, such as <code>https://example.com</code>
+      tr
+        td <code>onSignIn</code>
+        td (required)
+        td Signs the visitor in; see above
+      tr
+        td <code>prefix</code>
+        td <code>/auth</code>
+        td Where the routes live, such as <code>/auth/github</code> and <code>/auth/github/callback</code>
+      tr
+        td <code>redirectTo</code>
+        td <code>/</code>
+        td Where to go after sign-in when nothing else says
+      tr
+        td <code>errorPath</code>
+        td none: a generic page
+        td A page of yours for failures; the reference is added as <code>?error=</code>
+      tr
+        td <code>onError</code>
+        td one <code>console.error</code> line
+        td Receives each failure's reference, provider, reason and cause

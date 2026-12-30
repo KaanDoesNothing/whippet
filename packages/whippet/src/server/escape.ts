@@ -42,7 +42,24 @@ export function toText(value: unknown): string {
  */
 export function escape(value: unknown): string {
   const text = toText(value);
-  // Most values contain nothing to escape; testing first avoids allocating a new string for them.
+  // Bun's native escaper replaces the same five characters, 3 to 13 times faster than a regex replace
+  // (decision 0251). It writes `'` as `&#x27;`; output stays `&#39;` as before. Every `&` in its output starts
+  // an entity it wrote, so `&#x27;` there can only come from a `'`.
+  const escaped = Bun.escapeHTML(text);
+  return escaped.length !== text.length && text.includes("'") ? escaped.replaceAll("&#x27;", "&#39;") : escaped;
+}
+
+/**
+ * The reference implementation of {@link escape}: one regex replace. Kept for the equivalence test and the
+ * escaping benchmark.
+ *
+ * @example
+ * ```ts
+ * escapeReference("it's <b>"); // "it&#39;s &lt;b&gt;"
+ * ```
+ */
+export function escapeReference(value: unknown): string {
+  const text = toText(value);
   return SPECIAL.test(text) ? text.replace(SPECIAL_ALL, (char) => REPLACEMENTS[char] ?? char) : text;
 }
 

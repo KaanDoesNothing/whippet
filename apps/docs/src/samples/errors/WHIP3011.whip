@@ -1,0 +1,4 @@
+@server
+  state sort = "name"
+
+input(bind:value={sort})

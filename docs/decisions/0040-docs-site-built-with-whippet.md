@@ -27,4 +27,6 @@ It also drops VitePress and its Vue and Vite dependency tree.
 - No Markdown pages yet. `apps/docs/lib/site.ts` maps each URL to a source file, so pages can move to Markdown
   when the framework milestone adds it (decision 0004) without changing the build's outputs.
 - The search is a plain word match over a JSON index. Good enough for some 30 pages; revisit when it is not.
+  (Revisited in decision 0086: headings and sections are indexed, still without a library.)
 - Edit links need a repository URL in `WHIPPET_DOCS_EDIT_BASE`, because there is no public repository yet.
+  (Superseded by decision 0085: the public repository is the default, and the variable only overrides it.)

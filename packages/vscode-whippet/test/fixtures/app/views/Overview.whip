@@ -1,0 +1,16 @@
+@import StatTile from "../components/StatTile.whip"
+
+@props
+  revenue: string
+  orders: { id: number; total: number }[]
+  filter: string = ""
+
+@component Row(label: string)
+  li {label}
+
+section.tiles(aria-label="Key figures")
+  StatTile(label="Revenue" value={revenue})
+  ul
+    @for order in orders key order.id
+      Row(label={order.total.toFixed(2)})
+  p Showing {filter}

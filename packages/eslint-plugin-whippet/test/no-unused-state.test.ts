@@ -22,3 +22,22 @@ whipTester().run("no-unused-state", rules["no-unused-state"], {
     },
   ],
 });
+
+// Decision 0161: the router passes a page's `title` load to its layouts as `page.title`.
+whipTester().run("no-unused-state (router-read loads)", rules["no-unused-state"], {
+  valid: [
+    { code: '@route\n  load title = "Home"\n\np Hello\n', filename: "app/pages/index.whip" },
+    // Decision 0214: `description` and `image` become head tags.
+    {
+      code: '@route\n  load description = "D"\n  load image = "/a.png"\n\np Hello\n',
+      filename: "app/pages/index.whip",
+    },
+  ],
+  invalid: [
+    {
+      code: '@route\n  load title = "Home"\n\np Hello\n',
+      filename: "app/components/Card.whip",
+      errors: [{ messageId: "load" }],
+    },
+  ],
+});

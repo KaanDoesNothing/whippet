@@ -21,6 +21,8 @@ const SINGLE_URL = new Set([
   "data",
   "dynsrc",
   "formaction",
+  // SVG <animate> and <set> can set `href` to these values: attributeName="href" to="javascript:...".
+  "from",
   "href",
   "icon",
   "longdesc",
@@ -29,20 +31,24 @@ const SINGLE_URL = new Set([
   "poster",
   "profile",
   "src",
+  "to",
   "usemap",
   "xlink:href",
 ]);
 
 /** Attributes holding a list of URLs and how the list is split. */
-const URL_LISTS: ReadonlyMap<string, "comma" | "space"> = new Map([
+const URL_LISTS: ReadonlyMap<string, "comma" | "space" | "semicolon"> = new Map([
   ["srcset", "comma"],
   ["imagesrcset", "comma"],
   ["ping", "space"],
+  ["values", "semicolon"],
 ]);
 
 // Raster images only: an SVG can carry script when opened directly.
 const SAFE_DATA_IMAGE = /^data:image\/(?:png|gif|jpeg|jpg|webp|avif|bmp|x-icon);base64,[a-z0-9+/]*={0,2}$/i;
 const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
+// eslint-disable-next-line no-control-regex -- tabs and line breaks anywhere, controls and spaces at the start.
+const NEEDS_CLEANING = /[\t\n\r]|^[\u0000- ]/;
 
 /**
  * Whether a URL is safe to put in a URL attribute, judged the way a browser parses it: tabs and line breaks
@@ -56,8 +62,9 @@ const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
  * ```
  */
 export function isSafeUrl(url: string): boolean {
-  // eslint-disable-next-line no-control-regex -- the browser's URL parser ignores exactly these characters.
-  const cleaned = url.replace(/[\t\n\r]/g, "").replace(/^[\u0000- ]+/, "");
+  // Most URLs have nothing to clean; testing first skips two string copies (decision 0251).
+  // eslint-disable-next-line no-control-regex -- the same characters the two replaces below remove.
+  const cleaned = NEEDS_CLEANING.test(url) ? url.replace(/[\t\n\r]/g, "").replace(/^[\u0000- ]+/, "") : url;
   const scheme = SCHEME.exec(cleaned)?.[1]?.toLowerCase();
   if (scheme === undefined) return true;
   if (SAFE_SCHEMES.has(scheme)) return true;
@@ -89,7 +96,7 @@ export function isUrlAttribute(name: string): boolean {
 export function isSafeUrlValue(name: string, value: string): boolean {
   const list = URL_LISTS.get(name.toLowerCase());
   if (list === undefined) return isSafeUrl(value);
-  const candidates = list === "comma" ? value.split(",") : value.split(/\s+/);
+  const candidates = list === "space" ? value.split(/\s+/) : value.split(list === "comma" ? "," : ";");
   // In srcset each candidate is "url [descriptor]"; the URL ends at the first space.
   return candidates.every((candidate) => isSafeUrl(candidate.trim().split(/\s+/)[0] ?? ""));
 }

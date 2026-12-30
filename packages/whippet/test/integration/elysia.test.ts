@@ -242,9 +242,11 @@ describe("redirect()", () => {
   });
 });
 
-test("no route is registered at path before milestone 3", async () => {
-  const res = await app().handle(new Request("http://localhost/_whippet", { method: "POST" }));
-  expect(res.status).toBe(404);
+test("path answers live component actions with POST only (decision 0182)", async () => {
+  const post = await app().handle(new Request("http://localhost/_whippet", { method: "POST" }));
+  expect(post.status).toBe(400);
+  const get = await app().handle(new Request("http://localhost/_whippet"));
+  expect(get.status).toBe(404);
 });
 
 describe("defaults", () => {

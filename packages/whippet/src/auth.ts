@@ -128,10 +128,38 @@ export interface RateLimitOptions<Ctx> {
   /** Requests allowed per key and window. */
   readonly max: number;
   /**
-   * Who is counted. Defaults to the client's IP address from Bun's server. Behind a proxy that is the proxy's
-   * address, so pass a key that reads your proxy's header, or the account being signed in to.
+   * Who is counted. Defaults to the client's IP address from Bun's server (an IPv6 address by its /64 network,
+   * see {@link addressKey}); request headers are never read, so a client cannot choose its own key. Behind a
+   * proxy that is the proxy's address, so pass a key that reads your proxy's header, or the account being signed
+   * in to. With `X-Forwarded-For`, use the entry your own proxy appended (the last one for a single proxy), never
+   * the first: the client writes everything before it.
    */
   readonly key?: (ctx: Ctx & RateLimitContext) => string | Promise<string>;
+}
+
+/**
+ * The rate-limit key for a client address. An IPv4 address (also written as IPv4-mapped IPv6) counts on its own.
+ * An IPv6 address counts by its /64 network: one subscriber is usually given a whole /64, so counting single
+ * addresses would let them make 2^64 fresh keys (decision 0201).
+ *
+ * @example
+ * ```ts
+ * addressKey("203.0.113.7"); // "203.0.113.7"
+ * addressKey("2001:db8:1:2:aaaa::1"); // "2001:db8:1:2::/64"
+ * ```
+ */
+export function addressKey(address: string): string {
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(address);
+  if (mapped?.[1] !== undefined) return mapped[1];
+  if (!address.includes(":")) return address;
+  // Drop a zone (`fe80::1%eth0`), then expand `::` to the missing groups to read the first four.
+  const bare = address.split("%")[0] ?? address;
+  const [head = "", tail] = bare.split("::");
+  const left = head === "" ? [] : head.split(":");
+  const right = tail === undefined || tail === "" ? [] : tail.split(":");
+  const groups = [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  const prefix = groups.slice(0, 4).map((group) => Number.parseInt(group, 16).toString(16));
+  return `${prefix.join(":")}::/64`;
 }
 
 /**
@@ -153,7 +181,7 @@ export function rateLimit<Ctx extends object = object>(
   if (!Number.isSafeInteger(options.max) || options.max < 1) {
     throw new Error(`rateLimit({ max }): ${String(options.max)} must be a whole number of at least 1.`);
   }
-  const key = options.key ?? ((ctx) => ctx.server?.requestIP(ctx.request)?.address ?? "unknown");
+  const key = options.key ?? ((ctx) => addressKey(ctx.server?.requestIP(ctx.request)?.address ?? "unknown"));
   const counts = new Map<string, { count: number; resetAt: number }>();
   let nextSweep = 0;
 
