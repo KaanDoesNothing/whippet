@@ -3,13 +3,13 @@
  * (decision 0171). `whippet check` types `errors.key` with them, so a misspelled key is a type error.
  */
 import type { Code, File } from "../ast";
-import { children, isNode, parseCode, type AstNode } from "../ts";
+import { eachChild, isNode, parseCode, type AstNode } from "../ts";
 import { freeReferences } from "./scope";
 
 /** Every call node in a tree, outermost first. */
 function calls(node: AstNode, out: AstNode[] = []): AstNode[] {
   if (node.type === "CallExpression") out.push(node);
-  for (const [, child] of children(node)) calls(child, out);
+  eachChild(node, (child) => calls(child, out));
   return out;
 }
 

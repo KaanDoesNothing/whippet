@@ -52,14 +52,15 @@ function emitElementAttribute(e: Emitter, attribute: AttributeNode): void {
       else emitParts(e, attribute.value);
       return;
     case "EventHandler":
-      // Handlers run in the browser with `$event`. Client code is typed loosely until milestone 4.
-      emit(e, "(($event: $$Event) => {\n");
+      // Handlers run in the browser with `$event`, typed by the event's name (decision 0262).
+      emit(e, attribute.modifiers.includes("window") ? "$$onWindow(" : "$$on(");
+      emit(e, `${JSON.stringify(attribute.event)}, async ($event) => {\n`);
       emitCode(e, attribute.handler);
       emit(e, "\n});\n");
       return;
     case "Binding":
-      // In a live component a bound value must be one the browser can show: text or a number, or a boolean.
-      if (e.live && (attribute.property === "value" || attribute.property === "checked")) {
+      // A bound value must be one the browser can show: text or a number, or a boolean.
+      if (attribute.property === "value" || attribute.property === "checked") {
         emit(e, attribute.property === "value" ? "$$bindValue(" : "$$bindChecked(");
         emitExpression(e, attribute.target);
         emit(e, ");\n");

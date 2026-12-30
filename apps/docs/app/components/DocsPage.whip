@@ -1,0 +1,26 @@
+@import type { DocsChrome } from "../../lib/site"
+@import Breadcrumbs from "./Breadcrumbs.whip"
+@import PageFooter from "./PageFooter.whip"
+@import SideNav from "./SideNav.whip"
+@import Toc from "./Toc.whip"
+
+@props
+  page: DocsChrome
+
+// The docs frame inside the site layout: three columns on wide screens (pages, content, "On this page"). The
+// content column stays readable at any width; running text inside it is capped near 70 characters by styles.css.
+// Pages render it themselves, because only they know their headings: a Markdown entry's from the collection, a
+// generated page's from its data.
+div(class="mx-auto flex max-w-[90rem] flex-col px-4 lg:flex-row lg:gap-10 lg:px-6")
+  div(
+    class="min-w-0 border-b border-zinc-200 lg:border-b-0 lg:border-r lg:border-zinc-200/70 dark:border-zinc-800 lg:dark:border-zinc-800/70"
+  )
+    SideNav(page={page})
+  div(class="flex min-w-0 flex-1 justify-center gap-10")
+    div(class="w-full min-w-0 max-w-3xl py-8 lg:py-10")
+      Breadcrumbs(page={page})
+      main#content(class="doc")
+        h1 {page.title}
+        @children
+      PageFooter(page={page} markdownHref={page.markdownHref})
+    Toc(page={page})

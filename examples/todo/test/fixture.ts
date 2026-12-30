@@ -102,8 +102,8 @@ export function startFixture(): Fixture {
 
   const page = async () =>
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Runtime fixture</title>` +
-    `${await runtime.script()}</head><body><main><h1>Fixture</h1>` +
-    `<div data-whippet="snap-${String(version)}" data-whippet-component="fixture" style="display:contents">` +
+    `${runtime.stylesheet()}${await runtime.script()}</head><body><main><h1>Fixture</h1>` +
+    `<div data-whippet="snap-${String(version)}" data-whippet-component="fixture">` +
     `${renderFixture(state)}</div></main></body></html>`;
 
   const act = (request: Received): Response => {

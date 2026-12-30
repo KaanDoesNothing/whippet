@@ -25,15 +25,29 @@ export function reactive<T extends object>(value: T): T {
 }
 
 /**
- * Runs `callback` now, and again after any reactive value it read changes.
+ * Runs `callback` now, and again (in a microtask) after any reactive value it read changes. Returns a function
+ * that runs it again at once, and with {@link release} stops it.
  *
  * @example
  * ```ts
- * effect(() => button.toggleAttribute("disabled", pending.count > 0));
+ * const run = effect(() => button.toggleAttribute("disabled", pending.count > 0));
+ * run(); // after the DOM changed under it
  * ```
  */
-export function effect(callback: () => void): void {
-  Alpine.effect(callback);
+export function effect(callback: () => void): () => void {
+  return Alpine.effect(callback);
+}
+
+/**
+ * Stops an effect for good, for a component that left the page.
+ *
+ * @example
+ * ```ts
+ * release(run);
+ * ```
+ */
+export function release(run: () => void): void {
+  Alpine.release(run);
 }
 
 /**
@@ -49,5 +63,12 @@ export function effect(callback: () => void): void {
 export function morph(from: Element, to: Element): void {
   // Registered above; the plugin sets `Alpine.morph`, so this is only missing if the plugin changed shape.
   if (Alpine.morph === undefined) throw new Error("Whippet: the DOM patcher did not load.");
-  Alpine.morph(from, to, { key: (element) => element.getAttribute("data-w-key") ?? element.getAttribute("id") });
+  Alpine.morph(from, to, {
+    key: (element) => element.getAttribute("data-w-key") ?? element.getAttribute("id"),
+    // An open dialog stays open: the server's HTML never has `open`, and removing it would break a modal.
+    updating: (element, next) => {
+      if (element instanceof HTMLDialogElement && element.open && next instanceof Element)
+        next.setAttribute("open", "");
+    },
+  });
 }

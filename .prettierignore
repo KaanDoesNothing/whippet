@@ -10,3 +10,6 @@ examples/admin/admin.css
 
 # The user's design brief, kept verbatim.
 docs/brief.md
+
+# Markdown content with ::Component blocks: Prettier would flatten their indented children (decision 0141).
+apps/docs/app/content/

@@ -1,0 +1,8 @@
+@import { samples } from "../../lib/sample-data"
+
+@props
+  // A file under src/samples without its extension, such as "reference/if".
+  name: string
+
+// The HTML the sample rendered to while the site was built, highlighted.
+@html samples.output(name)

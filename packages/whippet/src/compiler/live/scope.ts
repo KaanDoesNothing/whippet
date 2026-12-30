@@ -8,7 +8,7 @@
  * parameters, catch bindings, loop heads, `switch` blocks, named function expressions and class expressions.
  * Types are skipped: an identifier in a type annotation is never a value reference.
  */
-import { children, isNode, type AstNode } from "../ts";
+import { eachChild, isNode, type AstNode } from "../ts";
 
 /** How a free name is used. */
 export interface Reference {
@@ -126,11 +126,11 @@ function hoistVars(node: AstNode, into: Scope): void {
   if (node.type === "VariableDeclaration" && node.kind === "var") {
     for (const name of declarationNames(node)) into.names.add(name);
   }
-  for (const [key, child] of children(node)) {
-    if (TYPE_FIELDS.has(key) || FUNCTIONS.has(child.type) || child.type.startsWith("Class")) continue;
-    if (child.type.startsWith("TS") && !TS_EXPRESSIONS.has(child.type)) continue;
+  eachChild(node, (child, key) => {
+    if (TYPE_FIELDS.has(key) || FUNCTIONS.has(child.type) || child.type.startsWith("Class")) return;
+    if (child.type.startsWith("TS") && !TS_EXPRESSIONS.has(child.type)) return;
     hoistVars(child, into);
-  }
+  });
 }
 
 /** Declarations that belong to the block itself: `let`, `const`, `using`, classes and functions. */
@@ -279,7 +279,9 @@ function visitClass(w: Walk, node: AstNode, at: Scope): void {
 }
 
 function visitChildren(w: Walk, node: AstNode, at: Scope): void {
-  for (const [key, child] of children(node)) if (!TYPE_FIELDS.has(key)) visit(w, child, at);
+  eachChild(node, (child, key) => {
+    if (!TYPE_FIELDS.has(key)) visit(w, child, at);
+  });
 }
 
 function visit(w: Walk, node: AstNode, at: Scope): void {

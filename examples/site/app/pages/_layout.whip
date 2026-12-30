@@ -1,4 +1,5 @@
 @import type { PageInfo } from "whippet-lang"
+@import { localePath, locales, t } from "whippet-lang/i18n"
 
 @props
   page: PageInfo
@@ -7,25 +8,31 @@
   load visitor = ctx.session.data
 
 @doctype
-html(lang="en")
+html(lang={page.locale ?? "en"})
   head
     meta(charset="utf-8")
     meta(name="viewport" content="width=device-width, initial-scale=1")
-    title {page.title === null ? "Whippet example site" : `${page.title} · Whippet example site`}
+    title {page.title === null ? t("site.name") : `${page.title} · ${t("site.name")}`}
     @whippetHead
   body
     header
-      nav(aria-label="Main")
-        a(href="/") Home
+      nav(aria-label={t("nav.label")})
+        a(href={localePath("/")}) {t("nav.home")}
         |
-        a(href="/about") About
+        a(href={localePath("/about")}) {t("nav.about")}
         |
-        a(href="/users") Users
+        a(href={localePath("/users")}) {t("nav.users")}
         |
-        a(href="/users/me") Account
+        a(href={localePath("/users/me")}) {t("nav.account")}
+      nav(aria-label={t("nav.languages")})
+        @for code in locales() key code
+          @if code === page.locale
+            span(lang={code} aria-current="true") {code.toUpperCase()}
+          @else
+            a(href={localePath(page.path, code)} hreflang={code} lang={code}) {code.toUpperCase()}
       @if visitor
-        p Signed in as {visitor.name}.
+        p {t("visitor.signedIn", { name: visitor.name })}
       @else
-        p Not signed in.
+        p {t("visitor.signedOut")}
     main
       @children

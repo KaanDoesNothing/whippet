@@ -1,7 +1,8 @@
 /**
  * `sitemap.xml` (decision 0215): every page without route parameters and every path `prerender.routes` lists, as
  * absolute URLs under `site.url`. The plugin serves it while the app runs; `whippet build` writes the prerendered
- * paths to `dist/public/sitemap.xml` instead, so a static host gets it too.
+ * paths to `dist/public/sitemap.xml` instead, so a static host gets it too. With `i18n`, every page is listed in every
+ * locale with `xhtml:link` alternates (decision 0295).
  */
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -11,9 +12,12 @@ import { escape } from "../server/escape";
 import type { PageTable } from "./scan";
 import type { PrerenderOptions } from "../prerender/options";
 import { checkSiteUrl, siteUrl, type SiteOptions } from "./site";
+import { i18nOf, type I18nConfig } from "../i18n/config";
+import { alternatesOf, localizedRoutes, splitLocale } from "../i18n/routing";
 
 /**
- * The XML of a sitemap for `paths` under `site`.
+ * The XML of a sitemap for `paths` under `site`. With `i18n`, each URL lists its versions in every locale (and
+ * `x-default`) that `paths` contains, as `xhtml:link` alternates.
  *
  * @example
  * ```ts
@@ -21,11 +25,24 @@ import { checkSiteUrl, siteUrl, type SiteOptions } from "./site";
  * // '<?xml version="1.0" encoding="UTF-8"?>\n<urlset ...><url><loc>https://example.com/</loc></url>...'
  * ```
  */
-export function sitemapXml(site: string, paths: readonly string[]): string {
-  const urls = paths.map((path) => `<url><loc>${escape(siteUrl(site, path))}</loc></url>`);
+export function sitemapXml(site: string, paths: readonly string[], i18n: I18nConfig | null = null): string {
+  const listed = new Set(paths);
+  const urls = paths.map((path) => {
+    const loc = `<loc>${escape(siteUrl(site, path))}</loc>`;
+    if (i18n === null) return `<url>${loc}</url>`;
+    // Only versions the sitemap lists itself: an excluded locale must not be announced as an alternate.
+    const links = alternatesOf(splitLocale(path, i18n).path, i18n, site)
+      .filter((alternate) => listed.has(alternate.path))
+      .map(
+        (alternate) =>
+          `<xhtml:link rel="alternate" hreflang="${escape(alternate.locale)}" href="${escape(siteUrl(site, alternate.path))}"/>`,
+      );
+    return `<url>${loc}${links.join("")}</url>`;
+  });
+  const xhtml = i18n === null ? "" : ` xmlns:xhtml="http://www.w3.org/1999/xhtml"`;
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${xhtml}>\n${urls.join("\n")}\n</urlset>\n`
   );
 }
 
@@ -37,11 +54,20 @@ export function sitemapXml(site: string, paths: readonly string[]): string {
  * sitemapPaths(table, ["/blog/hello"], ["/login"]); // ["/", "/about", "/blog/hello"]
  * ```
  */
-export function sitemapPaths(table: PageTable | null, extra: readonly string[], exclude: readonly string[]): string[] {
+export function sitemapPaths(
+  table: PageTable | null,
+  extra: readonly string[],
+  exclude: readonly string[],
+  i18n: I18nConfig | null = null,
+): string[] {
   const statics = (table?.pages ?? []).map((page) => page.path).filter((path) => !/[:*]/.test(path));
   const paths: string[] = [];
   for (const path of [...statics, ...extra]) {
-    if (!paths.includes(path) && !isExcluded(path, exclude)) paths.push(path);
+    if (isExcluded(path, exclude)) continue;
+    const versions = i18n === null ? [path] : localizedRoutes(splitLocale(path, i18n).path, i18n).map(([, at]) => at);
+    for (const version of versions) {
+      if (!paths.includes(version) && !isExcluded(version, exclude)) paths.push(version);
+    }
   }
   return paths;
 }
@@ -56,10 +82,14 @@ export function sitemapPaths(table: PageTable | null, extra: readonly string[], 
  * app.get("/sitemap.xml", () => serve());
  * ```
  */
-export function sitemapResponder(site: string, paths: () => Promise<readonly string[]>): () => Promise<Response> {
+export function sitemapResponder(
+  site: string,
+  paths: () => Promise<readonly string[]>,
+  i18n: I18nConfig | null = null,
+): () => Promise<Response> {
   let xml: Promise<string> | null = null;
   return async () => {
-    xml ??= paths().then((list) => sitemapXml(site, list));
+    xml ??= paths().then((list) => sitemapXml(site, list, i18n));
     const pending = xml;
     pending.catch(() => {
       if (xml === pending) xml = null;
@@ -94,11 +124,14 @@ export function sitemapHandler(
   table: PageTable | null,
   site: SiteOptions | undefined,
   prerender: boolean | PrerenderOptions | undefined,
+  i18n: I18nConfig | null = null,
 ): (() => Promise<Response>) | null {
   if (table === null || site === undefined || site.sitemap === false) return null;
   const exclude = site.sitemap?.exclude ?? [];
-  return sitemapResponder(checkSiteUrl(site.url), async () =>
-    sitemapPaths(table, await listedRoutes(prerender), exclude),
+  return sitemapResponder(
+    checkSiteUrl(site.url),
+    async () => sitemapPaths(table, await listedRoutes(prerender), exclude, i18n),
+    i18n,
   );
 }
 
@@ -127,6 +160,6 @@ export async function writeSitemap(config: unknown, dir: string, paths: readonly
   const exclude = site.sitemap?.exclude ?? [];
   const listed = paths.filter((path) => !isExcluded(path, exclude));
   await mkdir(dir, { recursive: true });
-  await writeFile(file, sitemapXml(checkSiteUrl(site.url), listed));
+  await writeFile(file, sitemapXml(checkSiteUrl(site.url), listed, i18nOf(config)));
   return file;
 }

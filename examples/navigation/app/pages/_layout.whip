@@ -1,0 +1,34 @@
+@import type { PageInfo } from "whippet-lang"
+@import Counter from "../components/Counter.whip"
+
+@props
+  page: PageInfo
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title {page.title === null ? "Navigation example" : `${page.title} · Navigation example`}
+    link(rel="stylesheet" href="/site.css")
+    @if page.path === "/about"
+      link(rel="stylesheet" href="/about.css")
+    @whippetHead
+  body
+    header
+      nav(aria-label="Main")
+        a#home-link(href="/") Home
+        |
+        a#about-link(href="/about") About
+        |
+        a#slow-link(href="/slow") Slow page
+        |
+        a#reload-link(href="/about" data-reload) About (full load)
+        |
+        a#prefetch-link(href="/fast" data-prefetch="hover") Fast page
+    aside#player(data-persist="player" aria-label="Player")
+      Counter()
+    main
+      @children
+    footer
+      p Whippet is an experiment, built out of curiosity to see what AI can do. Do not use it in production.

@@ -1,5 +1,5 @@
 /**
- * Compile time per phase (parse, analyze, generate) for each admin template, to see where compile time goes
+ * Compile time per phase (parse, analyze, generate) and in total for each admin template, to see where compile time goes
  * (decision 0250). Not part of `bench:check`: the phases are internal and their split changes as the compiler grows.
  *
  *   bun bench/phases.ts                     every admin template
@@ -10,6 +10,7 @@
 import { join, relative } from "node:path";
 import { analyze } from "../packages/whippet/src/compiler/analyze";
 import { generate } from "../packages/whippet/src/compiler/codegen";
+import { compile } from "../packages/whippet/src/compiler/index";
 import { parse } from "../packages/whippet/src/compiler/parser";
 
 const root = join(import.meta.dir, "..");
@@ -36,7 +37,8 @@ const files =
     ? await Array.fromAsync(new Bun.Glob("examples/admin/views/**/*.whip").scan({ cwd: root }))
     : [process.argv[2]];
 
-console.log("file".padEnd(48), "parse µs".padStart(10), "analyze µs".padStart(11), "generate µs".padStart(12));
+const header = ["parse µs", "analyze µs", "generate µs", "compile µs"];
+console.log("file".padEnd(48), ...header.map((title) => title.padStart(12)));
 for (const file of files.map((name) => relative(root, join(root, name)).replaceAll("\\", "/"))) {
   const source = await Bun.file(join(root, file)).text();
   const parsed = parse(source, file);
@@ -45,6 +47,8 @@ for (const file of files.map((name) => relative(root, join(root, name)).replaceA
     median(() => parse(source, file)),
     median(() => analyze(parsed.file, source, file)),
     median(() => generate(parsed.file, options)),
+    // The whole compile, which shares one parse of each piece of code between the phases (decision 0256).
+    median(() => compile(source, { filename: file, id: file })),
   ];
-  console.log(file.padEnd(48), ...row.map((value, i) => value.toFixed(0).padStart(i === 0 ? 10 : i === 1 ? 11 : 12)));
+  console.log(file.padEnd(48), ...row.map((value) => value.toFixed(0).padStart(12)));
 }

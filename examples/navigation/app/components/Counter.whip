@@ -1,0 +1,11 @@
+@server
+  state count: t.Integer() = 0
+
+  // eslint-disable-next-line whippet/require-guard -- a public demo counter: anyone may count.
+  action inc()
+    count += 1
+
+p
+  | Plays on:
+  output#count(aria-live="polite") {count}
+button#inc(type="button" on:click={inc()}) Add one

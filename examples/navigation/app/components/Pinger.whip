@@ -1,0 +1,10 @@
+@server
+  state pings: t.Integer() = 0
+
+  // eslint-disable-next-line whippet/require-guard -- a public demo: anyone may ping.
+  action ping()
+    pings += 1
+
+p(on:ping.window={ping()})
+  | Live pings:
+  output#live-pings {pings}

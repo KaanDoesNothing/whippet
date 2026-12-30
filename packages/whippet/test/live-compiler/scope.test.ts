@@ -5,7 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import { actionCall, bindingPath, pendingCall } from "../../src/compiler/live/markup";
 import { freeReferences, patternNames } from "../../src/compiler/live/scope";
-import { children, importNames, isNode, parseCode, type TreeKind } from "../../src/compiler/ts";
+import { eachChild, importNames, isNode, parseCode, type TreeKind } from "../../src/compiler/ts";
 import { code } from "../codegen/build";
 
 function free(source: string, kind: TreeKind = "statements", bound: string[] = []): string[] {
@@ -100,7 +100,9 @@ describe("the syntax tree helpers", () => {
     const tree = parseCode("edit(user.id)", "expression");
     expect(tree?.type).toBe("CallExpression");
     expect([tree?.start, tree?.end]).toEqual([0, 13]);
-    expect(children(tree ?? { type: "x", start: 0, end: 0 }).map(([key]) => key)).toEqual(["callee", "arguments"]);
+    const keys: string[] = [];
+    eachChild(tree ?? { type: "x", start: 0, end: 0 }, (_child, key) => keys.push(key));
+    expect(keys).toEqual(["callee", "arguments"]);
     expect(isNode(null)).toBe(false);
   });
 

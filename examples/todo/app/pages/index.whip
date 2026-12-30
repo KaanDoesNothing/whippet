@@ -3,3 +3,6 @@
 h1 Todo
 p The smallest live Whippet app: the list below runs on the server, and the page never reloads.
 Todos()
+p
+  a(href="/islands") The islands example
+  |  shows client state, a shared store and a modal dialog.

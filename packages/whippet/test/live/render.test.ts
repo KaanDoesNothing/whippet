@@ -35,9 +35,7 @@ const ctx = (): ResolvedContext => {
 describe("first render", () => {
   test("wraps the component in its root element with a signed snapshot", async () => {
     const html = await Todos.render({ title: "Mine" }, { context: ctx() });
-    expect(html).toMatch(
-      /^<div data-whippet="[\w-]+\.[\w-]{43}" data-whippet-component="test\/live\/Todos" style="display:contents">/,
-    );
+    expect(html).toMatch(/^<div data-whippet="[\w-]+\.[\w-]{43}" data-whippet-component="test\/live\/Todos">/);
     expect(html).toEndWith("<b>0</b></div>");
     const snapshot = /data-whippet="([^"]+)"/.exec(html)?.[1] ?? "";
     const data = readSnapshot(snapshot);

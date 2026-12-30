@@ -8,6 +8,7 @@ import { htmlResponse } from "../server/render";
 import type { ResolvedContext } from "../session/types";
 import { jsonError } from "./api-route";
 import { renderEntry } from "./page";
+import type { PageLocale } from "./page-info";
 import { errorPageFor, type PageTable } from "./scan";
 
 /**
@@ -56,7 +57,8 @@ export function errorProps(error: unknown, id: string, production: boolean): Err
 
 /**
  * Renders the nearest `error.whip` with its layouts, or returns `null` when there is none or it fails itself (the
- * caller then uses the built-in page, so an error page can never loop).
+ * caller then uses the built-in page, so an error page can never loop). With `i18n`, `localized` gives the path
+ * without its locale prefix, which finds the nearest `error.whip`, and the page's locale (decision 0294).
  *
  * @example
  * ```ts
@@ -70,12 +72,23 @@ export async function errorPageResponse(
   styles: PageStyles,
   props: ErrorPageProps,
   site: string | null,
+  localized: { readonly path: string; readonly locale: PageLocale } | null = null,
 ): Promise<Response | null> {
   const path = new URL(request.url).pathname;
-  const entry = errorPageFor(table, path);
+  const entry = errorPageFor(table, localized?.path ?? path);
   if (entry === null) return null;
   try {
-    const html = await renderEntry(entry, { params: {}, query: {}, context, styles, path, props: { ...props }, site });
+    const locale = localized?.locale ?? null;
+    const html = await renderEntry(entry, {
+      params: {},
+      query: {},
+      context,
+      styles,
+      path,
+      props: { ...props },
+      site,
+      locale,
+    });
     return htmlResponse(html, props.status);
   } catch {
     return null;

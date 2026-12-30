@@ -24,13 +24,15 @@ describe("the admin example", () => {
     const result = admin(name);
     expect(result.diagnostics).toEqual([]);
     expect(result.code).toMatchSnapshot();
+    // Milestone 5 handlers, bindings and `pending()` need no client module.
+    expect(result.client).toBeUndefined();
   });
 
-  test("Users and AdminLayout still need milestone 6, and say only that", () => {
-    for (const name of ["Users", "AdminLayout"]) {
-      const codes = new Set(admin(name).diagnostics.map((d) => d.code));
-      expect([...codes]).toEqual(["WHIP9001"]);
-    }
+  test.each(["Users", "AdminLayout"])("%s compiles fully, with a client module (milestone 6)", (name) => {
+    const result = admin(name);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.code).toMatchSnapshot();
+    expect(result.client).toMatchSnapshot();
   });
 });
 

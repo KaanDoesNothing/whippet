@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { RUNTIME_FILE, bundleRuntime, createRuntimeAsset } from "../../src/client/asset";
+import { RUNTIME_CSS, RUNTIME_FILE, bundleRuntime, createRuntimeAsset } from "../../src/client/asset";
 import { renderWithHead, useLiveRuntime, head, type PageStyles } from "../../src/server/head";
 
 const empty = await mkdtemp(join(tmpdir(), "whippet-runtime-"));
@@ -78,5 +78,42 @@ describe("@whippetHead and live components", () => {
     expect(() => {
       useLiveRuntime();
     }).not.toThrow();
+  });
+});
+
+describe("@whippetHead and client components (decision 0271)", () => {
+  const styles: PageStyles = {
+    head: () => Promise.resolve("<style>s</style>"),
+    live: () => Promise.resolve("<script>runtime</script>"),
+    client: (roots) => Promise.resolve(roots.length > 0 ? "<script>client</script>" : ""),
+  };
+  const page = (body: string) => () => Promise.resolve(`<head>${head()}</head>${body}`);
+
+  test("a page that rendered a client root gets the runtime and its bundle", async () => {
+    const html = await renderWithHead([{}], null, styles, page('<div data-w-client="a/B"></div>'));
+    expect(html).toBe(
+      '<head><style>s</style><script>runtime</script><script>client</script></head><div data-w-client="a/B"></div>',
+    );
+  });
+
+  test("escaped text that mentions the attribute asks for nothing", async () => {
+    const html = await renderWithHead([{}], null, styles, page("data-w-client=&quot;x&quot;"));
+    expect(html).toBe("<head><style>s</style></head>data-w-client=&quot;x&quot;");
+  });
+
+  test("no client module reachable: no runtime unless a live component rendered", async () => {
+    const html = await renderWithHead([], null, styles, page('<div data-w-client="a/B"></div>'));
+    expect(html).toStartWith("<head><style>s</style></head>");
+  });
+
+  test("the runtime stylesheet is served at its content hash", async () => {
+    const runtime = createRuntimeAsset({ root: empty, production: false, path: "/_w" });
+    const href = /href="([^"]+)"/.exec(runtime.stylesheet())?.[1] ?? "";
+    expect(href).toMatch(/^\/_w\/runtime\/[0-9a-f]{16}\.css$/);
+    const response = await runtime.serve(new Request(`http://localhost${href}`));
+    expect(response?.headers.get("content-type")).toBe("text/css; charset=utf-8");
+    expect(await response?.text()).toBe(RUNTIME_CSS);
+    expect(RUNTIME_CSS).toContain("[data-whippet]");
+    expect(await runtime.url()).toMatch(/^\/_w\/runtime\/[0-9a-f]{16}\.js$/);
   });
 });

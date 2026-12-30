@@ -99,6 +99,13 @@ describe("sections", () => {
     expectScope(lines, 1, "false", "constant.language.boolean.false.ts");
   });
 
+  test("@client holds store lines", () => {
+    const lines = tokenize("@client\n  store cart\n  state open = false");
+    expectScope(lines, 1, "store", "storage.type.store");
+    expectScope(lines, 1, "cart", "variable.other.store");
+    expectScope(lines, 2, "state", "storage.type.state");
+  });
+
   test("@route takes params, query and loads", () => {
     const lines = tokenize("@route\n  params: t.Object({ id: t.Integer() })\n  load user = findUser(params.id)");
     expectScope(lines, 0, "@route", "keyword.control.directive.section");

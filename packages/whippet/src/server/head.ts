@@ -58,8 +58,18 @@ export interface PageStyles {
    * `page` is the page file for file routes, `null` for `render()` in a hand-written route.
    */
   readonly head: (roots: readonly unknown[], page: string | null) => Promise<string>;
-  /** The tag that loads the browser runtime, added after the styles on pages with a live component (0192). */
+  /**
+   * The tags that load the browser runtime (its stylesheet and script), added after the styles on pages with a
+   * live or client component (0192, 0271).
+   */
   readonly live?: () => Promise<string>;
+  /**
+   * The script with the client modules of every component reachable from `roots`, or `""` when there are none
+   * (decision 0271). Asked for on pages that rendered a client component or a live one.
+   */
+  readonly client?: (roots: readonly unknown[]) => Promise<string>;
+  /** The navigation settings and script, added to every page when `navigation` is on (decision 0311). */
+  readonly navigation?: () => Promise<string>;
 }
 
 /**
@@ -102,7 +112,12 @@ export async function renderWithHead(
   const html = await marker.run(state, render);
   const at = html.indexOf(token);
   if (at === -1) return html;
-  const runtime = state.live && styles?.live !== undefined ? await styles.live() : "";
-  const content = tags + (await (styles ?? INLINE).head(roots, page)) + runtime;
+  // A live component may show a client one after an action, so its page gets the bundle too. Escaped text cannot
+  // hold `data-w-client="` (quotes are escaped), so only a real attribute (or raw HTML) asks for the bundle.
+  const client =
+    (state.live || html.includes(' data-w-client="')) && styles?.client !== undefined ? await styles.client(roots) : "";
+  const runtime = (state.live || client !== "") && styles?.live !== undefined ? await styles.live() : "";
+  const navigation = styles?.navigation === undefined ? "" : await styles.navigation();
+  const content = tags + (await (styles ?? INLINE).head(roots, page)) + navigation + runtime + client;
   return html.slice(0, at) + content + html.slice(at + token.length).replaceAll(token, "");
 }

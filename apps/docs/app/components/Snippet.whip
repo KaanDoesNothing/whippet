@@ -1,0 +1,9 @@
+@import { samples } from "../../lib/sample-data"
+
+@props
+  // A file under src/samples with its extension, such as "start/server.ts", or a file of an example project,
+  // such as "examples/site/app/server.ts".
+  file: string
+
+// The highlighted file; TypeScript under src/samples/framework is type-checked while the site is built.
+@html samples.snippet(file)

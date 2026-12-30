@@ -1,0 +1,5 @@
+@client
+  state open = false
+
+@if open
+  p The menu is open.

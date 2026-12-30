@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * The `whippet` command: `whippet dev`, `build`, `start`, `check`, `types` and `fmt`.
+ * The `whippet` command: `whippet dev`, `build`, `start`, `init`, `check`, `types` and `fmt`.
  *
  * `check` and `types` need the optional peer dependency `typescript`, so they are loaded on demand and the
  * command explains what to install when it is missing.
@@ -21,7 +21,10 @@ const USAGE = `Usage: whippet <command> [options] [paths...]
 Commands:
   dev [--port <n>] [--root <dir>]     Serve the project, rebuild on change and reload open pages
   build [--prerender] [--root <dir>]  Bundle the project into dist/; --prerender also writes static HTML
+    --compile [--target <t>]          Also compile dist/server (server.exe), one executable with everything
+    --static                          Only dist/public: every page prerendered, for a static host
   start [--port <n>] [--root <dir>]   Serve the build in dist/ in production mode (PORT, HOST)
+  init docker [--force] [--root <dir>]  Write a Dockerfile and .dockerignore for the project
   check [paths...]                    Compile and type-check .whip files and the TypeScript around them
   types [paths...]                    Write .whippet/types/**/*.d.whip.ts declarations for TypeScript importers
   fmt [--check] [paths...]            Format .whip files
@@ -144,6 +147,10 @@ export async function main(args: readonly string[], io: CliIo): Promise<number> 
     return command === undefined ? 2 : 0;
   }
   if (command === "fmt") return runFmt(rest, io);
+  if (command === "init") {
+    const { runInitCommand } = await import("./cli/commands");
+    return runInitCommand(rest, io);
+  }
   if (command === "dev" || command === "build" || command === "start") {
     const { runServeCommand } = await import("./cli/commands");
     return runServeCommand(command, rest, io);

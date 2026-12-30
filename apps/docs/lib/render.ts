@@ -1,36 +1,34 @@
 /**
- * Renders `.whip` files to HTML strings in the build process, through Whippet's public API: templates load
- * through the `whippet-lang/bun` plugin and render with each component's `render()`. Nothing here imitates
- * the compiler; if it is not ready, the build stops and says so.
+ * Compiles and renders the docs' code samples through Whippet's public API: templates load through the
+ * `whippet-lang/bun` plugin and render with each component's `render()`. Pages themselves are rendered by the
+ * framework (`whippet dev`, `whippet build --prerender`); only the samples, which are not part of the app, need this.
  */
 import { plugin } from "bun";
-import { relative, resolve } from "node:path";
+import { relative } from "node:path";
 import type { Component, Context } from "whippet-lang";
 import { formatDiagnostic, whippetPlugin } from "whippet-lang/bun";
 import { compile, type Diagnostic } from "whippet-lang/compiler";
+import { REPO_ROOT } from "./paths";
 
-/** Thrown when a part of Whippet the docs depend on is not built yet. */
-export class NotReadyError extends Error {
-  override readonly name = "NotReadyError";
-}
+const projectPath = (file: string) => relative(REPO_ROOT, file).replaceAll("\\", "/");
 
-/** Component ids and paths in messages are relative to the repository root. */
-const root = resolve(import.meta.dir, "../../..");
-
-const projectPath = (file: string) => relative(root, file).replaceAll("\\", "/");
-
-/** Compiles one file, turning a compiler that is not wired up yet into a clear message instead of a stack trace. */
+/**
+ * Compiles one sample; ids and paths in messages are relative to the repository root.
+ *
+ * @example
+ * compileFile("p Hello", "/repo/apps/docs/src/samples/start/Hello.whip").diagnostics; // []
+ */
 export function compileFile(source: string, file: string) {
   const filename = projectPath(file);
-  try {
-    return compile(source, { filename, id: filename.replace(/\.whip$/, "") });
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new NotReadyError(`compiler not ready: compile() threw while compiling ${filename} (${reason})`);
-  }
+  return compile(source, { filename, id: filename.replace(/\.whip$/, "") });
 }
 
-/** The compiler's own message for a diagnostic, with its code frame. */
+/**
+ * The compiler's own message for a diagnostic, with its code frame.
+ *
+ * @example
+ * describe(source, file, diagnostics[0]); // "error WHIP1001: ..."
+ */
 export const describe = (source: string, file: string, diagnostic: Diagnostic) =>
   formatDiagnostic(diagnostic, source, projectPath(file));
 
@@ -41,13 +39,19 @@ function isComponent(value: unknown): value is Component<object> {
   return typeof value === "object" && value !== null && "render" in value && typeof value.render === "function";
 }
 
-/** Checks that the compiler works, registers the `.whip` loader and returns a renderer. */
+/**
+ * Registers the `.whip` loader for the samples and returns a renderer. Under `whippet dev` the app's own loader is
+ * registered first and compiles them; either way the sample renders through the real compiler.
+ *
+ * @example
+ * const render = createRenderer();
+ * await render("/repo/apps/docs/src/samples/start/Hello.whip", {});
+ */
 export function createRenderer(): Renderer {
-  compileFile("p ready", resolve(import.meta.dir, "probe.whip"));
   // Runtime plugins register synchronously; the returned promise only matters for bundler plugins.
-  void plugin(whippetPlugin({ root, dev: false }));
+  void plugin(whippetPlugin({ root: REPO_ROOT, dev: false }));
 
-  // The docs are not served per request, so there is no request context; no page reads it.
+  // Samples are not served per request, so there is no request context; no sample reads it.
   // An empty object stands in for the application's Context, which the admin example augments.
   const context = {} as Context;
 

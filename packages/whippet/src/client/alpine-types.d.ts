@@ -6,7 +6,9 @@ declare module "alpinejs" {
     /** Wraps an object in a reactive proxy; effects that read it re-run when it changes. */
     reactive<T extends object>(value: T): T;
     /** Runs `callback` now and again whenever reactive data it read changes. */
-    effect(callback: () => void): unknown;
+    effect(callback: () => void): () => void;
+    /** Stops an effect `effect` returned. */
+    release(run: () => void): void;
     /** Registers a plugin such as morph. */
     plugin(plugin: (alpine: Alpine) => void): void;
     /** Present once the morph plugin is registered. */

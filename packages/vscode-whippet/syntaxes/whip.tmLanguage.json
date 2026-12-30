@@ -101,7 +101,15 @@
       "beginCaptures": { "1": { "name": "keyword.control.directive.section.whip" } },
       "while": "^(?=\\s|$)",
       "name": "meta.section.client.whip",
-      "patterns": [{ "include": "#declaration-state" }, { "include": "source.ts" }]
+      "patterns": [{ "include": "#declaration-store" }, { "include": "#declaration-state" }, { "include": "source.ts" }]
+    },
+    "declaration-store": {
+      "comment": "`store name` in @client names an imported store (decision 0009).",
+      "match": "^\\s*(store)\\s+([A-Za-z_$][\\w$]*)",
+      "captures": {
+        "1": { "name": "storage.type.store.whip" },
+        "2": { "name": "variable.other.store.whip" }
+      }
     },
     "declaration-guard": {
       "begin": "^\\s*(guard)(?![\\w$])",

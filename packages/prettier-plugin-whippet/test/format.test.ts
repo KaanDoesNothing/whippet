@@ -116,6 +116,16 @@ describe("sections", () => {
     );
   });
 
+  test("store lines keep their place among client states (decision 0009)", async () => {
+    const formatted =
+      '@import { cart } from "./cart"\n\n@client\n  state a = 1\n  store cart\n  state b = 2\n\np {cart.n}\n';
+    await formatsTo(
+      '@import {cart} from "./cart"\n\n@client\n  state a=1\n  store   cart\n  state b=2\n\np {cart.n}\n',
+      formatted,
+    );
+    expect(await format(formatted)).toBe(formatted);
+  });
+
   test("types are kept as written", async () => {
     const text = "@props\n  points: { month: string, cents: number }[]\n\np {points.length}\n";
     await formatsTo(text, text);

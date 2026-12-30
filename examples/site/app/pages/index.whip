@@ -1,5 +1,7 @@
-@route
-  load description = "An example of Whippet file routes, server routes, middleware and error pages."
+@import { t, translate } from "whippet-lang/i18n"
 
-h1 Welcome
-p This site is an example of Whippet file routes: every page is a .whip file under app/pages.
+@route
+  load description = translate("home.description")
+
+h1 {t("home.title")}
+p {t("home.intro")}

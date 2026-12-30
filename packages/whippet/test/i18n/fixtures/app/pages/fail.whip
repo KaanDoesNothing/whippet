@@ -1,0 +1,6 @@
+@import { fail } from "../fail"
+
+@route
+  load reason = fail()
+
+p {reason}

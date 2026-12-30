@@ -11,11 +11,13 @@ import type { Code } from "../ast";
 /**
  * Why a mapped range exists, when a type error there deserves a Whippet-specific message.
  * `props` marks the props object of a component call; `match` marks the exhaustiveness check of `@match`;
- * `live` marks a component called inside a live component, which must not be live itself (WHIP5004).
+ * `live` marks a component called inside a live component, which must not be live itself (WHIP5004); `store` marks
+ * the name of a `store` line, which must be a store (WHIP5005).
  */
 export type MappingRole =
   | { readonly kind: "props"; readonly component: string }
   | { readonly kind: "live"; readonly component: string }
+  | { readonly kind: "store"; readonly name: string }
   | { readonly kind: "match" }
   | { readonly kind: "code" };
 

@@ -1,0 +1,6 @@
+@route
+  load title = "Search"
+  load q = query.q ?? ""
+
+h1 Search
+p#results Results for “{q}”

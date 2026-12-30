@@ -1,0 +1,5 @@
+@route
+  load title = "Fast"
+
+h1 Fast
+p A page for prefetching.

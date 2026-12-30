@@ -53,22 +53,23 @@ p.note(title="Greeting for {name}") Plain HTML from the server. No JavaScript on
 - **More framework.** `app/api` JSON routes, middleware, `error.whip`, head and SEO tags, `sitemap.xml`,
   compression and caching, security headers, `create-whippet` starters, an OAuth add-on and a VS Code language
   server.
-- **Next:** client state (`@client`, `show`, shared stores), the full admin example, and a runtime that works
-  under a strict Content Security Policy.
+- **Client state.** `@client` state, `show`, modals, shared stores, and SPA-style navigation, compiled to plain
+  functions ahead of time so pages work under a strict Content Security Policy.
+- **Next:** the full admin example passing its browser checklist, then a small signals runtime replacing Alpine.
 
 ## Status
 
-| #   | Milestone                                                                    | State                 |
-| --- | ---------------------------------------------------------------------------- | --------------------- |
-| 1   | Compiler core, static HTML, escaping, diagnostics, Bun loader, Elysia        | Built                 |
-| 2   | `whippet check`, typed props, ESLint plugin, formatter, highlighting         | Built                 |
-| 3   | Framework: config, file routes, layouts, `@route`, sessions, dev and build   | Built                 |
-| 4   | Markdown pages and content, `@style` with preprocessors, Tailwind, prerender | Built; docs migrating |
-| 5   | Live server state: `@server`, signed snapshots, actions, morphing            | Built                 |
-| 6   | Client state: `@client`, `show`, `pending`, modals, events                   | Planned               |
-| 7   | The complete admin example passing its Playwright checklist                  | Planned               |
-| 8   | Remaining lint rules, full docs, playground, `create-whippet`, VS Code       | Planned               |
-| 9   | A signals runtime that works under a strict Content Security Policy          | Planned               |
+| #   | Milestone                                                                    | State   |
+| --- | ---------------------------------------------------------------------------- | ------- |
+| 1   | Compiler core, static HTML, escaping, diagnostics, Bun loader, Elysia        | Built   |
+| 2   | `whippet check`, typed props, ESLint plugin, formatter, highlighting         | Built   |
+| 3   | Framework: config, file routes, layouts, `@route`, sessions, dev and build   | Built   |
+| 4   | Markdown pages and content, `@style` with preprocessors, Tailwind, prerender | Built   |
+| 5   | Live server state: `@server`, signed snapshots, actions, morphing            | Built   |
+| 6   | Client state: `@client`, `show`, `pending`, modals, events                   | Built   |
+| 7   | The complete admin example passing its Playwright checklist                  | Next    |
+| 8   | Remaining lint rules, full docs, playground, `create-whippet`, VS Code       | Planned |
+| 9   | A signals runtime that works under a strict Content Security Policy          | Planned |
 
 Plans live in [docs/plans](docs/plans). Every design choice and every dependency has a record in
 [docs/decisions](docs/decisions); start with [0004](docs/decisions/0004-full-framework-scope.md) (framework scope)
@@ -96,7 +97,7 @@ WHIPPET_SECRET="$(openssl rand -hex 32)" bun run dev
 | ----------------- | ------------------------------------------------------------------------------ |
 | `examples/site`   | A fresh project: file routes, layouts, `@route`, `404.whip`, `public/`         |
 | `examples/dropin` | An existing Elysia app mounting the same pages, tested to serve identical HTML |
-| `examples/admin`  | The acceptance test from the brief; its live views need milestone 5            |
+| `examples/admin`  | The acceptance test from the brief; runs once milestone 7 wires up its server  |
 
 ## Repository layout
 
@@ -106,7 +107,7 @@ packages/
   eslint-plugin-whippet/    ESLint parser and rules for .whip files
   prettier-plugin-whippet/  the formatter behind `whippet fmt`
   vscode-whippet/           TextMate grammar (the full extension comes later)
-apps/docs/                  documentation site, written in Whippet with Tailwind CSS
+apps/docs/                  documentation site: a Whippet project, Markdown content and Tailwind CSS
 examples/                   site, dropin, admin
 docs/
   brief.md                  the original design brief, the source of truth for syntax
@@ -124,7 +125,7 @@ bun run typecheck    # tsc, plus whippet types and check for the examples
 bun run lint         # ESLint with strictTypeChecked and stylisticTypeChecked, no warnings allowed
 bun run format       # Prettier
 bun run bench        # compile time and render throughput against bench/baseline.json
-bun run docs:build   # static docs into apps/docs/dist
+bun run docs:build   # static docs into apps/docs/dist/public
 bun run docs:a11y    # axe, 360 px and keyboard checks on every page (needs `bunx playwright install chromium`)
 ```
 

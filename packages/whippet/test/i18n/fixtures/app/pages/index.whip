@@ -1,0 +1,6 @@
+@import { t, translate } from "whippet-lang/i18n"
+
+@route
+  load title = translate("site")
+
+h1 {t("hello", { name: "<Ada>" })}

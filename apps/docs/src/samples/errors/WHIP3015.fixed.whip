@@ -1,0 +1,4 @@
+@client
+  state open = false
+
+p(show={open}) The menu is open.

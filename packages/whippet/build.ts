@@ -19,8 +19,10 @@ const entrypoints = [
   "./src/auth.ts",
   "./src/session/index.ts",
   "./src/content/index.ts",
+  "./src/i18n/index.ts",
   "./src/register.ts",
   "./src/server/runtime.ts",
+  "./src/client/store.ts",
   "./src/compiler/index.ts",
   "./src/cli.ts",
 ].map(here);

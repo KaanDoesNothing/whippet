@@ -56,7 +56,13 @@ export interface WhipServer extends Base {
 /** `@client`. */
 export interface WhipClient extends Base {
   type: "WhipClient";
-  body: WhipState[];
+  body: (WhipState | WhipStore)[];
+}
+
+/** `store name` in `@client` (decision 0009): `id` is a reference to the imported store. */
+export interface WhipStore extends Base {
+  type: "WhipStore";
+  id: EsNode;
 }
 
 /** `guard expr`. */
@@ -303,6 +309,7 @@ export interface WhipNodes {
   WhipClient: WhipClient;
   WhipGuard: WhipGuard;
   WhipState: WhipState;
+  WhipStore: WhipStore;
   WhipLoad: WhipLoad;
   WhipAction: WhipAction;
   WhipStyle: WhipStyle;
@@ -351,6 +358,7 @@ export const WHIP_VISITOR_KEYS: Readonly<Record<keyof WhipNodes, readonly string
   WhipClient: ["body"],
   WhipGuard: ["expression"],
   WhipState: ["id", "schema", "typeAnnotation", "init"],
+  WhipStore: ["id"],
   WhipLoad: ["id", "expression"],
   WhipAction: ["schemas", "function"],
   WhipStyle: [],

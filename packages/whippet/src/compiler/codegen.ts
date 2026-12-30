@@ -21,6 +21,9 @@ import type {
 import { componentProps, emitAttributes, propKey } from "./codegen/attributes";
 import { VOID_ELEMENTS, tagName } from "./codegen/html";
 import type { Span } from "./diagnostics";
+import { applyPlan } from "./client/apply";
+import type { ClientPlan } from "./client/plan";
+import { checkMarkup } from "./live/check-markup";
 import { liveDefinition } from "./live/codegen";
 import { liveElement, needsRewrite } from "./live/element";
 import { fileNames } from "./live/names";
@@ -44,6 +47,8 @@ export interface GenerateOptions {
   readonly markdown?: ReadonlyMap<MarkdownBlock, MarkdownBlockParts>;
   /** Set by {@link generate} for a file with `@server`: markup gets the runtime attributes of decision 0171. */
   readonly live?: boolean;
+  /** The plan of the file's browser code (decision 0261); {@link generate} computes it when it is not given. */
+  readonly client?: ClientPlan;
 }
 
 /**
@@ -294,6 +299,7 @@ function renderMethod(
   options: GenerateOptions,
   counter: { next: number },
   route: RouteSection | null = null,
+  client: readonly string[] = [],
 ): string[] {
   const w = createWriter(2, counter);
   const { destructure } = propsCode(params);
@@ -304,6 +310,7 @@ function renderMethod(
       `const { ${routeNames(route).join(", ")} } = ` + `$w.routeData($ctx, $route, ${JSON.stringify(options.id)});`,
     );
   }
+  for (const statement of client) line(w, statement);
   line(w, `let $o = "";`);
   emitNodes(w, body, options);
   line(w, "return $o;");
@@ -343,8 +350,12 @@ function localComponent(node: LocalComponent, options: GenerateOptions, counter:
  * const code = generate(file, { name: "Login", id: "views/Login", filename: "Login.whip", dev: false });
  * ```
  */
-export function generate(file: File, options: GenerateOptions): string {
+export function generate(source: File, options: GenerateOptions): string {
   const counter = { next: 0 };
+  // Browser code becomes runtime attributes first (decision 0261); a file without any keeps its tree.
+  const plan = options.client ?? planClient(source);
+  const file = plan.browser || plan.elements.size > 0 ? applyPlan(source, plan, options.id) : source;
+  const client = clientStates(file);
   const params = fileParams(file.props);
   const { type } = propsCode(params);
   const imports = file.imports.map((node) => {
@@ -374,12 +385,12 @@ export function generate(file: File, options: GenerateOptions): string {
     "",
     ...locals.flatMap((node) => localComponent(node, scoped, counter)),
     ...(file.route === null ? [] : routeExport(file.route)),
-    ...(live ? liveModule(file, params, scoped, counter) : []),
+    ...(live ? liveModule(file, params, scoped, counter, client) : []),
     "export default $w.component<$Props>({",
     `  name: ${JSON.stringify(options.name)},`,
     `  id: ${JSON.stringify(options.id)},`,
     ...styles,
-    ...(live ? LIVE_RENDER : renderMethod(params, "$Props", file.body, scoped, counter, file.route)),
+    ...(live ? LIVE_RENDER : renderMethod(params, "$Props", file.body, scoped, counter, file.route, client)),
     "});",
     "",
   ];
@@ -394,14 +405,46 @@ const LIVE_RENDER = [
   "  },",
 ];
 
-function liveModule(file: File, params: readonly Param[], options: GenerateOptions, counter: { next: number }) {
+function liveModule(
+  file: File,
+  params: readonly Param[],
+  options: GenerateOptions,
+  counter: { next: number },
+  client: readonly string[],
+) {
   return liveDefinition({
     file,
     names: fileNames(file),
     props: propsCode(params).pattern,
+    client,
     markup: (w) => {
       emitNodes(w, file.body, options);
     },
     counter,
+  });
+}
+
+/**
+ * The plan of a file's browser code, from the same markup analysis that reported its problems.
+ *
+ * @example
+ * ```ts
+ * planClient(file).fns; // the functions of the client module
+ * ```
+ */
+export function planClient(file: File): ClientPlan {
+  // The file was analyzed without errors before generation, so the problems found again here are none.
+  return checkMarkup({ source: "", names: fileNames(file), diagnostics: [] }, file);
+}
+
+/**
+ * Client state as the server computes it for the first render: its initial expression runs once per render, and
+ * its value is what `show`, attributes and text show until the browser takes over (decision 0261).
+ */
+function clientStates(file: File): string[] {
+  return (file.client?.states ?? []).map((state) => {
+    // A written type keeps `state n: number | null = null` from being typed as `null` in the module.
+    const type = state.type === null ? "" : `: ${endable(state.type.code)}`;
+    return `const ${state.name}${type} = ${js(state.init)};`;
   });
 }

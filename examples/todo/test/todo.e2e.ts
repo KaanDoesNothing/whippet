@@ -201,6 +201,21 @@ describe("live updates in the browser", () => {
     expect(await page.evaluate(() => Reflect.get(window, "added") as unknown)).toEqual({ title: "Tell the page" });
   });
 
+  test("everything works under the example's policy without unsafe-eval, and nothing is refused", async () => {
+    const refused: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") refused.push(message.text());
+    });
+    const response = await page.reload();
+    const policy = response?.headers()["content-security-policy"] ?? "";
+    expect(policy).toContain("script-src 'self'");
+    expect(policy).not.toContain("unsafe-eval");
+    await addTask("Under a policy");
+    await page.getByRole("checkbox", { name: "Under a policy" }).check();
+    await poll(() => page.getByText("0 of 1 left").count()).toBe(1);
+    expect(refused).toEqual([]);
+  });
+
   test("the page only loads the runtime it links, and nothing exposes Alpine", async () => {
     const scripts = await page
       .locator("script")

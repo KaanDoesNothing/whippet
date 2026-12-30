@@ -1,0 +1,8 @@
+@import { t } from "whippet-lang/i18n"
+
+@props
+  status: number
+  message: string
+  id: string
+
+h1 {t("broken")} {status}

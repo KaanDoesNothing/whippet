@@ -163,6 +163,19 @@ export interface ActionParam {
 export interface ClientSection {
   readonly kind: "ClientSection";
   readonly states: readonly State[];
+  /** `store name` lines (decision 0009), in source order. */
+  readonly stores: readonly StoreLine[];
+  readonly span: Span;
+}
+
+/**
+ * `store name` in `@client`: declares that the imported binding `name` is a shared store, so browser code may read
+ * it and handlers may change its fields (decision 0009). `whippet check` proves that the import is a `store(...)`.
+ */
+export interface StoreLine {
+  readonly kind: "Store";
+  readonly name: string;
+  readonly nameSpan: Span;
   readonly span: Span;
 }
 

@@ -51,7 +51,10 @@ export const CONFIG_FILES = ["whippet.config.ts", "whippet.config.js"] as const;
  */
 export async function loadConfig(root: string): Promise<WhippetConfig> {
   const name = CONFIG_FILES.find((file) => existsSync(join(root, file)));
-  if (name === undefined) return { secret: Bun.env.WHIPPET_SECRET ?? "" };
+  // Without a config file there is no `context` option. That is only valid while the app's `Context` has no
+  // required fields, which a type check cannot know here (an app that augments Context needs a config file).
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- needed once an app augments Context.
+  if (name === undefined) return { secret: Bun.env.WHIPPET_SECRET ?? "" } as WhippetConfig;
   const path = resolve(root, name);
   const module: unknown = await import(pathToFileURL(path).href);
   const config: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;

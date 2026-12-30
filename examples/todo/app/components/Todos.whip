@@ -34,7 +34,13 @@ section(aria-labelledby="tasks-title")
   h2#tasks-title Tasks
   form(on:submit.prevent={add()})
     label.new(for="draft") New task
-    input.new#draft(name="draft" autocomplete="off" bind:value={draft} aria-invalid={errors.draft ? "true" : null} aria-describedby={errors.draft ? "draft-error" : null})
+    input.new#draft(
+      name="draft"
+      autocomplete="off"
+      bind:value={draft}
+      aria-invalid={errors.draft ? "true" : null}
+      aria-describedby={errors.draft ? "draft-error" : null}
+    )
     button(type="submit" disabled={pending(add)}) Add
     @if errors.draft
       p.error#draft-error(role="alert") {errors.draft}

@@ -17,7 +17,9 @@
     "./auth": "./src/auth.ts",
     "./session": "./src/session/index.ts",
     "./content": "./src/content/index.ts",
+    "./i18n": "./src/i18n/index.ts",
     "./runtime": "./src/server/runtime.ts",
+    "./client": "./src/client/store.ts",
     "./compiler": "./src/compiler/index.ts",
     "./register": "./src/register.ts"
   },

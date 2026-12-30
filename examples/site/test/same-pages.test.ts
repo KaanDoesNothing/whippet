@@ -68,6 +68,12 @@ const CASES: readonly (readonly [string, number, string])[] = [
   ["/api/me", 401, '{"status":401,"error":"Sign in first."}'],
   ["/oops", 500, "<p>Error: The /oops page fails on purpose.</p>"],
   ["/sitemap.xml", 200, "<loc>https://example.com/about</loc>"],
+  // The German locale: the same files under /de, with the messages of app/locales/de.json (decisions 0290 to 0299).
+  ["/de", 200, "<h1>Willkommen</h1>"],
+  ["/de/about", 200, "<h1>Über Whippet</h1><p>Whippet ist ein Experiment"],
+  ["/de/users", 200, '<a href="/de/users">Benutzer</a>'],
+  ["/de/users/1", 200, "<p>User 1, showing the profile tab.</p>"],
+  ["/de/no/such/page", 404, '<html lang="de">'],
 ];
 
 describe("the fresh project and the drop-in app serve the same pages", () => {
@@ -109,6 +115,25 @@ describe("the fresh project and the drop-in app serve the same pages", () => {
     expect(body).not.toContain("/login");
     expect(body).not.toContain("/users/me");
     expect(body).not.toContain(":id");
+  });
+
+  test("a German page names its language, links its English version and translates its head", async () => {
+    const { body, language } = await ask(site, "/de/about");
+    expect(language).toBe("de");
+    expect(body).toStartWith('<!DOCTYPE html><html lang="de">');
+    expect(body).toContain("<title>Über Whippet · Whippet-Beispielseite</title>");
+    expect(body).toContain('<link rel="canonical" href="https://example.com/de/about">');
+    expect(body).toContain('<link rel="alternate" hreflang="en" href="https://example.com/about">');
+    expect(body).toContain('<link rel="alternate" hreflang="x-default" href="https://example.com/about">');
+    expect(body).toContain('<a href="/about" hreflang="en" lang="en">EN</a>');
+  });
+
+  test("the sitemap lists every page in both languages with its alternates", async () => {
+    const { body } = await ask(site, "/sitemap.xml");
+    expect(body).toContain(
+      '<url><loc>https://example.com/de/about</loc><xhtml:link rel="alternate" hreflang="en" href="https://example.com/about"/>',
+    );
+    expect(body).not.toContain("/de/login");
   });
 
   test("/api/me answers a signed-in visitor", async () => {
@@ -164,6 +189,32 @@ async function page(app: App, path: string, cookie: string): Promise<{ status: n
   const response = await app.handle(new Request(`http://localhost${path}`, { headers: { cookie } }));
   return { status: response.status, body: await response.text() };
 }
+
+describe.each(APPS)("choosing a language in %s", (_name, app) => {
+  test("sends / to German for a German browser, but not a crawler", async () => {
+    const german = await app.handle(
+      new Request("http://localhost/", { headers: { "accept-language": "de-DE,de;q=0.9" } }),
+    );
+    expect(german.status).toBe(302);
+    expect(german.headers.get("location")).toBe("/de");
+    expect(german.headers.get("vary")).toBe("Accept-Language, Cookie");
+    const crawler = await app.handle(
+      new Request("http://localhost/", { headers: { "accept-language": "de", "user-agent": "Googlebot/2.1" } }),
+    );
+    expect(crawler.status).toBe(200);
+  });
+
+  test("remembers a switch to English over the browser's German", async () => {
+    const headers = { referer: "http://localhost/de/about", "accept-language": "de" };
+    const switched = await app.handle(new Request("http://localhost/about", { headers }));
+    const cookie = switched.headers.getSetCookie()[0] ?? "";
+    expect(cookie).toBe("whippet_locale=en; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly");
+    const home = await app.handle(
+      new Request("http://localhost/", { headers: { cookie: cookie.split(";")[0] ?? "", "accept-language": "de" } }),
+    );
+    expect(home.status).toBe(200);
+  });
+});
 
 const ADA = { email: "ada@example.com", password: "demo-password" };
 

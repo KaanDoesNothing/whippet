@@ -16,6 +16,7 @@ import type { Component, Context } from "../packages/whippet/src/index";
 import { whippetPlugin } from "../packages/whippet/src/bun";
 import { compile } from "../packages/whippet/src/compiler/index";
 import { bundleRuntime } from "../packages/whippet/src/client/asset";
+import { bundleNavigation } from "../packages/whippet/src/client/navigate/server";
 import { parse } from "../packages/whippet/src/compiler/parser";
 import { whippet } from "../packages/whippet/src/elysia";
 import { escape } from "../packages/whippet/src/server/escape";
@@ -154,6 +155,8 @@ async function run(): Promise<Record<string, Result>> {
 
   // What a page with a live component downloads (decision 0193): the minified runtime, gzipped as servers send it.
   results["browser runtime (gzip)"] = { unit: "bytes", value: Bun.gzipSync(await bundleRuntime()).length };
+  // What every page downloads when `navigation` is on (decision 0311), live component or not.
+  results["navigation script (gzip)"] = { unit: "bytes", value: Bun.gzipSync(await bundleNavigation()).length };
   return results;
 }
 

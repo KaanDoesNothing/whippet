@@ -39,7 +39,9 @@ describe("whippet dev, build and start", () => {
   test("print usage for wrong options", async () => {
     const io = capture(process.cwd());
     expect(await main(["build", "--port", "1"], io)).toBe(2);
-    expect(io.err.join("\n")).toContain("Usage: whippet build [--prerender] [--root <dir>]");
+    expect(io.err.join("\n")).toContain(
+      "Usage: whippet build [--prerender] [--compile [--target <t>] | --static] [--root <dir>]",
+    );
     expect(await main(["dev", "--nope"], io)).toBe(2);
     expect(io.err.join("\n")).toContain("Usage: whippet dev [--port <n>] [--root <dir>]");
   });

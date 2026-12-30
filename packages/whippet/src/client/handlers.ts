@@ -1,13 +1,30 @@
 /**
- * Runs the `data-w-on` handlers of one live component. Listeners sit on the component's root (and on `window` for
- * `.window`), not on each element, so elements the morph adds, removes or changes need no rebinding: the
- * attribute is read when the event happens.
+ * Runs the `data-w-on` handlers of one root: a live component (`data-whippet`) or a client component
+ * (`data-w-client`, decision 0270). Listeners sit on the root (and on `window` for `.window`), not on each
+ * element, so elements the morph adds, removes or changes need no rebinding: the attribute is read when the event
+ * happens. An element belongs to its nearest root, so the handlers of a component inside another one run once,
+ * with their own component's scope.
  */
 import { parseHandlers, type Handler } from "./markup";
 import { matchesKeys, parseModifiers, timed, type Modifiers } from "./modifiers";
 
-/** Calls an action of the component: queues a request with these arguments. */
-export type CallAction = (action: string, args: readonly unknown[]) => void;
+/** Runs one handler of `element` for `event`: calls its action, or its compiled function. */
+export type Invoke = (element: Element, handler: Handler, event: Event) => void;
+
+/** Every element that is a root of its own: a live component or a client component. */
+export const ROOTS = "[data-w-client],[data-whippet]";
+
+/**
+ * The root `element` belongs to: the nearest live or client component around it, itself included.
+ *
+ * @example
+ * ```ts
+ * if (ownerRoot(button) === root) run(button);
+ * ```
+ */
+export function ownerRoot(element: Element): Element | null {
+  return element.closest(ROOTS);
+}
 
 /** `.once` handlers that already ran, by element and handler position. */
 const fired = new WeakMap<Element, Set<string>>();
@@ -39,7 +56,7 @@ function runHandler(
   handler: Handler,
   modifiers: Modifiers,
   event: Event,
-  call: CallAction,
+  invoke: Invoke,
 ): boolean {
   if (modifiers.self && event.target !== element) return false;
   if (!keysMatch(modifiers.keys, event)) return false;
@@ -52,7 +69,7 @@ function runHandler(
   }
   if (modifiers.prevent) event.preventDefault();
   const next = () => {
-    call(handler.action, handler.args);
+    invoke(element, handler, event);
   };
   if (modifiers.debounce === null && modifiers.throttle === null) next();
   else {
@@ -83,11 +100,18 @@ function handlersFor(element: Element, type: string, onWindow: boolean) {
     .filter(({ handler, modifiers }) => handler.event === type && modifiers.window === onWindow);
 }
 
-/** Every event name the handlers inside `root` listen to, split by where they listen. */
+/** The elements with handlers that belong to `root`, the root included. */
+function ownHandlers(root: Element): Element[] {
+  const all = [...root.querySelectorAll("[data-w-on]")];
+  if (root.hasAttribute("data-w-on")) all.unshift(root);
+  return all.filter((element) => ownerRoot(element) === root);
+}
+
+/** Every event name the handlers of `root` listen to, split by where they listen. */
 function eventNames(root: Element): { onRoot: Set<string>; onWindow: Set<string> } {
   const onRoot = new Set<string>();
   const onWindow = new Set<string>();
-  for (const element of root.querySelectorAll("[data-w-on]")) {
+  for (const element of ownHandlers(root)) {
     for (const handler of parseHandlers(element.getAttribute("data-w-on"))) {
       (parseModifiers(handler.modifiers).window ? onWindow : onRoot).add(handler.event);
     }
@@ -96,44 +120,48 @@ function eventNames(root: Element): { onRoot: Set<string>; onWindow: Set<string>
 }
 
 /**
- * Starts handling the `data-w-on` attributes inside `root`. Call the returned function after every morph: it adds
- * listeners for event names the new HTML introduced.
+ * Starts handling the `data-w-on` attributes that belong to `root`. Call `refresh` after every morph: it adds
+ * listeners for event names the new HTML introduced. Call `stop` when the root left the page: listeners on the
+ * root go with it, but `.window` ones would keep running.
  *
  * @example
  * ```ts
- * const refresh = listen(root, (action, args) => queue(action, args));
+ * const handlers = listen(root, (element, handler) => {
+ *   if ("action" in handler) queue(handler.action, handler.args);
+ * });
  * morph(root, next);
- * refresh();
+ * handlers.refresh();
  * ```
  */
-export function listen(root: Element, call: CallAction): () => void {
+export function listen(root: Element, invoke: Invoke): { refresh: () => void; stop: () => void } {
   const onRoot = new Set<string>();
   const onWindow = new Set<string>();
 
-  // Bubbling events are handled as they bubble, so `.stop` on an inner element stops its outer ones. Events that
-  // do not bubble (focus, blur, mouseenter) are caught on their way down and run the target's own handlers only.
+  // Bubbling events are handled as they bubble, so `.stop` on an inner element stops its outer ones (and the
+  // roots around this one, whose listeners come later). Events that do not bubble (focus, blur, mouseenter) are
+  // caught on their way down and run the target's own handlers only.
+  // Two listeners, because at the target itself (a root with its own handlers) both phases fire.
   const handle = (event: Event) => {
-    const capturing = event.eventPhase === Event.CAPTURING_PHASE;
-    if (capturing === event.bubbles) return;
     const start = event.target instanceof Element ? event.target : null;
     for (let element = start; element !== null && root.contains(element); element = element.parentElement) {
-      if (element === root) break;
       let stop = false;
-      for (const { handler, index, modifiers } of handlersFor(element, event.type, false)) {
-        if (runHandler(element, index, handler, modifiers, event, call)) stop = true;
+      if (ownerRoot(element) === root) {
+        for (const { handler, index, modifiers } of handlersFor(element, event.type, false)) {
+          if (runHandler(element, index, handler, modifiers, event, invoke)) stop = true;
+        }
       }
       if (stop) {
         event.stopPropagation();
         return;
       }
-      if (!event.bubbles) return;
+      if (!event.bubbles || element === root) return;
     }
   };
 
   const handleWindow = (event: Event) => {
-    for (const element of root.querySelectorAll("[data-w-on]")) {
+    for (const element of ownHandlers(root)) {
       for (const { handler, index, modifiers } of handlersFor(element, event.type, true)) {
-        runHandler(element, index, handler, modifiers, event, call);
+        runHandler(element, index, handler, modifiers, event, invoke);
       }
     }
   };
@@ -143,8 +171,16 @@ export function listen(root: Element, call: CallAction): () => void {
     for (const name of names.onRoot) {
       if (onRoot.has(name)) continue;
       onRoot.add(name);
-      root.addEventListener(name, handle);
-      root.addEventListener(name, handle, true);
+      root.addEventListener(name, (event) => {
+        if (event.bubbles) handle(event);
+      });
+      root.addEventListener(
+        name,
+        (event) => {
+          if (!event.bubbles) handle(event);
+        },
+        true,
+      );
     }
     for (const name of names.onWindow) {
       if (onWindow.has(name)) continue;
@@ -153,5 +189,11 @@ export function listen(root: Element, call: CallAction): () => void {
     }
   };
   refresh();
-  return refresh;
+  return {
+    refresh,
+    stop: () => {
+      for (const name of onWindow) window.removeEventListener(name, handleWindow);
+      onWindow.clear();
+    },
+  };
 }

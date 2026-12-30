@@ -40,15 +40,19 @@ export interface ShadowResult {
 }
 
 // Declared helpers. Their names start with `$$`, which user code never uses, so they cannot clash with
-// imports or template names.
+// imports or template names. `$event` has the DOM's type for the event's name (the window's events with `.window`);
+// any other name is a custom event, such as one sent with `dispatch()`, whose detail is unknown (decision 0262).
 const PRELUDE = `import type { Component as $$Component, ResolvedContext as $$ResolvedContext } from "whippet-lang";
 declare function $$props<P>(component: $$Component<P>, props: NoInfer<P>): void;
 declare function $$local<P>(render: (props: P) => Promise<void>): $$Component<P>;
 declare function $$never(value: never): void;
 declare function $$str(value: unknown): string;
 declare function $$state<T>(value: T): T;
-// Client events are typed loosely until client code is analyzed (milestone 4).
-type $$Event = CustomEvent<any>;
+type $$EventOf<K extends string, M> = K extends keyof M ? M[K] : CustomEvent<any>;
+declare function $$on<K extends string>(event: K, handler: ($event: $$EventOf<K, HTMLElementEventMap>) => unknown): void;
+declare function $$onWindow<K extends string>(event: K, handler: ($event: $$EventOf<K, WindowEventMap>) => unknown): void;
+declare function $$bindValue(target: string | number | null | undefined): void;
+declare function $$bindChecked(target: boolean | null | undefined): void;
 `;
 
 const ELYSIA_PRELUDE = `import type { Static as $$Static, t as $$t } from "elysia";
@@ -69,9 +73,12 @@ interface $$Server {
 declare function $$server(): $$Server;
 declare function $$errors<K extends string>(): Readonly<Partial<Record<K, string>>>;
 declare function $$pending<A>(): (action?: A) => boolean;
-declare function $$bindValue(target: string | number | null | undefined): void;
-declare function $$bindChecked(target: boolean | null | undefined): void;
 declare function $$notLive<C>(component: C & (C extends { readonly live: object } ? never : unknown)): void;
+`;
+
+// `store name` (decision 0009): the import must be what `store(...)` returns (WHIP5005).
+const STORE_PRELUDE = `import type { Store as $$Store } from "whippet-lang/client";
+declare function $$store(value: $$Store<object>): void;
 `;
 
 // `@route` (decision 0110): loads see the resolved context with its session, `t`, and the throwing built-ins.
@@ -105,6 +112,7 @@ export function shadow(file: File, source: string, options: ShadowOptions): Shad
   emit(e, PRELUDE);
   if (file.server !== null || file.route !== null) emit(e, ELYSIA_PRELUDE);
   if (file.server !== null) emit(e, SERVER_PRELUDE);
+  if ((file.client?.stores.length ?? 0) > 0) emit(e, STORE_PRELUDE);
   if (file.route !== null) emit(e, ROUTE_PRELUDE);
   emit(e, "type $$Props = ");
   emitPropsType(e, props);

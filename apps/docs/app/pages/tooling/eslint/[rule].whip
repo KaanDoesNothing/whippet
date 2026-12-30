@@ -1,0 +1,45 @@
+@import { appPages, docsChrome, lintRules } from "../../../../lib/site"
+@import { ruleToc } from "../../../../lib/toc"
+@import DocsPage from "../../../components/DocsPage.whip"
+
+// One template for every rule page. Its words are the rule's own metadata, so they cannot drift from the plugin.
+@route
+  params: t.Object({ rule: t.String() })
+  load rule = (lintRules ?? []).find((found) => found.name === params.rule) ?? notFound()
+  load title = "whippet/" + rule.name
+  load description = rule.description
+  load chrome = docsChrome(await appPages(), "/tooling/eslint/" + rule.name, ruleToc(rule.messagesHtml.length > 0))
+
+DocsPage(page={chrome})
+  p
+    // Escaped in lint-rules.ts; only `code` spans become HTML.
+    @html rule.descriptionHtml
+  table
+    tbody
+      tr
+        th(scope="row") In the recommended config
+        td {rule.recommended}
+      tr
+        th(scope="row") Fix
+        td {rule.fix === "fix" ? "eslint --fix fixes it" : rule.fix === "suggestion" ? "an editor suggestion fixes it" : "no automatic fix"}
+      @if rule.type
+        tr
+          th(scope="row") Type
+          td {rule.type}
+
+  @if rule.messagesHtml.length > 0
+    h2#messages Messages
+    ul
+      @for message in rule.messagesHtml key message
+        li
+          // Escaped in lint-rules.ts; only `code` spans become HTML.
+          @html message
+
+  h2#setting-its-level Setting its level
+  p In <code>eslint.config.ts</code>, after the recommended config:
+  // Focusable so keyboard users can scroll long lines, as Shiki does for highlighted code.
+  pre(tabindex="0")
+    code rules: \{ "whippet/{rule.name}": "error" }
+
+  p
+    a(href="/tooling/eslint") All rules

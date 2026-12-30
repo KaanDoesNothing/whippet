@@ -1,0 +1,37 @@
+@import { appPages, docsChrome, siteNav } from "../../lib/site"
+@import { slug, slugToc } from "../../lib/toc"
+@import DocsPage from "../components/DocsPage.whip"
+
+@route
+  load pages = await appPages()
+  load nav = siteNav(pages)
+  load title = "Search"
+  load description = "Search the Whippet docs, or browse every page."
+  load toc = [
+    { depth: 2 as const, id: "search-page-title", text: "Results" },
+    ...slugToc(2, ["All pages"]),
+    ...slugToc(3, nav.map((section) => section.title)),
+  ]
+  load chrome = docsChrome(pages, "/search", toc)
+
+// The search box submits here. With the site script, results for ?q= appear in #search-page-results; without
+// it, the list of every page below is the way to find one.
+DocsPage(page={chrome})
+  p Use the search box at the top of any page: it searches page titles, headings and text as you type. Every page of the site is also listed below.
+  section#search-page(aria-labelledby="search-page-title" hidden)
+    h2#search-page-title Results
+    ol#search-page-results
+  h2#all-pages All pages
+  @for section in nav key section.title
+    h3(id={slug(section.title)}) {section.title}
+    ul
+      @for item in section.items key item.path
+        li
+          a(href={item.path}) {item.title}
+          @for group in item.groups ?? [] key group.title
+            details
+              summary(class="cursor-pointer py-1 text-sm text-zinc-600 dark:text-zinc-400") {group.title}
+              ul
+                @for child in group.items key child.path
+                  li
+                    a(href={child.path}) {child.title}

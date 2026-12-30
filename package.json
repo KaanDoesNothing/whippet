@@ -12,18 +12,18 @@
     "test": "bun test",
     "test:cov": "bun test --coverage",
     "audit": "bun audit --audit-level=moderate",
-    "typecheck": "tsc --noEmit -p . && bun packages/whippet/src/cli.ts types examples/admin && tsc --noEmit -p examples/admin && bun packages/whippet/src/cli.ts check examples/site && tsc --noEmit -p examples/site && tsc --noEmit -p examples/dropin && bun packages/whippet/src/cli.ts check examples/todo",
+    "typecheck": "tsc --noEmit -p . && bun packages/whippet/src/cli.ts types examples/admin && tsc --noEmit -p examples/admin && bun packages/whippet/src/cli.ts check examples/site && tsc --noEmit -p examples/site && tsc --noEmit -p examples/dropin && bun packages/whippet/src/cli.ts check examples/todo && bun packages/whippet/src/cli.ts check examples/navigation",
     "lint": "bun --bun eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "fmt:check": "bun packages/whippet/src/cli.ts fmt --check apps/docs/src/pages apps/docs/src/layouts apps/docs/src/components",
+    "fmt:check": "bun packages/whippet/src/cli.ts fmt --check apps/docs/app",
     "build": "bun run --filter whippet-lang build",
     "bench": "bun bench/run.ts",
     "bench:check": "bun bench/run.ts --check",
     "docs:dev": "bun run --filter docs dev",
     "docs:build": "bun run --filter docs build",
     "docs:a11y": "bun run --filter docs a11y",
-    "e2e": "bun test ./examples/todo/test/runtime.e2e.ts ./examples/todo/test/todo.e2e.ts"
+    "e2e": "bun test ./examples/todo/test/runtime.e2e.ts ./examples/todo/test/todo.e2e.ts ./examples/todo/test/client.e2e.ts ./examples/todo/test/islands.e2e.ts ./examples/navigation/test/navigation.e2e.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

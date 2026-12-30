@@ -13,6 +13,7 @@ import { jsonError } from "./api-route";
 import { apiErrorResponse, errorProps } from "./error-page";
 import { runMiddleware, withHeaders } from "./middleware";
 import { renderEntry } from "./page";
+import type { PageLocale } from "./page-info";
 import type { PageEntry, PageTable } from "./scan";
 
 /**
@@ -33,6 +34,8 @@ export interface PageInput {
   readonly middleware: readonly string[];
   /** `site.url` without a trailing slash, or `null`. */
   readonly site: string | null;
+  /** The page's locale and alternates when the config has `i18n` (decision 0294). */
+  readonly locale?: PageLocale | null;
 }
 
 /**
@@ -64,6 +67,7 @@ export async function answerPage(entry: PageEntry, input: PageInput): Promise<Re
     styles: input.styles,
     path: url.pathname,
     site: input.site,
+    locale: input.locale ?? null,
   });
   return withHeaders(htmlResponse(html), headers);
 }

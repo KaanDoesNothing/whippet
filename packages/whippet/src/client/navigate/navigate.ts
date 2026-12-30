@@ -1,0 +1,269 @@
+/**
+ * Smooth page navigation (decision 0011): same-origin link clicks and GET form submissions fetch the next page and
+ * swap it in place, with history, scroll, focus, prefetch and a progress bar. Anything unexpected falls back to a
+ * full load, so the worst case is the behaviour without JavaScript.
+ */
+import { PageCache } from "./cache";
+import { formTarget, linkTarget, samePage } from "./eligible";
+import { NAVIGATE, NAVIGATED, type NavigationDetail } from "./events";
+import { fetchPage, type Fetched } from "./fetch";
+import { announce, focusTarget, moveFocus } from "./focus";
+import { clickFacts, formFacts, linkFacts, linkOf } from "./links";
+import { startPrefetch } from "./prefetch";
+import { startProgress } from "./progress";
+import { parseSettings, SETTINGS_META, type NavigationSettings } from "./settings";
+import { prepareHead, snapshotPage, swapBody } from "./swap";
+
+/** How long a prefetched page may wait for its click. */
+const PREFETCH_MAX_AGE_MS = 30_000;
+/** How long a page kept for back and forward is shown without asking the server again. */
+const RESTORE_MAX_AGE_MS = 5 * 60_000;
+/** How long scrolling must pause before the position is written to `history.state` (browsers limit writes). */
+const SCROLL_SAVE_MS = 150;
+
+/** Where a history entry was scrolled to. */
+interface Position {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** What navigation keeps in `history.state`, next to whatever the app keeps there. */
+interface EntryState extends Position {
+  readonly id: string;
+}
+
+const STATE_KEY = "whippet";
+
+function entryOf(state: unknown): EntryState | null {
+  if (typeof state !== "object" || state === null) return null;
+  const entry: unknown = Reflect.get(state, STATE_KEY);
+  if (typeof entry !== "object" || entry === null) return null;
+  const id: unknown = Reflect.get(entry, "id");
+  const x: unknown = Reflect.get(entry, "x");
+  const y: unknown = Reflect.get(entry, "y");
+  if (typeof id !== "string" || typeof x !== "number" || typeof y !== "number") return null;
+  return { id, x, y };
+}
+
+/** `history.state` with navigation's entry set, keeping fields the app stored with its own `pushState`. */
+function withEntry(state: unknown, entry: EntryState): object {
+  return { ...(typeof state === "object" && state !== null ? state : {}), [STATE_KEY]: entry };
+}
+
+const newEntry = (): EntryState => ({ id: crypto.randomUUID(), x: 0, y: 0 });
+const withoutHash = (url: URL): string => url.href.replace(/#.*$/, "");
+
+/** The settings of the page in `root`, from its meta tag. */
+function settingsOf(root: Document): NavigationSettings | null {
+  return parseSettings(root.querySelector(`meta[name="${SETTINGS_META}"]`)?.getAttribute("content"));
+}
+
+/**
+ * Starts navigation on this page with `settings`. Called once by the navigation script.
+ *
+ * @example
+ * ```ts
+ * const settings = parseSettings(meta.content);
+ * if (settings !== null) startNavigation(settings);
+ * ```
+ */
+export function startNavigation(settings: NavigationSettings): void {
+  const prefetched = new PageCache<Promise<Fetched>>(settings.cache, PREFETCH_MAX_AGE_MS, () => Date.now());
+  const restorable = new PageCache<Document>(settings.cache, RESTORE_MAX_AGE_MS, () => Date.now());
+  /** Scroll positions by entry id, kept in memory on every scroll; `history.state` gets them when scrolling pauses. */
+  const positions = new Map<string, Position>();
+  let entry: EntryState = entryOf(history.state) ?? { ...newEntry(), x: scrollX, y: scrollY };
+  /** The URL of the page on screen, which differs from `location` for a moment during back and forward. */
+  let shown = new URL(location.href);
+  let controller: AbortController | null = null;
+
+  history.scrollRestoration = "manual";
+  history.replaceState(withEntry(history.state, entry), "");
+  // With manual restoration the browser no longer restores scroll after a reload or a return; navigation does it.
+  const [timing] = performance.getEntriesByType("navigation");
+  if (timing instanceof PerformanceNavigationTiming && timing.type !== "navigate" && (entry.x !== 0 || entry.y !== 0)) {
+    scrollTo(entry.x, entry.y);
+  }
+
+  let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+  const writeScroll = () => {
+    clearTimeout(scrollTimer);
+    entry = { ...entry, ...(positions.get(entry.id) ?? { x: scrollX, y: scrollY }) };
+    history.replaceState(withEntry(history.state, entry), "");
+  };
+  window.addEventListener(
+    "scroll",
+    () => {
+      positions.set(entry.id, { x: scrollX, y: scrollY });
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(writeScroll, SCROLL_SAVE_MS);
+    },
+    { passive: true },
+  );
+  // A hash link on the same page adds an entry the browser made, without navigation's state.
+  window.addEventListener("hashchange", () => {
+    if (entryOf(history.state) !== null) return;
+    entry = { ...newEntry(), x: scrollX, y: scrollY };
+    history.replaceState(withEntry(history.state, entry), "");
+  });
+
+  const fullLoad = (url: string, replace: boolean) => {
+    if (replace) location.replace(url);
+    else location.assign(url);
+  };
+
+  /** Turns fetched HTML into a page, or `null` when it must load fully (no settings, another build). */
+  const parse = (html: string): Document | null => {
+    const next = new DOMParser().parseFromString(html, "text/html");
+    return settingsOf(next)?.build === settings.build ? next : null;
+  };
+
+  /**
+   * Swaps `next` in, then places scroll and focus. Changes nothing when a newer navigation started while the new
+   * stylesheets loaded.
+   */
+  const show = async (next: Document, url: URL, scroll: Position | null, owner: AbortController) => {
+    const head = prepareHead(next);
+    await head.before();
+    if (controller !== owner) return;
+    swapBody(next);
+    head.after();
+    shown = url;
+    const target = focusTarget(document, url.hash);
+    if (scroll !== null) scrollTo(scroll.x, scroll.y);
+    else if (url.hash.length > 1 && target !== document.body) target.scrollIntoView();
+    else scrollTo(0, 0);
+    moveFocus(target);
+    announce(document.title);
+    prefetch.refresh();
+    document.dispatchEvent(new CustomEvent<NavigationDetail>(NAVIGATED, { detail: { url: url.href } }));
+  };
+
+  /** Starts a navigation, aborting the one in flight. */
+  const begin = (): AbortController => {
+    controller?.abort();
+    controller = new AbortController();
+    return controller;
+  };
+  const failed = (error: unknown, owner: AbortController, recover: () => void) => {
+    if (controller !== owner) return;
+    // A bug here must never strand the visitor on the old page: the browser loads the new one.
+    console.error("[whippet] navigation failed, loading the page fully:", error);
+    recover();
+  };
+
+  const go = async (url: URL, mode: "push" | "replace") => {
+    const event = new CustomEvent<NavigationDetail>(NAVIGATE, { detail: { url: url.href }, cancelable: true });
+    if (!document.dispatchEvent(event)) return;
+    const owner = begin();
+    const done = startProgress(settings.progress);
+    try {
+      const key = withoutHash(url);
+      const outcome = await (prefetched.take(key) ?? fetchPage(key, owner.signal));
+      if (controller !== owner) return;
+      if (outcome.kind === "reload") {
+        fullLoad(outcome.url, mode === "replace");
+        return;
+      }
+      const finalUrl = new URL(outcome.url);
+      // The response URL never has a hash; the visitor's still applies when no redirect changed the page.
+      if (samePage(finalUrl, url)) finalUrl.hash = url.hash;
+      const next = parse(outcome.html);
+      if (next === null) {
+        fullLoad(finalUrl.href, mode === "replace");
+        return;
+      }
+      // Leaving: keep this page and its scroll position for the way back.
+      writeScroll();
+      restorable.set(entry.id, snapshotPage());
+      entry = newEntry();
+      if (mode === "push") history.pushState(withEntry(null, entry), "", finalUrl.href);
+      else history.replaceState(withEntry(history.state, entry), "", finalUrl.href);
+      await show(next, finalUrl, null, owner);
+    } catch (error) {
+      failed(error, owner, () => {
+        fullLoad(url.href, mode === "replace");
+      });
+    } finally {
+      if (controller === owner) controller = null;
+      done();
+    }
+  };
+
+  const restore = async (url: URL, target: EntryState, cached: Document | undefined, owner: AbortController) => {
+    const done = startProgress(settings.progress && cached === undefined);
+    try {
+      let next = cached ?? null;
+      if (next === null) {
+        const outcome = await fetchPage(withoutHash(url), owner.signal);
+        if (controller !== owner) return;
+        next = outcome.kind === "page" ? parse(outcome.html) : null;
+      }
+      // Not ours to swap: the browser loads the entry its address bar already shows.
+      if (next === null) {
+        location.reload();
+        return;
+      }
+      await show(next, url, positions.get(target.id) ?? target, owner);
+    } catch (error) {
+      failed(error, owner, () => {
+        location.reload();
+      });
+    } finally {
+      if (controller === owner) controller = null;
+      done();
+    }
+  };
+
+  window.addEventListener("popstate", (event) => {
+    // The position pending for the entry being left must not be written onto the one arriving.
+    clearTimeout(scrollTimer);
+    const url = new URL(location.href);
+    const known = entryOf(event.state);
+    const target = known ?? { ...newEntry(), x: scrollX, y: scrollY };
+    if (known === null) history.replaceState(withEntry(history.state, target), "");
+    if (samePage(url, shown)) {
+      // A hash change on the page on screen: only the saved position is navigation's to restore.
+      entry = target;
+      const position = positions.get(target.id) ?? target;
+      if (known !== null) scrollTo(position.x, position.y);
+      return;
+    }
+    // Leaving the page on screen, which `entry` still describes: keep it for the way back.
+    restorable.set(entry.id, snapshotPage());
+    const cached = restorable.take(target.id);
+    entry = target;
+    void restore(url, target, cached, begin());
+  });
+
+  document.addEventListener("click", (event) => {
+    const link = linkOf(event.target);
+    if (link === null) return;
+    const url = linkTarget(linkFacts(link), clickFacts(event), location.href);
+    if (url === null) return;
+    event.preventDefault();
+    // Following a link to the page on screen reloads it in place without a new history entry.
+    void go(url, withoutHash(url) === withoutHash(shown) ? "replace" : "push");
+  });
+
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (event.defaultPrevented || !(form instanceof HTMLFormElement)) return;
+    const submitter = event.submitter;
+    const url = formTarget(formFacts(form, submitter), new FormData(form, submitter), location.href);
+    if (url === null) return;
+    event.preventDefault();
+    // Following a link to the page on screen reloads it in place without a new history entry.
+    void go(url, withoutHash(url) === withoutHash(shown) ? "replace" : "push");
+  });
+
+  const prefetch = startPrefetch(settings, {
+    has: (url) => prefetched.get(url) !== undefined || url === withoutHash(shown),
+    fetch: (url) => {
+      const pending = fetchPage(url, new AbortController().signal);
+      // A failed prefetch is forgotten; the click then fetches (or loads fully) on its own.
+      pending.catch(() => undefined);
+      prefetched.set(url, pending);
+    },
+  });
+}

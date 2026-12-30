@@ -1,0 +1,6 @@
+@import { locale } from "whippet-lang/i18n"
+
+@route
+  load slug = params.slug
+
+p {locale()}: {slug}

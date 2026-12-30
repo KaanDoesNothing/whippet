@@ -5,6 +5,7 @@
  */
 import type { AnyElysia } from "elysia";
 import { join } from "node:path";
+import { STATIC_ENV, writeNotFoundPage } from "../prerender/not-found";
 import { planPrerender, prerender, type PrerenderMode } from "../prerender/run";
 import { writeSitemap } from "../router/sitemap";
 import type { Framework } from "./framework";
@@ -47,6 +48,9 @@ export async function prerenderBuilt<Config>(
   for (const error of result.errors) console.error(`error: ${error}`);
   console.log(`prerendered ${String(result.written.length)} pages`);
   if (result.errors.length > 0) return 1;
+  // A static site needs its not-found page as a file (decision 0302).
+  if (Bun.env[STATIC_ENV] === "1" && (await writeNotFoundPage((request) => app.handle(request), join(root, "public"))))
+    console.log("wrote 404.html");
   // The prerendered pages, crawled links included, become the static site's sitemap (decision 0215).
   if ((await writeSitemap(config, join(root, "public"), result.written)) !== null) console.log("wrote sitemap.xml");
   return 0;

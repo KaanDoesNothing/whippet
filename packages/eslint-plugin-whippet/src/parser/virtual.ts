@@ -312,8 +312,23 @@ function server(c: Context, section: NonNullable<File["server"]>): Build<N.WhipS
 }
 
 function client(c: Context, section: NonNullable<File["client"]>): Build<N.WhipClient> {
-  const list = section.states.map((decl) => state(c, decl, "client"));
-  return (r) => r.make<N.WhipClient>({ type: "WhipClient", body: list.map((b) => b(r)) }, ...range(section.span));
+  const lines = [
+    ...section.states.map((decl) => ({ at: decl.span.start.offset, build: state(c, decl, "client") })),
+    ...section.stores.map((line) => ({ at: line.span.start.offset, build: store(c, line) })),
+  ].sort((a, b) => a.at - b.at);
+  return (r) =>
+    r.make<N.WhipClient>({ type: "WhipClient", body: lines.map((line) => line.build(r)) }, ...range(section.span));
+}
+
+/** `store name`: a reference to the imported store, so the import counts as used. */
+function store(c: Context, line: NonNullable<File["client"]>["stores"][number]): Build<N.WhipStore> {
+  const name = expression(c, {
+    kind: "Code",
+    code: line.name,
+    span: line.nameSpan,
+    lineStarts: [line.nameSpan.start.offset],
+  });
+  return (r) => r.make<N.WhipStore>({ type: "WhipStore", id: name(r) }, ...range(line.span));
 }
 
 // ---------------------------------------------------------------------------------------------------

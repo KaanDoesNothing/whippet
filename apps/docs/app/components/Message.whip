@@ -1,0 +1,10 @@
+@import { samples } from "../../lib/sample-data"
+
+@props
+  // A sample under src/samples/errors without its extension, such as "errors/WHIP5002".
+  name: string
+
+// What the compiler or whippet check printed for the sample, exactly. Focusable so keyboard users can scroll long
+// lines, as Shiki does for highlighted code.
+pre(tabindex="0")
+  code {samples.message(name)}

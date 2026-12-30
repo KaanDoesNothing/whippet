@@ -6,19 +6,17 @@ import { at, attr, call, code, el, file, SPAN, text, tpl } from "./build";
 const codes = (body: MarkupNode[], source = "") => analyze(file(body), source).map((d) => d.code);
 const onA = (attributes: AttributeNode[]) => codes([el("a", { attrs: attributes })]);
 
-describe("features from later milestones (WHIP9001)", () => {
-  test("sections", () => {
+describe("client features (milestone 6)", () => {
+  test("sections are accepted", () => {
     const diagnostics = analyze(
       file([], {
         server: { kind: "ServerSection", declarations: [], span: at(10, 20) },
-        client: { kind: "ClientSection", states: [], span: at(30, 40) },
+        client: { kind: "ClientSection", states: [], stores: [], span: at(30, 40) },
         style: { kind: "StyleSection", lang: "css", scoped: false, source: code(".a{}"), span: at(50, 60) },
       }),
       "",
     );
-    expect(diagnostics.map((d) => [d.code, d.message, d.span.start.offset])).toEqual([
-      ["WHIP9001", "Client state (@client) is available in milestone 6.", 30],
-    ]);
+    expect(diagnostics).toEqual([]);
   });
 
   test("on:, bind:, show and dialog(modal)", () => {
@@ -28,9 +26,11 @@ describe("features from later milestones (WHIP9001)", () => {
         { kind: "Binding", property: "value", target: code("q"), span: SPAN },
         attr("show", code("open")),
       ]),
-    ).toEqual(["WHIP9001", "WHIP9001", "WHIP9001"]);
-    expect(codes([el("dialog", { attrs: [attr("modal")] })])).toEqual(["WHIP9001"]);
+    ).toEqual(["WHIP3011"]);
+    expect(codes([el("dialog", { attrs: [attr("modal")] })])).toEqual([]);
+    expect(codes([el("dialog", { attrs: [attr("modal", code("x"))] })])).toEqual(["WHIP2004"]);
     expect(codes([el("div", { attrs: [attr("modal")] })])).toEqual([]);
+    expect(codes([el("div", { attrs: [attr("show")] })])).toEqual(["WHIP2004"]);
   });
 
   test("pending() outside a live component, with its exact position", () => {
@@ -156,7 +156,7 @@ describe("other checks", () => {
           { kind: "EventHandler", event: "click", modifiers: [], handler: code("x()"), span: SPAN },
         ]),
       ]),
-    ).toEqual(["WHIP9001", "WHIP2004", "WHIP2004"]);
+    ).toEqual(["WHIP2004", "WHIP2004", "WHIP2004"]);
   });
 
   test("invalid local component parameters (WHIP2008)", () => {
@@ -170,9 +170,13 @@ describe("other checks", () => {
 
   test("results are sorted by position", () => {
     const diagnostics = analyze(
-      file([el("a", { attrs: [{ ...attr("onclick", code("x")), span: at(20, 25) }] })], {
-        client: { kind: "ClientSection", states: [], span: at(5, 10) },
-      }),
+      file(
+        [
+          el("a", { attrs: [{ ...attr("onclick", code("x")), span: at(20, 25) }] }),
+          el("dialog", { attrs: [{ ...attr("modal", code("x")), span: at(5, 10) }] }),
+        ],
+        {},
+      ),
       "",
     );
     expect(diagnostics.map((d) => d.span.start.offset)).toEqual([5, 20]);

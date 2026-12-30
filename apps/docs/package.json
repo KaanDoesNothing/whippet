@@ -3,16 +3,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun build.ts",
-    "dev": "bun dev.ts",
+    "build": "bun lib/client.ts && whippet build --static && bun lib/finish.ts",
+    "dev": "bun lib/client.ts && whippet dev --port 4321",
     "a11y": "bun a11y.ts"
   },
   "dependencies": {
     "whippet-lang": "workspace:*"
   },
   "devDependencies": {
-    "@tailwindcss/cli": "^4.3.5",
+    "@tailwindcss/postcss": "^4.3.5",
     "eslint-plugin-whippet": "workspace:*",
+    "postcss": "^8.5.35",
     "shiki": "^4.8.3",
     "tailwindcss": "^4.3.5",
     "vscode-whippet": "workspace:*"

@@ -1,6 +1,6 @@
 /**
- * Heading ids and the "On this page" list. Pages are written as plain `h2 Setup` lines, so the ids are added to
- * the rendered HTML at build time rather than asked of every page author. Only headings inside `<main>` count.
+ * Heading ids and the "On this page" list. Markdown headings get their ids from the compiler (decision 0142);
+ * the generated `.whip` pages give theirs with {@link slug}. The search index reads them back from the built page.
  */
 import { decodeEntities } from "./markdown";
 
@@ -11,13 +11,11 @@ export interface TocEntry {
   readonly text: string;
 }
 
-const HEADING = /<h([23])(\s[^>]*)?>([\s\S]*?)<\/h\1>/g;
-
 /**
- * A URL fragment for a heading: lowercase words joined by hyphens.
+ * A URL fragment for a heading in a generated page: lowercase words joined by hyphens.
  *
  * @example
- * slug("Loading data with @route"); // "loading-data-with-route"
+ * slug("1xxx: Indentation and layout"); // "1xxx-indentation-and-layout"
  */
 export function slug(text: string): string {
   return (
@@ -28,40 +26,59 @@ export function slug(text: string): string {
   );
 }
 
+const HEADING = /<h([23])\s[^>]*?id="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/g;
+
 const plain = (html: string) =>
   decodeEntities(html.replace(/<[^>]*>/g, ""))
     .replace(/\s+/g, " ")
     .trim();
 
-/** The part of the page that holds `<main>`, as start and end offsets, so headings in the chrome are skipped. */
-function mainRange(html: string): [number, number] {
-  const start = html.indexOf("<main");
-  const end = html.indexOf("</main>");
-  return start < 0 || end < 0 ? [0, 0] : [start, end];
+/**
+ * The `h2` and `h3` headings with an id inside `<main>` of a rendered page, in document order.
+ *
+ * @example
+ * headingsIn('<main><h2 id="setup">Setup</h2></main>'); // [{ depth: 2, id: "setup", text: "Setup" }]
+ */
+export function headingsIn(page: string): TocEntry[] {
+  const start = page.indexOf("<main");
+  const end = page.indexOf("</main>");
+  if (start < 0 || end < 0) return [];
+  return [...page.slice(start, end).matchAll(HEADING)].map((match) => ({
+    depth: match[1] === "2" ? 2 : 3,
+    id: match[2] ?? "",
+    text: plain(match[3] ?? ""),
+  }));
 }
 
 /**
- * Gives every `h2` and `h3` in `<main>` an id (keeping ids a page set itself) and lists them.
+ * "On this page" of an error page; the page gives its headings these ids.
  *
  * @example
- * const { html, toc } = addHeadingIds('<main><h2>Setup</h2></main>');
- * // html: '<main><h2 id="setup">Setup</h2></main>', toc: [{ depth: 2, id: "setup", text: "Setup" }]
+ * ERROR_PAGE_TOC[0]; // { depth: 2, id: "example", text: "Example" }
  */
-export function addHeadingIds(page: string): { html: string; toc: TocEntry[] } {
-  const [start, end] = mainRange(page);
-  const used = new Set<string>();
-  const toc: TocEntry[] = [];
-  const body = page
-    .slice(start, end)
-    .replace(HEADING, (_whole, level: string, attrs: string | undefined, inner: string) => {
-      const text = plain(inner);
-      const existing = /\sid="([^"]+)"/.exec(attrs ?? "")?.[1];
-      let id = existing ?? slug(text);
-      for (let n = 2; !existing && used.has(id); n++) id = `${slug(text)}-${String(n)}`;
-      used.add(id);
-      toc.push({ depth: level === "2" ? 2 : 3, id, text });
-      const newAttrs = existing ? (attrs ?? "") : ` id="${id}"${attrs ?? ""}`;
-      return `<h${level}${newAttrs}>${inner}</h${level}>`;
-    });
-  return { html: page.slice(0, start) + body + page.slice(end), toc };
+export const ERROR_PAGE_TOC: readonly TocEntry[] = [
+  { depth: 2, id: "example", text: "Example" },
+  { depth: 2, id: "why", text: "Why" },
+  { depth: 2, id: "fix", text: "Fix" },
+];
+
+/**
+ * "On this page" of a lint rule page: its messages, when it has any, and how to set its level.
+ *
+ * @example
+ * ruleToc(false); // [{ depth: 2, id: "setting-its-level", text: "Setting its level" }]
+ */
+export function ruleToc(hasMessages: boolean): TocEntry[] {
+  const level: TocEntry = { depth: 2, id: "setting-its-level", text: "Setting its level" };
+  return hasMessages ? [{ depth: 2, id: "messages", text: "Messages" }, level] : [level];
+}
+
+/**
+ * Entries for headings a generated page writes with {@link slug} ids, such as the error index's ranges.
+ *
+ * @example
+ * slugToc(2, ["1xxx: Indentation and layout"]); // [{ depth: 2, id: "1xxx-indentation-and-layout", text: ... }]
+ */
+export function slugToc(depth: 2 | 3, texts: readonly string[]): TocEntry[] {
+  return texts.map((text) => ({ depth, id: slug(text), text }));
 }

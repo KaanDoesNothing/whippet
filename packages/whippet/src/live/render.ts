@@ -90,8 +90,8 @@ export async function issueSnapshot(
 }
 
 /**
- * The root element of a live component. `display: contents` keeps it out of the layout, so a live component
- * styles like any other.
+ * The root element of a live component. The runtime's stylesheet gives it `display: contents` (decision 0271), so
+ * a live component styles like any other. No inline `style`, so a strict `style-src` works.
  *
  * @example
  * ```ts
@@ -99,10 +99,7 @@ export async function issueSnapshot(
  * ```
  */
 export function wrapLive(id: string, snapshot: string, html: string): string {
-  return (
-    `<div data-whippet="${escape(snapshot)}" data-whippet-component="${escape(id)}" style="display:contents">` +
-    `${html}</div>`
-  );
+  return `<div data-whippet="${escape(snapshot)}" data-whippet-component="${escape(id)}">` + `${html}</div>`;
 }
 
 /**

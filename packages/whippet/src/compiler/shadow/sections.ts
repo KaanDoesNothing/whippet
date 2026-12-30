@@ -184,8 +184,14 @@ export function emitRouteData(e: Emitter, file: File): void {
   emit(e, `const { ${names.join(", ")} } = await $$routeLoad();\n`);
 }
 
-/** `@client` states, which the template reads like server state. */
+/** `@client` states, which the template reads like server state, and each `store` line's check. */
 export function emitClient(e: Emitter, file: File): void {
+  for (const line of file.client?.stores ?? []) {
+    emit(e, "$$store(");
+    const { start, end } = line.nameSpan;
+    emitMapped(e, line.name, start.offset, end.offset, { kind: "store", name: line.name });
+    emit(e, ");\n");
+  }
   for (const state of file.client?.states ?? []) emitState(e, state);
 }
 

@@ -1,0 +1,15 @@
+@import { content } from "whippet-lang/content"
+@import { appPages, docsChrome, tocOf } from "../../lib/site"
+@import DocsPage from "../components/DocsPage.whip"
+
+// Every prose page: a Markdown file of the docs collection, app/content/docs/<slug>.md (decision 0281).
+@route
+  params: t.Object({ slug: t.String() })
+  load entry = (await content("docs")).find((found) => found.slug === params.slug) ?? notFound()
+  load title = entry.data.title
+  load description = entry.data.description
+  load chrome = docsChrome(await appPages(), "/" + entry.slug, tocOf(entry.headings))
+  load Body = entry.load()
+
+DocsPage(page={chrome})
+  Body

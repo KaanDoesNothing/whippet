@@ -1,0 +1,10 @@
+@import Pinger from "../components/Pinger.whip"
+@import PingCount from "../components/PingCount.whip"
+
+@route
+  load title = "Pings"
+
+h1 Pings
+p Both components below count the window's ping events, until a navigation removes them.
+Pinger()
+PingCount()

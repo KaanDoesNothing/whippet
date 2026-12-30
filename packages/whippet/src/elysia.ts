@@ -22,10 +22,13 @@ import { handleAction } from "./live/endpoint";
 import { identityFor } from "./session/identity";
 import { crossSiteCheck, type CrossSiteOptions } from "./server/origin";
 import { securityHeaders, type SecurityHeadersOptions } from "./server/headers";
+import { healthCheck } from "./server/health";
 import type { PageStyles } from "./server/head";
 import { htmlResponse, renderPage } from "./server/render";
 import { createPageStyles } from "./styles/page";
 import { createRuntimeAsset } from "./client/asset";
+import { createClientAsset } from "./client/bundle";
+import { createNavigationAsset, navigationConfig, type NavigationOption } from "./client/navigate/server";
 import type { TailwindOption } from "./styles/tailwind";
 import { disabledSession, openSession, sessionConfig, type CookieIO, type SessionConfig } from "./session/handle";
 import type { ResolvedContext, SessionHandle, SessionOptions } from "./session/types";
@@ -40,6 +43,10 @@ import { answerPage, apiError, apiFallbacks, checkPagesOutsideApi } from "./rout
 import { listMiddleware } from "./router/middleware";
 import { checkSiteUrl, type SiteOptions } from "./router/site";
 import { sitemapHandler } from "./router/sitemap";
+import type { I18nOptions } from "./i18n/config";
+import { answerLocalizedPage, localeOfPath, rootResponse } from "./i18n/pages";
+import { createI18n, refererLocale, type I18n } from "./i18n/request";
+import { checkNoLocaleDirectory, localizedRoutes, splitLocale } from "./i18n/routing";
 
 export type { ContentSecurityPolicy, CspDirective, SecurityHeadersOptions } from "./server/headers";
 export type { HttpOptions } from "./server/cache";
@@ -124,6 +131,12 @@ export interface BaseOptions {
   /** Where the browser runtime sends actions of live components. Defaults to `/_whippet`. */
   readonly path?: string;
   /**
+   * Answers `GET <path>/health` (by default `/_whippet/health`) with `200` and
+   * `{ "status": "ok", "buildId": "…", "uptime": 12.5 }`, before sessions and routing, for load balancers and
+   * container health checks (decision 0303). Off by default.
+   */
+  readonly health?: boolean;
+  /**
    * Live components (decision 0181): how long a snapshot stays valid (`expiry`, default `"2h"`), the largest
    * action body (`maxBody`, default 1 MiB), the `buildId`, and a `rateLimit` hook called before every action.
    */
@@ -205,6 +218,17 @@ export interface BaseOptions {
    * (decisions 0214 and 0215).
    */
   readonly site?: SiteOptions;
+  /**
+   * Smooth page navigation (decisions 0011 and 0310 to 0319): same-origin links and GET forms fetch the next page
+   * and swap it in place, without a full load. Off by default; `true` uses the defaults
+   * (`{ prefetch: "hover", progress: true, cache: 10 }`). Pages need `@whippetHead`.
+   */
+  readonly navigation?: NavigationOption;
+  /**
+   * Internationalization (decisions 0290 to 0299): every page is also served under `/<locale>/...`, `t()` from
+   * `whippet-lang/i18n` reads the catalogs in `app/locales`, and `@whippetHead` writes `hreflang` links.
+   */
+  readonly i18n?: I18nOptions;
 }
 
 /**
@@ -358,12 +382,18 @@ async function notFoundResponse(
   request: Request,
   context: ResolvedContext,
   styles: PageStyles,
+  i18n: I18n | null,
+  site: string | null,
 ): Promise<Response> {
-  const entry = table === null ? null : notFoundPage(table, new URL(request.url).pathname);
+  const path = new URL(request.url).pathname;
+  // With i18n, `/de/users/x` finds the 404 page of `/users/x` and renders it in German (decision 0294).
+  const localized = i18n === null ? null : localeOfPath(path, i18n.config, site);
+  const entry = table === null ? null : notFoundPage(table, localized?.path ?? path);
   if (entry !== null) {
     try {
-      const path = new URL(request.url).pathname;
-      const html = await renderEntry(entry, { params: {}, query: queryOf(request), context, styles, path });
+      const page = { params: {}, query: queryOf(request), context, styles, path, locale: localized?.locale ?? null };
+      const render = () => renderEntry(entry, page);
+      const html = await (i18n === null || localized === null ? render() : i18n.run(localized.locale.locale, render));
       return htmlResponse(html, 404);
     } catch (error) {
       if (isRedirect(error)) return redirectResponse(error);
@@ -429,7 +459,20 @@ export function whippet(options: WhippetOptions) {
   const globalMiddleware =
     options.middleware === undefined ? [] : listMiddleware(resolvePath(root, options.middleware));
   const site = options.site === undefined ? null : checkSiteUrl(options.site.url);
-  const sitemap = sitemapHandler(table, options.site, options.prerender);
+  const i18n = options.i18n === undefined ? null : createI18n(options.i18n, root);
+  if (i18n !== null && table !== null) {
+    checkNoLocaleDirectory(
+      table.pages.map((entry) => entry.path),
+      i18n.config,
+    );
+  }
+  const sitemap = sitemapHandler(table, options.site, options.prerender, i18n?.config ?? null);
+  // Runs `fn` with the request's locale current: the URL's prefix, else the page an action came from.
+  const inLocale = <T>(request: Request, fn: () => Promise<T>): Promise<T> => {
+    if (i18n === null) return fn();
+    const split = splitLocale(new URL(request.url).pathname, i18n.config);
+    return i18n.run(split.prefixed ? split.locale : refererLocale(request, i18n.config), fn);
+  };
   const compress = options.http?.compress ?? true;
   const serveStatic =
     options.public === undefined
@@ -438,15 +481,31 @@ export function whippet(options: WhippetOptions) {
           compress,
           cacheControl: options.http?.publicCacheControl ?? DEFAULT_PUBLIC_CACHE_CONTROL,
         });
-  // The browser runtime, linked from `@whippetHead` on pages with a live component (decisions 0191 and 0192).
+  // The browser runtime, linked from `@whippetHead` on pages with a live component (decisions 0191 and 0192),
+  // and each page's client modules (decision 0271).
   const runtime = createRuntimeAsset({ root, production, path: options.path ?? DEFAULT_PATH });
+  const client = createClientAsset({ root, production, path: options.path ?? DEFAULT_PATH, runtime: runtime.url });
+  // The navigation script, linked from every page's `@whippetHead` when `navigation` is on (decision 0311).
+  const navigationOptions = navigationConfig(options.navigation);
+  const navigation =
+    navigationOptions === null
+      ? null
+      : createNavigationAsset({
+          root,
+          production,
+          path: options.path ?? DEFAULT_PATH,
+          config: navigationOptions,
+          buildId: () => live.buildId,
+        });
   // Component styles and Tailwind for `@whippetHead`, and the stylesheets a build extracted (decision 0152).
   const pageStyles = createPageStyles({
     root,
     production,
     path: options.path ?? DEFAULT_PATH,
     ...(options.tailwind === undefined ? {} : { tailwind: options.tailwind }),
-    live: runtime.script,
+    live: async () => runtime.stylesheet() + (await runtime.script()),
+    client: client.script,
+    ...(navigation === null ? {} : { navigation: navigation.head }),
   });
   // `content("blog")` in a `@route` load reads the collections of the app that was created last (decision 0163).
   configureContent({ root, content: options.content ?? {}, markdown: options.markdown ?? {} });
@@ -469,12 +528,17 @@ export function whippet(options: WhippetOptions) {
   if (Object.keys(extraHeaders).length > 0) {
     plugin.onRequest(({ set }) => void Object.assign(set.headers, extraHeaders));
   }
+  if (options.health === true) {
+    const health = healthCheck(actionPath, () => live.buildId);
+    plugin.onRequest(({ request }) => health(request) ?? undefined);
+  }
   if (crossSite) plugin.onRequest(({ request }) => crossSite(request));
   if (serveStatic) plugin.onRequest(async ({ request }) => (await serveStatic(request)) ?? undefined);
   // Only a production build has extracted stylesheets to serve.
   if (production) plugin.onRequest(async ({ request }) => (await pageStyles.serve(request)) ?? undefined);
   plugin.onRequest(async ({ request }) => {
-    const script = await runtime.serve(request);
+    const script =
+      (await runtime.serve(request)) ?? (await client.serve(request)) ?? (await navigation?.serve(request)) ?? null;
     // Answered before routing, so the compression hook below never sees it.
     return script === null ? undefined : compress ? compressResponse(request, script) : script;
   });
@@ -504,11 +568,13 @@ export function whippet(options: WhippetOptions) {
         return resolveRequest({ request, cookie: jar, headers, set, server, path });
       };
       if (isNotFound(error) || unrouted) {
-        return notFoundResponse(table, request, await contextOf(), pageStyles.styles);
+        return notFoundResponse(table, request, await contextOf(), pageStyles.styles, i18n, site);
       }
       if (!isServerFault(code)) return;
       // The nearest error.whip answers in development too, with the error's message (decision 0213).
-      const custom = table !== null && errorPageFor(table, new URL(request.url).pathname) !== null ? table : null;
+      const localized = i18n === null ? null : localeOfPath(new URL(request.url).pathname, i18n.config, site);
+      const pagePath = localized?.path ?? new URL(request.url).pathname;
+      const custom = table !== null && errorPageFor(table, pagePath) !== null ? table : null;
       if (!production && custom === null) return;
       const id = crypto.randomUUID();
       log(error, id);
@@ -517,7 +583,11 @@ export function whippet(options: WhippetOptions) {
         custom === null
           ? null
           : await contextOf()
-              .then((context) => errorPageResponse(custom, request, context, pageStyles.styles, props, site))
+              .then((context) =>
+                inLocale(request, () =>
+                  errorPageResponse(custom, request, context, pageStyles.styles, props, site, localized),
+                ),
+              )
               .catch(() => null);
       if (page !== null) return page;
       if (!production) return;
@@ -535,33 +605,53 @@ export function whippet(options: WhippetOptions) {
           renderOptions && "layout" in renderOptions
             ? { component: renderOptions.layout, props: renderOptions.layoutProps }
             : undefined;
-        const html = await renderPage(component, props, context, layout, pageStyles.styles);
+        const html = await inLocale(request, () => renderPage(component, props, context, layout, pageStyles.styles));
         return htmlResponse(html, renderOptions?.status);
       };
       return { whippet: context, session, render };
     });
   // Not parsed by Elysia: the endpoint reads the body itself, so it can stop at `maxBody` (decision 0182).
-  app.post(actionPath, ({ request, whippet: context }) => handleAction(request, context, live, actionCrossSite), {
-    parse: "none",
-  });
+  app.post(
+    actionPath,
+    ({ request, whippet: context }) => inLocale(request, () => handleAction(request, context, live, actionCrossSite)),
+    {
+      parse: "none",
+    },
+  );
   for (const entry of table?.pages ?? []) {
-    app.get(entry.path, ({ whippet: context, params, query, request }) =>
-      answerPage(entry, {
-        request,
-        params,
-        query,
-        context,
-        styles: pageStyles.styles,
-        middleware: globalMiddleware,
-        site,
-      }),
-    );
+    // With i18n, each page is registered once per locale: `/about` and `/de/about` (decision 0291).
+    const routes: readonly (readonly [string | null, string])[] =
+      i18n === null ? [[null, entry.path]] : localizedRoutes(entry.path, i18n.config);
+    for (const [locale, path] of routes) {
+      // Async, so Elysia awaits the answer and a thrown redirect or 404 reaches its error hook.
+      app.get(path, async ({ whippet: context, params, query, request }) => {
+        const input = {
+          request,
+          params,
+          query,
+          context,
+          styles: pageStyles.styles,
+          middleware: globalMiddleware,
+          site,
+        };
+        return i18n === null || locale === null
+          ? await answerPage(entry, input)
+          : await answerLocalizedPage(entry, input, i18n, locale);
+      });
+    }
+  }
+  // Under the `prefix` strategy no page lives at `/`; it redirects to a locale.
+  if (i18n?.config.strategy === "prefix" && table?.pages.some((entry) => entry.path === "/") === true) {
+    app.get("/", ({ request }) => rootResponse(request, i18n));
   }
   // Every method a server route may export is registered, so a missing one is a 405 with `Allow` (decision 0210).
   for (const entry of apiTable?.routes ?? []) {
     for (const method of METHODS) {
+      // In the locale of the page that called it (its `Referer`), so middleware and handlers may call `t()`.
       app.route(method, entry.path, ({ whippet: context, params, query, body, request }) =>
-        handleApi(entry, { request, params, query, body, context, middleware: globalMiddleware }),
+        inLocale(request, () =>
+          handleApi(entry, { request, params, query, body, context, middleware: globalMiddleware }),
+        ),
       );
     }
   }

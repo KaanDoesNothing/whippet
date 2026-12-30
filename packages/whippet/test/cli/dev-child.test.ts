@@ -36,7 +36,14 @@ const compileError = (filename: string) => new WhippetCompileError(filename, "p(
 
 describe("compileErrors", () => {
   test("imports every template and reports each broken file once", async () => {
-    const root = project({ "a.whip": "", "b.whip": "", "c.whip": "", "node_modules/d.whip": "" });
+    const root = project({
+      "app/a.whip": "",
+      "app/b.whip": "",
+      "app/c.whip": "",
+      "app/node_modules/d.whip": "",
+      // Outside app/: a fixture or docs sample, not part of the app (decision 0280).
+      "samples/broken.whip": "",
+    });
     const loaded: string[] = [];
     const problems = await compileErrors(root, (url) => {
       loaded.push(url);
@@ -44,7 +51,7 @@ describe("compileErrors", () => {
       if (url.endsWith("a.whip") || url.endsWith("b.whip")) return Promise.reject(compileError("b.whip"));
       return Promise.reject(new Error("missing import"));
     });
-    expect(loaded).toEqual(["a", "b", "c"].map((name) => pathToFileURL(join(root, `${name}.whip`)).href));
+    expect(loaded).toEqual(["a", "b", "c"].map((name) => pathToFileURL(join(root, "app", `${name}.whip`)).href));
     expect(problems).toHaveLength(1);
     expect(problems[0]!.title).toBe("b.whip");
     expect(problems[0]!.text).toContain("error WHIP2004");
@@ -85,7 +92,7 @@ describe("runChild", () => {
   });
 
   test("starts the app on a free port and reports it", async () => {
-    const root = project({ "a.whip": "" });
+    const root = project({ "app/a.whip": "" });
     const messages: ChildMessage[] = [];
     const stop = await runChild(
       { root, framework: framework() },
@@ -103,7 +110,7 @@ describe("runChild", () => {
   });
 
   test("reports compile errors without starting", async () => {
-    const root = project({ "a.whip": "" });
+    const root = project({ "app/a.whip": "" });
     const messages: ChildMessage[] = [];
     const stop = await runChild(
       { root, framework: framework() },

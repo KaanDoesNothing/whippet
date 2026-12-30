@@ -25,8 +25,12 @@ export interface PageStylesOptions {
   /** The plugin's `path`; stylesheets are served under `<path>/styles/`. */
   readonly path: string;
   readonly tailwind?: TailwindOption;
-  /** The tag that loads the browser runtime on pages with a live component (decision 0192). */
+  /** The tags that load the browser runtime on pages with a live or client component (decisions 0192, 0271). */
   readonly live?: () => Promise<string>;
+  /** The script with the page's client modules (decision 0271). */
+  readonly client?: (roots: readonly unknown[]) => Promise<string>;
+  /** The navigation settings and script for every page, when `navigation` is on (decision 0311). */
+  readonly navigation?: () => Promise<string>;
 }
 
 /** The page styles of one plugin, and the handler that serves extracted stylesheets. */
@@ -68,6 +72,8 @@ export function createPageStyles(options: PageStylesOptions): PluginStyles {
 
   const styles: PageStyles = {
     ...(options.live === undefined ? {} : { live: options.live }),
+    ...(options.client === undefined ? {} : { client: options.client }),
+    ...(options.navigation === undefined ? {} : { navigation: options.navigation }),
     async head(roots, page) {
       const built = await manifest;
       const files = page === null ? undefined : built?.pages[pageKey(page, root)];

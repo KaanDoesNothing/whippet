@@ -1,0 +1,6 @@
+@import { cart } from "../stores/cart"
+
+@client
+  store cart
+
+p.badge(aria-live="polite") Cart: {cart.items.length} items

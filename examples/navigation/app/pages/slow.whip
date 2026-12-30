@@ -1,0 +1,8 @@
+@import { slowly } from "../slow"
+
+@route
+  load title = "Slow"
+  load ready = slowly(600)
+
+h1 Slow
+p This page took a while{ready ? "." : ""}

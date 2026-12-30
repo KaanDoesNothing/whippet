@@ -1,0 +1,13 @@
+@import type { PageInfo } from "whippet-lang"
+@import { t } from "whippet-lang/i18n"
+
+@props
+  page: PageInfo
+
+@doctype
+html(lang={page.locale ?? "en"})
+  head
+    title {page.title ?? t("site")}
+    @whippetHead
+  body
+    @children

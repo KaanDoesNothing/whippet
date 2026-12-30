@@ -1,0 +1,28 @@
+@import { lintRules } from "../../lib/site"
+@import Callout from "./Callout.whip"
+
+// The rule table of the ESLint page, generated from eslint-plugin-whippet's rule metadata.
+@if lintRules
+  p This table is generated from the plugin's rule metadata when the site is built.
+  // A narrow screen scrolls the table, not the page. Focusable so keyboard users can scroll it too.
+  div(class="overflow-x-auto" role="region" aria-label="ESLint rules" tabindex="0")
+    table
+      thead
+        tr
+          th(scope="col") Rule
+          th(scope="col") Recommended
+          th(scope="col") Fix
+          th(scope="col") Reports
+      tbody
+        @for rule in lintRules key rule.name
+          tr
+            td
+              a(href="/tooling/eslint/{rule.name}") {rule.name}
+            td {rule.recommended}
+            td {rule.fix === "fix" ? "yes" : rule.fix === "suggestion" ? "suggestion" : "no"}
+            td
+              // Escaped in lint-rules.ts; only `code` spans become HTML.
+              @html rule.descriptionHtml
+@else
+  Callout(title="Rule table not generated yet" tone="warning")
+    p The rule table is generated from the plugin's rule metadata when the site is built, so it is never written by hand. The plugin has no entry point yet, so there is nothing to generate it from. The table and a page for each rule appear here once it does.

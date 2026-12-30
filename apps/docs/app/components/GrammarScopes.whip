@@ -1,0 +1,7 @@
+@import { grammarScopes } from "../../lib/grammar-scopes"
+
+// Every scope name the .whip grammar assigns, read from the grammar when the site is built.
+ul(class="sm:columns-2")
+  @for scope in grammarScopes key scope
+    li
+      code {scope}

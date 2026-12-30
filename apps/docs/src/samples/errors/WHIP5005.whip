@@ -1,0 +1,6 @@
+@import LiveCounter from "./LiveCounter.whip"
+
+@client
+  store LiveCounter
+
+p A component is not a store.

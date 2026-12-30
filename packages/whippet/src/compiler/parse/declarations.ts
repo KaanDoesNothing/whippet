@@ -2,7 +2,7 @@
  * Declarations inside `@server`, `@client` and `@route`: `guard`, `state`, `load`, `action`, and the route's
  * `params` and `query` schemas.
  */
-import type { Action, ActionParam, Code, Guard, Load, RouteSchema, ServerDeclaration, State } from "../ast";
+import type { Action, ActionParam, Code, Guard, Load, RouteSchema, ServerDeclaration, State, StoreLine } from "../ast";
 import { lineIndexAt } from "../lexer";
 import { buildCode, codeAt, codeLineEnd, reportUnclosed, validateCode } from "./code";
 import {
@@ -48,13 +48,49 @@ export function parseServerDeclaration(ctx: Context, index: number): ServerDecla
   }
 }
 
-/** Parses one line of `@client`, where only `state` is allowed. */
-export function parseClientDeclaration(ctx: Context, index: number): State | null {
+/** Parses one line of `@client`: `state`, or `store name` for a shared store (decision 0009). */
+export function parseClientDeclaration(ctx: Context, index: number): State | StoreLine | null {
   const line = lineAt(ctx, index);
   const keywordEnd = readIdentifier(ctx.source, line.contentStart);
-  if (ctx.source.slice(line.contentStart, keywordEnd) === "state") return parseState(ctx, index, keywordEnd);
-  unknownDeclaration(ctx, index, keywordEnd, ["state"], "`@client` holds only `state`; move the rest to `@server`.");
+  const keyword = ctx.source.slice(line.contentStart, keywordEnd);
+  if (keyword === "state") return parseState(ctx, index, keywordEnd);
+  if (keyword === "store") return parseStore(ctx, index, keywordEnd);
+  unknownDeclaration(
+    ctx,
+    index,
+    keywordEnd,
+    ["state", "store"],
+    "`@client` holds `state` and `store`; move the rest to `@server`.",
+  );
   return null;
+}
+
+/** `store name`: one imported name and nothing after it. */
+function parseStore(ctx: Context, index: number, keywordEnd: number): StoreLine | null {
+  const line = lineAt(ctx, index);
+  const { end } = codeLineEnd(ctx, keywordEnd);
+  skipDeeper(ctx, index, end);
+  const named = nameAfter(ctx, keywordEnd, "store", "store cart");
+  if (named === null) return null;
+  const [name, nameEnd] = named;
+  const [rest, restEnd] = trimRange(ctx.source, nameEnd, end);
+  if (rest !== restEnd) {
+    report(
+      ctx,
+      "WHIP2008",
+      rest,
+      restEnd,
+      "A `store` line names one imported store and nothing else.",
+      `Write \`store ${name}\`; the store itself is declared in a TypeScript module with \`store("${name}", initial)\`.`,
+    );
+    return null;
+  }
+  return {
+    kind: "Store",
+    name,
+    nameSpan: span(ctx, nameEnd - name.length, nameEnd),
+    span: span(ctx, line.contentStart, nameEnd),
+  };
 }
 
 /** Parses one line of `@route`: `params: schema`, `query: schema` or `load name = expression`. */

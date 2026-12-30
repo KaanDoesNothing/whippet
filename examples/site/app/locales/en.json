@@ -1,0 +1,28 @@
+{
+  "site": {
+    "name": "Whippet example site",
+    "language": "English"
+  },
+  "nav": {
+    "label": "Main",
+    "home": "Home",
+    "about": "About",
+    "users": "Users",
+    "account": "Account",
+    "languages": "Languages"
+  },
+  "visitor": {
+    "signedIn": "Signed in as {name}.",
+    "signedOut": "Not signed in."
+  },
+  "home": {
+    "description": "An example of Whippet file routes, server routes, middleware and error pages.",
+    "title": "Welcome",
+    "intro": "This site is an example of Whippet file routes: every page is a .whip file under app/pages."
+  },
+  "about": {
+    "title": "About",
+    "description": "What Whippet is: an experiment, built out of curiosity to see what AI can do.",
+    "body": "Whippet is an experiment, built out of curiosity to see what AI can do."
+  }
+}

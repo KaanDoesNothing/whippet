@@ -16,6 +16,8 @@ const site = {
   api: "../site/app/api",
   middleware: "../site/app/middleware",
   public: "../site/public",
+  // The site's message catalogs, which the config finds relative to the site (decision 0290).
+  ...(config.i18n === undefined ? {} : { i18n: { ...config.i18n, messages: "../site/app/locales" } }),
 };
 
 // `signIn` takes a `WhippetApp`: an app right after `.use(whippet(...))`, before it has other routes.

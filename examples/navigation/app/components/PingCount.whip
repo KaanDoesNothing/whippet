@@ -1,0 +1,6 @@
+@import { pings } from "../stores/pings"
+
+@client
+  store pings
+
+p(on:ping.window={pings.count += 1}) Client pings: {pings.count}

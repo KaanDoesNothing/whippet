@@ -4,6 +4,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import type { CliIo } from "../cli";
+import { COMPILE_TARGETS, isCompileTarget } from "./compile-targets";
 
 /**
  * Options shared by the three commands.
@@ -71,6 +72,64 @@ export function untilStopped(): Promise<void> {
   });
 }
 
+/**
+ * The deploy flags of `whippet build`, and the arguments left for {@link parseServeArgs}.
+ *
+ * @example
+ * ```ts
+ * const flags: DeployArgs = { mode: "compile", target: "bun-linux-x64", prerender: false, rest: [] };
+ * ```
+ */
+export interface DeployArgs {
+  /** `server`: the usual build; `compile`: also an executable (0300); `static`: only `dist/public` (0302). */
+  readonly mode: "server" | "compile" | "static";
+  readonly target?: Bun.Build.CompileTarget;
+  readonly prerender: boolean;
+  readonly rest: readonly string[];
+}
+
+/**
+ * Reads `--prerender`, `--compile`, `--target <t>` and `--static` out of the arguments of `whippet build`.
+ * Returns a message for a combination that makes no sense.
+ *
+ * @example
+ * ```ts
+ * parseDeployArgs(["--compile", "--target", "bun-linux-x64"]); // { mode: "compile", target: "bun-linux-x64", ... }
+ * parseDeployArgs(["--static", "--compile"]); // "--static and --compile cannot be combined: ..."
+ * ```
+ */
+export function parseDeployArgs(args: readonly string[]): DeployArgs | string {
+  const rest: string[] = [];
+  let prerender = false;
+  let compile = false;
+  let isStatic = false;
+  let target: string | undefined;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] ?? "";
+    if (arg === "--prerender") prerender = true;
+    else if (arg === "--compile") compile = true;
+    else if (arg === "--static") isStatic = true;
+    else if (arg === "--target") {
+      target = args[i + 1];
+      i += 1;
+      if (target === undefined) return `--target needs one of: ${COMPILE_TARGETS.join(", ")}.`;
+    } else rest.push(arg);
+  }
+  if (isStatic && compile) return "--static and --compile cannot be combined: a static site has no server to compile.";
+  if (target !== undefined && !compile) return "--target needs --compile.";
+  if (target !== undefined && !isCompileTarget(target)) {
+    return `Unknown --target ${target}. Use one of: ${COMPILE_TARGETS.join(", ")}.`;
+  }
+  const mode = isStatic ? "static" : compile ? "compile" : "server";
+  return target === undefined ? { mode, prerender, rest } : { mode, target, prerender, rest };
+}
+
+function usage(command: "dev" | "build" | "start", message: string, io: CliIo): number {
+  const options = command === "build" ? "[--prerender] [--compile [--target <t>] | --static] " : "[--port <n>] ";
+  io.stderr(`${message}\n\nUsage: whippet ${command} ${options}[--root <dir>]`);
+  return 2;
+}
+
 function envPort(): number {
   const port = Number(Bun.env.PORT ?? "3000");
   return Number.isInteger(port) && port >= 0 && port <= 65535 ? port : 3000;
@@ -91,25 +150,32 @@ export async function runServeCommand(
   io: CliIo,
   stop: () => Promise<void> = untilStopped,
 ): Promise<number> {
-  // `whippet build --prerender` writes static HTML too (decision 0165); the flag exists for build only.
-  const prerender = command === "build" && args.includes("--prerender");
-  const rest = prerender ? args.filter((arg) => arg !== "--prerender") : args;
-  const parsed = parseServeArgs(rest, io.cwd, command !== "build");
-  if (typeof parsed === "string") {
-    const options = command === "build" ? "[--prerender] " : "[--port <n>] ";
-    io.stderr(`${parsed}\n\nUsage: whippet ${command} ${options}[--root <dir>]`);
-    return 2;
-  }
-  if (command === "build") {
+  // `whippet build --prerender` writes static HTML too (decision 0165); `--compile [--target <t>]` and `--static`
+  // are the deploy outputs of decisions 0300 and 0302. The flags exist for build only.
+  const deploy = command === "build" ? parseDeployArgs(args) : { rest: args };
+  if (typeof deploy === "string") return usage(command, deploy, io);
+  const parsed = parseServeArgs(deploy.rest, io.cwd, command !== "build");
+  if (typeof parsed === "string") return usage(command, parsed, io);
+  if (command === "build" && "mode" in deploy) {
+    const options = { root: parsed.root, log: io.stdout, error: io.stderr, prerender: deploy.prerender };
+    if (deploy.mode === "static") {
+      const { runStaticBuild } = await import("./static");
+      return runStaticBuild(options);
+    }
     const { runBuild } = await import("./build");
-    return runBuild({ root: parsed.root, log: io.stdout, error: io.stderr, prerender });
+    const code = await runBuild(options);
+    if (code !== 0 || deploy.mode !== "compile") return code;
+    const { compileExecutable } = await import("./compile");
+    return compileExecutable({ ...options, ...(deploy.target === undefined ? {} : { target: deploy.target }) });
   }
   if (command === "start") {
     const { runStart } = await import("./start");
     const app = await runStart({ ...parsed, error: io.stderr });
     if (app === null) return 1;
     await stop();
-    await app.stop(true);
+    // Requests in flight finish first (decision 0304).
+    const { shutdownTimeout, stopGracefully } = await import("./shutdown");
+    await stopGracefully(app, shutdownTimeout(process.env));
     return 0;
   }
   const { startDev } = await import("./dev");
@@ -117,4 +183,30 @@ export async function runServeCommand(
   await stop();
   await dev.close();
   return 0;
+}
+
+/**
+ * Runs `whippet init <what>` and returns the exit code. `docker` writes a `Dockerfile` and `.dockerignore`
+ * (decision 0305); `--force` replaces existing ones.
+ *
+ * @example
+ * ```ts
+ * const code = await runInitCommand(["docker", "--force"], io);
+ * ```
+ */
+export async function runInitCommand(args: readonly string[], io: CliIo): Promise<number> {
+  const [what, ...rest] = args;
+  const force = rest.includes("--force");
+  const parsed = parseServeArgs(
+    rest.filter((arg) => arg !== "--force"),
+    io.cwd,
+    false,
+  );
+  if (what !== "docker" || typeof parsed === "string") {
+    const message = typeof parsed === "string" ? parsed : `Unknown init target ${what ?? "(none)"}.`;
+    io.stderr(`${message}\n\nUsage: whippet init docker [--force] [--root <dir>]`);
+    return 2;
+  }
+  const { runInitDocker } = await import("./docker");
+  return runInitDocker({ root: parsed.root, force, log: io.stdout, error: io.stderr });
 }

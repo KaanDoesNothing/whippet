@@ -14,19 +14,31 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { whippetPlugin, type StyleGraph } from "../bun";
 import { RUNTIME_FILE, bundleRuntime } from "../client/asset";
+import { extractClient, type ClientSources } from "../client/bundle";
+import { NAVIGATION_FILE, bundleNavigation, configUsesNavigation } from "../client/navigate/server";
 import { CONFIG_FILES } from "../config";
 import { routeModuleFiles } from "../router/api-scan";
+import { localeFiles } from "../i18n/messages";
 import { DEFAULT_CONTENT_DIR, readSettings } from "../settings";
 import { buildPrerenderMode, runPrerender } from "./prerender";
 import { precompressDir } from "./precompress";
 import { STYLES_DIR } from "../styles/manifest";
 import { extractStyles, readStyleConfig } from "../styles/extract";
+import { externalsPlugin } from "./externals";
 import { listFiles, serverEntry } from "./project";
 
 const SERVE_BUILT = fileURLToPath(new URL("./serve-built.ts", import.meta.url));
 
-/** Packages the bundle leaves as imports: native, or loaded only by other commands. */
-const EXTERNAL = ["oxc-parser", "typescript", "prettier", "prettier-plugin-whippet"];
+/**
+ * Packages the bundle leaves as imports: native, or loaded only by other commands. `whippet build --compile`
+ * leaves them out of the executable too (decision 0300).
+ *
+ * @example
+ * ```ts
+ * await Bun.build({ entrypoints, external: EXTERNAL });
+ * ```
+ */
+export const EXTERNAL = ["oxc-parser", "typescript", "prettier", "prettier-plugin-whippet"];
 
 /**
  * Options of {@link runBuild}.
@@ -71,8 +83,22 @@ async function hasLiveTemplate(root: string, files: readonly string[]): Promise<
   return false;
 }
 
-export async function bundledFiles(root: string, contentDir = DEFAULT_CONTENT_DIR): Promise<string[]> {
-  const files = (await listFiles(root, ".whip")).map((file) => posix(relative(root, file)));
+export async function bundledFiles(
+  root: string,
+  contentDir = DEFAULT_CONTENT_DIR,
+  pagesDir = "app/pages",
+): Promise<string[]> {
+  // Templates under `app/` and the pages folder only (decision 0280): a page reaches every other template through
+  // its imports, which the bundler follows, and a project may keep `.whip` files that are not part of the app,
+  // such as test fixtures or docs samples that fail to compile on purpose.
+  const files: string[] = [];
+  for (const dir of [join(root, "app"), resolve(root, pagesDir)].filter((path) => existsSync(path))) {
+    for (const file of await listFiles(dir, ".whip")) {
+      const path = posix(relative(root, file));
+      if (!files.includes(path) && !path.startsWith("../")) files.push(path);
+    }
+  }
+  files.sort();
   const markdownDirs = [join(root, "app"), resolve(root, contentDir)].filter((dir) => existsSync(dir));
   for (const dir of markdownDirs) {
     for (const file of await listFiles(dir, ".md")) {
@@ -85,6 +111,8 @@ export async function bundledFiles(root: string, contentDir = DEFAULT_CONTENT_DI
   if (serverEntry(root) !== null) files.push("app/server.ts");
   // Server routes and middleware are found on disk at startup like pages, so they get placeholders too (0216).
   files.push(...routeModuleFiles(root));
+  // Message catalogs are imported on first use like pages, so they are bundled too (decision 0292).
+  files.push(...localeFiles(root));
   return files;
 }
 
@@ -115,6 +143,7 @@ ${imports.join("\n")}
 process.env.WHIPPET_BUILD_ID ||= ${JSON.stringify(buildId)};
 export default await serveBuilt({
   root: import.meta.dir,
+  main: import.meta.main,
   modules: {
 ${entries.join("\n")}
   },
@@ -149,7 +178,7 @@ export async function runBuild(options: BuildOptions): Promise<number> {
   const { root } = options;
   const outdir = join(root, options.outdir ?? "dist");
   const settings = await readSettings(root);
-  const files = await bundledFiles(root, settings.content.dir);
+  const files = await bundledFiles(root, settings.content.dir, settings.pages);
   const entry = join(root, ".whippet", "build", "server.ts");
   await mkdir(dirname(entry), { recursive: true });
   await writeFile(entry, serverEntrySource(root, files, options.framework));
@@ -160,6 +189,8 @@ export async function runBuild(options: BuildOptions): Promise<number> {
   await rm(stage, { recursive: true, force: true });
   // Every template's and stylesheet's CSS, recorded while bundling, for one stylesheet per page (decision 0152).
   const styles: StyleGraph = new Map();
+  // Every component's client module, for one script per page (decision 0271).
+  const clients: ClientSources = new Map();
   const result = await Bun.build({
     entrypoints: [entry],
     outdir: stage,
@@ -167,7 +198,7 @@ export async function runBuild(options: BuildOptions): Promise<number> {
     format: "esm",
     naming: "server.js",
     sourcemap: "linked",
-    plugins: [whippetPlugin({ root, dev: false, styles, settings })],
+    plugins: [externalsPlugin(root, EXTERNAL), whippetPlugin({ root, dev: false, styles, settings, clients })],
     external: EXTERNAL,
     throw: false,
   });
@@ -184,10 +215,26 @@ export async function runBuild(options: BuildOptions): Promise<number> {
     const styleConfig = await readStyleConfig(root);
     const sheets = await extractStyles({ root, outdir: stage, graph: styles, config: styleConfig });
     if (sheets > 0) options.log(`whippet build: ${String(sheets)} stylesheets extracted`);
-    // The browser runtime, where the built server's plugin looks for it, when a template is live (decision 0191).
-    if (await hasLiveTemplate(root, files)) {
+    // The browser runtime, where the built server's plugin looks for it, when a template is live (decision 0191),
+    // and the pages' client bundles, which import it by its hash (decision 0271).
+    if (clients.size > 0 || (await hasLiveTemplate(root, files))) {
       const pluginRoot = resolve(root, styleConfig.root ?? ".");
-      await Bun.write(join(stage, relative(root, pluginRoot), RUNTIME_FILE), await bundleRuntime());
+      const runtime = await bundleRuntime();
+      await Bun.write(join(stage, relative(root, pluginRoot), RUNTIME_FILE), runtime);
+      const bundles = await extractClient({
+        root,
+        outdir: stage,
+        graph: styles,
+        sources: clients,
+        config: styleConfig,
+        runtime,
+      });
+      if (bundles > 0) options.log(`whippet build: ${String(bundles)} client bundles written`);
+    }
+    // The navigation script, where the built server's plugin looks for it (decision 0311).
+    if (await configUsesNavigation(root)) {
+      const pluginRoot = resolve(root, styleConfig.root ?? ".");
+      await Bun.write(join(stage, relative(root, pluginRoot), NAVIGATION_FILE), await bundleNavigation());
     }
   } catch (error) {
     options.error(`whippet build: ${error instanceof Error ? error.message : String(error)}`);

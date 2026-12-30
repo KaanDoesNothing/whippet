@@ -1,0 +1,29 @@
+@import { errorRanges } from "../../../lib/error-ranges"
+@import { errorDocs } from "../../../lib/errors"
+@import { appPages, docsChrome } from "../../../lib/site"
+@import { slug, slugToc } from "../../../lib/toc"
+@import DocsPage from "../../components/DocsPage.whip"
+
+@route
+  load ranges = errorRanges(errorDocs)
+  load title = "Error codes"
+  load description = "Every WHIP error code, with a failing example, the reason and the fix."
+  load headings = ranges.map((range) => `${range.label}: ${range.title}`)
+  load chrome = docsChrome(await appPages(), "/errors", slugToc(2, headings))
+
+DocsPage(page={chrome})
+  p Every compiler error has a stable code, the line and column where it happened, a code frame and, where possible, a suggestion. Codes are never reused.
+  p Codes are grouped by their first digit, so the range says what kind of problem it is. Each code links to a page with a failing example, the reason and the fix. Type errors come from <a href="/tooling/check">whippet check</a>.
+  @for range in ranges key range.label
+    h2(id={slug(range.label + ": " + range.title)}) {range.label}: {range.title}
+    table
+      thead
+        tr
+          th(scope="col" class="w-32") Code
+          th(scope="col") Meaning
+      tbody
+        @for error in range.errors key error.code
+          tr
+            td(class="whitespace-nowrap")
+              a(href="/errors/{error.code.toLowerCase()}" class="font-mono") {error.code}
+            td {error.summary}

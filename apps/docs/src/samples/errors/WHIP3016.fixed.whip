@@ -1,0 +1,6 @@
+@client
+  state count = 0
+
+p
+  span Clicked {count} times
+  button(type="button" on:click={count += 1}) Add

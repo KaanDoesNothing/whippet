@@ -1,9 +1,9 @@
 /**
- * Checks a parsed file for problems the parser cannot see: features that are not built yet (WHIP9001),
- * dynamic values where they would run as code (WHIP4001), duplicate attributes (WHIP3001), content in void
- * elements (WHIP3004), `@route` outside `pages/` (WHIP3005), `{expr}` inside `@style` (WHIP4002), names `@route`
- * declares twice, and invalid style properties or local component parameters. The rules of live components and
- * of where code runs (`@server`, `on:`, `bind:`, `pending()`, keys) are in `live/` (decision 0171).
+ * Checks a parsed file for problems the parser cannot see: dynamic values where they would run as code (WHIP4001),
+ * duplicate attributes (WHIP3001), content in void elements (WHIP3004), `@route` outside `pages/` (WHIP3005),
+ * `{expr}` inside `@style` (WHIP4002), names `@route` declares twice, and invalid style properties or local
+ * component parameters. The rules of live components and of where code runs (`@server`, `@client`, `on:`, `bind:`,
+ * `show`, `pending()`, keys) are in `live/` and `client/` (decisions 0171 and 0261).
  *
  * Code generation runs only when this reports no errors, so it can trust the tree.
  */
@@ -12,9 +12,11 @@ import { RAW_TEXT_ELEMENTS, STYLE_PROPERTY, VOID_ELEMENTS, isExecutableAttribute
 import { codeSpan } from "./codegen/positions";
 import { splitParams } from "./codegen/scan";
 import type { Diagnostic, DiagnosticCode, Span } from "./diagnostics";
+import { checkClient } from "./client/check";
 import { checkMarkup } from "./live/check-markup";
 import { checkServer, type LiveCheck } from "./live/check-server";
-import { fileNames } from "./live/names";
+import { fileNames, type FileNames } from "./live/names";
+import type { ClientPlan } from "./client/plan";
 import { findInterpolations } from "./style/interpolation";
 
 interface Analysis {
@@ -28,11 +30,6 @@ function report(a: Analysis, code: DiagnosticCode, message: string, span: Span, 
       ? { code, severity: "error", message, span }
       : { code, severity: "error", message, span, suggestion },
   );
-}
-
-/** `what` includes its verb, as in "pending() is". */
-function notYet(a: Analysis, what: string, milestone: number, span: Span): void {
-  report(a, "WHIP9001", `${what} available in milestone ${milestone}.`, span);
 }
 
 function isDynamic(value: Template | Code | null): boolean {
@@ -84,9 +81,7 @@ function checkAttribute(a: Analysis, attribute: AttributeNode, element: string |
   switch (attribute.kind) {
     case "Attribute": {
       if (element === null) return;
-      if (attribute.name === "show") notYet(a, "show={...} is", 6, attribute.span);
-      else if (attribute.name === "modal" && element === "dialog") notYet(a, "dialog(modal) is", 6, attribute.span);
-      else if (isExecutableAttribute(attribute.name) && isDynamic(attribute.value)) {
+      if (isExecutableAttribute(attribute.name) && isDynamic(attribute.value)) {
         report(
           a,
           "WHIP4001",
@@ -275,13 +270,31 @@ function checkRoute(a: Analysis, file: File, filename: string): void {
  * ```
  */
 export function analyze(file: File, source: string, filename = ""): Diagnostic[] {
+  return analyzeFile(file, source, filename).diagnostics;
+}
+
+/**
+ * {@link analyze}, also returning the plan of the file's browser code, so `compile` walks the markup once
+ * (decision 0261).
+ *
+ * @example
+ * ```ts
+ * const { diagnostics, plan } = analyzeFile(file, source, "views/Users.whip");
+ * ```
+ */
+export function analyzeFile(
+  file: File,
+  source: string,
+  filename = "",
+): { diagnostics: Diagnostic[]; plan: ClientPlan; names: FileNames } {
   const a: Analysis = { source, diagnostics: [] };
   checkRoute(a, file, filename);
-  if (file.client !== null) notYet(a, "Client state (@client) is", 6, file.client.span);
   if (file.style !== null) checkStyle(a, file.style);
-  const live: LiveCheck = { source, names: fileNames(file), diagnostics: a.diagnostics };
+  const names = fileNames(file);
+  const live: LiveCheck = { source, names, diagnostics: a.diagnostics };
   checkServer(live, file);
-  checkMarkup(live, file.body);
+  checkClient(live, file);
+  const plan = checkMarkup(live, file);
   checkNodes(a, file.body, null);
-  return a.diagnostics.sort((x, y) => x.span.start.offset - y.span.start.offset);
+  return { diagnostics: a.diagnostics.sort((x, y) => x.span.start.offset - y.span.start.offset), plan, names };
 }

@@ -75,25 +75,19 @@ describe("handlers", () => {
     expect(problem?.suggestion).toBe("Did you mean `next`?");
   });
 
-  test("anything else is milestone 6", () => {
+  test("anything else runs in the browser (milestone 6)", () => {
     expect(
       problems(`${SERVER}\nbutton(on:click={next(); edit(1)}) a\nbutton(on:click={edit($event.detail)}) b\n`),
-    ).toEqual([
-      "WHIP9001 18:18 Handlers that do more than call one action of this component are available in milestone 6.",
-      "WHIP9001 19:23 `$event` in handlers is available in milestone 6.",
-    ]);
+    ).toEqual([]);
     expect(problems(`${SERVER}\nButton(on:click={next()})\nbutton(on:click={alert("hi")}) b\n`)).toEqual([
-      "WHIP9001 18:8 Event handlers on components are available in milestone 6.",
-      "WHIP9001 19:18 Handlers that do more than call one action of this component are available in milestone 6.",
+      "WHIP2004 18:8 Event handlers apply only to elements.",
     ]);
-    expect(problems("button(on:click={go()}) a\n")).toEqual([
-      "WHIP9001 1:8 Event handlers outside live components are available in milestone 6.",
-    ]);
+    expect(problems("button(on:click={go()}) a\n")).toEqual([]);
   });
 
   test("a local shadowing an action is not the action", () => {
     expect(problems(`${SERVER}\n@let next = 1\nbutton(on:click={next()}) a\n`)).toEqual([
-      "WHIP9001 19:18 Handlers that do more than call one action of this component are available in milestone 6.",
+      "WHIP3013 19:18 `next` is a value of the server render, and the browser receives only its JSON: it cannot call it.",
     ]);
   });
 });
@@ -108,8 +102,8 @@ describe("bindings", () => {
       problems(`${SERVER}\ninput(bind:value={page})\ninput(bind:value={rows})\ninput(bind:checked={nope})\n`),
     ).toEqual([
       "WHIP3011 18:19 `page` has no `t` schema, so only the server may change it: it cannot be bound.",
-      "WHIP3011 19:19 `rows` is a load: `bind:` needs server state with a `t` schema.",
-      "WHIP3011 20:21 `nope` is not declared: `bind:` needs server state with a `t` schema.",
+      "WHIP3011 19:19 `rows` is a load: `bind:` needs client state, a store, or server state with a `t` schema.",
+      "WHIP3011 20:21 `nope` is not declared: `bind:` needs client state, a store, or server state with a `t` schema.",
     ]);
   });
 
@@ -123,13 +117,12 @@ describe("bindings", () => {
     ]);
   });
 
-  test("outside live components and on components it is milestone 6", () => {
+  test("outside live components only client state binds, and never on components", () => {
     expect(problems("input(bind:value={q})\n")).toEqual([
-      "WHIP9001 1:7 Bindings to client state are available in milestone 6.",
+      "WHIP3011 1:19 `q` is not declared: `bind:` needs client state, a store, or server state with a `t` schema.",
     ]);
-    expect(problems(`${SERVER}\nField(bind:value={q})\n`)).toEqual([
-      "WHIP9001 18:7 Bindings on components are available in milestone 6.",
-    ]);
+    expect(problems('@client\n  state q = ""\n\ninput(bind:value={q})\n')).toEqual([]);
+    expect(problems(`${SERVER}\nField(bind:value={q})\n`)).toEqual(["WHIP2004 18:7 Bindings apply only to elements."]);
   });
 });
 
@@ -145,10 +138,10 @@ describe("pending()", () => {
     ]);
   });
 
-  test("inside other code it is milestone 6; outside live components WHIP3013", () => {
-    expect(problems(`${SERVER}\nbutton(disabled={pending() || page > 2}) a\np {pending() ? "…" : ""}\n`)).toEqual([
-      "WHIP9001 18:18 `pending()` combined with other code is available in milestone 6.",
-      "WHIP9001 19:4 `pending()` combined with other code is available in milestone 6.",
+  test("inside other code it runs in the browser; in control flow WHIP3015; outside live components WHIP3013", () => {
+    expect(problems(`${SERVER}\nbutton(disabled={pending() || page > 2}) a\np {pending() ? "…" : ""}\n`)).toEqual([]);
+    expect(problems(`${SERVER}\n@if pending()\n  p a\n`)).toEqual([
+      "WHIP3015 18:5 `pending()` changes in the browser while an action runs, but control flow runs on the server, once per render.",
     ]);
     expect(problems("p {pending()}\n")).toEqual([
       "WHIP3013 1:4 `pending()` is only available in live components, which have `@server`.",
@@ -250,7 +243,6 @@ describe("the server section", () => {
   test("client state is not available in @server", () => {
     expect(problems("@server\n  load x = open\n\n@client\n  state open = false\n")).toEqual([
       "WHIP3013 2:12 `open` is not available in a load: client state exists only in the browser.",
-      "WHIP9001 4:1 Client state (@client) is available in milestone 6.",
     ]);
   });
 });

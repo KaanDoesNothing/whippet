@@ -111,12 +111,11 @@ describe("whippet check", () => {
     expect(existsSync(join(dir, ".whippet"))).toBe(false);
   });
 
-  test("the admin example has no type errors, only features that are not built yet", () => {
+  test("the admin example has no problems at all (milestone 6)", () => {
     const result = check({ cwd: ADMIN, paths: [] });
     expect(result.global).toEqual([]);
     expect(result.checked).toBe(9);
-    const codes = new Set(result.files.flatMap((file) => file.diagnostics.map((d) => d.code)));
-    expect([...codes]).toEqual(["WHIP9001"]);
+    expect(result.files.flatMap((file) => file.diagnostics)).toEqual([]);
   });
 });
 

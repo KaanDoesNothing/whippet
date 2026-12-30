@@ -105,6 +105,9 @@ function checkCode(
 }
 
 const CLIENT = "client state exists only in the browser.";
+// Decision 0009: a store never reaches the server by itself.
+const STORE =
+  "a store exists only in the browser; pass what an action needs as an argument, as in `checkout(cart.items)`.";
 const LOAD_AFTER = "loads run after the action, before each render.";
 
 const GUARD: Rules = {
@@ -113,19 +116,24 @@ const GUARD: Rules = {
     state: "the guard runs before state is created and before every action, so it sees only props and `ctx`.",
     load: "the guard runs before the loads.",
     client: CLIENT,
+    store: STORE,
   },
   writes: false,
 };
 
 const INIT: Rules = {
   where: "in a state's initial value",
-  unavailable: { load: "state is created before the first loads run.", client: CLIENT },
+  unavailable: { load: "state is created before the first loads run.", client: CLIENT, store: STORE },
   writes: false,
 };
 
-const LOAD: Rules = { where: "in a load", unavailable: { client: CLIENT }, writes: false };
+const LOAD: Rules = { where: "in a load", unavailable: { client: CLIENT, store: STORE }, writes: false };
 
-const ACTION: Rules = { where: "in an action", unavailable: { load: LOAD_AFTER, client: CLIENT }, writes: true };
+const ACTION: Rules = {
+  where: "in an action",
+  unavailable: { load: LOAD_AFTER, client: CLIENT, store: STORE },
+  writes: true,
+};
 
 const IS_SCHEMA = /^t\s*\./;
 

@@ -13,7 +13,7 @@
 import type { Action, File, State } from "../ast";
 import { propKey } from "../codegen/attributes";
 import { createWriter, flush, line, type Writer } from "../codegen/writer";
-import { children, parseCode, type AstNode } from "../ts";
+import { eachChild, parseCode, type AstNode } from "../ts";
 import type { FileNames } from "./names";
 import { freeReferences } from "./scope";
 
@@ -23,6 +23,8 @@ export interface LiveInput {
   readonly names: FileNames;
   /** `const { a, b = (1) } = …;` without the right-hand side, or `null` without props. */
   readonly props: string | null;
+  /** `const name = (init);` for each client state, which the markup reads like server values (decision 0261). */
+  readonly client: readonly string[];
   /** Emits the markup into a writer whose scope already has every name the template may use. */
   readonly markup: (w: Writer) => void;
   readonly counter: { next: number };
@@ -73,7 +75,7 @@ function templateLines(code: string, tree: AstNode, out = new Set<number>()): Se
       out.add(code.slice(0, i + 1).split("\n").length - 1);
     }
   }
-  for (const [, child] of children(tree)) templateLines(code, child, out);
+  eachChild(tree, (child) => templateLines(code, child, out));
   return out;
 }
 
@@ -177,6 +179,7 @@ function emitRender(w: Writer, input: LiveInput): void {
       declarations(input.file, "Load").map((load) => load.name),
       "$env.loads",
     );
+    for (const statement of input.client) line(w, statement);
     // Nested components get the request context; a live component has no default content or slots (0180).
     line(w, "const $ctx: $w.RenderContext = { children: null, slots: {}, context: $env.ctx };");
     line(w, `let $o = "";`);

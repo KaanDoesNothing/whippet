@@ -38,7 +38,54 @@ const EXPECTED: Readonly<Record<CodeKind, string>> = {
   pattern: "Expected a name or a destructuring pattern.",
 };
 
-function run(source: string): { program: Program | null; problems: TsProblem[] } {
+interface Run {
+  readonly program: Program | null;
+  readonly problems: TsProblem[];
+}
+
+/**
+ * Results of one compile, so each piece of code is parsed by oxc once although the parser checks it and analysis
+ * and code generation read its tree (decision 0256). It lives only while {@link withParseCache} runs, so nothing
+ * is kept between compiles and benchmarks of one compile stay honest.
+ */
+interface ParseCache {
+  /** oxc results by the exact source given to oxc, scaffold included. */
+  readonly runs: Map<string, Run>;
+  /** {@link parseCode} results by role and code; their offsets are already shifted. */
+  readonly trees: Map<string, AstNode | null>;
+}
+
+let cache: ParseCache | null = null;
+
+/**
+ * Runs `fn` with a cache that parses each piece of embedded code once, however often the compiler asks for it.
+ * The cache is dropped when `fn` returns, so the compiler keeps no state between calls. Nested calls share the
+ * outer cache.
+ *
+ * @example
+ * ```ts
+ * const result = withParseCache(() => compileSteps(source));
+ * ```
+ */
+export function withParseCache<T>(fn: () => T): T {
+  if (cache !== null) return fn();
+  cache = { runs: new Map(), trees: new Map() };
+  try {
+    return fn();
+  } finally {
+    cache = null;
+  }
+}
+
+function run(source: string): Run {
+  const cached = cache?.runs.get(source);
+  if (cached !== undefined) return cached;
+  const result = parse(source);
+  cache?.runs.set(source, result);
+  return result;
+}
+
+function parse(source: string): Run {
   try {
     const result = parseSync("whip.ts", source, { lang: "ts", sourceType: "module" });
     const problems = result.errors.map((error) => {
@@ -197,22 +244,23 @@ export function childKeys(type: string): readonly string[] {
 }
 
 /**
- * The child nodes of `node` in source order, each with the field it sits in.
+ * Calls `visit` for each child node of `node` in source order, with the field it sits in. Only the fields oxc
+ * lists for the node's type are read, and no list is built: every walk of a tree goes through here, so it is the
+ * compiler's hottest loop (decision 0256).
  *
  * @example
  * ```ts
- * children(member).map(([key]) => key); // ["object", "property"]
+ * const keys: string[] = [];
+ * eachChild(member, (_child, key) => keys.push(key)); // keys: ["object", "property"]
  * ```
  */
-export function children(node: AstNode): [string, AstNode][] {
-  const out: [string, AstNode][] = [];
+export function eachChild(node: AstNode, visit: (child: AstNode, key: string) => void): void {
   for (const key of childKeys(node.type)) {
     const value = node[key];
     if (Array.isArray(value)) {
-      for (const item of value as unknown[]) if (isNode(item)) out.push([key, item]);
-    } else if (isNode(value)) out.push([key, value]);
+      for (const item of value as unknown[]) if (isNode(item)) visit(item, key);
+    } else if (isNode(value)) visit(value, key);
   }
-  return out;
 }
 
 /** Moves every `start` and `end` in a tree by `-delta`, so offsets refer to the piece instead of the scaffold. */
@@ -221,7 +269,9 @@ function shift(node: AstNode, delta: number): void {
   const mutable = node as { start: number; end: number };
   mutable.start -= delta;
   mutable.end -= delta;
-  for (const [, child] of children(node)) shift(child, delta);
+  eachChild(node, (child) => {
+    shift(child, delta);
+  });
 }
 
 /** The node a scaffold wraps: the parenthesized expression, the function body, or the loop's binding. */
@@ -248,6 +298,15 @@ function inner(statement: AstNode, kind: TreeKind): AstNode | null {
  * ```
  */
 export function parseCode(code: string, kind: TreeKind): AstNode | null {
+  const key = `${kind}:${code}`;
+  const cached = cache?.trees.get(key);
+  if (cached !== undefined) return cached;
+  const node = parseTree(code, kind);
+  cache?.trees.set(key, node);
+  return node;
+}
+
+function parseTree(code: string, kind: TreeKind): AstNode | null {
   const [prefix, suffix] = SCAFFOLD[kind];
   const { program, problems } = run(prefix + code + suffix);
   if (program === null || problems.length > 0) return null;
@@ -279,4 +338,44 @@ export function importNames(code: string): string[] {
       isNode(specifier.local) && typeof specifier.local.name === "string" ? specifier.local.name : "",
     )
     .filter((name) => name !== "");
+}
+
+/** One value binding of an import statement: `{ imported as local }`, a default import, or `* as local`. */
+export interface ImportBinding {
+  readonly local: string;
+  /** The exported name; `"default"` for a default import, `"*"` for a namespace import. */
+  readonly imported: string;
+}
+
+function bindingOf(specifier: AstNode): ImportBinding | null {
+  const local = isNode(specifier.local) && typeof specifier.local.name === "string" ? specifier.local.name : null;
+  if (local === null || specifier.importKind === "type") return null;
+  if (specifier.type === "ImportDefaultSpecifier") return { local, imported: "default" };
+  if (specifier.type === "ImportNamespaceSpecifier") return { local, imported: "*" };
+  const imported = specifier.imported;
+  if (!isNode(imported)) return null;
+  const name = imported.type === "Literal" ? imported.value : imported.name;
+  return typeof name === "string" ? { local, imported: name } : null;
+}
+
+/**
+ * The value bindings of one import statement with its module specifier, or `null` for anything that is not one
+ * valid value import. The client module re-imports stores with it (decision 0261).
+ *
+ * @example
+ * ```ts
+ * importBindings('import { cart as c } from "../stores"');
+ * // { source: "../stores", bindings: [{ local: "c", imported: "cart" }] }
+ * ```
+ */
+export function importBindings(code: string): { source: string; bindings: ImportBinding[] } | null {
+  const { program, problems } = run(code);
+  const statement: unknown = program?.body[0];
+  if (problems.length > 0 || !isNode(statement) || statement.type !== "ImportDeclaration") return null;
+  if (statement.importKind === "type" || !isNode(statement.source)) return null;
+  const source = statement.source.value;
+  if (typeof source !== "string") return null;
+  const specifiers = Array.isArray(statement.specifiers) ? (statement.specifiers as unknown[]) : [];
+  const bindings = specifiers.filter(isNode).flatMap((specifier) => bindingOf(specifier) ?? []);
+  return { source, bindings };
 }

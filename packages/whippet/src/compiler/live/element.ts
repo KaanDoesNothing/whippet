@@ -23,8 +23,13 @@ function literal(name: string, text: string, near: AttributeNode): Attribute {
  * The `data-w-on` entry for one handler: the event, its modifiers, the action and the argument values the
  * server computes while rendering. Each argument is the value of the expression as written, so
  * `edit(user.id)` sends the number and never the `user` object.
+ *
+ * @example
+ * ```ts
+ * onEntry(handler); // '{ event: "click", modifiers: [], action: "edit", args: [(user.id)] }'
+ * ```
  */
-function onEntry(handler: Extract<AttributeNode, { kind: "EventHandler" }>): string {
+export function onEntry(handler: Extract<AttributeNode, { kind: "EventHandler" }>): string {
   const call = actionCall(handler.handler);
   const args = (call?.args ?? []).map((arg) => {
     const source = handler.handler.code.slice(arg.start, arg.end);

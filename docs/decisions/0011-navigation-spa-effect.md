@@ -11,7 +11,8 @@ GET form submissions into a fetch of the next page, then swaps the page in place
 
 - **Routing stays on the server.** The server renders the full page exactly as for a normal request; nothing is
   routed or rendered in the browser. Without JavaScript, or when anything goes wrong, links work as plain links.
-- **Swap:** the new `<body>` is morphed into the current one; `<title>`, meta tags, stylesheets and the runtime
+- **Swap:** the new `<body>` replaces the current one, keeping `data-persist` elements (decision 0311: morphing would
+  need the full runtime on every page, and replacing gives each page's components a clean start); `<title>`, meta tags, stylesheets and the runtime
   scripts in `<head>` are diffed (new stylesheets load before the swap so nothing flashes unstyled).
 - **Persisted elements:** an element with `data-persist="name"` (an audio player, a sidebar) is kept, with its
   state, when the next page has an element with the same name. Shared stores (decision 0009) survive navigation.

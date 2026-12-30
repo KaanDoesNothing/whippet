@@ -1,0 +1,102 @@
+/**
+ * What the markup analysis decided about browser code (decision 0261), for code generation: the functions of the
+ * client module, in the order their indexes are written into the markup, and for each element what it carries.
+ * Keyed by syntax tree nodes, which code generation receives unchanged.
+ */
+import type { Attribute, AttributeNode, Code, Element, EventHandler } from "../ast";
+
+/** The browser parts of one element. */
+export interface ElementPlan {
+  /** Each handler's function index, or `null` for a handler that only calls an action with server values (0170). */
+  readonly handlers: Map<EventHandler, number | null>;
+  /** Attributes, class toggles and style properties computed in the browser, with their function index. */
+  readonly values: Map<AttributeNode, number>;
+  /** `show={...}`, with its function index, or `null` when it reads only server values. */
+  show: { readonly attribute: Attribute; readonly fn: number | null } | null;
+  /** The function that computes the element's text, when its text uses client state. */
+  text: number | null;
+  /** `modal` on a `dialog`. */
+  modal: Attribute | null;
+  /** Server values read by the element's browser code, by exact path (decision 0270's `data-w-cap`). */
+  readonly captures: Set<string>;
+}
+
+/** The browser code of one component. */
+export interface ClientPlan {
+  /** The source of each function of the client module, by index. */
+  readonly fns: string[];
+  readonly elements: Map<Element, ElementPlan>;
+  /** Pieces the server evaluates differently from the browser (`pending(...)` is `false` on the server). */
+  readonly server: Map<Code, string>;
+  /** Some function turns a value into text with the module's `$t` helper. */
+  text: boolean;
+  /** The component has browser code or `@client`, so it gets a client root and a client module. */
+  browser: boolean;
+}
+
+/**
+ * An empty plan.
+ *
+ * @example
+ * ```ts
+ * const plan = createPlan();
+ * ```
+ */
+export function createPlan(): ClientPlan {
+  return { fns: [], elements: new Map(), server: new Map(), text: false, browser: false };
+}
+
+/**
+ * The plan of `element`, created on first use.
+ *
+ * @example
+ * ```ts
+ * elementPlan(plan, element).captures.add("user.id");
+ * ```
+ */
+export function elementPlan(plan: ClientPlan, element: Element): ElementPlan {
+  let found = plan.elements.get(element);
+  if (found === undefined) {
+    found = { handlers: new Map(), values: new Map(), show: null, text: null, modal: null, captures: new Set() };
+    plan.elements.set(element, found);
+  }
+  return found;
+}
+
+/** Code as an operand, safe against a trailing `//` comment. */
+function operand(code: string): string {
+  return `(${code}${code.includes("//") ? "\n" : ""})`;
+}
+
+/**
+ * Adds a function to the client module and returns its index. `kind` decides its shape: a handler receives the
+ * scope and `$event` and runs statements; a value returns an expression.
+ *
+ * @example
+ * ```ts
+ * addFn(plan, "handler", "$$s.state.open = false", false); // 0
+ * ```
+ */
+export function addFn(plan: ClientPlan, kind: "handler" | "value", code: string, awaits: boolean): number {
+  plan.fns.push(
+    kind === "handler" ? `${awaits ? "async " : ""}($$s, $event) => {\n${code}\n}` : `($$s) => ${operand(code)}`,
+  );
+  return plan.fns.length - 1;
+}
+
+/**
+ * Text from literal strings and browser expressions, as one expression: `"Page " + $t(x)`. Each value becomes text
+ * the way the server writes it: `null` and `undefined` are empty.
+ *
+ * @example
+ * ```ts
+ * textExpression(plan, ["Hi ", "$$s.state.name"]); // '"Hi " + $t($$s.state.name)'
+ * ```
+ */
+export function textExpression(plan: ClientPlan, parts: readonly (string | { readonly code: string })[]): string {
+  plan.text = true;
+  const operands = parts
+    .filter((part) => part !== "")
+    .map((part) => (typeof part === "string" ? JSON.stringify(part) : `$t${operand(part.code)}`));
+  return operands.length === 0 ? '""' : operands.join(" + ");
+}

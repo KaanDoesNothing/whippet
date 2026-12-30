@@ -4,55 +4,55 @@
   "results": {
     "compile examples/admin/views/AdminLayout.whip": {
       "unit": "ms",
-      "value": 0.5910439528023598
+      "value": 0.614
     },
     "compile examples/admin/views/Dashboard.whip": {
       "unit": "ms",
-      "value": 1.2226298780487803
+      "value": 0.584
     },
     "compile examples/admin/views/Login.whip": {
       "unit": "ms",
-      "value": 0.13307906208718626
+      "value": 0.096
     },
     "compile examples/admin/views/Orders.whip": {
       "unit": "ms",
-      "value": 2.024741414141414
+      "value": 1.048
     },
     "compile examples/admin/views/Settings.whip": {
       "unit": "ms",
-      "value": 1.0505801047120418
+      "value": 0.605
     },
     "compile examples/admin/views/Users.whip": {
       "unit": "ms",
-      "value": 3.215257142857143
+      "value": 2.809
     },
     "compile examples/admin/views/components/ColumnChart.whip": {
       "unit": "ms",
-      "value": 0.5992811940298508
+      "value": 0.368
     },
     "compile examples/admin/views/components/StatTile.whip": {
       "unit": "ms",
-      "value": 0.11524847438111688
+      "value": 0.068
     },
     "compile examples/admin/views/components/StatusBadge.whip": {
       "unit": "ms",
-      "value": 0.15883235527359238
+      "value": 0.121
     },
     "compile bench/fixtures/Table.whip": {
       "unit": "ms",
-      "value": 0.21211887592788972
+      "value": 0.171
     },
     "compile bench/fixtures/site/pages/_layout.whip": {
       "unit": "ms",
-      "value": 0.14766715867158672
+      "value": 0.129
     },
     "compile bench/fixtures/site/pages/blog/index.whip": {
       "unit": "ms",
-      "value": 0.18959791666666664
+      "value": 0.158
     },
     "compile bench/fixtures/site/pages/blog/_layout.whip": {
       "unit": "ms",
-      "value": 0.0713095900178253
+      "value": 0.061
     },
     "parse generated 2,000-line template": {
       "unit": "ms",
@@ -85,6 +85,10 @@
     "browser runtime (gzip)": {
       "unit": "bytes",
       "value": 26784
+    },
+    "navigation script (gzip)": {
+      "unit": "bytes",
+      "value": 5279
     }
   }
 }

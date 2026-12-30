@@ -122,6 +122,13 @@ export function mapShadowDiagnostic(diagnostic: ts.Diagnostic, file: ShadowFile)
       suggestion: "Render it next to this component, or remove `@server` from one of them.",
     };
   }
+  if (role?.kind === "store") {
+    described = {
+      code: "WHIP5005",
+      message: `\`${role.name}\` is not a store: a \`store\` line needs a value made with \`store(...)\` from whippet-lang/client.`,
+      suggestion: `Declare it in a TypeScript module: \`export const ${role.name} = store("${role.name}", { ... });\`.`,
+    };
+  }
   if (role?.kind === "match") {
     const match = describeMatch(diagnostic, text);
     if (match === "skip") return null;

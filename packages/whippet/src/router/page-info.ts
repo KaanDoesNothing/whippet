@@ -2,8 +2,9 @@
  * What a page tells its layouts (decision 0161): a title, the URL path and, for Markdown pages, the frontmatter
  * and headings. Layouts receive it as their one prop, `page`, so a layout can fill `<title>`, mark the current
  * link or print a table of contents without a page-to-layout channel of its own. Decision 0214 adds the
- * description, preview image and canonical URL.
+ * description, preview image and canonical URL; decision 0294 the locale and its alternates.
  */
+import type { PageAlternate } from "../i18n/routing";
 import { siteUrl } from "./site";
 
 /**
@@ -49,10 +50,33 @@ export interface PageInfo {
   readonly image: string | null;
   /** The canonical absolute URL, `site.url` followed by the path; `null` when the config has no `site.url`. */
   readonly url: string | null;
+  /**
+   * The page's locale when the config has `i18n` (decision 0294), for `html(lang=page.locale ?? "en")`; `null`
+   * without `i18n`.
+   */
+  readonly locale: string | null;
+  /**
+   * The page in every locale, then `x-default`, for a locale switcher and the `hreflang` links `@whippetHead`
+   * writes; `[]` without `i18n`.
+   */
+  readonly alternates: readonly PageAlternate[];
   /** A Markdown page's frontmatter without `imports`; `{}` for a `.whip` page. */
   readonly frontmatter: Readonly<Record<string, unknown>>;
   /** A Markdown page's headings in document order, with their ids; `[]` for a `.whip` page. */
   readonly headings: readonly PageHeading[];
+}
+
+/**
+ * The locale of a page and its versions in the other locales, when the config has `i18n`.
+ *
+ * @example
+ * ```ts
+ * const locale: PageLocale = { locale: "de", alternates: alternatesOf("/about", config, site) };
+ * ```
+ */
+export interface PageLocale {
+  readonly locale: string;
+  readonly alternates: readonly PageAlternate[];
 }
 
 /** The parts of a page module that describe it: the exports of a compiled `.md` file. */
@@ -93,6 +117,7 @@ export function pageExports(module: unknown): PageExports {
  * ```ts
  * pageInfo({ frontmatter: { title: "About" }, headings: [] }, undefined, "/about").title; // "About"
  * pageInfo(exports, undefined, "/about", "https://example.com").url; // "https://example.com/about"
+ * pageInfo(exports, undefined, "/de/about", null, { locale: "de", alternates }).locale; // "de"
  * ```
  */
 export function pageInfo(
@@ -100,6 +125,7 @@ export function pageInfo(
   route: Readonly<Record<string, unknown>> | undefined,
   path: string,
   site: string | null = null,
+  locale: PageLocale | null = null,
 ): PageInfo {
   const fromRoute = route?.title;
   const fromFrontmatter = exports.frontmatter.title;
@@ -116,6 +142,8 @@ export function pageInfo(
     description: textOf("description", route, exports),
     image: textOf("image", route, exports),
     url: site === null ? null : siteUrl(site, path),
+    locale: locale?.locale ?? null,
+    alternates: locale?.alternates ?? [],
     frontmatter: exports.frontmatter,
     headings: exports.headings,
   };

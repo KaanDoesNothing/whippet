@@ -1,11 +1,14 @@
 /**
- * Reads the runtime-neutral attributes the compiler writes inside a live component (decision 0170):
- * `data-w-on`, `data-w-bind` and `data-w-pending`. Pure string-in, data-out functions: anything malformed is
- * ignored rather than trusted, so a broken attribute disables one handler, never the page.
+ * Reads the runtime-neutral attributes the compiler writes (decisions 0170 and 0270): `data-w-on`, `data-w-bind`,
+ * `data-w-pending`, and the `name:<function index>` lists of client components. Pure string-in, data-out
+ * functions: anything malformed is ignored rather than trusted, so a broken attribute disables one handler, never
+ * the page.
  */
+import { toText } from "../server/escape";
+import { BLOCKED_URL, isSafeUrlValue, isUrlAttribute } from "../server/url";
 
 /** One `on:` handler that calls an action, from `data-w-on`. */
-export interface Handler {
+export interface ActionHandler {
   /** DOM event name, such as `click` or `keydown`. */
   readonly event: string;
   readonly modifiers: readonly string[];
@@ -14,6 +17,17 @@ export interface Handler {
   /** Arguments the server captured while rendering. */
   readonly args: readonly unknown[];
 }
+
+/** One `on:` handler that runs a compiled function of the client module (decision 0270). */
+export interface FnHandler {
+  readonly event: string;
+  readonly modifiers: readonly string[];
+  /** Index into the module's `fns`. */
+  readonly fn: number;
+}
+
+/** A `data-w-on` entry: an action call, or a compiled function. */
+export type Handler = ActionHandler | FnHandler;
 
 /** One `bind:` from `data-w-bind`: the element property and the state path it writes. */
 export interface Binding {
@@ -38,6 +52,47 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isIndex(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+/**
+ * A JSON object attribute (`data-w-state`, `data-w-cap`), or `null` when it is missing or not an object.
+ *
+ * @example
+ * ```ts
+ * parseObject('{"open":false}'); // { open: false }
+ * parseObject("[1]"); // null
+ * ```
+ */
+export function parseObject(json: string | null): Record<string, unknown> | null {
+  if (json === null) return null;
+  try {
+    const data: unknown = JSON.parse(json);
+    return isRecord(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The `name:index` entries of `data-w-attr`, `data-w-class` and `data-w-style`, separated by spaces. The index
+ * follows the last colon, so names may contain one (`xlink:href`, Tailwind's `md:hidden`).
+ *
+ * @example
+ * ```ts
+ * parseIndexed("href:2 md:hidden:3"); // [["href", 2], ["md:hidden", 3]]
+ * ```
+ */
+export function parseIndexed(text: string | null): [string, number][] {
+  const out: [string, number][] = [];
+  for (const part of text?.split(/\s+/) ?? []) {
+    const colon = part.lastIndexOf(":");
+    const index = part.slice(colon + 1);
+    if (colon > 0 && /^\d+$/.test(index)) out.push([part.slice(0, colon), Number(index)]);
+  }
+  return out;
+}
 /**
  * The handlers of a `data-w-on` attribute (JSON). Entries that do not have the contract's shape are skipped.
  *
@@ -59,11 +114,13 @@ export function parseHandlers(json: string | null): Handler[] {
   const handlers: Handler[] = [];
   for (const entry of data) {
     if (!isRecord(entry)) continue;
-    const { event, modifiers, action, args } = entry;
+    const { event, modifiers, action, args, fn } = entry;
     if (typeof event !== "string" || !EVENT.test(event)) continue;
-    if (typeof action !== "string" || !NAME.test(action)) continue;
     const list = Array.isArray(modifiers) ? modifiers.filter((item) => typeof item === "string") : [];
-    handlers.push({ event, modifiers: list, action, args: Array.isArray(args) ? args : [] });
+    if (isIndex(fn)) handlers.push({ event, modifiers: list, fn });
+    else if (typeof action === "string" && NAME.test(action)) {
+      handlers.push({ event, modifiers: list, action, args: Array.isArray(args) ? args : [] });
+    }
   }
   return handlers;
 }
@@ -131,4 +188,28 @@ export function parsePending(text: string | null): PendingAttribute[] {
 export function pendingValue(attribute: string, pending: boolean): string | null {
   if (/^(aria|data)-/i.test(attribute)) return String(pending);
   return pending ? "" : null;
+}
+
+/**
+ * What `data-w-attr` writes for `name` (decision 0270), with the server's rules: `null`, `undefined` and `false`
+ * remove the attribute (`null` is returned) and `true` writes it bare, except `aria-*` and `data-*`, which get
+ * `"true"` and `"false"`. A URL attribute (`href`, `src`, `srcset`, ...) whose value fails the server's own
+ * `isSafeUrlValue` gets the server's blocked URL. Event handler attributes, `srcdoc` and `style` are refused:
+ * `undefined` means "leave the attribute alone".
+ *
+ * @example
+ * ```ts
+ * attributeValue("aria-expanded", false); // "false"
+ * attributeValue("href", "javascript:alert(1)"); // "about:invalid#whippet-unsafe-url"
+ * attributeValue("onclick", "x()"); // undefined
+ * ```
+ */
+export function attributeValue(name: string, value: unknown): string | null | undefined {
+  const lower = name.toLowerCase();
+  if (!ATTRIBUTE.test(name) || lower.startsWith("on") || lower === "srcdoc" || lower === "style") return undefined;
+  const flag = /^(aria|data)-/.test(lower);
+  if (value === null || value === undefined) return null;
+  if (typeof value === "boolean") return flag ? String(value) : value ? "" : null;
+  const text = toText(value);
+  return isUrlAttribute(lower) && !isSafeUrlValue(lower, text) ? BLOCKED_URL : text;
 }

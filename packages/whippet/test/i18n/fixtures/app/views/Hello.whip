@@ -1,0 +1,3 @@
+@import { t } from "whippet-lang/i18n"
+
+p {t("hello", { name: "you" })}

@@ -34,9 +34,9 @@ export default defineConfig([
   ...whippet.configs.recommended,
   { files: ["**/*.whip"], rules: js.configs.recommended.rules },
   {
-    // Every @html in the docs pages writes HTML that the docs build produced itself (Shiki highlighting,
+    // Every @html in the docs pages and components writes HTML that the docs build produced itself (Shiki highlighting,
     // compiled samples, Bun.markdown), never user input, so one explanation here replaces a comment per use.
-    files: ["apps/docs/src/pages/**/*.whip"],
+    files: ["apps/docs/app/**/*.whip"],
     rules: { "whippet/no-raw-html": "off" },
   },
   // Last, so formatting rules never fight Prettier.

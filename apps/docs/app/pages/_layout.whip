@@ -1,0 +1,40 @@
+@import type { PageInfo } from "whippet-lang"
+@import { appPages, sectionOf, siteNav } from "../../lib/site"
+@import ExperimentBanner from "../components/ExperimentBanner.whip"
+@import SiteFooter from "../components/SiteFooter.whip"
+@import SiteHeader from "../components/SiteHeader.whip"
+
+@props
+  page: PageInfo
+
+@route
+  load nav = siteNav(await appPages())
+
+// The frame every page shares: head, skip link, experiment banner, header and footer. Docs pages add the sidebar
+// and "On this page" with DocsPage; the home page fills the frame itself. The description, canonical link, Open
+// Graph tags and the Tailwind stylesheet come from @whippetHead (decisions 0214 and 0154).
+@let fullTitle = page.path === "/" ? "Whippet: lean templates, live by default" : (page.title ?? "Whippet") + " · Whippet"
+@let markdownHref = (page.path === "/" ? "/index" : page.path) + ".md"
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title {fullTitle}
+    meta(name="color-scheme" content="light dark")
+    @whippetHead
+    link(rel="alternate" type="text/markdown" href={markdownHref})
+    // Sets the theme before first paint. Site script, not Whippet's runtime; lib/client.ts bundles both.
+    script(src="/theme.js")
+    script(src="/site.js" defer)
+  body(class="flex min-h-dvh flex-col bg-white font-sans text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100")
+    a(
+      href="#content"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:shadow-lg dark:focus:bg-zinc-900"
+    ) Skip to content
+    ExperimentBanner
+    SiteHeader(nav={nav} current={sectionOf(nav, page.path)})
+    div(class="flex-1")
+      @children
+    SiteFooter

@@ -1,13 +1,13 @@
 /**
  * What each name declared at the top of a file is: a prop, an import, a server state, a load, an action, a
- * client state or a built-in of `@server`. The live checks and code generation classify free references with
+ * client state, a store declared with a `store` line (decision 0009) or a built-in of `@server`. The live checks and code generation classify free references with
  * this table after scope analysis has ruled out local declarations (decision 0171).
  */
 import type { Action, File, State } from "../ast";
 import { importNames } from "../ts";
 
 /** The kind of a file-level name. */
-export type NameKind = "prop" | "import" | "state" | "load" | "action" | "client" | "builtin";
+export type NameKind = "prop" | "import" | "state" | "load" | "action" | "client" | "store" | "builtin";
 
 /** The file-level names of a component. */
 export interface FileNames {
@@ -18,6 +18,8 @@ export interface FileNames {
   readonly states: ReadonlyMap<string, State>;
   /** Actions by name. */
   readonly actions: ReadonlyMap<string, Action>;
+  /** Imported names that a `store` line declares to be stores. */
+  readonly stores: ReadonlySet<string>;
 }
 
 /** Built-ins of `@server`: in scope in the server section and in the markup of a live component. */
@@ -57,5 +59,12 @@ export function fileNames(file: File): FileNames {
     }
   }
   for (const state of file.client?.states ?? []) kinds.set(state.name, "client");
-  return { live: file.server !== null, kinds, states, actions };
+  const stores = new Set<string>();
+  // Only an import can be a store; a `store` line naming anything else is reported by the client checks.
+  for (const line of file.client?.stores ?? []) {
+    if (kinds.get(line.name) !== "import") continue;
+    kinds.set(line.name, "store");
+    stores.add(line.name);
+  }
+  return { live: file.server !== null, kinds, states, actions, stores };
 }

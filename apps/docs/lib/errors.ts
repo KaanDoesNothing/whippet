@@ -304,6 +304,26 @@ export const errorDocs: readonly ErrorDoc[] = [
     unchecked: null,
   },
   {
+    code: "WHIP3015",
+    summary: "Client state, a store or pending() is used in code that runs on the server.",
+    reason: [
+      "Control flow (@if, @for, @match), @let, @html, @markdown, props passed to a component, spreads and whole class or style values are computed by the server while it renders. Client state and stores change later, in the browser, where the server cannot see them, so the result would show their first value forever.",
+    ],
+    fix: [
+      "Render the element and toggle it with show={...}, which the server renders correctly and the browser keeps up to date. Use client state in attributes, class toggles (.name={...}), style properties (style:name={...}) or an element's text instead.",
+    ],
+    unchecked: null,
+  },
+  {
+    code: "WHIP3016",
+    summary: "Text that uses client state is not the only content of its element.",
+    reason: [
+      "The browser updates such text by replacing the whole text of its element. Other elements next to it, literal HTML in it, or text outside any element would be lost or could not be found.",
+    ],
+    fix: ["Put the text in its own element, for example span {count}, and keep that element free of other content."],
+    unchecked: null,
+  },
+  {
     code: "WHIP4001",
     summary: "An expression is used inside a script element, a style element or an on* attribute.",
     reason: [
@@ -364,6 +384,18 @@ export const errorDocs: readonly ErrorDoc[] = [
     ],
     fix: [
       "Render the inner component next to the outer one, for example both from the page, or remove @server from one of them.",
+    ],
+    unchecked: null,
+    typed: true,
+  },
+  {
+    code: "WHIP5005",
+    summary: "A store line names an import that is not a store.",
+    reason: [
+      "A store line lets browser code read and change a shared value. Only values made with store(name, initial) from whippet-lang/client have the data the browser needs, so whippet check proves the import is one.",
+    ],
+    fix: [
+      "Declare the store in a TypeScript module with store(...) and import it, or use client state (state name = value) for a value only this component needs.",
     ],
     unchecked: null,
     typed: true,
@@ -450,11 +482,9 @@ export const errorDocs: readonly ErrorDoc[] = [
     code: "WHIP9001",
     summary: "The template uses a feature that is designed but not built yet.",
     reason: [
-      "Client features such as @client, show, dialog(modal), $event and handlers that do more than call one action are part of the design but arrive in a later milestone. The message names the milestone.",
+      "A feature that is part of the design but not built yet reports this code, with the milestone that brings it. Milestone 6 built the last client features that used it (@client, show, dialog(modal), $event and handlers that do more than call one action), so no feature reports it now; the code stays reserved for future features.",
     ],
-    fix: [
-      "Remove the feature for now. In a live component, move the work into an action and call it from the handler: on:click={save()}.",
-    ],
-    unchecked: null,
+    fix: ["Remove the feature until the milestone the message names, or follow the message's suggestion."],
+    unchecked: "No feature reports this code at the moment: everything the brief designs up to milestone 6 is built.",
   },
 ];

@@ -5,7 +5,9 @@
  * Requests of one component run one after another, each with the snapshot the previous answer signed, so
  * overlapping clicks are applied in order and none works on stale state. Components do not wait for each other.
  */
-import { effect, morph, reactive } from "./alpine";
+import { effect, morph, reactive, release } from "./alpine";
+import type { LiveLink } from "./client";
+import { boundValue } from "./fields";
 import { listen } from "./handlers";
 import { parseBindings, parsePending, pendingValue } from "./markup";
 import { hideNotice, showNotice } from "./notice";
@@ -19,23 +21,6 @@ const ERROR_MESSAGE = "Something went wrong and the change was not saved. Please
 interface Pending {
   any: number;
   byAction: Record<string, number>;
-}
-
-/** The value a bound field holds, as the server's `t` schema expects it. */
-function boundValue(element: Element, property: "value" | "checked"): unknown {
-  if (element instanceof HTMLInputElement) {
-    if (property === "checked") return element.checked;
-    // Numbers stay numbers for `t.Number()`; an empty or invalid field is sent as typed, and the schema decides.
-    if ((element.type === "number" || element.type === "range") && element.value !== "") {
-      return Number.isFinite(element.valueAsNumber) ? element.valueAsNumber : element.value;
-    }
-    return element.value;
-  }
-  if (element instanceof HTMLSelectElement && element.multiple) {
-    return [...element.selectedOptions].map((option) => option.value);
-  }
-  if (element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement) return element.value;
-  return null;
 }
 
 /** Sets or removes every `data-w-pending` attribute inside `root` to match `pending`. */
@@ -66,16 +51,30 @@ function dispatchAll(root: Element, events: readonly DispatchedEvent[]): void {
   }
 }
 
+/** A connected live component: its actions for the client components inside, and a way to stop it. */
+export interface LiveConnection extends LiveLink {
+  /** Stops its effect, its `.window` listeners and its queue, once the root left the page. */
+  release(): void;
+}
+
+/** What the client components need from {@link connect}: which bindings are theirs, and a call after a morph. */
+export interface LiveHooks {
+  /** Whether a `data-w-bind` path of `element` is client state, which is never sent (decision 0270). */
+  readonly isClientBinding: (element: Element, path: string) => boolean;
+  /** Runs after every morph, to connect new client roots and apply client bindings again. */
+  readonly morphed: (root: Element) => void;
+}
+
 /**
  * Connects one `data-whippet` root: runs its handlers, records its bound values and sends its actions to
- * `endpoint`.
+ * `endpoint`. Returns its actions and `pending()`, for the client components inside it.
  *
  * @example
  * ```ts
- * for (const root of document.querySelectorAll("[data-whippet]")) connect(root, "/_whippet");
+ * for (const root of document.querySelectorAll("[data-whippet]")) connect(root, "/_whippet", hooks);
  * ```
  */
-export function connect(root: Element, endpoint: string): void {
+export function connect(root: Element, endpoint: string, hooks: LiveHooks): LiveConnection {
   let snapshot = root.getAttribute("data-whippet") ?? "";
   /** Bound values changed since the last request, by state path; sent with the next action. */
   const changed = new Map<string, unknown>();
@@ -89,6 +88,7 @@ export function connect(root: Element, endpoint: string): void {
     const element = event.target;
     if (!(element instanceof Element) || !root.contains(element)) return;
     for (const { property, path } of parseBindings(element.getAttribute("data-w-bind"))) {
+      if (hooks.isClientBinding(element, path)) continue;
       // A radio button bound to a value sets it when it becomes the checked one.
       if (element instanceof HTMLInputElement && element.type === "radio" && property === "value") {
         if (element.checked) changed.set(path, element.value);
@@ -107,7 +107,8 @@ export function connect(root: Element, endpoint: string): void {
     const view = saveView(root, sentAt);
     morph(root, target);
     restoreView(view);
-    refreshHandlers();
+    handlers.refresh();
+    hooks.morphed(root);
     applyPending(root, pending, restoreFocus);
     dispatchAll(root, events);
   };
@@ -169,8 +170,20 @@ export function connect(root: Element, endpoint: string): void {
       .then(done);
   };
 
-  const refreshHandlers = listen(root, call);
-  effect(() => {
+  const handlers = listen(root, (_element, handler) => {
+    // Compiled functions only exist in client components, which handle their own elements.
+    if ("action" in handler) call(handler.action, handler.args);
+  });
+  const pendingEffect = effect(() => {
     applyPending(root, pending, restoreFocus);
   });
+  return {
+    release: () => {
+      leaving = true;
+      release(pendingEffect);
+      handlers.stop();
+    },
+    call,
+    pending: (action) => (action === undefined ? pending.any : (pending.byAction[action] ?? 0)) > 0,
+  };
 }

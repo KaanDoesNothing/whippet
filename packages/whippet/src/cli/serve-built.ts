@@ -11,7 +11,9 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { prerenderedFiles } from "../prerender/serve";
 import { buildApp, defaultFramework, type Framework } from "./framework";
+import { extractEmbedded } from "./embedded";
 import { prerenderBuilt, prerenderMode } from "./prerender";
+import { shutdownTimeout, stopOnSignal } from "./shutdown";
 
 /**
  * What the generated server entry passes to {@link serveBuilt}.
@@ -27,6 +29,11 @@ export interface BuiltApp {
   readonly root: string;
   /** Bundled modules by project-relative path with `/` separators. */
   readonly modules: Readonly<Record<string, Record<string, unknown>>>;
+  /**
+   * Whether the bundle is the process's entry (`bun dist/server.js`, the executable) rather than imported by
+   * `whippet start`: then it stops gracefully on SIGTERM and SIGINT itself (decision 0304).
+   */
+  readonly main?: boolean;
 }
 
 const NAMESPACE = "whippet-built";
@@ -110,7 +117,10 @@ export function listenOptions(env: Readonly<Record<string, string | undefined>>)
  * await serveBuilt({ root: import.meta.dir, modules });
  * ```
  */
-export async function serveBuilt<Config>(built: BuiltApp, framework?: Framework<Config>): Promise<AnyElysia> {
+export async function serveBuilt<Config>(bundle: BuiltApp, framework?: Framework<Config>): Promise<AnyElysia> {
+  // Inside the executable of `whippet build --compile`, the build's files are embedded; served from a copy on
+  // disk (decision 0301).
+  const built = Bun.isStandaloneExecutable ? { ...bundle, root: await extractEmbedded(bundle.root) } : bundle;
   const app =
     framework === undefined ? await createBuiltApp(built, defaultFramework) : await createBuiltApp(built, framework);
   const mode = prerenderMode(Bun.env);
@@ -124,7 +134,9 @@ export async function serveBuilt<Config>(built: BuiltApp, framework?: Framework<
     // Not reached in a real run; keeps the app from listening if `process.exit` was replaced.
     return app;
   }
+  const timeout = shutdownTimeout(process.env);
   app.listen(listenOptions(process.env));
+  if (built.main === true) stopOnSignal(app, timeout);
   console.log(`Whippet: listening on ${app.server?.url.href ?? "?"}`);
   return app;
 }

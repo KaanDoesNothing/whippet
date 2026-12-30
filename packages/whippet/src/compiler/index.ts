@@ -4,7 +4,8 @@
  * `compile` runs the parser, then analysis, then code generation. Generation runs only when there are no
  * errors, so a broken file never produces half a module.
  */
-import { analyze } from "./analyze";
+import { analyzeFile } from "./analyze";
+import { clientModule } from "./client/module";
 import { generate } from "./codegen";
 import type { Diagnostic } from "./diagnostics";
 import { parse } from "./parser";
@@ -12,6 +13,7 @@ import { compileStyle } from "./style/index";
 import { lex } from "./lexer";
 import type { Highlight } from "./markdown";
 import { renderMarkdownBlocks } from "./markdown/template-block";
+import { withParseCache } from "./ts";
 
 export type { Diagnostic, DiagnosticCode, Position, Span } from "./diagnostics";
 // The formatter (prettier-plugin-whippet) prints from the syntax tree, so it needs the parser and node types.
@@ -73,6 +75,12 @@ export interface CompileResult {
   readonly diagnostics: readonly Diagnostic[];
   /** The component's final, scoped CSS when it has a non-empty `@style` section; the build extracts it. */
   readonly css?: string;
+  /**
+   * The component's client module (decisions 0260, 0261 and 0270) when it has `@client` or browser code: an ES
+   * module in TypeScript whose default export holds the browser functions the markup refers to by index. The Bun
+   * plugin bundles the client modules of a page into one script.
+   */
+  readonly client?: string;
 }
 
 /**
@@ -99,8 +107,14 @@ export function componentName(filename: string): string {
  * ```
  */
 export function compile(source: string, options: CompileOptions): CompileResult {
+  // The parser, analysis and code generation read the same pieces of code; oxc parses each once (decision 0256).
+  return withParseCache(() => compileFile(source, options));
+}
+
+function compileFile(source: string, options: CompileOptions): CompileResult {
   const parsed = parse(source, options.filename);
-  const diagnostics = [...parsed.diagnostics, ...analyze(parsed.file, source, options.filename)];
+  const analysis = analyzeFile(parsed.file, source, options.filename);
+  const diagnostics = [...parsed.diagnostics, ...analysis.diagnostics];
   const style =
     parsed.file.style === null
       ? null
@@ -122,7 +136,9 @@ export function compile(source: string, options: CompileOptions): CompileResult 
     : null;
   if (markdown !== null) diagnostics.push(...markdown.diagnostics);
   if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) return { code: "", diagnostics };
+  const { plan } = analysis;
   const code = generate(parsed.file, {
+    client: plan,
     name: componentName(options.filename),
     id: options.id,
     filename: options.filename,
@@ -130,5 +146,10 @@ export function compile(source: string, options: CompileOptions): CompileResult 
     ...(style === null ? {} : { style: { css: style.css, attribute: style.attribute } }),
     ...(markdown === null ? {} : { markdown: markdown.blocks }),
   });
-  return style === null || style.css === null ? { code, diagnostics } : { code, diagnostics, css: style.css };
+  const client = plan.browser
+    ? { client: clientModule(parsed.file, plan, analysis.names.stores, options.filename) }
+    : {};
+  return style === null || style.css === null
+    ? { code, diagnostics, ...client }
+    : { code, diagnostics, css: style.css, ...client };
 }

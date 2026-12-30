@@ -1,6 +1,8 @@
-@route
-  load title = "About"
-  load description = "What Whippet is: an experiment, built out of curiosity to see what AI can do."
+@import { t, translate } from "whippet-lang/i18n"
 
-h1 About
-p Whippet is an experiment, built out of curiosity to see what AI can do.
+@route
+  load title = translate("about.title")
+  load description = translate("about.description")
+
+h1 {t("about.title")}
+p {t("about.body")}

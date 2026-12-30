@@ -1,0 +1,22 @@
+@route
+  load title = "Home"
+  load description = "The home page of the navigation example."
+
+h1 Home
+p Links on this site swap the page in place. The counter on the side keeps counting across pages.
+form#search(action="/search" method="get" role="search")
+  label(for="q") Search
+  input#q(name="q" type="search")
+  button(type="submit") Search
+form#post(action="/search" method="post")
+  button(type="submit") Post the form
+p
+  a#redirect-link(href="/old-about") An old address that redirects
+p
+  a#json-link(href="/data") Some JSON
+p
+  a#hash-link(href="#bottom") Jump to the bottom
+div.tall
+  p Scroll down.
+p#bottom
+  a#bottom-about(href="/about") About, from the bottom of the page

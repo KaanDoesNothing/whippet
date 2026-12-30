@@ -55,6 +55,20 @@ describe("bundledFiles", () => {
     ]);
     expect(await bundledFiles(project({ "whippet.config.js": "" }))).toEqual(["whippet.config.js"]);
   });
+
+  test("leaves out templates outside app/ and the pages folder (decision 0280)", async () => {
+    const root = project({
+      "app/pages/index.whip": "p Page",
+      "samples/errors/Broken.whip": "p(class=)",
+      "test/fixtures/Fixture.whip": "p Fixture",
+      "site/pages/about.whip": "p About",
+    });
+    expect(await bundledFiles(root)).toEqual(["app/pages/index.whip"]);
+    expect(await bundledFiles(root, "app/content", "site/pages")).toEqual([
+      "app/pages/index.whip",
+      "site/pages/about.whip",
+    ]);
+  });
 });
 
 describe("serverEntrySource", () => {

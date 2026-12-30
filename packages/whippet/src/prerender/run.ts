@@ -8,6 +8,8 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { i18nOf } from "../i18n/config";
+import { localizedRoutes, splitLocale } from "../i18n/routing";
 import { pageExports } from "../router/page-info";
 import { scanPages } from "../router/scan";
 import { settingsOf } from "../settings";
@@ -193,5 +195,14 @@ export async function planPrerender(config: unknown, root: string, mode: Prerend
     const routes = typeof options.routes === "function" ? await options.routes() : (options.routes ?? []);
     for (const route of routes) if (!paths.includes(route) && !isExcluded(route, exclude)) paths.push(route);
   }
-  return { paths, crawl: mode === "all" && options.crawl !== false, exclude };
+  // With i18n, every path in every locale (decision 0296); under `prefix`, `/` itself is a redirect, not a page.
+  const i18n = i18nOf(config);
+  if (i18n === null) return { paths, crawl: mode === "all" && options.crawl !== false, exclude };
+  const localized: string[] = [];
+  for (const path of paths) {
+    for (const [, at] of localizedRoutes(splitLocale(path, i18n).path, i18n)) {
+      if (!localized.includes(at) && !isExcluded(at, exclude)) localized.push(at);
+    }
+  }
+  return { paths: localized, crawl: mode === "all" && options.crawl !== false, exclude };
 }

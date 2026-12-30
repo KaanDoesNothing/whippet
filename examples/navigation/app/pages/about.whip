@@ -1,0 +1,12 @@
+@route
+  load title = "About"
+  load description = "What the navigation example shows."
+
+h1 About
+p.about-marker This text is green, from a stylesheet only this page links.
+p
+  a#team-link(href="/about#team") The team
+div.tall
+  p Scroll down.
+h2#team Team
+p Everyone who worked on this.

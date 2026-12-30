@@ -10,9 +10,11 @@
  */
 import { join, relative } from "node:path";
 import { compileMarkdown } from "../../../packages/whippet/src/compiler/markdown";
-import type { Highlight } from "./highlight";
+import { DIAGNOSTIC_CODES } from "../../../packages/whippet/src/compiler/diagnostics";
 import { errorDocs } from "./errors";
-import { compileFile, describe, type Renderer } from "./render";
+import { sharedHighlight, type Highlight } from "./highlight";
+import { DOCS_ROOT } from "./paths";
+import { compileFile, createRenderer, describe, type Renderer } from "./render";
 import { typecheckSamples } from "./typecheck";
 
 export interface Samples {
@@ -37,6 +39,7 @@ const LANGUAGES: Readonly<Record<string, string>> = {
   json: "json",
   txt: "text",
   md: "markdown",
+  css: "css",
 };
 
 interface Checked {
@@ -125,9 +128,9 @@ export async function loadSamples(dir: string, highlight: Highlight, render: Ren
   // The example projects are type-checked and tested by the repository's own checks, so pages quote them as they
   // are, under `examples/...`, rather than keeping copies that could drift.
   const examples = join(dir, "../../../../examples");
-  for await (const file of new Bun.Glob("{site,dropin}/**/*.{ts,toml,whip}").scan({ cwd: examples })) {
+  for await (const file of new Bun.Glob("*/**/*.{ts,toml,whip,css}").scan({ cwd: examples })) {
     const name = `examples/${file.replaceAll("\\", "/")}`;
-    if (name.includes("/node_modules/")) continue;
+    if (/\/(?:node_modules|dist|\.whippet|\.dist-build)\//.test(name)) continue;
     const ext = name.slice(name.lastIndexOf(".") + 1);
     snippets.set(
       name,
@@ -156,4 +159,24 @@ export async function loadSamples(dir: string, highlight: Highlight, render: Ren
       return found;
     },
   };
+}
+
+/** Every diagnostic code needs an error page, and every error page a real code. */
+function checkErrorPages(): void {
+  const documented = new Set<string>(errorDocs.map((doc) => doc.code));
+  const missing = Object.keys(DIAGNOSTIC_CODES).filter((code) => !documented.has(code));
+  if (missing.length > 0) throw new Error(`Error codes without a docs page: ${missing.join(", ")}`);
+}
+
+/**
+ * The docs' samples, checked against the compiler and `whippet check`, with the site's highlighter. Throws, naming
+ * every sample that disagrees, so a page that shows one fails to prerender and the build stops.
+ *
+ * @example
+ * const samples = await docsSamples();
+ * samples.sample("start/Hello"); // highlighted HTML
+ */
+export async function docsSamples(): Promise<Samples> {
+  checkErrorPages();
+  return loadSamples(join(DOCS_ROOT, "src/samples"), await sharedHighlight(), createRenderer());
 }

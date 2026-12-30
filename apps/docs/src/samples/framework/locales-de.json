@@ -1,0 +1,8 @@
+{
+  "nav": { "home": "Start", "about": "Über" },
+  "cart": {
+    "greeting": "Hallo {name}!",
+    "items": "{count, plural, =0 {Der Warenkorb ist leer.} one {# Artikel} other {# Artikel}}",
+    "role": "{role, select, admin {Verwaltung} other {Mitglied}}"
+  }
+}

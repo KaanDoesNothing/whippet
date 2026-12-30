@@ -38,7 +38,7 @@ export type ChildMessage =
   | { readonly type: "error"; readonly problems: readonly DevProblem[] };
 
 /**
- * Imports every `.whip` file under `root` and returns one problem per file that does not compile. A broken
+ * Imports every `.whip` and `.md` file under `root/app` and returns one problem per file that does not compile. A broken
  * template imported by several files is reported once. Errors other than compile errors are left to the app,
  * which meets them when the file is actually used.
  *
@@ -52,9 +52,11 @@ export async function compileErrors(
   load: (url: string) => Promise<unknown> = (url) => import(url),
 ): Promise<DevProblem[]> {
   const problems = new Map<string, DevProblem>();
-  // Markdown under `app/` is the app's too (pages and content, decision 0160); a README elsewhere is not.
-  const markdown = existsSync(join(root, "app")) ? await listFiles(join(root, "app"), ".md") : [];
-  for (const file of [...(await listFiles(root, ".whip")), ...markdown]) {
+  // Templates and Markdown under `app/` are the app's (decisions 0160 and 0280); a README, a test fixture or a docs
+  // sample elsewhere is not. A broken template outside `app/` that a page imports still fails when the app starts.
+  const app = join(root, "app");
+  const files = existsSync(app) ? [...(await listFiles(app, ".whip")), ...(await listFiles(app, ".md"))] : [];
+  for (const file of files) {
     try {
       await load(pathToFileURL(file).href);
     } catch (error) {

@@ -37,7 +37,12 @@ export function printSections(ctx: PrintContext, file: ast.File, out: Entry[]): 
   }
   if (file.client !== null) {
     out.push(entry(file.client.span.start.offset, 0, "@client"));
-    for (const state of file.client.states) out.push(entry(state.span.start.offset, 1, printState(ctx, state)));
+    // `store name` lines (decision 0009) keep their place among the states.
+    const lines = [
+      ...file.client.states.map((state) => entry(state.span.start.offset, 1, printState(ctx, state))),
+      ...file.client.stores.map((line) => entry(line.span.start.offset, 1, `store ${line.name}`)),
+    ];
+    out.push(...lines.sort((a, b) => a.start - b.start));
   }
   if (file.style !== null) printStyle(ctx, file.style, out);
 }

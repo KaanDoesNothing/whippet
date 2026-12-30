@@ -1,0 +1,9 @@
+@import CartBadge from "../components/CartBadge.whip"
+@import Shop from "../components/Shop.whip"
+
+h1 Islands
+p This page runs in the browser: a cart shared by two components, a panel, a modal dialog, and the live task list inside the shop, whose updates never reset the cart.
+CartBadge()
+Shop(products={["Apples", "Bread", "Coffee"]})
+p
+  a(href="/") Back to the task list

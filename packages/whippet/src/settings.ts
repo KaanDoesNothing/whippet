@@ -45,6 +45,8 @@ export interface ProjectSettings {
   readonly markdown: MarkdownConfig;
   readonly content: ContentConfig;
   readonly prerender: boolean | PrerenderOptions | undefined;
+  /** The `pages` option, when the config sets one: where file routes live, `app/pages` by default. */
+  readonly pages?: string;
 }
 
 /** The content directory when the config names none. */
@@ -85,7 +87,8 @@ export function settingsOf(config: unknown): ProjectSettings {
   }
   // Each value was checked to be an object (or a boolean for prerender). Every field of these options is optional,
   // so an object is assignable; the field types are the ones defineConfig checked in the config file itself.
-  return { markdown, content, prerender };
+  const pages: unknown = Reflect.get(config, "pages");
+  return typeof pages === "string" ? { markdown, content, prerender, pages } : { markdown, content, prerender };
 }
 
 /**

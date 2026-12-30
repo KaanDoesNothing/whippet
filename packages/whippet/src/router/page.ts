@@ -11,7 +11,7 @@ import { isComponent, notAComponent } from "../server/component";
 import { renderWithHead, type PageStyles } from "../server/head";
 import { isPageRoute, type PageRoute, type RouteInput } from "../server/route";
 import type { ResolvedContext } from "../session/types";
-import { pageExports, pageInfo, type PageExports } from "./page-info";
+import { pageExports, pageInfo, type PageExports, type PageLocale } from "./page-info";
 import type { PageEntry } from "./scan";
 import { headTags } from "./seo";
 
@@ -37,6 +37,8 @@ export interface PageRequest {
   readonly props?: Readonly<Record<string, unknown>>;
   /** The site's public origin (`site.url`), for `page.url` and the head tags (decision 0214). */
   readonly site?: string | null;
+  /** The page's locale and alternates when the config has `i18n` (decision 0294). */
+  readonly locale?: PageLocale | null;
 }
 
 /**
@@ -199,7 +201,13 @@ export async function renderEntry(entry: PageEntry, request: PageRequest): Promi
   // The page is the last module; layouts get what it says about itself as their `page` prop (decision 0161).
   const last = modules.length - 1;
   const own = modules[last];
-  const page = pageInfo(own?.exports ?? pageExports(null), data[last], request.path ?? "/", request.site ?? null);
+  const page = pageInfo(
+    own?.exports ?? pageExports(null),
+    data[last],
+    request.path ?? "/",
+    request.site ?? null,
+    request.locale ?? null,
+  );
   const render = async (): Promise<string> => {
     let html = "";
     for (let i = modules.length - 1; i >= 0; i--) {

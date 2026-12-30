@@ -1,11 +1,15 @@
 /**
- * The browser runtime's entry point (decision 0190). The plugin serves this file bundled and minified, and
- * `@whippetHead` links it only on pages with a live component.
+ * The browser runtime's entry point (decisions 0190 and 0271). The plugin serves this file bundled and minified,
+ * and `@whippetHead` links it on pages with a live or client component.
  *
  * The action endpoint is the plugin's `path`, which is where this script is served from:
- * `<path>/runtime/<hash>.js`, so the page needs no configuration.
+ * `<path>/runtime/<hash>.js`, so the page needs no configuration. A page's client modules come in a second
+ * script that imports {@link register} from this one by URL, so both share this one instance.
  */
-import { connect } from "./component";
+import { connectAll, isClientBinding, register, setLiveLookup } from "./client";
+import { connect, type LiveConnection } from "./component";
+import { watchDialogs } from "./dialog";
+import { NAVIGATED } from "./navigate/events";
 import { trackInput } from "./preserve";
 
 /** The plugin's `path`, from this script's own URL. */
@@ -15,5 +19,32 @@ function endpoint(): string {
 }
 
 const path = endpoint();
+const links = new Map<Element, LiveConnection>();
+setLiveLookup((root) => {
+  const live = root.closest("[data-whippet]");
+  return live === null ? null : (links.get(live) ?? null);
+});
 trackInput(document);
-for (const root of document.querySelectorAll("[data-whippet]")) connect(root, path);
+/** Connects every live component on the page that is not connected yet. */
+const connectLive = () => {
+  for (const root of document.querySelectorAll("[data-whippet]")) {
+    if (!links.has(root)) links.set(root, connect(root, path, { isClientBinding, morphed: connectAll }));
+  }
+};
+connectLive();
+watchDialogs(document);
+// After a page swap (decision 0312) the new page's components start; persisted ones are connected already.
+document.addEventListener(NAVIGATED, () => {
+  // Components the swap removed stop: their effects and `.window` listeners would keep running. Persisted
+  // ones (`data-persist`) are still in the document and keep going.
+  for (const [root, link] of links) {
+    if (!root.isConnected) {
+      link.release();
+      links.delete(root);
+    }
+  }
+  connectLive();
+  connectAll(document.documentElement);
+});
+
+export { register };

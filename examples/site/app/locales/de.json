@@ -1,0 +1,28 @@
+{
+  "site": {
+    "name": "Whippet-Beispielseite",
+    "language": "Deutsch"
+  },
+  "nav": {
+    "label": "Hauptmenü",
+    "home": "Start",
+    "about": "Über",
+    "users": "Benutzer",
+    "account": "Konto",
+    "languages": "Sprachen"
+  },
+  "visitor": {
+    "signedIn": "Angemeldet als {name}.",
+    "signedOut": "Nicht angemeldet."
+  },
+  "home": {
+    "description": "Ein Beispiel für Whippet-Dateirouten, Serverrouten, Middleware und Fehlerseiten.",
+    "title": "Willkommen",
+    "intro": "Diese Seite ist ein Beispiel für Whippet-Dateirouten: Jede Seite ist eine .whip-Datei unter app/pages."
+  },
+  "about": {
+    "title": "Über Whippet",
+    "description": "Was Whippet ist: ein Experiment, aus Neugier gebaut, um zu sehen, was KI kann.",
+    "body": "Whippet ist ein Experiment, aus Neugier gebaut, um zu sehen, was KI kann."
+  }
+}

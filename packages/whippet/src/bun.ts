@@ -8,6 +8,7 @@
 import type { BunPlugin } from "bun";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { clientSources, type ClientSources } from "./client/bundle";
 import { formatDiagnostic } from "./compiler/codeframe";
 import { compile, compileMarkdown, type Diagnostic } from "./compiler/index";
 import { allowHtmlFor, readSettings, type ProjectSettings } from "./settings";
@@ -15,6 +16,7 @@ import { componentCss } from "./styles/compile";
 import { setupStylesheets, styleImports, type StyleGraph } from "./styles/loader";
 
 export type { StyleGraph, StyleRecord } from "./styles/loader";
+export type { ClientSource, ClientSources } from "./client/bundle";
 
 /**
  * Options of {@link whippetPlugin}.
@@ -39,6 +41,11 @@ export interface WhippetPluginOptions {
    * passes one to extract each page's stylesheet (decision 0152).
    */
   readonly styles?: StyleGraph;
+  /**
+   * Filled with every compiled component's client module by component id (decision 0271). `whippet build` passes
+   * one to bundle each page's client code; by default the process-wide record the Elysia plugin reads is used.
+   */
+  readonly clients?: ClientSources;
 }
 
 /**
@@ -169,6 +176,11 @@ export function whippetPlugin(options: WhippetPluginOptions = {}): BunPlugin {
         }
         for (const warning of diagnostics) console.warn(formatDiagnostic(warning, source, filename));
         options.styles?.set(args.path, { css: result.css ?? null, uses: styleImports(source, args.path) });
+        // The browser half of a component with client code (decision 0260), bundled per page (decision 0271).
+        const clients = options.clients ?? clientSources();
+        const client = "client" in result && typeof result.client === "string" ? result.client : "";
+        if (client === "") clients.delete(id);
+        else clients.set(id, { id, file: args.path, code: client });
         // Compiled code is TypeScript (decision 0020); Bun strips the types.
         return { contents: code, loader: "ts" };
       });

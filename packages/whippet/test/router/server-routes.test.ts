@@ -167,6 +167,8 @@ const page = (overrides: Partial<PageInfo>): PageInfo => ({
   description: null,
   image: null,
   url: null,
+  locale: null,
+  alternates: [],
   frontmatter: {},
   headings: [],
   ...overrides,

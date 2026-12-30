@@ -1,0 +1,313 @@
+/**
+ * Smooth navigation in Chromium (decisions 0011 and 0310 to 0319): pages swap without a full load, the head
+ * follows, persisted elements keep their state, history and scroll work, focus moves and the title is announced,
+ * prefetch makes clicks instant, and everything that should load fully does. Runs under a strict Content
+ * Security Policy (no `unsafe-eval`, no inline scripts or styles).
+ *
+ * Run with `bun run e2e` (Chromium once: `bunx playwright install chromium`).
+ */
+import AxeBuilder from "@axe-core/playwright";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { startNavigationExample, type NavigationServer } from "./server";
+
+setDefaultTimeout(30_000);
+
+/** Retries `fn` until the matcher passes; five seconds, because a cold Chromium can be slow on CI. */
+const poll = <T>(fn: () => T) => expect.poll(fn, { timeout: 5000 });
+
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+let browser: Browser;
+let server: NavigationServer;
+let context: BrowserContext;
+let page: Page;
+/** Content Security Policy violations the page reported. */
+let violations: string[];
+
+beforeAll(async () => {
+  browser = await chromium.launch();
+  server = await startNavigationExample();
+});
+
+afterAll(async () => {
+  await browser.close();
+  await server.stop();
+});
+
+beforeEach(async () => {
+  context = await browser.newContext();
+  page = await context.newPage();
+  violations = [];
+  await page.exposeFunction("reportViolation", (text: string) => {
+    violations.push(text);
+  });
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      // Exposed by the test above; it returns a promise nobody needs to wait for.
+      const report: unknown = Reflect.get(window, "reportViolation");
+      if (typeof report === "function")
+        Reflect.apply(report, window, [`${event.violatedDirective} ${event.blockedURI}`]);
+    });
+  });
+  await page.goto(server.url);
+  await markWindow();
+});
+
+afterEach(async () => {
+  // Every test runs under the policy; nothing it did may have been blocked.
+  expect(violations).toEqual([]);
+  await context.close();
+});
+
+/** Marks the window; the mark survives a swap and is gone after a full load. */
+async function markWindow(): Promise<void> {
+  await page.evaluate(() => {
+    Reflect.set(window, "whippetMark", true);
+  });
+}
+const marked = () => page.evaluate(() => Reflect.get(window, "whippetMark") === true);
+const title = () => page.title();
+const heading = () => page.locator("main h1").textContent();
+const requestsFor = (path: string) => server.requests.filter((request) => request.path === path);
+
+describe("links", () => {
+  test("a link swaps the page without a full load and updates title and meta", async () => {
+    await page.locator("#about-link").click();
+    await poll(heading).toBe("About");
+    expect(await title()).toBe("About · Navigation example");
+    expect(page.url()).toBe(`${server.url}about`);
+    expect(await page.locator('meta[name="description"]').getAttribute("content")).toBe(
+      "What the navigation example shows.",
+    );
+    expect(await page.locator('meta[name="description"]').count()).toBe(1);
+    expect(await marked()).toBe(true);
+    expect(requestsFor("/about").at(-1)?.navigate).toBe(true);
+  });
+
+  test("the new page's stylesheet applies before it shows, and leaves with it", async () => {
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      Reflect.set(window, "colors", seen);
+      new MutationObserver(() => {
+        const marker = document.querySelector(".about-marker");
+        if (marker !== null && seen.length === 0) seen.push(getComputedStyle(marker).color);
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    });
+    await page.locator("#about-link").click();
+    await poll(heading).toBe("About");
+    expect(await page.evaluate(() => Reflect.get(window, "colors") as string[])).toEqual(["rgb(0, 100, 0)"]);
+    await page.locator("#home-link").click();
+    await poll(heading).toBe("Home");
+    expect(await page.locator('link[href="/about.css"]').count()).toBe(0);
+    expect(await page.locator('link[href="/site.css"]').count()).toBe(1);
+  });
+
+  test("a redirect is followed and its final URL shown", async () => {
+    await page.locator("#redirect-link").click();
+    await poll(heading).toBe("About");
+    expect(page.url()).toBe(`${server.url}about`);
+    expect(await marked()).toBe(true);
+  });
+
+  test("data-reload, non-HTML answers and POST forms load fully", async () => {
+    await page.locator("#reload-link").click();
+    await poll(heading).toBe("About");
+    expect(await marked()).toBe(false);
+
+    await page.goto(server.url);
+    await markWindow();
+    await page.locator("#json-link").click();
+    await poll(() => page.url()).toBe(`${server.url}data`);
+    expect(await marked()).toBe(false);
+
+    await page.goto(server.url);
+    await markWindow();
+    await page.locator("#post button").click();
+    await page.waitForLoadState();
+    await poll(() => marked().catch(() => false)).toBe(false);
+  });
+
+  test("a hash link on the same page only scrolls", async () => {
+    const before = server.requests.length;
+    await page.locator("#hash-link").click();
+    await poll(() => page.url()).toBe(`${server.url}#bottom`);
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(1000);
+    expect(server.requests.length).toBe(before);
+    expect(await marked()).toBe(true);
+  });
+
+  test("a new build loads the next page fully", async () => {
+    await server.deploy("second");
+    try {
+      await page.locator("#about-link").click();
+      await poll(heading).toBe("About");
+      await poll(() => marked().catch(() => false)).toBe(false);
+    } finally {
+      await server.deploy("first");
+    }
+  });
+});
+
+describe("forms", () => {
+  test("a GET form navigates in place with its fields in the URL", async () => {
+    await page.getByLabel("Search").fill("cats & dogs");
+    await page.getByRole("button", { name: "Search" }).click();
+    await poll(() => page.locator("#results").textContent()).toBe("Results for “cats & dogs”");
+    expect(page.url()).toBe(`${server.url}search?q=cats+%26+dogs`);
+    expect(await marked()).toBe(true);
+  });
+});
+
+describe("persisted elements and live components", () => {
+  test("the player keeps its element and its state, and keeps working", async () => {
+    await page.locator("#inc").click();
+    await poll(() => page.locator("#count").textContent()).toBe("1");
+    await page.evaluate(() => {
+      Reflect.set(window, "player", document.querySelector("#player"));
+    });
+    await page.locator("#about-link").click();
+    await poll(heading).toBe("About");
+    expect(await page.evaluate(() => document.querySelector("#player") === Reflect.get(window, "player"))).toBe(true);
+    expect(await page.locator("#count").textContent()).toBe("1");
+    await page.locator("#inc").click();
+    await poll(() => page.locator("#count").textContent()).toBe("2");
+    // Back to a page from the cache: the persisted player still wins over the cached copy.
+    await page.goBack();
+    await poll(heading).toBe("Home");
+    expect(await page.locator("#count").textContent()).toBe("2");
+    await page.locator("#inc").click();
+    await poll(() => page.locator("#count").textContent()).toBe("3");
+  });
+});
+
+describe("components that leave the page", () => {
+  test("stop when a navigation removes them: no more effects or window listeners", async () => {
+    await page.goto(`${server.url}pings`);
+    await markWindow();
+    const ping = () =>
+      page.evaluate(() => {
+        window.dispatchEvent(new Event("ping"));
+      });
+    const clientPings = () =>
+      page.evaluate(() => JSON.parse(sessionStorage.getItem("whippet:store:pings") ?? "{}") as { count?: number });
+    await ping();
+    await poll(() => page.locator("#live-pings").textContent()).toBe("1");
+    await poll(clientPings).toEqual({ count: 1 });
+    const sent = () => server.requests.filter((request) => request.path === "/_whippet").length;
+    const before = sent();
+    await page.locator("#about-link").click();
+    await poll(heading).toBe("About");
+    expect(await marked()).toBe(true);
+    await ping();
+    await ping();
+    await Bun.sleep(300);
+    // The removed live component sends nothing, and the removed client component no longer counts.
+    expect(sent()).toBe(before);
+    expect(await clientPings()).toEqual({ count: 1 });
+    // The persisted player was not released: it still works.
+    await page.locator("#inc").click();
+    await poll(() => page.locator("#count").textContent()).toBe("1");
+  });
+});
+
+describe("history", () => {
+  test("back and forward restore the page and its scroll position", async () => {
+    await page.locator("#bottom-about").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    const left = await page.evaluate(() => scrollY);
+    expect(left).toBeGreaterThan(1000);
+    await page.locator("#bottom-about").click();
+    await poll(heading).toBe("About");
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await page.goBack();
+    await poll(heading).toBe("Home");
+    await poll(() => page.evaluate(() => scrollY)).toBe(left);
+    await page.goForward();
+    await poll(heading).toBe("About");
+    expect(await title()).toBe("About · Navigation example");
+    expect(await marked()).toBe(true);
+  });
+
+  test("back to a page that left the cache fetches it again", async () => {
+    await page.locator("#about-link").click();
+    await poll(heading).toBe("About");
+    await page.reload();
+    await markWindow();
+    await page.goBack();
+    await poll(heading).toBe("Home");
+  });
+});
+
+describe("accessibility", () => {
+  test("focus moves to the main heading and the title is announced", async () => {
+    await page.locator("#about-link").focus();
+    await page.keyboard.press("Enter");
+    await poll(heading).toBe("About");
+    await poll(() => page.evaluate(() => document.activeElement?.textContent)).toBe("About");
+    await poll(() => page.locator("[data-whippet-announcer]").textContent()).toBe("About · Navigation example");
+    expect(await page.locator("[data-whippet-announcer]").getAttribute("aria-live")).toBe("polite");
+  });
+
+  test("a slow page shows the progress bar after 150 ms and marks the page busy", async () => {
+    await page.locator("#slow-link").click();
+    await poll(() => page.locator("[data-whippet-progress]").count()).toBe(1);
+    expect(await page.locator("html").getAttribute("aria-busy")).toBe("true");
+    await poll(heading).toBe("Slow");
+    await poll(() => page.locator("[data-whippet-progress]").count()).toBe(0);
+    expect(await page.locator("html").getAttribute("aria-busy")).toBeNull();
+  });
+
+  test("navigated pages pass axe", async () => {
+    for (const link of ["#about-link", "#home-link"]) {
+      await page.locator(link).click();
+      await page.waitForFunction(() => document.documentElement.getAttribute("aria-busy") === null);
+      const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+      expect(results.violations.map((violation) => violation.id)).toEqual([]);
+    }
+  });
+});
+
+describe("prefetch", () => {
+  test("hovering a link fetches it, and the click then needs no request", async () => {
+    await page.locator("#prefetch-link").hover();
+    await poll(() => requestsFor("/fast").length).toBe(1);
+    await page.locator("#prefetch-link").click();
+    await poll(heading).toBe("Fast");
+    expect(requestsFor("/fast").length).toBe(1);
+    expect(await marked()).toBe(true);
+  });
+});
+
+describe("without JavaScript", () => {
+  test("links and forms work as plain HTML", async () => {
+    const plain = await browser.newContext({ javaScriptEnabled: false });
+    try {
+      const tab = await plain.newPage();
+      await tab.goto(server.url);
+      await tab.locator("#about-link").click();
+      await poll(() => tab.locator("main h1").textContent()).toBe("About");
+      await tab.goto(server.url);
+      await tab.getByLabel("Search").fill("cats");
+      await tab.getByRole("button", { name: "Search" }).click();
+      await poll(() => tab.locator("#results").textContent()).toBe("Results for “cats”");
+      expect(requestsFor("/search?q=cats").at(-1)?.navigate).toBe(false);
+    } finally {
+      await plain.close();
+    }
+  });
+});
+
+describe("Content Security Policy", () => {
+  test("the policy has no unsafe-eval or unsafe-inline, and navigation works under it", async () => {
+    const response = await page.request.get(server.url);
+    const policy = response.headers()["content-security-policy"] ?? "";
+    expect(policy).toContain("script-src 'self'");
+    expect(policy).not.toContain("unsafe");
+    await page.locator("#about-link").click();
+    await poll(heading).toBe("About");
+    await page.locator("#slow-link").click();
+    await poll(heading).toBe("Slow");
+    expect(await marked()).toBe(true);
+  });
+});

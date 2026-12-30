@@ -9,10 +9,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { join } from "node:path";
 import { chromium, type Page } from "playwright";
-import { pages } from "./lib/site";
-import { serveDist } from "./lib/serve";
+import { loadCollection } from "whippet-lang/content";
+import { serveStatic } from "./lib/serve";
+import { sitePages } from "./lib/site";
 
-const dist = join(import.meta.dir, "dist");
+const dist = join(import.meta.dir, "dist/public");
+const pages = await sitePages(() => loadCollection(join(import.meta.dir, "app/content"), "docs"));
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const WIDTHS = [360, 1280] as const;
 const THEMES = ["light", "dark"] as const;
@@ -98,18 +100,46 @@ async function checkAxe(page: Page, where: string): Promise<void> {
   }
 }
 
-async function checkOverflow(page: Page, where: string): Promise<void> {
-  const overflow = await page.evaluate(() => {
-    const root = document.documentElement;
-    if (root.scrollWidth <= root.clientWidth) return null;
-    // Name the widest offenders so a failure says where to look.
-    const wide = [...document.querySelectorAll<HTMLElement>("body *")]
-      .filter((element) => element.getBoundingClientRect().right > root.clientWidth + 1)
-      .slice(0, 3)
-      .map((element) => `${element.tagName.toLowerCase()}.${[...element.classList].slice(0, 2).join(".")}`);
-    return `${root.scrollWidth}px wide (${wide.join(", ")})`;
+/**
+ * Wider glyphs than this machine's fonts: other systems (Linux CI) substitute fonts with other metrics, and a block
+ * that fits by a few pixels here can push the page sideways there. Letter spacing stands in for those fonts.
+ */
+const WIDE_GLYPHS = "*, *::before, *::after { letter-spacing: 0.12em !important; word-spacing: 0.2em !important; }";
+
+/** Runs in the page: the page's overflow, naming the outermost elements that stick out of no scroll container. */
+function measureOverflow(): string | null {
+  const root = document.documentElement;
+  if (root.scrollWidth <= root.clientWidth) return null;
+  const scrolls = (element: Element) =>
+    ["auto", "scroll", "hidden", "clip"].includes(getComputedStyle(element).overflowX);
+  const wide = [...document.querySelectorAll<HTMLElement>("body *")].filter((element) => {
+    if (element.getBoundingClientRect().right <= root.clientWidth + 1) return false;
+    // Content scrolled inside a code block or table region is fine; what sticks out of the page is not.
+    for (let up = element.parentElement; up !== null && up !== document.body; up = up.parentElement) {
+      if (scrolls(up)) return false;
+    }
+    return true;
   });
+  const names = wide
+    .filter((element) => element.parentElement === null || !wide.includes(element.parentElement))
+    .slice(0, 3)
+    .map((element) => `${element.tagName.toLowerCase()}.${[...element.classList].slice(0, 2).join(".")}`);
+  return `${String(root.scrollWidth)}px wide (${names.join(", ") || "no single element"})`;
+}
+
+/** No horizontal scroll at 360 px, with this machine's fonts and with wider ones. */
+async function checkOverflow(page: Page, where: string): Promise<void> {
+  const overflow = await page.evaluate(measureOverflow);
   if (overflow) fail(where, `horizontal scroll at 360px: ${overflow}`);
+  await page.evaluate((css) => {
+    const style = document.createElement("style");
+    style.id = "a11y-wide-glyphs";
+    style.textContent = css;
+    document.head.append(style);
+  }, WIDE_GLYPHS);
+  const wide = await page.evaluate(measureOverflow);
+  if (wide && !overflow) fail(where, `horizontal scroll at 360px with wider fonts: ${wide}`);
+  await page.evaluate(() => document.getElementById("a11y-wide-glyphs")?.remove());
 }
 
 /** The banner must keep saying, on every page, that Whippet is an experiment made out of curiosity about AI. */
@@ -179,7 +209,7 @@ async function main(): Promise<void> {
     console.error("docs:a11y needs a built site: run `bun run docs:build` first.");
     process.exit(1);
   }
-  const server = serveDist(dist, 0);
+  const server = serveStatic(dist, 0);
   const base = server.url.href.replace(/\/$/, "");
   const browser = await chromium.launch();
   try {
