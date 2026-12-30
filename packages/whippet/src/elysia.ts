@@ -1,23 +1,30 @@
 /**
  * The Elysia plugin, published as `whippet-lang/elysia`.
  *
- * Milestone 1 provides `whippet` (the resolved context) and `render` in every route, turns a thrown
- * `redirect()` into a 303, and hides error details in production. The snapshot and action endpoint at
- * `path` arrives in milestone 3 (decision 0032).
+ * It provides `whippet` (the resolved context), `session` and `render` in every route, turns a thrown
+ * `redirect()` into a 303, refuses cross-site requests that could change state, and hides error details in
+ * production. The snapshot and action endpoint at `path` arrives with live components (decision 0032).
  */
 import { Elysia, type Context as ElysiaContext } from "elysia";
-import { isRedirect, type Component, type Context } from "./index";
+import { isRedirect, redirect, type Component, type Context } from "./index";
+import { isForbidden } from "./server/forbidden";
+import { checkSecret } from "./server/keys";
+import { crossSiteCheck, type CrossSiteOptions } from "./server/origin";
 import { htmlResponse, renderPage } from "./server/render";
+import { disabledSession, openSession, sessionConfig, type CookieIO, type SessionConfig } from "./session/handle";
+import type { ResolvedContext, SessionHandle, SessionOptions } from "./session/types";
 
 /**
- * The parts of Elysia's request context that the `context` option receives.
+ * The parts of Elysia's request context that the `context` option receives, and the request's session.
  *
  * @example
  * ```ts
- * const context = ({ cookie }: RequestContext) => ({ user: currentUser(cookie.session?.value as string | undefined) });
+ * const context = ({ session }: RequestContext) => ({ user: session.data ? findUser(session.data.userId) : null });
  * ```
  */
-export type RequestContext = Pick<ElysiaContext, "request" | "cookie" | "headers" | "set" | "server" | "path">;
+export type RequestContext = Pick<ElysiaContext, "request" | "cookie" | "headers" | "set" | "server" | "path"> & {
+  readonly session: SessionHandle;
+};
 
 /**
  * How Whippet learns about the request: the per-request {@link Context} and who a snapshot belongs to.
@@ -33,13 +40,30 @@ export type RequestContext = Pick<ElysiaContext, "request" | "cookie" | "headers
 export interface ContextOptions {
   /** Builds the per-request {@link Context}. Its result is `whippet` in routes and `ctx` in `@server`. */
   readonly context: (request: RequestContext) => Context | Promise<Context>;
-  /** Names who a snapshot belongs to, so it cannot be replayed from another account. Used from milestone 3. */
-  readonly identity: (ctx: Context) => string;
+  /**
+   * Names who a snapshot belongs to, so it cannot be replayed from another account. Used by live components.
+   * Optional when `session` is set: it then defaults to the session's public id (decision 0103).
+   */
+  readonly identity: (ctx: ResolvedContext) => string;
+}
+
+/**
+ * {@link ContextOptions} of an application with sessions: `identity` may be left to its default, the session id.
+ *
+ * @example
+ * ```ts
+ * const options: SessionContextOptions = { context: ({ session }) => ({ user: loadUser(session.data) }), session: {} };
+ * ```
+ */
+export interface SessionContextOptions
+  extends Pick<ContextOptions, "context">, Partial<Pick<ContextOptions, "identity">> {
+  readonly session: SessionOptions;
 }
 
 /**
  * Options of {@link whippet}. `context` and `identity` are required as soon as the application gives
- * {@link Context} a required field, and optional while it has none (decision 0030).
+ * {@link Context} a required field, and optional while it has none (decision 0030). With `session`, `identity`
+ * is always optional (decision 0103).
  *
  * @example
  * ```ts
@@ -50,7 +74,8 @@ export interface ContextOptions {
  * };
  * ```
  */
-export type WhippetOptions = BaseOptions & (object extends Context ? Partial<ContextOptions> : ContextOptions);
+export type WhippetOptions = BaseOptions &
+  (object extends Context ? Partial<ContextOptions> : ContextOptions | SessionContextOptions);
 
 /**
  * Options of {@link whippet} that do not depend on the application's {@link Context}.
@@ -72,6 +97,19 @@ export interface BaseOptions {
   readonly production?: boolean;
   /** Receives server errors in production together with the id shown to the user. Defaults to `console.error`. */
   readonly log?: (error: unknown, id: string) => void;
+  /**
+   * Turns on sessions: `session` in routes and `ctx.session` in components. `{}` keeps them in an encrypted
+   * cookie for 8 hours. Off when absent (`session.data` is then always `null`).
+   */
+  readonly session?: SessionOptions;
+  /** Where `requireSession` from `whippet-lang/auth` sends signed-out visitors. Defaults to `/login`. */
+  readonly auth?: { readonly loginPath?: string };
+  /**
+   * The check that refuses cross-site `POST`, `PUT`, `PATCH` and `DELETE` requests to every route of the app
+   * (decision 0102). On by default; pass options to allow other origins or skip some requests, or `false` to
+   * turn it off.
+   */
+  readonly crossSite?: CrossSiteOptions | false;
 }
 
 /**
@@ -118,26 +156,8 @@ export interface Render {
   ): Promise<Response>;
 }
 
-/** Snapshot keys are HMAC-SHA-256 keys; fewer than 32 bytes is weaker than the hash itself. */
-const MIN_SECRET_BYTES = 32;
 const DEFAULT_PATH = "/_whippet";
-
-function checkSecret(secret: string | readonly string[]): readonly string[] {
-  const keys: readonly unknown[] = typeof secret === "string" ? [secret] : secret;
-  if (keys.length === 0) throw new Error("whippet({ secret }): give at least one key.");
-  return keys.map((key, index) => {
-    const label = typeof secret === "string" ? "secret" : `secret[${index.toString()}]`;
-    if (typeof key !== "string") throw new TypeError(`whippet({ secret }): ${label} must be a string.`);
-    const bytes = new TextEncoder().encode(key).byteLength;
-    if (bytes < MIN_SECRET_BYTES) {
-      throw new Error(
-        `whippet({ secret }): ${label} is ${bytes.toString()} bytes; use at least ${MIN_SECRET_BYTES.toString()}, ` +
-          `for example the output of \`openssl rand -hex 32\`.`,
-      );
-    }
-    return key;
-  });
-}
+const DEFAULT_LOGIN_PATH = "/login";
 
 function checkPath(path: string): string {
   if (!/^\/[\w\-./]*[\w-]$/.test(path)) {
@@ -149,6 +169,47 @@ function checkPath(path: string): string {
 /** Errors that are the server's fault. Validation, parse and not-found errors keep Elysia's own response. */
 function isServerFault(code: unknown): boolean {
   return code === "UNKNOWN" || code === "INTERNAL_SERVER_ERROR";
+}
+
+function checkLoginPath(path: string): string {
+  try {
+    return redirect(path).location;
+  } catch {
+    throw new Error(`whippet({ auth: { loginPath } }): ${JSON.stringify(path)} must be a path such as "/login".`);
+  }
+}
+
+const FORBIDDEN_PAGE =
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Forbidden</title></head>` +
+  `<body><h1>Forbidden</h1><p>You do not have access to this page.</p></body></html>`;
+
+/** Reads and writes the session cookie through Elysia's cookie jar, with the flags of decision 0101. */
+function cookieIO(cookie: ElysiaContext["cookie"], config: SessionConfig): CookieIO {
+  const flags = { httpOnly: true, sameSite: "lax", path: "/", secure: config.secure } as const;
+  // Elysia's jar is a Proxy that returns a Cookie for every name, so this is never undefined at runtime.
+  const jar = cookie[config.cookieName];
+  return {
+    // Elysia turns values that look like JSON into objects; a session cookie never does, so those are ignored.
+    read: () => (typeof jar?.value === "string" ? jar.value : undefined),
+    write: (value, maxAge) => jar?.set({ ...flags, value, maxAge }),
+    remove: () => jar?.set({ ...flags, value: "", maxAge: 0, expires: new Date(0) }),
+  };
+}
+
+/**
+ * Copies the application's context and adds `session` as a non-enumerable property, so spreading or
+ * serialising the context never copies the session. A copy, because `context` may return a shared object.
+ */
+function withSession(context: Context, session: SessionHandle): ResolvedContext {
+  if (Object.hasOwn(context, "session")) {
+    throw new Error("whippet({ context }): `session` is reserved for the request's session; rename that field.");
+  }
+  // getPrototypeOf is typed `any`; a prototype is always an object or null.
+  const prototype = Object.getPrototypeOf(context) as object | null;
+  // Object.create is typed `any`; the copy has every property of `context` and its prototype, and `session` next.
+  const copy = Object.create(prototype, Object.getOwnPropertyDescriptors(context)) as ResolvedContext;
+  Object.defineProperty(copy, "session", { value: session, enumerable: false });
+  return copy;
 }
 
 function errorPage(id: string): string {
@@ -176,8 +237,9 @@ function logError(error: unknown, id: string): void {
 }
 
 /**
- * Creates the Whippet plugin for Elysia. Adds `whippet` (the resolved {@link Context}) and `render` to every
- * route of the app that uses it. Throws at startup when a secret is shorter than 32 bytes.
+ * Creates the Whippet plugin for Elysia. Adds `whippet` (the resolved {@link Context}), `session` and `render`
+ * to every route of the app that uses it, and refuses cross-site requests that could change state. Throws at
+ * startup when a secret is shorter than 32 bytes or another option is invalid.
  *
  * @example
  * ```ts
@@ -198,25 +260,36 @@ function logError(error: unknown, id: string): void {
  * ```
  */
 export function whippet(options: WhippetOptions) {
-  // Keys and path are unused until snapshots exist (milestone 3), but bad values must stop startup today.
+  // The path is unused until live components exist, but bad values must stop startup today.
   checkSecret(options.secret);
   checkPath(options.path ?? DEFAULT_PATH);
   const production = options.production ?? Bun.env.NODE_ENV === "production";
   const log = options.log ?? logError;
   const resolveContext = contextOption(options);
+  const loginPath = checkLoginPath(options.auth?.loginPath ?? DEFAULT_LOGIN_PATH);
+  const sessions = options.session && sessionConfig(options.session, { secret: options.secret, production, loginPath });
+  const crossSite = options.crossSite === false ? undefined : crossSiteCheck(options.crossSite);
 
-  return new Elysia()
+  const plugin = new Elysia();
+  // onRequest is always global in Elysia: it runs before routing, for every request the app receives.
+  if (crossSite) plugin.onRequest(({ request }) => crossSite(request));
+  return plugin
     .onError({ as: "global" }, ({ error, code }) => {
       if (isRedirect(error)) {
         return new Response(null, { status: error.status, headers: { location: error.location } });
       }
+      if (isForbidden(error)) return htmlResponse(FORBIDDEN_PAGE, 403);
       if (!production || !isServerFault(code)) return;
       const id = crypto.randomUUID();
       log(error, id);
       return htmlResponse(errorPage(id), 500);
     })
-    .resolve({ as: "global" }, async (request) => {
-      const context = await resolveContext(request);
+    .resolve({ as: "global" }, async ({ request, cookie, headers, set, server, path }) => {
+      const session = sessions ? await openSession(sessions, cookieIO(cookie, sessions)) : disabledSession(loginPath);
+      const context = withSession(
+        await resolveContext({ request, cookie, headers, set, server, path, session }),
+        session,
+      );
       const render: Render = async <Props, LayoutProps>(
         component: Component<Props>,
         props: Props,
@@ -229,6 +302,6 @@ export function whippet(options: WhippetOptions) {
         const html = await renderPage(component, props, context, layout);
         return htmlResponse(html, renderOptions?.status);
       };
-      return { whippet: context, render };
+      return { whippet: context, session, render };
     });
 }

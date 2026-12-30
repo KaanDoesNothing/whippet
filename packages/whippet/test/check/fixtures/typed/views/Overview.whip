@@ -1,0 +1,10 @@
+@import StatTile from "./components/StatTile.whip"
+
+@props
+  revenue: string
+  orders: number
+
+section.tiles(aria-label="Key figures")
+  StatTile(label="Revenue" value={revenue})
+  StatTile(lable="Orders" value={orders.toLocaleString("en-US")})
+  StatTile(value="Users")

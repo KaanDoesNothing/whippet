@@ -4,10 +4,11 @@ import js from "@eslint/js";
 import prettier from "eslint-config-prettier";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
+import whippet from "eslint-plugin-whippet";
 
 export default defineConfig([
   // Docs snippets are shown, not run: they import .whip files and unpublished entry points.
-  globalIgnores(["**/node_modules/", "**/dist/", "**/coverage/", "apps/docs/src/samples/"]),
+  globalIgnores(["**/node_modules/", "**/dist/", "**/coverage/", "**/.whippet/", "apps/docs/src/samples/"]),
   {
     files: ["**/*.ts"],
     extends: [js.configs.recommended, tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
@@ -28,6 +29,15 @@ export default defineConfig([
     rules: {
       "@typescript-eslint/no-non-null-assertion": "off",
     },
+  },
+  // The repository's own templates: the docs site and the examples.
+  ...whippet.configs.recommended,
+  { files: ["**/*.whip"], rules: js.configs.recommended.rules },
+  {
+    // Every @html in the docs pages writes HTML that the docs build produced itself (Shiki highlighting,
+    // compiled samples, Bun.markdown), never user input, so one explanation here replaces a comment per use.
+    files: ["apps/docs/src/pages/**/*.whip"],
+    rules: { "whippet/no-raw-html": "off" },
   },
   // Last, so formatting rules never fight Prettier.
   prettier,

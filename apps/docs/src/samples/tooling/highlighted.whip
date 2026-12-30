@@ -1,0 +1,19 @@
+@import Card from "../reference/Card.whip"
+
+@props
+  title: string = "Orders"
+  orders: { id: number; total: number; note: string }[] = []
+
+// Comments start with two slashes and are not output.
+@let total = orders.reduce((sum, order) => sum + order.total, 0)
+
+section.panel#orders(aria-label="Orders" data-count={orders.length})
+  h2 {title}
+  @for order, index in orders key order.id
+    Card(title="Order {order.id}")
+      p.note(.empty={order.note === ""}) {order.note}
+  @empty
+    p.
+      No orders yet. Text blocks keep
+      every indented line as text, with \{braces} and <em>HTML</em>.
+  | Total: {total}

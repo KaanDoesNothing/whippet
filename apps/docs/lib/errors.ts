@@ -18,6 +18,8 @@ export interface ErrorDoc {
    * shown on the page so readers know the example is unconfirmed.
    */
   readonly unchecked: string | null;
+  /** Set when only `whippet check` reports the code, because finding it needs type information. */
+  readonly typed?: true;
 }
 
 export const errorDocs: readonly ErrorDoc[] = [
@@ -170,7 +172,8 @@ export const errorDocs: readonly ErrorDoc[] = [
       "When the value of an @match is a union, such as an order status, every member needs an @case or there must be an @default. Otherwise a new status would render nothing.",
     ],
     fix: ["Add an @case for each missing value, or an @default."],
-    unchecked: "This check needs type information, which arrives with whippet check in milestone 2.",
+    unchecked: null,
+    typed: true,
   },
   {
     code: "WHIP3003",
@@ -179,7 +182,7 @@ export const errorDocs: readonly ErrorDoc[] = [
       "@slot name provides content to a component, and the component prints it with @render name. A name used on one side only is almost always a typo.",
     ],
     fix: ["Use the same slot name in the component and in the call."],
-    unchecked: "Slot names are checked across files, which needs whippet check in milestone 2.",
+    unchecked: "Slot names are not checked across files yet. whippet check will report this in a later milestone.",
   },
   {
     code: "WHIP3004",
@@ -200,6 +203,37 @@ export const errorDocs: readonly ErrorDoc[] = [
       "Put the value in a data-* attribute and read it from a script file, or use a style: property for a single style value.",
     ],
     unchecked: null,
+  },
+  {
+    code: "WHIP5001",
+    summary: "An expression or a TypeScript file has a type error, found by whippet check.",
+    reason: [
+      "whippet check type-checks every expression in its real scope, with the types of props, @let names, loop variables and imports. The message is TypeScript's own, and its TS code is at the end.",
+      "The Bun loader does not type-check, so a file with a type error still compiles. It fails when it runs, or renders the wrong thing.",
+    ],
+    fix: ["Fix the expression the way TypeScript suggests. Here, a number has no toUpperCase method."],
+    unchecked: null,
+    typed: true,
+  },
+  {
+    code: "WHIP5002",
+    summary: "A component call passes a prop the component does not declare.",
+    reason: [
+      "A component's props are its @props lines, or the parameters of an @component. A prop it does not declare is ignored when it renders, so a misspelled name silently loses its value.",
+    ],
+    fix: ["Use one of the declared names. When the name is close to a declared one, the message suggests it."],
+    unchecked: null,
+    typed: true,
+  },
+  {
+    code: "WHIP5003",
+    summary: "A component call leaves out a prop that has no default value.",
+    reason: [
+      "A prop without a default value, whose type does not allow undefined, must be passed. Without it the component would render undefined.",
+    ],
+    fix: ["Pass the prop, or give it a default value in the component's @props."],
+    unchecked: null,
+    typed: true,
   },
   {
     code: "WHIP9001",

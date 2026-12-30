@@ -2,6 +2,11 @@
   // Its own TypeScript project, like a real app: the `Context` augmentation in server.ts must not leak into
   // the whippet-lang package, its tests or the docs, which share the root project.
   "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    // `whippet types` writes Login.d.whip.ts and friends there, so render() checks each view's props.
+    "allowArbitraryExtensions": true,
+    "rootDirs": [".", ".whippet/types"]
+  },
   "include": ["."],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", ".whippet"]
 }

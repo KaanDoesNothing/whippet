@@ -45,7 +45,8 @@ export interface Diagnostic {
 
 /**
  * Every diagnostic code the compiler can emit, with a short title used by docs and tests.
- * Ranges: 1xxx lexing and layout, 2xxx parsing, 3xxx analysis and semantics, 4xxx security, 9xxx not yet built.
+ * Ranges: 1xxx lexing and layout, 2xxx parsing, 3xxx analysis and semantics, 4xxx security, 5xxx type errors
+ * found by `whippet check`, 9xxx not yet built.
  * Codes are never reused once published; add new ones at the end of their range.
  */
 export const DIAGNOSTIC_CODES = {
@@ -69,6 +70,9 @@ export const DIAGNOSTIC_CODES = {
   WHIP3003: "Unknown slot",
   WHIP3004: "Content inside a void element",
   WHIP4001: "Dynamic value in script, style or event attribute",
+  WHIP5001: "Type error",
+  WHIP5002: "Unknown prop",
+  WHIP5003: "Missing required prop",
   WHIP9001: "Feature not available yet",
 } as const;
 

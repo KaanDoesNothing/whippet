@@ -23,6 +23,37 @@
 export interface Context {}
 
 /**
+ * What the application keeps in a signed-in visitor's session. Applications describe it by augmenting this
+ * interface; `session.data` is then `Session | null` and `session.set()` takes a `Session`. Keep it small and
+ * JSON-serialisable: the cookie store holds it in an encrypted cookie of at most about 4 KB.
+ *
+ * @example
+ * ```ts
+ * declare module "whippet-lang" {
+ *   interface Session {
+ *     userId: number;
+ *   }
+ * }
+ * ```
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- empty on purpose: applications fill it through declaration merging.
+export interface Session {}
+
+/**
+ * The per-request session (`ctx.session` and `session` in Elysia routes) and the context that carries it.
+ *
+ * @example
+ * ```ts
+ * import type { SessionHandle } from "whippet-lang";
+ *
+ * async function signIn(session: SessionHandle, userId: number) {
+ *   await session.set({ userId });
+ * }
+ * ```
+ */
+export type { SessionHandle, ResolvedContext } from "./session/types";
+
+/**
  * A compiled `.whip` component, the default export of a `.whip` module (decision 0003), and the content and
  * options its `render` takes. Defined next to the runtime that creates components.
  *

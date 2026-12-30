@@ -16,7 +16,8 @@ DocsLayout(page={page})
     h2 Example
     @html page.sample("errors/" + page.error.code)
     @if !page.error.unchecked
-      p The compiler reports:
+      // The build runs whippet check on every example too, so this message is real either way.
+      p {page.error.typed ? "whippet check reports:" : "The compiler reports:"}
       // Focusable so keyboard users can scroll long lines, as Shiki does for highlighted code.
       pre(tabindex="0")
         code {page.message("errors/" + page.error.code)}

@@ -14,9 +14,12 @@ const entrypoints = [
   "./src/index.ts",
   "./src/elysia.ts",
   "./src/bun.ts",
+  "./src/auth.ts",
+  "./src/session/index.ts",
   "./src/register.ts",
   "./src/server/runtime.ts",
   "./src/compiler/index.ts",
+  "./src/cli.ts",
 ].map(here);
 
 const outdir = here("./dist");
@@ -31,7 +34,8 @@ const result = await Bun.build({
   splitting: true,
   sourcemap: "linked",
   // Peer and native dependencies stay imports, so the app's own copies are used.
-  external: ["elysia", "oxc-parser"],
+  // TypeScript is an optional peer, loaded only by `whippet check`; the formatter loads Prettier the same way.
+  external: ["elysia", "oxc-parser", "typescript", "prettier", "prettier-plugin-whippet"],
 });
 
 for (const log of result.logs) console.error(log);

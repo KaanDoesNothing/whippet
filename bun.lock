@@ -10,8 +10,10 @@
         "@types/bun": "1.5.0",
         "eslint": "^10.17.0",
         "eslint-config-prettier": "^10.2.0",
+        "eslint-plugin-whippet": "workspace:*",
         "playwright": "1.66.1",
         "prettier": "^3.10.3",
+        "prettier-plugin-whippet": "workspace:*",
         "typescript": "~6.0.3",
         "typescript-eslint": "^8.79.0",
       },
@@ -23,8 +25,10 @@
       },
       "devDependencies": {
         "@tailwindcss/cli": "^4.3.5",
+        "eslint-plugin-whippet": "workspace:*",
         "shiki": "^4.8.3",
         "tailwindcss": "^4.3.5",
+        "vscode-whippet": "workspace:*",
       },
     },
     "examples/admin": {
@@ -34,9 +38,47 @@
         "whippet-lang": "workspace:*",
       },
     },
+    "packages/eslint-plugin-whippet": {
+      "name": "eslint-plugin-whippet",
+      "version": "0.0.0",
+      "dependencies": {
+        "@typescript-eslint/parser": "^8.79.0",
+        "whippet-lang": "workspace:*",
+      },
+      "devDependencies": {
+        "@eslint/js": "^10.0.0",
+        "eslint": "^10.17.0",
+      },
+      "peerDependencies": {
+        "eslint": "^10.0.0",
+      },
+    },
+    "packages/prettier-plugin-whippet": {
+      "name": "prettier-plugin-whippet",
+      "version": "0.0.0",
+      "dependencies": {
+        "whippet-lang": "workspace:*",
+      },
+      "devDependencies": {
+        "prettier": "^3.10.3",
+      },
+      "peerDependencies": {
+        "prettier": "^3.0.0",
+      },
+    },
+    "packages/vscode-whippet": {
+      "name": "vscode-whippet",
+      "version": "0.0.0",
+      "devDependencies": {
+        "shiki": "^4.8.3",
+      },
+    },
     "packages/whippet": {
       "name": "whippet-lang",
       "version": "0.0.0",
+      "bin": {
+        "whippet": "./src/cli.ts",
+      },
       "dependencies": {
         "oxc-parser": "^0.165.1",
       },
@@ -45,7 +87,11 @@
       },
       "peerDependencies": {
         "elysia": "^1.4.0",
+        "typescript": "^6.0.3",
       },
+      "optionalPeers": [
+        "typescript",
+      ],
     },
   },
   "packages": {
@@ -303,6 +349,8 @@
 
     "eslint-config-prettier": ["eslint-config-prettier@10.2.0", "", { "peerDependencies": { "eslint": ">=7.0.0" }, "bin": "bin/cli.js" }, "sha512-cHIX3FC55lfB6ZTW6Gim/z4/y5kXu+GMGvlU8TJ6QzZFMs3M4SPiUvTx1jp8F7lE/hPv0pXAB3J7AcBo/DINvA=="],
 
+    "eslint-plugin-whippet": ["eslint-plugin-whippet@workspace:packages/eslint-plugin-whippet"],
+
     "eslint-scope": ["eslint-scope@9.1.3", "", { "dependencies": { "@types/estree": "^1.0.8", "estraverse": "^5.2.0" } }, "sha512-2xcpwhZm063GTeitwFjQM9AXfCFCNVJVMbvCmNbFs1H+Q8RTx/VkH3HvfvDmDAvg3xiThSTqZ7XcTMsLsHfitQ=="],
 
     "eslint-visitor-keys": ["eslint-visitor-keys@5.0.1", "", {}, "sha512-tD40eHxA35h0PEIZNeIjkHoDR4YjjJp34biM0mDvplBe//mB+IHCqHDGV7pxF+7MklTvighcCPPZC7ynWyjdTA=="],
@@ -455,6 +503,8 @@
 
     "prettier": ["prettier@3.10.3", "", { "bin": { "prettier": "bin/prettier.cjs" } }, "sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA=="],
 
+    "prettier-plugin-whippet": ["prettier-plugin-whippet@workspace:packages/prettier-plugin-whippet"],
+
     "property-information": ["property-information@7.2.0", "", {}, "sha512-IAtzIB6sUiWaJYrX9smp3V46pBGbBeLFRGdh25kg1334VcBlD8HzhPeNIWQH9zhGmo2itIe25EHt9dQP7G5hmg=="],
 
     "punycode": ["punycode@2.3.1", "", {}, "sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg=="],
@@ -520,6 +570,8 @@
     "vfile": ["vfile@6.0.3", "", { "dependencies": { "@types/unist": "^3.0.0", "vfile-message": "^4.0.0" } }, "sha512-KzIbH/9tXat2u30jf+smMwFCsno4wHVdNmzFyL+T/L3UGqqk6JKfVqOFOZEpZSHADH1k40ab6NUIXZq422ov3Q=="],
 
     "vfile-message": ["vfile-message@4.0.4", "", { "dependencies": { "@types/unist": "^3.0.0", "unist-util-stringify-position": "^4.0.0" } }, "sha512-66ycRswIkNmHH9PHku7ADtv5RVwgIrOcuv3J8Svz6h4qgGRrKVa+9/neuKyJZUXyOpYwLTvS+whZ4R2urHHgQg=="],
+
+    "vscode-whippet": ["vscode-whippet@workspace:packages/vscode-whippet"],
 
     "which": ["which@2.0.2", "", { "dependencies": { "isexe": "^2.0.0" }, "bin": { "node-which": "./bin/node-which" } }, "sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA=="],
 

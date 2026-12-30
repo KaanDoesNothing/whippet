@@ -96,21 +96,27 @@ describe("render", () => {
     expect(await res.text()).toBe("<title>Home</title><main><p>Hello Ada</p></main>");
   });
 
+  // Changed in milestone 3 (decision 0103): the resolved context is a copy of the application's context with a
+  // non-enumerable `session`, so it is no longer the same object; its fields are.
   test("passes the resolved context to components and routes", async () => {
     let seen: unknown;
     const Probe = fake<Record<string, never>>("Probe", (_props, ctx) => {
       seen = ctx.context;
       return "";
     });
-    const context = emptyContext();
+    const context = Object.assign(emptyContext(), { marker: 42 });
+    let routeCtx: unknown;
     const res = await app({ context: () => Promise.resolve(context) })
-      .get("/", async ({ render, whippet: ctx }) => {
-        expect(ctx).toBe(context);
+      .get("/", async ({ render, whippet: ctx, session }) => {
+        routeCtx = ctx;
+        expect(ctx.session).toBe(session);
         return render(Probe, {});
       })
       .handle(get("/"));
     expect(res.status).toBe(200);
-    expect(seen).toBe(context);
+    expect(seen).toBe(routeCtx);
+    expect(seen).toEqual({ marker: 42 });
+    expect(Object.keys(seen as object)).toEqual(["marker"]);
   });
 
   test("applies to routes in groups", async () => {

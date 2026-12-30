@@ -31,12 +31,12 @@
 
 ## Work split (parallel agents)
 
-| Agent       | Owns                                                                                  | Records   |
-| ----------- | ------------------------------------------------------------------------------------- | --------- |
-| Check       | `compiler/shadow.ts`, `src/cli.ts`, `src/check/`, typed-props tests                   | 0050–0059 |
-| ESLint      | `packages/eslint-plugin-whippet/`                                                     | 0060–0069 |
-| Formatter   | `packages/prettier-plugin-whippet/`, `whippet fmt` glue in `src/fmt.ts`               | 0070–0079 |
-| Highlighting and docs | `packages/vscode-whippet/`, `apps/docs/` pages for this milestone           | 0080–0089 |
+| Agent                 | Owns                                                                    | Records   |
+| --------------------- | ----------------------------------------------------------------------- | --------- |
+| Check                 | `compiler/shadow.ts`, `src/cli.ts`, `src/check/`, typed-props tests     | 0050–0059 |
+| ESLint                | `packages/eslint-plugin-whippet/`                                       | 0060–0069 |
+| Formatter             | `packages/prettier-plugin-whippet/`, `whippet fmt` glue in `src/fmt.ts` | 0070–0079 |
+| Highlighting and docs | `packages/vscode-whippet/`, `apps/docs/` pages for this milestone       | 0080–0089 |
 
 Root files (`package.json`, `eslint.config.ts`, `tsconfig.json`, CI) are changed by the lead only; agents ask for
 changes in their report. The ESLint agent starts with template-only rules and switches to the shadow module once

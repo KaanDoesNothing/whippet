@@ -1,0 +1,44 @@
+@import type { PageProps } from "../../../lib/site"
+@import Callout from "../../components/Callout.whip"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  p Whippet has a TextMate grammar for .whip files. It is the grammar that highlights every example on this site, so the site and your editor color templates the same way.
+  @html page.sample("tooling/highlighted")
+
+  h2 VS Code
+  Callout(title="Not published" tone="warning")
+    p The extension is not on the Marketplace. It provides highlighting only for now; diagnostics, completion, hover and go to definition come with the full extension, built on a language server, in milestone 8.
+  p Load it from a checkout of the repository:
+  @html page.snippet("tooling/vscode.sh")
+  p Besides highlighting, it gives .whip files <code>//</code> comment toggling, bracket matching and closing, and folding by indentation.
+
+  h2 What it highlights
+  ul
+    li Sections: <code>@import</code>, <code>@props</code>, <code>@route</code>, <code>@server</code> and <code>@client</code> as TypeScript, with <code>guard</code>, <code>state</code>, <code>load</code> and <code>action</code> marked; <code>@style</code> as CSS, SCSS, Sass or Less.
+    li Directives such as <code>@if</code>, <code>@for</code>, <code>@match</code>, <code>@let</code>, <code>@html</code> and <code>@component</code>, with their expressions as TypeScript.
+    li Elements, <code>.class</code> and <code>#id</code> shorthand, and components.
+    li Attributes, including <code>on:event.modifiers</code>, <code>bind:</code>, <code>show</code>, <code>.class</code> toggles, <code>style:prop</code> and spreads.
+    li <code>\{expr}</code> as TypeScript, in text and in quoted attributes.
+    li Text after an element, <code>|</code> text lines, <code>p.</code> text blocks and literal HTML in text.
+    li <code>//</code> comments.
+
+  h2 Other editors and tools
+  p Any tool that reads TextMate grammars can use <code>packages/vscode-whippet/syntaxes/whip.tmLanguage.json</code>. Its scope name is <code>source.whip</code>. It embeds <code>source.ts</code>, <code>source.css</code>, <code>source.css.scss</code>, <code>source.sass</code> and <code>source.css.less</code>, so load those grammars too. With Shiki:
+  @html page.snippet("tooling/shiki.ts")
+
+  h2 Scopes for theme authors
+  p Besides the TypeScript, CSS and HTML scopes it borrows, the grammar uses these. The list is read from the grammar when the site is built.
+  ul(class="sm:columns-2")
+    @for scope in page.grammarScopes key scope
+      li
+        code {scope}
+
+  h2 Limits
+  ul
+    li A TextMate grammar sees one line at a time. A text block whose element has an attribute list over several lines, such as <code>p(</code> on one line and <code>).</code> on another, is not recognized, so its text is colored as markup.
+    li It knows the syntax, not the types. A prop and a local name look the same; telling them apart needs the language server.

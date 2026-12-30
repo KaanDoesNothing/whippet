@@ -1,7 +1,8 @@
 /**
  * Lets TypeScript accept `import Login from "./Login.whip"`. Every `.whip` module default-exports a
- * {@link Component}. Exact props types per file arrive with `whippet check` in milestone 2; until then the
- * props are an open record.
+ * {@link Component} with open props. For exact props per file, run `whippet types` and add
+ * `"allowArbitraryExtensions": true` and `"rootDirs": [".", ".whippet/types"]` to `tsconfig.json`: the generated
+ * `Login.d.whip.ts` then wins over this wildcard (decision 0051).
  *
  * Referenced from `index.ts`, so importing anything from `whippet-lang` brings this declaration along.
  *

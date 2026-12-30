@@ -1,0 +1,23 @@
+@props
+  error: string | null
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title Log in · Admin
+    link(rel="stylesheet" href="/admin.css")
+  body.login
+    // A plain form: logging in works without JavaScript.
+    form.panel(method="post" action="/login")
+      h1 Log in
+      @if error
+        p.error(role="alert") {error}
+      label
+        | Email
+        input(name="email" type="email" autocomplete="username" required autofocus)
+      label
+        | Password
+        input(name="password" type="password" autocomplete="current-password" required)
+      button.primary(type="submit") Log in

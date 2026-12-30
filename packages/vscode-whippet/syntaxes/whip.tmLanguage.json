@@ -1,0 +1,534 @@
+{
+  "name": "whip",
+  "scopeName": "source.whip",
+  "displayName": "Whippet",
+  "fileTypes": ["whip"],
+  "aliases": ["whippet"],
+  "embeddedLangs": ["typescript", "css", "scss", "sass", "less"],
+  "patterns": [{ "include": "#sections" }, { "include": "#markup" }],
+  "repository": {
+    "sections": {
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#section-import" },
+        { "include": "#section-props" },
+        { "include": "#section-route" },
+        { "include": "#section-server" },
+        { "include": "#section-client" },
+        { "include": "#section-style" }
+      ]
+    },
+    "comment": {
+      "match": "^\\s*(//).*$",
+      "name": "comment.line.double-slash.whip",
+      "captures": { "1": { "name": "punctuation.definition.comment.whip" } }
+    },
+    "section-import": {
+      "begin": "^(@)(?=import(?![\\w$]))",
+      "beginCaptures": { "1": { "name": "keyword.control.directive.section.whip" } },
+      "end": "$",
+      "name": "meta.section.import.whip",
+      "patterns": [{ "include": "source.ts" }]
+    },
+    "section-props": {
+      "begin": "^(@props)(?![\\w$])",
+      "beginCaptures": { "1": { "name": "keyword.control.directive.section.whip" } },
+      "while": "^(?=\\s|$)",
+      "name": "meta.section.props.whip",
+      "patterns": [
+        { "include": "source.ts#comment" },
+        { "include": "#prop" },
+        {
+          "comment": "A line without a type (an error) still shows its name.",
+          "match": "^\\s+([A-Za-z_$][\\w$]*)",
+          "captures": { "1": { "name": "variable.parameter.prop.whip" } }
+        }
+      ]
+    },
+    "prop": {
+      "begin": "^\\s+([A-Za-z_$][\\w$]*)\\s*(\\?)?\\s*(:)",
+      "beginCaptures": {
+        "1": { "name": "variable.parameter.prop.whip" },
+        "2": { "name": "keyword.operator.optional.ts" },
+        "3": { "name": "keyword.operator.type.annotation.ts" }
+      },
+      "end": "$",
+      "patterns": [{ "include": "#default-value" }, { "include": "source.ts#type" }]
+    },
+    "default-value": {
+      "begin": "(?<![=!<>])(=)(?![=>])",
+      "beginCaptures": { "1": { "name": "keyword.operator.assignment.ts" } },
+      "end": "(?=$)",
+      "patterns": [{ "include": "source.ts#expression" }]
+    },
+    "section-route": {
+      "begin": "^(@route)(?![\\w$])",
+      "beginCaptures": { "1": { "name": "keyword.control.directive.section.whip" } },
+      "while": "^(?=\\s|$)",
+      "name": "meta.section.route.whip",
+      "patterns": [
+        { "include": "source.ts#comment" },
+        { "include": "#declaration-guard" },
+        { "include": "#declaration-load" },
+        { "include": "#route-input" },
+        { "include": "source.ts" }
+      ]
+    },
+    "route-input": {
+      "begin": "^\\s+(params|query)\\s*(:)",
+      "beginCaptures": {
+        "1": { "name": "variable.parameter.route.whip" },
+        "2": { "name": "keyword.operator.type.annotation.ts" }
+      },
+      "end": "$",
+      "patterns": [{ "include": "source.ts#expression" }]
+    },
+    "section-server": {
+      "begin": "^(@server)(?![\\w$])",
+      "beginCaptures": { "1": { "name": "keyword.control.directive.section.whip" } },
+      "while": "^(?=\\s|$)",
+      "name": "meta.section.server.whip",
+      "patterns": [
+        { "include": "#declaration-guard" },
+        { "include": "#declaration-state" },
+        { "include": "#declaration-load" },
+        { "include": "#declaration-action" },
+        { "include": "source.ts" }
+      ]
+    },
+    "section-client": {
+      "begin": "^(@client)(?![\\w$])",
+      "beginCaptures": { "1": { "name": "keyword.control.directive.section.whip" } },
+      "while": "^(?=\\s|$)",
+      "name": "meta.section.client.whip",
+      "patterns": [{ "include": "#declaration-state" }, { "include": "source.ts" }]
+    },
+    "declaration-guard": {
+      "begin": "^\\s*(guard)(?![\\w$])",
+      "beginCaptures": { "1": { "name": "storage.type.guard.whip" } },
+      "end": "$",
+      "patterns": [{ "include": "source.ts#expression" }]
+    },
+    "declaration-state": {
+      "begin": "^\\s*(state)\\s+([A-Za-z_$][\\w$]*)",
+      "beginCaptures": {
+        "1": { "name": "storage.type.state.whip" },
+        "2": { "name": "variable.other.state.whip" }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "comment": "A `t.` schema is an expression in the type position; it makes the state bindable.",
+          "begin": "\\G\\s*(:)\\s*(?=t\\.)",
+          "beginCaptures": { "1": { "name": "keyword.operator.type.annotation.ts" } },
+          "end": "(?=\\s+=(?![=>])|$)",
+          "name": "meta.schema.whip",
+          "patterns": [{ "include": "source.ts#expression" }]
+        },
+        {
+          "begin": "\\G\\s*(:)",
+          "beginCaptures": { "1": { "name": "keyword.operator.type.annotation.ts" } },
+          "end": "(?=\\s+=(?![=>])|$)",
+          "patterns": [{ "include": "source.ts#type" }]
+        },
+        { "include": "#default-value" }
+      ]
+    },
+    "declaration-load": {
+      "begin": "^\\s*(load)\\s+([A-Za-z_$][\\w$]*)\\s*(=)(?![=>])",
+      "beginCaptures": {
+        "1": { "name": "storage.type.load.whip" },
+        "2": { "name": "variable.other.load.whip" },
+        "3": { "name": "keyword.operator.assignment.ts" }
+      },
+      "end": "$",
+      "patterns": [{ "include": "source.ts#expression" }]
+    },
+    "declaration-action": {
+      "begin": "^\\s*(action)\\s+([A-Za-z_$][\\w$]*)",
+      "beginCaptures": {
+        "1": { "name": "storage.type.action.whip" },
+        "2": { "name": "entity.name.function.action.whip" }
+      },
+      "end": "$",
+      "patterns": [{ "include": "#action-parameters" }]
+    },
+    "action-parameters": {
+      "comment": "Action parameters are typed with `t` schemas, which are expressions.",
+      "begin": "\\(",
+      "beginCaptures": { "0": { "name": "punctuation.definition.parameters.begin.ts" } },
+      "end": "\\)",
+      "endCaptures": { "0": { "name": "punctuation.definition.parameters.end.ts" } },
+      "name": "meta.parameters.whip",
+      "patterns": [
+        { "include": "source.ts#comment" },
+        { "include": "#parameter-name" },
+        { "include": "#parameter-default" },
+        { "match": ",", "name": "punctuation.separator.parameter.ts" },
+        { "include": "source.ts#expression" }
+      ]
+    },
+    "component-parameters": {
+      "comment": "`@component Name(label: string, tone: \"good\" | \"bad\" = \"good\")`, the same form as `@props` lines.",
+      "begin": "\\(",
+      "beginCaptures": { "0": { "name": "punctuation.definition.parameters.begin.ts" } },
+      "end": "\\)",
+      "endCaptures": { "0": { "name": "punctuation.definition.parameters.end.ts" } },
+      "name": "meta.parameters.whip",
+      "patterns": [
+        { "include": "source.ts#comment" },
+        { "include": "#parameter-name" },
+        { "include": "#parameter-default" },
+        { "match": ",", "name": "punctuation.separator.parameter.ts" },
+        { "include": "source.ts#type" }
+      ]
+    },
+    "parameter-name": {
+      "match": "([A-Za-z_$][\\w$]*)\\s*(\\?)?\\s*(:)",
+      "captures": {
+        "1": { "name": "variable.parameter.whip" },
+        "2": { "name": "keyword.operator.optional.ts" },
+        "3": { "name": "keyword.operator.type.annotation.ts" }
+      }
+    },
+    "parameter-default": {
+      "begin": "(?<![=!<>])(=)(?![=>])",
+      "beginCaptures": { "1": { "name": "keyword.operator.assignment.ts" } },
+      "end": "(?=[,)])",
+      "patterns": [{ "include": "source.ts#expression" }]
+    },
+    "section-style": {
+      "patterns": [
+        {
+          "begin": "^(@style)\\s+(scss)(?:\\s+(global))?(?![\\w-])",
+          "beginCaptures": {
+            "1": { "name": "keyword.control.directive.section.whip" },
+            "2": { "name": "constant.other.language.whip" },
+            "3": { "name": "storage.modifier.global.whip" }
+          },
+          "while": "^(?=\\s|$)",
+          "name": "meta.section.style.whip",
+          "contentName": "meta.embedded.block.scss",
+          "patterns": [{ "include": "source.css.scss" }]
+        },
+        {
+          "begin": "^(@style)\\s+(sass)(?:\\s+(global))?(?![\\w-])",
+          "beginCaptures": {
+            "1": { "name": "keyword.control.directive.section.whip" },
+            "2": { "name": "constant.other.language.whip" },
+            "3": { "name": "storage.modifier.global.whip" }
+          },
+          "while": "^(?=\\s|$)",
+          "name": "meta.section.style.whip",
+          "contentName": "meta.embedded.block.sass",
+          "patterns": [{ "include": "source.sass" }]
+        },
+        {
+          "begin": "^(@style)\\s+(less)(?:\\s+(global))?(?![\\w-])",
+          "beginCaptures": {
+            "1": { "name": "keyword.control.directive.section.whip" },
+            "2": { "name": "constant.other.language.whip" },
+            "3": { "name": "storage.modifier.global.whip" }
+          },
+          "while": "^(?=\\s|$)",
+          "name": "meta.section.style.whip",
+          "contentName": "meta.embedded.block.less",
+          "patterns": [{ "include": "source.css.less" }]
+        },
+        {
+          "begin": "^(@style)(?:\\s+(css))?(?:\\s+(global))?(?![\\w-])",
+          "beginCaptures": {
+            "1": { "name": "keyword.control.directive.section.whip" },
+            "2": { "name": "constant.other.language.whip" },
+            "3": { "name": "storage.modifier.global.whip" }
+          },
+          "while": "^(?=\\s|$)",
+          "name": "meta.section.style.whip",
+          "contentName": "meta.embedded.block.css",
+          "patterns": [{ "include": "source.css" }]
+        }
+      ]
+    },
+    "markup": {
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#directive-expression" },
+        { "include": "#directive-for" },
+        { "include": "#directive-let" },
+        { "include": "#directive-component" },
+        { "include": "#directive-named" },
+        { "include": "#directive-bare" },
+        { "include": "#text-line" },
+        { "include": "#text-block" },
+        { "include": "#component-call" },
+        { "include": "#element" }
+      ]
+    },
+    "directive-expression": {
+      "begin": "^\\s*(@(?:if|else\\s+if|match|case|html))(?![\\w$])",
+      "beginCaptures": { "1": { "name": "keyword.control.directive.whip" } },
+      "end": "$",
+      "patterns": [{ "include": "source.ts#expression" }]
+    },
+    "directive-for": {
+      "comment": "`@for item, index in items key item.id`: `in` and `key` count only as standalone words (decision 0010).",
+      "begin": "^\\s*(@for)(?![\\w$])",
+      "beginCaptures": { "1": { "name": "keyword.control.directive.whip" } },
+      "end": "$",
+      "name": "meta.directive.for.whip",
+      "patterns": [
+        {
+          "match": "\\G\\s+([A-Za-z_$][\\w$]*)(?:\\s*(,)\\s*([A-Za-z_$][\\w$]*))?(?=\\s+in(?:\\s|$))",
+          "captures": {
+            "1": { "name": "variable.other.loop.whip" },
+            "2": { "name": "punctuation.separator.comma.ts" },
+            "3": { "name": "variable.other.loop.index.whip" }
+          }
+        },
+        { "match": "(?<=\\s)in(?=\\s|$)", "name": "keyword.control.in.whip" },
+        { "match": "(?<=\\s)key(?=\\s|$)", "name": "keyword.control.key.whip" },
+        { "include": "source.ts#expression" }
+      ]
+    },
+    "directive-let": {
+      "begin": "^\\s*(@let)\\s+([A-Za-z_$][\\w$]*)\\s*(=)(?![=>])",
+      "beginCaptures": {
+        "1": { "name": "keyword.control.directive.whip" },
+        "2": { "name": "variable.other.let.whip" },
+        "3": { "name": "keyword.operator.assignment.ts" }
+      },
+      "end": "$",
+      "patterns": [{ "include": "source.ts#expression" }]
+    },
+    "directive-component": {
+      "begin": "^\\s*(@component)\\s+([A-Za-z_$][\\w$]*)",
+      "beginCaptures": {
+        "1": { "name": "keyword.control.directive.whip" },
+        "2": { "name": "entity.name.type.component.whip" }
+      },
+      "end": "$",
+      "patterns": [{ "include": "#component-parameters" }]
+    },
+    "directive-named": {
+      "match": "^\\s*(@(?:slot|render))\\s+([A-Za-z_$][\\w$-]*)",
+      "captures": {
+        "1": { "name": "keyword.control.directive.whip" },
+        "2": { "name": "variable.other.slot.whip" }
+      }
+    },
+    "directive-bare": {
+      "comment": "@else, @empty, @default, @children, @doctype, @whippetHead, and anything the rules above did not take.",
+      "match": "^\\s*(@[A-Za-z][\\w]*)",
+      "captures": { "1": { "name": "keyword.control.directive.whip" } }
+    },
+    "text-line": {
+      "begin": "^\\s*(\\|)",
+      "beginCaptures": { "1": { "name": "punctuation.definition.text.whip" } },
+      "end": "$",
+      "contentName": "meta.text.whip",
+      "patterns": [{ "include": "#text" }]
+    },
+    "text-block": {
+      "comment": "`p.` or `p(attrs).` at the end of a line: every deeper-indented line is text (decision 0011).",
+      "begin": "^(\\s*)(?=[a-z.#])([a-z][A-Za-z0-9-]*)?((?:[.#][\\w-]+)*)(\\((?:[^()\"'{}]|\"[^\"]*\"|'[^']*'|\\{(?:[^{}]|\\{[^{}]*\\})*\\}|\\([^()]*\\))*\\))?(\\.)[ \\t]*$",
+      "beginCaptures": {
+        "2": { "name": "entity.name.tag.whip" },
+        "3": { "patterns": [{ "include": "#shorthand" }] },
+        "4": { "patterns": [{ "include": "#attributes" }] },
+        "5": { "name": "punctuation.definition.text-block.whip" }
+      },
+      "while": "^(?=\\1[ \\t]|[ \\t]*$)",
+      "name": "meta.tag.whip",
+      "contentName": "meta.text.block.whip",
+      "patterns": [{ "include": "#text" }]
+    },
+    "component-call": {
+      "begin": "^\\s*([A-Z][\\w$]*)(?=[\\s(]|$)",
+      "beginCaptures": { "1": { "name": "support.class.component.whip" } },
+      "end": "$",
+      "name": "meta.component.whip",
+      "patterns": [{ "include": "#attributes" }, { "include": "#inline-text" }]
+    },
+    "element": {
+      "begin": "^\\s*(?=[a-z]|[.#][\\w-])([a-z][A-Za-z0-9-]*)?((?:[.#][\\w-]+)*)",
+      "beginCaptures": {
+        "1": { "name": "entity.name.tag.whip" },
+        "2": { "patterns": [{ "include": "#shorthand" }] }
+      },
+      "end": "$",
+      "name": "meta.tag.whip",
+      "patterns": [{ "include": "#attributes" }, { "include": "#inline-text" }]
+    },
+    "shorthand": {
+      "patterns": [
+        {
+          "match": "(\\.)[\\w-]+",
+          "name": "entity.other.attribute-name.class.whip",
+          "captures": { "1": { "name": "punctuation.definition.entity.whip" } }
+        },
+        {
+          "match": "(#)[\\w-]+",
+          "name": "entity.other.attribute-name.id.whip",
+          "captures": { "1": { "name": "punctuation.definition.entity.whip" } }
+        }
+      ]
+    },
+    "inline-text": {
+      "comment": "The opening parenthesis must touch the name, so a space starts inline text: `p (note)` is text.",
+      "begin": "[ \\t]",
+      "end": "(?=$)",
+      "contentName": "meta.text.whip",
+      "patterns": [{ "include": "#text" }]
+    },
+    "attributes": {
+      "begin": "\\(",
+      "beginCaptures": { "0": { "name": "punctuation.definition.attributes.begin.whip" } },
+      "end": "\\)",
+      "endCaptures": { "0": { "name": "punctuation.definition.attributes.end.whip" } },
+      "name": "meta.attributes.whip",
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#attribute-event" },
+        { "include": "#attribute-bind" },
+        { "include": "#attribute-style" },
+        { "include": "#attribute-class-toggle" },
+        { "include": "#attribute-show" },
+        { "include": "#attribute-name" },
+        { "match": "=", "name": "punctuation.separator.key-value.whip" },
+        { "include": "#string-double" },
+        { "include": "#string-single" },
+        { "include": "#interpolation" }
+      ]
+    },
+    "attribute-event": {
+      "patterns": [
+        {
+          "comment": "`on:` values are statements, so `a(); b = 1` works (decision 0013).",
+          "begin": "(?<![\\w\\-:.$@])(on)(:)([A-Za-z][\\w-]*)((?:\\.[\\w-]+)*)(=)(\\{)",
+          "beginCaptures": {
+            "1": { "name": "entity.other.attribute-name.namespace.whip" },
+            "2": { "name": "punctuation.separator.namespace.whip" },
+            "3": { "name": "entity.other.attribute-name.event.whip" },
+            "4": { "patterns": [{ "include": "#event-modifier" }] },
+            "5": { "name": "punctuation.separator.key-value.whip" },
+            "6": { "name": "punctuation.section.embedded.begin.whip" }
+          },
+          "end": "\\}",
+          "endCaptures": { "0": { "name": "punctuation.section.embedded.end.whip" } },
+          "contentName": "meta.embedded.expression.ts",
+          "patterns": [{ "include": "source.ts#statements" }]
+        },
+        {
+          "match": "(?<![\\w\\-:.$@])(on)(:)([A-Za-z][\\w-]*)((?:\\.[\\w-]+)*)",
+          "captures": {
+            "1": { "name": "entity.other.attribute-name.namespace.whip" },
+            "2": { "name": "punctuation.separator.namespace.whip" },
+            "3": { "name": "entity.other.attribute-name.event.whip" },
+            "4": { "patterns": [{ "include": "#event-modifier" }] }
+          }
+        }
+      ]
+    },
+    "event-modifier": {
+      "patterns": [
+        {
+          "match": "(\\.)(\\d+m?s)",
+          "captures": {
+            "1": { "name": "punctuation.separator.modifier.whip" },
+            "2": { "name": "constant.numeric.timing.whip" }
+          }
+        },
+        {
+          "match": "(\\.)([\\w-]+)",
+          "captures": {
+            "1": { "name": "punctuation.separator.modifier.whip" },
+            "2": { "name": "storage.modifier.event.whip" }
+          }
+        }
+      ]
+    },
+    "attribute-bind": {
+      "match": "(?<![\\w\\-:.$@])(bind)(:)([A-Za-z]\\w*)",
+      "captures": {
+        "1": { "name": "entity.other.attribute-name.namespace.whip" },
+        "2": { "name": "punctuation.separator.namespace.whip" },
+        "3": { "name": "entity.other.attribute-name.bind.whip" }
+      }
+    },
+    "attribute-style": {
+      "match": "(?<![\\w\\-:.$@])(style)(:)(-{0,2}[A-Za-z][\\w-]*)",
+      "captures": {
+        "1": { "name": "entity.other.attribute-name.namespace.whip" },
+        "2": { "name": "punctuation.separator.namespace.whip" },
+        "3": { "name": "support.type.property-name.css.whip" }
+      }
+    },
+    "attribute-class-toggle": {
+      "match": "(?<![\\w\\-:.$@])(\\.)-?[A-Za-z_][\\w-]*",
+      "name": "entity.other.attribute-name.class.whip",
+      "captures": { "1": { "name": "punctuation.definition.entity.whip" } }
+    },
+    "attribute-show": {
+      "match": "(?<![\\w\\-:.$@])show(?![\\w\\-:.$@])",
+      "name": "entity.other.attribute-name.show.whip"
+    },
+    "attribute-name": {
+      "match": "(?<![\\w\\-:.$@])[A-Za-z_][\\w\\-:.$@]*",
+      "name": "entity.other.attribute-name.whip"
+    },
+    "string-double": {
+      "begin": "\"",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.whip" } },
+      "end": "\"",
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.whip" } },
+      "name": "string.quoted.double.whip",
+      "patterns": [{ "include": "#escape" }, { "include": "#interpolation" }]
+    },
+    "string-single": {
+      "begin": "'",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.whip" } },
+      "end": "'",
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.whip" } },
+      "name": "string.quoted.single.whip",
+      "patterns": [{ "include": "#escape" }, { "include": "#interpolation" }]
+    },
+    "interpolation": {
+      "begin": "\\{",
+      "beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.whip" } },
+      "end": "\\}",
+      "endCaptures": { "0": { "name": "punctuation.section.embedded.end.whip" } },
+      "name": "meta.interpolation.whip",
+      "contentName": "meta.embedded.expression.ts",
+      "patterns": [
+        { "match": "\\G\\s*(\\.\\.\\.)", "captures": { "1": { "name": "keyword.operator.spread.ts" } } },
+        { "include": "source.ts#expression" }
+      ]
+    },
+    "text": {
+      "patterns": [
+        { "include": "#escape" },
+        { "include": "#interpolation" },
+        { "include": "#html-tag" },
+        { "include": "#html-entity" }
+      ]
+    },
+    "escape": {
+      "match": "\\\\[{\\\\]",
+      "name": "constant.character.escape.whip"
+    },
+    "html-tag": {
+      "comment": "Literal HTML in text passes through unchanged (decision 0007), so it is colored as HTML.",
+      "match": "(</?)([A-Za-z][\\w-]*)([^<>]*?)(/?>)",
+      "captures": {
+        "1": { "name": "punctuation.definition.tag.begin.html" },
+        "2": { "name": "entity.name.tag.html" },
+        "3": { "patterns": [{ "include": "#escape" }, { "include": "#interpolation" }] },
+        "4": { "name": "punctuation.definition.tag.end.html" }
+      }
+    },
+    "html-entity": {
+      "match": "&(?:[A-Za-z][A-Za-z0-9]*|#\\d+|#x[0-9A-Fa-f]+);",
+      "name": "constant.character.entity.html"
+    }
+  }
+}

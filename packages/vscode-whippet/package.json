@@ -1,0 +1,53 @@
+{
+  "name": "vscode-whippet",
+  "displayName": "Whippet",
+  "description": "Syntax highlighting for Whippet (.whip) templates. Part of an experiment; not published.",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "publisher": "whippet",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "exports": {
+    "./syntaxes/whip.tmLanguage.json": "./syntaxes/whip.tmLanguage.json",
+    "./language-configuration.json": "./language-configuration.json",
+    "./package.json": "./package.json"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "whippet",
+        "aliases": [
+          "Whippet",
+          "whip"
+        ],
+        "extensions": [
+          ".whip"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "whippet",
+        "scopeName": "source.whip",
+        "path": "./syntaxes/whip.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.expression.ts": "typescript",
+          "meta.embedded.block.css": "css",
+          "meta.embedded.block.scss": "scss",
+          "meta.embedded.block.sass": "sass",
+          "meta.embedded.block.less": "less"
+        }
+      }
+    ]
+  },
+  "devDependencies": {
+    "shiki": "^4.8.3"
+  }
+}
