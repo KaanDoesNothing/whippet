@@ -5,7 +5,8 @@
 ## Decision
 
 The docs highlight code at build time with Shiki (`shiki ^4.8.3`, a dev dependency of `apps/docs`), using the
-`github-light` and `github-dark` themes. `.whip` uses a small TextMate grammar in
+`github-light-default` and `github-dark-default` themes (see 0045: the older `github-light` and
+`github-dark` themes fail WCAG AA contrast for comments and some variables). `.whip` uses a small TextMate grammar in
 `apps/docs/lib/whip.tmLanguage.json` that embeds TypeScript for expressions and imports.
 
 ## Why

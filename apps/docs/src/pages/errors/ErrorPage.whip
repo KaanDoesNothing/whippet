@@ -17,7 +17,8 @@ DocsLayout(page={page})
     @html page.sample("errors/" + page.error.code)
     @if !page.error.unchecked
       p The compiler reports:
-      pre
+      // Focusable so keyboard users can scroll long lines, as Shiki does for highlighted code.
+      pre(tabindex="0")
         code {page.message("errors/" + page.error.code)}
 
     h2 Why

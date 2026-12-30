@@ -20,6 +20,7 @@ bun run lint         # eslint . --max-warnings 0
 bun run format       # prettier --write .
 bun run bench        # compile time, render throughput; compares to bench/baseline.json
 bun run docs:dev     # build the docs site (written in .whip + Tailwind) and serve it
+bun run docs:a11y    # axe, 360 px overflow and keyboard checks on every built docs page (needs Playwright Chromium)
 ```
 
 ## Layout

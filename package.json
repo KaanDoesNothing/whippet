@@ -8,7 +8,7 @@
     "apps/*"
   ],
   "scripts": {
-    "check": "bun run format:check && bun run lint && bun run typecheck && bun run test:cov && bun run build && bun run bench:check && bun run docs:build",
+    "check": "bun run format:check && bun run lint && bun run typecheck && bun run test:cov && bun run build && bun run bench:check && bun run docs:build && bun run docs:a11y",
     "test": "bun test",
     "test:cov": "bun test --coverage",
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p examples/admin",
@@ -19,13 +19,16 @@
     "bench": "bun bench/run.ts",
     "bench:check": "bun bench/run.ts --check",
     "docs:dev": "bun run --filter docs dev",
-    "docs:build": "bun run --filter docs build"
+    "docs:build": "bun run --filter docs build",
+    "docs:a11y": "bun run --filter docs a11y"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "^10.0.0",
     "@types/bun": "1.5.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
+    "playwright": "1.66.1",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.79.0"

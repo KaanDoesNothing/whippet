@@ -17,5 +17,7 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
+      # The docs accessibility check (part of `bun run check`) drives Chromium.
+      - run: bunx playwright install --with-deps chromium
       # One command runs format, lint, types, tests with coverage, build, benchmark check and docs.
       - run: bun run check

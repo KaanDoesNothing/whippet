@@ -26,6 +26,19 @@
   }
 }
 
+/* The pages list in DocsLayout: a closed disclosure on small screens, always open as a sidebar on wide ones.
+   Browsers without ::details-content keep the "Pages" toggle on wide screens too, so the list stays reachable. */
+@media (width >= 48rem) {
+  @supports selector(::details-content) {
+    .nav-menu > summary {
+      display: none;
+    }
+    .nav-menu::details-content {
+      content-visibility: visible;
+    }
+  }
+}
+
 /* Page content is plain HTML written in .whip files, so it is styled by element, not by utility classes. */
 @layer components {
   .doc {
@@ -58,6 +71,13 @@
   .doc .code,
   .doc aside {
     margin-block: 1rem;
+  }
+  /* Callouts and other boxes have their own padding, so their first and last children need no margin. */
+  .doc aside > :first-child {
+    margin-top: 0;
+  }
+  .doc aside > :last-child {
+    margin-bottom: 0;
   }
   .doc ul {
     padding-left: 1.25rem;
@@ -103,11 +123,12 @@
     background: var(--color-zinc-800);
   }
 
-  /* Highlighted code from Shiki, with a copy button added by the site script. */
+  /* Highlighted code from Shiki, with a copy button added by the site script, and plain preformatted text
+     such as compiler messages. Both scroll sideways instead of widening the page on small screens. */
   .code {
     position: relative;
   }
-  .code pre {
+  .doc pre {
     overflow-x: auto;
     padding: 1rem;
     border: 1px solid var(--color-zinc-200);
@@ -116,13 +137,37 @@
     font-size: var(--text-sm);
     line-height: 1.6;
   }
-  .dark .code pre {
+  .doc pre:not(.shiki) {
+    margin-block: 1rem;
+    background: var(--color-zinc-50);
+  }
+  .dark .doc pre {
     border-color: var(--color-zinc-800);
+  }
+  .dark .doc pre:not(.shiki) {
+    background: var(--color-zinc-900);
   }
   .dark .shiki,
   .dark .shiki span {
     color: var(--shiki-dark) !important;
     background-color: var(--shiki-dark-bg) !important;
+  }
+  /* The top strip holds the language and the copy button, so the button never covers code on narrow screens. */
+  .code pre {
+    padding-top: 2.75rem;
+  }
+  .code::before {
+    content: attr(data-lang);
+    position: absolute;
+    top: 0.65rem;
+    left: 1rem;
+    z-index: 1;
+    color: var(--color-zinc-600);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+  .dark .code::before {
+    color: var(--color-zinc-400);
   }
   .code .copy {
     position: absolute;

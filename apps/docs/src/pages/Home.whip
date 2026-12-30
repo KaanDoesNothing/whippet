@@ -21,7 +21,7 @@ DocsLayout(page={page})
   p This site is itself written in Whippet: every page is a .whip file, and every example on it is compiled and rendered by the current compiler when the site is built.
 
   h2 Where it stands
-  p Milestone 1 of 7 is being built: the compiler core, static HTML output, escaping, error messages, the Bun loader and Elysia's <code>render</code>. Live components, client state and editor tooling come in later milestones.
+  p Milestone 1 of 9 is built: the compiler core, static HTML output, escaping, error messages, the Bun loader and Elysia's <code>render</code>. Editor tooling, a framework layer with file routes, layouts and sessions, Markdown and styles, and live components come in later milestones.
   ul
     li
       a(href="/what-it-is") What it is, and when not to use it

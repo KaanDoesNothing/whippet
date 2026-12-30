@@ -25,10 +25,11 @@ renders
 
 ## Status
 
-Milestone 1 of 7 is in progress: the lexer and parser, static HTML output, context-aware escaping, diagnostics
-with codes and code frames, the Bun loader and Elysia's `render`. Live server state, client state, editor
-tooling and the rest of the design arrive in later milestones; see [docs/plans](docs/plans) and
-[docs/decisions](docs/decisions).
+Milestone 1 of 9 is built and awaiting review: the lexer and parser, static HTML output, context-aware escaping,
+diagnostics with codes and code frames, the Bun loader and Elysia's `render`. Editor tooling, a Nuxt-like framework
+layer (file routes, layouts, sessions), Markdown and styles, live server state and client state arrive in later
+milestones; see [docs/plans](docs/plans) and [docs/decisions](docs/decisions), especially
+[0004](docs/decisions/0004-full-framework-scope.md).
 
 ## Try it
 
