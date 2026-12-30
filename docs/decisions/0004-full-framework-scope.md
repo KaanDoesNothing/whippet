@@ -96,7 +96,7 @@ and enabled per collection. Untrusted Markdown, such as user comments, must not 
 | 5–8   | The brief's milestones 3–6: live server state, client state, the admin example, then the remaining tooling and `create-whippet` with the templates above                                                          | as in the brief                                                                  |
 | 9     | The brief's milestone 7: a signals runtime replacing Alpine                                                                                                                                                       | as in the brief                                                                  |
 
-Each milestone still ends with a review stop.
+Each milestone still ends with its acceptance checks. On 2026-12-30 the user asked for all milestones to be built without review stops; see [0008](0008-continuous-milestones.md).
 
 ## Decisions
 

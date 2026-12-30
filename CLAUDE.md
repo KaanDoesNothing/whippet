@@ -4,7 +4,7 @@ Indentation-based template language with live, server-driven components, shipped
 npm name `whippet-lang`, extension `.whip`. **This is an experiment** built out of curiosity to see what AI can do;
 README and docs must say so plainly. Never publish packages or deploy without asking.
 
-The full design brief lives at https://claude.ai/artifact/BGLZdHxTZwqGPAQ8pmunWk. It is the source of truth for
+The full design brief lives at https://claude.ai/artifact/BGLZdHxTZwqGPAQ8pmunWk, copied to `docs/brief.md`. It is the source of truth for
 syntax and behavior. Never quietly change the syntax to make a test pass: if the design is ambiguous or wrong,
 write a record in `docs/decisions/` and raise it.
 
