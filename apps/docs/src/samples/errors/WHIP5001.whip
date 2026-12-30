@@ -1,0 +1,4 @@
+@props
+  count: number
+
+p {count.toUpperCase()} messages

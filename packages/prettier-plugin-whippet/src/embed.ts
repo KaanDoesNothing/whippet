@@ -1,0 +1,89 @@
+/**
+ * Formats the TypeScript embedded in a `.whip` file with Prettier's own TypeScript support, through the
+ * `textToDoc` function Prettier hands to a plugin's `embed` (decision 0072). Each piece of code is formatted on
+ * its own; when Prettier fails or its output does not fit where the code lives, the code stays as written.
+ */
+import type { Doc, Options } from "prettier";
+import { builders, printer } from "prettier/doc";
+import type { ast } from "whippet-lang/compiler";
+import { hasComment, joinStatements, oneLine, unwrap } from "./snippets";
+import { eachCode, type Role } from "./walk";
+
+/** Prettier's `textToDoc`, which parses and prints code with another of its parsers. */
+export type TextToDoc = (text: string, options: Options) => Promise<Doc>;
+
+/** Width used for code that must stay on one line, so Prettier only breaks it where it always would. */
+const UNLIMITED = 100_000;
+/** An action body is indented by two levels under `@server`. */
+const BODY_INDENT = 4;
+
+function render(doc: Doc, printWidth: number): string {
+  return printer.printDocToString(doc, { printWidth, tabWidth: 2, useTabs: false }).formatted;
+}
+
+async function formatOne(code: ast.Code, role: Role, textToDoc: TextToDoc, printWidth: number): Promise<string | null> {
+  const text = code.code;
+  switch (role) {
+    case "expression":
+    case "quoted": {
+      if (hasComment(text)) return null;
+      const doc = await textToDoc(text, { parser: "__ts_expression", singleQuote: role === "quoted" });
+      return oneLine(render(doc, UNLIMITED));
+    }
+    case "handler": {
+      if (hasComment(text)) return null;
+      const doc = await textToDoc(text, { parser: "typescript", semi: true });
+      return joinStatements(render(doc, UNLIMITED), text.includes("`"));
+    }
+    case "pattern": {
+      if (hasComment(text)) return null;
+      const doc = await textToDoc(`for (const ${text} of x);`, { parser: "typescript", semi: true });
+      return unwrap(render(doc, UNLIMITED), "for (const ", " of x);");
+    }
+    case "import": {
+      if (hasComment(text)) return null;
+      // The `@` in front takes one column.
+      const output = render(await textToDoc(text, { parser: "typescript", semi: false }), printWidth - 1).trim();
+      return output.startsWith("import") && !output.includes("\n\n") ? output : null;
+    }
+    case "body": {
+      // `semi: false` matches how actions are written; Prettier guards lines that need a leading `;`.
+      const doc = await textToDoc(text, { parser: "typescript", semi: false });
+      const pad = " ".repeat(BODY_INDENT);
+      // `align` indents every line Prettier breaks, but not lines inside template literals, which are content.
+      const output = render([pad, builders.align(BODY_INDENT, doc)], printWidth).trimEnd();
+      return output.trim() === "" ? null : output;
+    }
+    case "verbatim":
+      return null;
+  }
+}
+
+/**
+ * Formats every piece of embedded code in a file. Code missing from the result is printed as written.
+ *
+ * @example
+ * ```ts
+ * // Inside a printer's embed: return async (textToDoc) => { const formatted = await formatCode(file, textToDoc, 120); … }
+ * ```
+ */
+export async function formatCode(
+  file: ast.File,
+  textToDoc: TextToDoc,
+  printWidth: number,
+): Promise<Map<ast.Code, string>> {
+  const jobs: [ast.Code, Role][] = [];
+  eachCode(file, (code, role) => {
+    if (role !== "verbatim") jobs.push([code, role]);
+  });
+  const formatted = new Map<ast.Code, string>();
+  for (const [code, role] of jobs) {
+    try {
+      const result = await formatOne(code, role, textToDoc, printWidth);
+      if (result !== null) formatted.set(code, result);
+    } catch {
+      // Prettier could not parse this code in isolation; printing it as written is always correct.
+    }
+  }
+  return formatted;
+}

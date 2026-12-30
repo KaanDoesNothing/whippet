@@ -1,6 +1,6 @@
 # 0042: Shiki for build-time highlighting
 
-**Status:** accepted, 2026-12-30
+**Status:** accepted, 2026-12-30. The grammar has since moved to `packages/vscode-whippet` ([0080](0080-grammar-in-vscode-whippet.md)).
 
 ## Decision
 

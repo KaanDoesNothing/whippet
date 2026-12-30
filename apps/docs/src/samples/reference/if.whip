@@ -1,4 +1,5 @@
-@let count = 3
+@props
+  count: number = 3
 
 @if count === 0
   p No messages.

@@ -7,3 +7,6 @@ bun.lock
 bench/baseline.json
 # Copied verbatim from the design brief: the admin example is the acceptance test.
 examples/admin/admin.css
+
+# The user's design brief, kept verbatim.
+docs/brief.md

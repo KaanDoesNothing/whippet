@@ -1,0 +1,5 @@
+@props
+  name: string
+  excited: boolean = false
+
+p Hello, {name}{excited ? "!" : "."}

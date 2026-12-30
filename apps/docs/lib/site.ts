@@ -6,6 +6,8 @@
  */
 import { DIAGNOSTIC_CODES, type DiagnosticCode } from "../../../packages/whippet/src/compiler/diagnostics";
 import { errorDocs, type ErrorDoc } from "./errors";
+import { grammarScopes } from "./grammar-scopes";
+import { loadLintRules, type LintRuleDoc } from "./lint-rules";
 
 /** One page of the site. */
 export interface PageEntry {
@@ -17,6 +19,8 @@ export interface PageEntry {
   readonly description: string;
   /** Set for error pages, which share one template. */
   readonly error?: ErrorDoc;
+  /** Set for ESLint rule pages, which share one template. */
+  readonly rule?: LintRuleDoc;
 }
 
 export interface NavItem {
@@ -50,9 +54,22 @@ export interface PageProps {
   readonly snippet: (file: string) => string;
   readonly error: ErrorDoc | null;
   readonly errors: readonly ErrorDoc[];
+  readonly rule: LintRuleDoc | null;
+  /** Rules of `eslint-plugin-whippet`, from its metadata, or `null` while the plugin has no entry point. */
+  readonly lintRules: readonly LintRuleDoc[] | null;
+  /** Every scope name the `.whip` grammar assigns, for theme authors. */
+  readonly grammarScopes: readonly string[];
 }
 
+/** Loaded once per build; see lint-rules.ts for why it may be `null`. */
+export const lintRules = await loadLintRules(import.meta.dir);
+
+export { grammarScopes };
+
 const errorPath = (code: DiagnosticCode) => `/errors/${code.toLowerCase()}`;
+
+/** Rule pages live under the ESLint page, for example `/tooling/eslint/no-raw-html`. */
+export const rulePath = (name: string) => `/tooling/eslint/${name}`;
 
 /** Every page, in navigation order. */
 export const pages: readonly PageEntry[] = [
@@ -105,6 +122,37 @@ export const pages: readonly PageEntry[] = [
     description: "Components, @children, @slot and @render, @component and @doctype.",
   },
   {
+    path: "/tooling/check",
+    source: "pages/tooling/Check.whip",
+    title: "whippet check",
+    description: "Type checking for templates, and typed props for TypeScript files that render them.",
+  },
+  {
+    path: "/tooling/format",
+    source: "pages/tooling/Format.whip",
+    title: "Formatting",
+    description: "whippet fmt and the Prettier plugin: one canonical layout for every .whip file.",
+  },
+  {
+    path: "/tooling/eslint",
+    source: "pages/tooling/Eslint.whip",
+    title: "ESLint plugin",
+    description: "Setup, the recommended config, and every rule of eslint-plugin-whippet.",
+  },
+  ...(lintRules ?? []).map((rule): PageEntry => ({
+    path: rulePath(rule.name),
+    source: "pages/tooling/LintRule.whip",
+    title: `whippet/${rule.name}`,
+    description: rule.description,
+    rule,
+  })),
+  {
+    path: "/tooling/editor",
+    source: "pages/tooling/Editor.whip",
+    title: "Editor and highlighting",
+    description: "Syntax highlighting for .whip files in VS Code, Shiki and other TextMate editors.",
+  },
+  {
     path: "/errors",
     source: "pages/errors/Index.whip",
     title: "Error codes",
@@ -131,7 +179,7 @@ const navItem = (path: string): NavItem => {
   return { title: page.title, path };
 };
 
-/** The sidebar. Error pages are reached from the error index, so they stay out of it. */
+/** The sidebar. Error and rule pages are reached from their index pages, so they stay out of it. */
 export const nav: readonly NavSection[] = [
   { title: "Start", items: ["/what-it-is", "/getting-started"].map(navItem) },
   {
@@ -143,6 +191,10 @@ export const nav: readonly NavSection[] = [
       "/reference/control-flow",
       "/reference/composition",
     ].map(navItem),
+  },
+  {
+    title: "Tooling",
+    items: ["/tooling/check", "/tooling/format", "/tooling/eslint", "/tooling/editor"].map(navItem),
   },
   { title: "Errors", items: ["/errors"].map(navItem) },
   { title: "Project", items: ["/about"].map(navItem) },

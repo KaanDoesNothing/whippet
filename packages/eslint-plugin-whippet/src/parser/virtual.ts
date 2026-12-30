@@ -1,0 +1,615 @@
+/**
+ * Turns a parsed `.whip` file into a virtual TypeScript module for ESLint, plus a builder that later turns
+ * the parsed module back into the template tree.
+ *
+ * Each embedded expression is written in the scope it has in the compiled component: props, state, loads and
+ * actions at module level, `@let` as a `const`, `@for` as a `for...of`, `@if` as an `if`, `@match` as a
+ * `switch`, handlers as arrow functions with a `$event` parameter. Core scope rules (`no-undef`,
+ * `no-unused-vars`, `no-shadow`) therefore see the real bindings. The module is shaped for linting, not type
+ * checking: it has no types for `ctx` or `t` and never type-checks component props (decision 0060).
+ *
+ * Every emitter returns a `Build` closure. After the module is parsed, the closures pick their nodes out of
+ * the ESTree by the virtual offsets they recorded and wrap them in `Whip*` nodes.
+ */
+import { child, children, optionalChild, type EsNode } from "./es-node";
+import { createEmitter, emit, emitCode, emitMapped, emitted, type Emitter } from "./emitter";
+import type { Segment } from "./mapping";
+import type * as N from "./nodes";
+import type { AttributeNode, Code, File, MarkupNode, Span, Template } from "./whip-ast";
+
+/** What the builder closures need from the parsed module. Implemented in `parse.ts`. */
+export interface Resolver {
+  /** The node of `type` that starts at virtual offset `at`. */
+  at(at: number, type: string): EsNode;
+  /** A template node covering the source range `[from, to)`. */
+  make<T extends N.WhipNode>(node: Omit<T, "range" | "loc" | "parent">, from: number, to: number): T;
+  /** Lets `getScope()` on `target` find the scopes the generated `synthetic` node created. */
+  scope(synthetic: EsNode, target: N.WhipNode): void;
+  /** Gives a node an explicit source range. */
+  place(node: EsNode, from: number, to: number): void;
+  /** Marks the variable declared by `identifier` as used: the compiler proves it is needed. */
+  used(identifier: EsNode): void;
+}
+
+type Build<T> = (r: Resolver) => T;
+
+/** The virtual module, its mapping table, and the builder for the final tree. */
+export interface VirtualModule {
+  readonly code: string;
+  readonly segments: readonly Segment[];
+  /** Builds the top-level statements and template nodes, in source order. */
+  readonly build: Build<(EsNode | N.WhipNode)[]>;
+}
+
+interface Context {
+  readonly e: Emitter;
+  readonly source: string;
+}
+
+const SHORTHAND = /[\w-]/;
+
+/**
+ * Builds the virtual module for a parsed file.
+ *
+ * @example
+ * ```ts
+ * const { file } = parse(source, "Card.whip");
+ * const virtual = virtualModule(file, source);
+ * virtual.code; // "const title: string = (..."
+ * ```
+ */
+export function virtualModule(file: File, source: string): VirtualModule {
+  const c: Context = { e: createEmitter(), source };
+  const builds: Build<EsNode | N.WhipNode>[] = [];
+  for (const statement of file.imports) builds.push(importDeclaration(c, statement.statement));
+  if (file.props !== null) builds.push(props(c, file.props));
+  if (file.server !== null) builds.push(server(c, file.server));
+  if (file.client !== null) builds.push(client(c, file.client));
+  const { style } = file;
+  if (style !== null) {
+    builds.push((r) =>
+      r.make<N.WhipStyle>({ type: "WhipStyle", lang: style.lang, scoped: style.scoped }, ...range(style.span)),
+    );
+  }
+  const body = markupList(c, file.body);
+  return {
+    code: emitted(c.e),
+    segments: c.e.segments,
+    build: (r) => [...builds.map((b) => b(r)), ...body(r)],
+  };
+}
+
+function range(span: Span): [number, number] {
+  return [span.start.offset, span.end.offset];
+}
+
+/** Offset of the name after `keyword` at `from`, as in `state draft`. */
+function nameAfter(source: string, from: number, keyword: string): number {
+  let i = from + keyword.length;
+  while (source[i] === " " || source[i] === "\t") i++;
+  return i;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Expressions and sections
+// ---------------------------------------------------------------------------------------------------
+
+function expression(c: Context, code: Code): Build<EsNode> {
+  const at = c.e.length;
+  emit(c.e, "(");
+  emitCode(c.e, code);
+  // The line break keeps a trailing `//` comment in the code from swallowing the parenthesis.
+  emit(c.e, "\n);\n");
+  return (r) => child(r.at(at, "ExpressionStatement"), "expression");
+}
+
+function importDeclaration(c: Context, code: Code): Build<EsNode> {
+  const at = c.e.length;
+  emitCode(c.e, code);
+  emit(c.e, "\n;\n");
+  return (r) => {
+    // The generated `;` has no position, so the statement takes the range of the code as written.
+    const node = r.at(at, "ImportDeclaration");
+    r.place(node, ...range(code.span));
+    return node;
+  };
+}
+
+/**
+ * `const name: Type = (init);` and friends. Returns the identifier (without its type annotation, which is
+ * returned separately so it is not visited twice), the type and the initializer.
+ */
+interface Declared {
+  readonly id: EsNode;
+  readonly typeAnnotation: EsNode | null;
+  readonly init: EsNode | null;
+}
+
+function declaration(
+  c: Context,
+  keyword: "declare const" | "const" | "let",
+  name: { readonly text: string; readonly at: number },
+  type: Code | null,
+  init: Code | null,
+  whole: Span,
+): Build<Declared> {
+  const at = c.e.length;
+  emit(c.e, `${keyword} `);
+  emitMapped(c.e, name.text, name.at);
+  if (type !== null) {
+    emit(c.e, ": ");
+    emitCode(c.e, type);
+    emit(c.e, "\n");
+  }
+  if (init !== null) {
+    emit(c.e, " = (");
+    emitCode(c.e, init);
+    emit(c.e, "\n)");
+  }
+  emit(c.e, ";\n");
+  return (r) => {
+    const statement = r.at(at, "VariableDeclaration");
+    const declarator = children(statement, "declarations")[0];
+    if (declarator === undefined) throw new Error("whippet eslint parser: empty declaration.");
+    // Rules that remove an unused declaration (a suggestion of `no-unused-vars`) then remove the whole line.
+    r.place(statement, ...range(whole));
+    r.place(declarator, ...range(whole));
+    const id = child(declarator, "id");
+    const annotation = optionalChild(id, "typeAnnotation");
+    id.typeAnnotation = undefined;
+    r.place(id, name.at, name.at + name.text.length);
+    return {
+      id,
+      typeAnnotation: annotation === null ? null : child(annotation, "typeAnnotation"),
+      init: optionalChild(declarator, "init"),
+    };
+  };
+}
+
+function props(c: Context, section: NonNullable<File["props"]>): Build<N.WhipProps> {
+  const list = section.props.map((prop) => {
+    const name = { text: prop.name, at: prop.span.start.offset };
+    const declared = declaration(
+      c,
+      prop.defaultValue === null ? "declare const" : "const",
+      name,
+      prop.type,
+      prop.defaultValue,
+      prop.span,
+    );
+    return (r: Resolver): N.WhipProp => {
+      const d = declared(r);
+      r.used(d.id);
+      if (d.typeAnnotation === null) throw new Error("whippet eslint parser: a prop without a type.");
+      return r.make<N.WhipProp>(
+        { type: "WhipProp", id: d.id, typeAnnotation: d.typeAnnotation, defaultValue: d.init },
+        ...range(prop.span),
+      );
+    };
+  });
+  return (r) => r.make<N.WhipProps>({ type: "WhipProps", props: list.map((b) => b(r)) }, ...range(section.span));
+}
+
+type StateDeclaration = Extract<NonNullable<File["server"]>["declarations"][number], { kind: "State" }>;
+type ActionDeclaration = Extract<NonNullable<File["server"]>["declarations"][number], { kind: "Action" }>;
+
+function state(c: Context, decl: StateDeclaration, section: "server" | "client"): Build<N.WhipState> {
+  const schema = decl.schema === null ? null : expression(c, decl.schema);
+  const at = nameAfter(c.source, decl.span.start.offset, "state");
+  const declared = declaration(c, "let", { text: decl.name, at }, decl.type, decl.init, decl.span);
+  return (r) => {
+    const s = schema === null ? null : schema(r);
+    const d = declared(r);
+    r.used(d.id);
+    if (d.init === null) throw new Error("whippet eslint parser: a state without a value.");
+    return r.make<N.WhipState>(
+      { type: "WhipState", section, id: d.id, schema: s, typeAnnotation: d.typeAnnotation, init: d.init },
+      ...range(decl.span),
+    );
+  };
+}
+
+function action(c: Context, decl: ActionDeclaration): Build<N.WhipAction> {
+  const { source } = c;
+  const schemas = decl.params.map((param) => expression(c, param.schema));
+  const start = decl.span.start.offset;
+  const nameAt = nameAfter(source, start, "action");
+  const open = source.indexOf("(", nameAt + decl.name.length);
+  const last = decl.params.at(-1);
+  const close = source.indexOf(")", last === undefined ? open + 1 : last.schema.span.end.offset);
+  const at = c.e.length;
+  if (decl.body !== null && /\bawait\b/.test(decl.body.code)) emit(c.e, "async ");
+  // `function` stands for the `action` keyword and the parentheses for the real ones, so rules that look for
+  // a function's head tokens find them in the source.
+  emitMapped(c.e, "function", start, start + "action".length);
+  emit(c.e, " ");
+  emitMapped(c.e, decl.name, nameAt);
+  emitMapped(c.e, "(", open);
+  decl.params.forEach((param, i) => {
+    if (i > 0) emit(c.e, ", ");
+    emitMapped(c.e, param.name, param.span.start.offset);
+  });
+  emitMapped(c.e, ")", close);
+  emit(c.e, " {\n");
+  if (decl.body !== null) emitCode(c.e, decl.body);
+  emit(c.e, "\n}\n");
+  return (r) => {
+    const built = schemas.map((b) => b(r));
+    const fn = r.at(at, "FunctionDeclaration");
+    r.place(fn, ...range(decl.span));
+    const body = child(fn, "body");
+    if (decl.body === null) r.place(body, decl.span.end.offset, decl.span.end.offset);
+    r.used(child(fn, "id"));
+    return r.make<N.WhipAction>(
+      { type: "WhipAction", name: decl.name, schemas: built, function: fn },
+      ...range(decl.span),
+    );
+  };
+}
+
+function server(c: Context, section: NonNullable<File["server"]>): Build<N.WhipServer> {
+  const list = section.declarations.map((decl): Build<N.WhipServer["body"][number]> => {
+    switch (decl.kind) {
+      case "Guard": {
+        const e = expression(c, decl.expression);
+        return (r) => r.make<N.WhipGuard>({ type: "WhipGuard", expression: e(r) }, ...range(decl.span));
+      }
+      case "State":
+        return state(c, decl, "server");
+      case "Load": {
+        const at = nameAfter(c.source, decl.span.start.offset, "load");
+        const declared = declaration(c, "const", { text: decl.name, at }, null, decl.expression, decl.span);
+        return (r) => {
+          const d = declared(r);
+          r.used(d.id);
+          if (d.init === null) throw new Error("whippet eslint parser: a load without a value.");
+          return r.make<N.WhipLoad>({ type: "WhipLoad", id: d.id, expression: d.init }, ...range(decl.span));
+        };
+      }
+      case "Action":
+        return action(c, decl);
+    }
+  });
+  return (r) => r.make<N.WhipServer>({ type: "WhipServer", body: list.map((b) => b(r)) }, ...range(section.span));
+}
+
+function client(c: Context, section: NonNullable<File["client"]>): Build<N.WhipClient> {
+  const list = section.states.map((decl) => state(c, decl, "client"));
+  return (r) => r.make<N.WhipClient>({ type: "WhipClient", body: list.map((b) => b(r)) }, ...range(section.span));
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Markup
+// ---------------------------------------------------------------------------------------------------
+
+function template(c: Context, value: Template): Build<N.WhipTemplate> {
+  const parts = value.parts.map((part) => (typeof part === "string" ? part : expression(c, part)));
+  return (r) =>
+    r.make<N.WhipTemplate>(
+      { type: "WhipTemplate", parts: parts.map((part) => (typeof part === "string" ? part : part(r))) },
+      ...range(value.span),
+    );
+}
+
+function value(c: Context, v: Template | Code): Build<N.WhipTemplate | EsNode> {
+  return v.kind === "Code" ? expression(c, v) : template(c, v);
+}
+
+function attribute(c: Context, a: AttributeNode): Build<N.WhipAttributeNode> {
+  const span = range(a.span);
+  switch (a.kind) {
+    case "Attribute": {
+      const v = a.value === null ? null : value(c, a.value);
+      return (r) => r.make<N.WhipAttribute>({ type: "WhipAttribute", name: a.name, value: v?.(r) ?? null }, ...span);
+    }
+    case "Spread": {
+      const e = expression(c, a.expression);
+      return (r) => r.make<N.WhipSpread>({ type: "WhipSpread", argument: e(r) }, ...span);
+    }
+    case "ClassToggle": {
+      const e = expression(c, a.expression);
+      return (r) =>
+        r.make<N.WhipClassToggle>({ type: "WhipClassToggle", className: a.className, expression: e(r) }, ...span);
+    }
+    case "StyleProperty": {
+      const v = value(c, a.value);
+      return (r) =>
+        r.make<N.WhipStyleProperty>({ type: "WhipStyleProperty", property: a.property, value: v(r) }, ...span);
+    }
+    case "EventHandler": {
+      const at = c.e.length;
+      // `async` so a handler may `await`; the arrow itself is replaced by the template node.
+      emit(c.e, "async ($event) => {\n");
+      emitCode(c.e, a.handler);
+      emit(c.e, "\n};\n");
+      return (r) => {
+        const arrow = child(r.at(at, "ExpressionStatement"), "expression");
+        const param = children(arrow, "params")[0];
+        if (param !== undefined) r.used(param);
+        const node = r.make<N.WhipEventHandler>(
+          {
+            type: "WhipEventHandler",
+            event: a.event,
+            modifiers: [...a.modifiers],
+            body: children(child(arrow, "body"), "body"),
+          },
+          ...span,
+        );
+        r.scope(arrow, node);
+        return node;
+      };
+    }
+    case "Binding": {
+      const e = expression(c, a.target);
+      return (r) => r.make<N.WhipBinding>({ type: "WhipBinding", property: a.property, target: e(r) }, ...span);
+    }
+  }
+}
+
+/** Emits `{ ...children }` when there are children, so `@let` inside stays local. */
+function block(c: Context, nodes: readonly MarkupNode[]): Build<{ block: EsNode | null; nodes: N.WhipMarkupNode[] }> {
+  if (nodes.length === 0) return () => ({ block: null, nodes: [] });
+  const at = c.e.length;
+  emit(c.e, "{\n");
+  const list = markupList(c, nodes);
+  emit(c.e, "}\n");
+  return (r) => ({ block: r.at(at, "BlockStatement"), nodes: list(r) });
+}
+
+function markupList(c: Context, nodes: readonly MarkupNode[]): Build<N.WhipMarkupNode[]> {
+  const list = nodes.map((node) => markup(c, node));
+  return (r) => list.map((b) => b(r));
+}
+
+/** End of the `tag.class#id` head, where `(`, a space or the line end follows. */
+function headEnd(source: string, from: number): number {
+  let i = from;
+  while ((source[i] === "." || source[i] === "#") && SHORTHAND.test(source[i + 1] ?? "")) {
+    i++;
+    while (SHORTHAND.test(source[i] ?? "")) i++;
+  }
+  return i;
+}
+
+function markup(c: Context, node: MarkupNode): Build<N.WhipMarkupNode> {
+  const span = range(node.span);
+  switch (node.kind) {
+    case "Element": {
+      const attributes = node.attributes.map((a) => attribute(c, a));
+      const content = block(c, node.children);
+      const head = headEnd(c.source, node.nameSpan.end.offset);
+      return (r) => {
+        const { block: b, nodes } = content(r);
+        const element = r.make<N.WhipElement>(
+          {
+            type: "WhipElement",
+            name: node.name,
+            nameRange: range(node.nameSpan),
+            headEnd: head,
+            classes: [...node.classes],
+            elementId: node.id,
+            attributes: attributes.map((a) => a(r)),
+            children: nodes,
+          },
+          ...span,
+        );
+        if (b !== null) r.scope(b, element);
+        return element;
+      };
+    }
+    case "ComponentCall":
+      return componentCall(c, node);
+    case "Text": {
+      const content = template(c, node.content);
+      return (r) => r.make<N.WhipText>({ type: "WhipText", source: node.source, content: content(r) }, ...span);
+    }
+    case "RawHtml": {
+      const e = expression(c, node.expression);
+      return (r) => r.make<N.WhipRawHtml>({ type: "WhipRawHtml", expression: e(r) }, ...span);
+    }
+    case "If":
+      return ifNode(c, node);
+    case "For":
+      return forNode(c, node);
+    case "Match":
+      return matchNode(c, node);
+    case "Let": {
+      const at = nameAfter(c.source, node.span.start.offset, "@let");
+      const declared = declaration(c, "const", { text: node.name, at }, null, node.value, node.span);
+      return (r) => {
+        const d = declared(r);
+        if (d.init === null) throw new Error("whippet eslint parser: @let without a value.");
+        return r.make<N.WhipLet>({ type: "WhipLet", id: d.id, init: d.init }, ...span);
+      };
+    }
+    case "LocalComponent":
+      return localComponent(c, node);
+    case "Children":
+      return (r) => r.make<N.WhipChildren>({ type: "WhipChildren" }, ...span);
+    case "Render":
+      return (r) => r.make<N.WhipRender>({ type: "WhipRender", name: node.name }, ...span);
+    case "Doctype":
+      return (r) => r.make<N.WhipDoctype>({ type: "WhipDoctype" }, ...span);
+    case "WhippetHead":
+      return (r) => r.make<N.WhipHead>({ type: "WhipHead" }, ...span);
+  }
+}
+
+function componentCall(c: Context, node: Extract<MarkupNode, { kind: "ComponentCall" }>): Build<N.WhipComponentCall> {
+  const at = c.e.length;
+  emit(c.e, "(");
+  emitMapped(c.e, node.name, node.nameSpan.start.offset);
+  emit(c.e, ");\n");
+  const attributes = node.attributes.map((a) => attribute(c, a));
+  const content = block(c, node.children);
+  const slots = node.slots.map((slot) => {
+    const slotContent = block(c, slot.children);
+    return (r: Resolver): N.WhipSlot => {
+      const { block: b, nodes } = slotContent(r);
+      const built = r.make<N.WhipSlot>({ type: "WhipSlot", name: slot.name, children: nodes }, ...range(slot.span));
+      if (b !== null) r.scope(b, built);
+      return built;
+    };
+  });
+  return (r) => {
+    const callee = child(r.at(at, "ExpressionStatement"), "expression");
+    const { block: b, nodes } = content(r);
+    const call = r.make<N.WhipComponentCall>(
+      {
+        type: "WhipComponentCall",
+        callee,
+        attributes: attributes.map((a) => a(r)),
+        children: nodes,
+        slots: slots.map((s) => s(r)),
+      },
+      ...range(node.span),
+    );
+    if (b !== null) r.scope(b, call);
+    return call;
+  };
+}
+
+function ifNode(c: Context, node: Extract<MarkupNode, { kind: "If" }>): Build<N.WhipIf> {
+  const branches = node.branches.map((branch, i) => {
+    if (i > 0) emit(c.e, " else ");
+    let test: Build<EsNode> | null = null;
+    if (branch.test !== null) {
+      const ifAt = c.e.length;
+      emit(c.e, "if ((");
+      emitCode(c.e, branch.test);
+      emit(c.e, "\n)) ");
+      test = (r) => child(r.at(ifAt, "IfStatement"), "test");
+    }
+    const at = c.e.length;
+    emit(c.e, "{\n");
+    const list = markupList(c, branch.children);
+    emit(c.e, "}");
+    return (r: Resolver): N.WhipIfBranch => {
+      const built = r.make<N.WhipIfBranch>(
+        { type: "WhipIfBranch", test: test?.(r) ?? null, children: list(r) },
+        ...range(branch.span),
+      );
+      r.scope(r.at(at, "BlockStatement"), built);
+      return built;
+    };
+  });
+  emit(c.e, "\n");
+  return (r) => r.make<N.WhipIf>({ type: "WhipIf", branches: branches.map((b) => b(r)) }, ...range(node.span));
+}
+
+function forNode(c: Context, node: Extract<MarkupNode, { kind: "For" }>): Build<N.WhipFor> {
+  const at = c.e.length;
+  emit(c.e, "for (const ");
+  emitCode(c.e, node.item);
+  emit(c.e, "\n of (");
+  emitCode(c.e, node.iterable);
+  emit(c.e, "\n)) {\n");
+  const { index } = node;
+  if (index !== null) {
+    emit(c.e, "const ");
+    emitMapped(c.e, index, c.source.indexOf(index, node.item.span.end.offset));
+    emit(c.e, " = 0;\n");
+  }
+  const key = node.key === null ? null : expression(c, node.key);
+  const list = markupList(c, node.children);
+  emit(c.e, "}\n");
+  const empty = node.empty === null ? null : block(c, node.empty);
+  return (r) => {
+    const loop = r.at(at, "ForOfStatement");
+    const declarator = children(child(loop, "left"), "declarations")[0];
+    if (declarator === undefined) throw new Error("whippet eslint parser: @for without a variable.");
+    const body = child(loop, "body");
+    let indexId: EsNode | null = null;
+    if (index !== null) {
+      const first = children(body, "body")[0];
+      const indexDeclarator = first === undefined ? undefined : children(first, "declarations")[0];
+      if (indexDeclarator !== undefined) indexId = child(indexDeclarator, "id");
+    }
+    const built = r.make<N.WhipFor>(
+      {
+        type: "WhipFor",
+        item: child(declarator, "id"),
+        index: indexId,
+        iterable: child(loop, "right"),
+        key: key?.(r) ?? null,
+        children: list(r),
+        empty: empty === null ? null : empty(r).nodes,
+      },
+      ...range(node.span),
+    );
+    r.scope(loop, built);
+    r.scope(body, built);
+    return built;
+  };
+}
+
+function matchNode(c: Context, node: Extract<MarkupNode, { kind: "Match" }>): Build<N.WhipMatch> {
+  const at = c.e.length;
+  emit(c.e, "switch ((");
+  emitCode(c.e, node.subject);
+  emit(c.e, "\n)) {\n");
+  const cases = node.cases.map((matchCase) => {
+    const caseAt = c.e.length;
+    emit(c.e, "case (");
+    emitCode(c.e, matchCase.test);
+    emit(c.e, "\n): {\n");
+    const list = markupList(c, matchCase.children);
+    emit(c.e, "}\n");
+    return (r: Resolver): N.WhipMatchCase => {
+      const switchCase = r.at(caseAt, "SwitchCase");
+      const test = child(switchCase, "test");
+      const built = r.make<N.WhipMatchCase>(
+        { type: "WhipMatchCase", test, children: list(r) },
+        ...range(matchCase.span),
+      );
+      const consequent = children(switchCase, "consequent")[0];
+      if (consequent !== undefined) r.scope(consequent, built);
+      return built;
+    };
+  });
+  let defaultCase: Build<N.WhipMarkupNode[]> | null = null;
+  if (node.defaultCase !== null) {
+    emit(c.e, "default: {\n");
+    defaultCase = markupList(c, node.defaultCase);
+    emit(c.e, "}\n");
+  }
+  emit(c.e, "}\n");
+  return (r) => {
+    const statement = r.at(at, "SwitchStatement");
+    const built = r.make<N.WhipMatch>(
+      {
+        type: "WhipMatch",
+        subject: child(statement, "discriminant"),
+        cases: cases.map((b) => b(r)),
+        defaultCase: defaultCase?.(r) ?? null,
+      },
+      ...range(node.span),
+    );
+    r.scope(statement, built);
+    return built;
+  };
+}
+
+function localComponent(
+  c: Context,
+  node: Extract<MarkupNode, { kind: "LocalComponent" }>,
+): Build<N.WhipLocalComponent> {
+  const at = c.e.length;
+  // `async` so `await` parses in its markup; the function itself is replaced by the template node.
+  emit(c.e, "async function ");
+  emitMapped(c.e, node.name, nameAfter(c.source, node.span.start.offset, "@component"));
+  emit(c.e, "(");
+  emitCode(c.e, node.params);
+  emit(c.e, "\n) {\n");
+  const list = markupList(c, node.children);
+  emit(c.e, "}\n");
+  return (r) => {
+    const fn = r.at(at, "FunctionDeclaration");
+    const built = r.make<N.WhipLocalComponent>(
+      { type: "WhipLocalComponent", id: child(fn, "id"), params: children(fn, "params"), children: list(r) },
+      ...range(node.span),
+    );
+    r.scope(fn, built);
+    return built;
+  };
+}

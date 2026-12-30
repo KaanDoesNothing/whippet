@@ -1,0 +1,47 @@
+@import type { PageProps } from "../../../lib/site"
+@import Callout from "../../components/Callout.whip"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  Callout(title="Not published yet" tone="warning")
+    p <code>whippet check</code> works in this repository but whippet-lang is not on npm. The example output on this page is real: the site runs the checker on every example when it is built. Live sections (<code>@server</code>, <code>@client</code>) are only loosely typed until milestones 5 and 6.
+
+  p <code>whippet check</code> type-checks your templates. It reads the project's <code>tsconfig.json</code>, checks every expression in every .whip file in its real scope, and reports each problem at its line and column in the .whip file.
+  @html page.snippet("tooling/check.sh")
+  p It exits with status 1 when it finds an error, so it can run in CI.
+
+  h2 What it checks
+  ul
+    li Every compiler error, the same ones the Bun loader reports. Each has a page under <a href="/errors">error codes</a>.
+    li Every embedded expression, with the names that are in scope where it is written: props, <code>@let</code> names, loop variables, <code>@component</code> parameters and imports.
+    li Component calls: a misspelled prop, a missing required prop or a value of the wrong type is an error on that attribute.
+    li TypeScript files that render templates, through generated declarations. See typed props below.
+
+  h2 A misspelled prop
+  p This component takes a required <code>name</code>:
+  @html page.sample("tooling/Greeting")
+  p This call misspells it:
+  @html page.sample("errors/WHIP5002")
+  p The Bun loader compiles it without complaint, because templates are not type-checked when they load. <code>whippet check</code> reports it as <a href="/errors/whip5002">WHIP5002</a>:
+  // Focusable so keyboard users can scroll long lines, as Shiki does for highlighted code.
+  pre(tabindex="0")
+    code {page.message("errors/WHIP5002")}
+  p A missing required prop is <a href="/errors/whip5003">WHIP5003</a>, and any other type error is <a href="/errors/whip5001">WHIP5001</a>, with TypeScript's own message.
+
+  h2 Typed props in TypeScript files
+  p A route written in TypeScript renders templates too, and should get the same check. <code>whippet check</code> and <code>whippet types</code> write a declaration for each .whip file into <code>.whippet/types</code>, so <code>views/Greeting.whip</code> gets <code>.whippet/types/views/Greeting.d.whip.ts</code>. TypeScript finds these files with two compiler options in <code>tsconfig.json</code>:
+  @html page.snippet("tooling/tsconfig-types.json")
+  ul
+    li <code>allowArbitraryExtensions</code> lets a file named <code>Greeting.d.whip.ts</code> describe the module <code>Greeting.whip</code>.
+    li <code>rootDirs</code> makes TypeScript treat <code>.whippet/types</code> as if it were the project folder, so each declaration sits next to its template.
+  p Now <code>render</code> checks the props it is given:
+  @html page.snippet("tooling/route.ts")
+  p The declarations are generated, so add <code>.whippet/</code> to <code>.gitignore</code>. Run <code>whippet types</code> before <code>tsc</code> when you run <code>tsc</code> on its own.
+
+  h2 How it works
+  p The compiler turns each template into a hidden TypeScript module, its shadow, in which every expression sits in its real scope and every component call is an object literal checked against that component's props. A table maps each position in the shadow back to the template, which is how TypeScript's errors land on the right .whip line and column. The ESLint plugin reads the same shadow.
+  p <code>typescript</code> is an optional peer dependency of whippet-lang. Only <code>whippet check</code> and <code>whippet types</code> use it; rendering never does.

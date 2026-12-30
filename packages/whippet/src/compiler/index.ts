@@ -10,6 +10,21 @@ import type { Diagnostic } from "./diagnostics";
 import { parse } from "./parser";
 
 export type { Diagnostic, DiagnosticCode, Position, Span } from "./diagnostics";
+// The formatter (prettier-plugin-whippet) prints from the syntax tree, so it needs the parser and node types.
+export { parse, type ParseResult } from "./parser";
+export type * as ast from "./ast";
+// Shadow TypeScript for `whippet check` and the ESLint parser (decision 0050).
+export {
+  declaration,
+  mapShadowOffset,
+  mapShadowRange,
+  shadow,
+  type MappedRange,
+  type MappingRole,
+  type ShadowMapping,
+  type ShadowOptions,
+  type ShadowResult,
+} from "./shadow";
 
 /** Options for {@link compile}. */
 export interface CompileOptions {

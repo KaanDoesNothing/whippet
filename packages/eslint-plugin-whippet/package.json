@@ -1,0 +1,22 @@
+{
+  "name": "eslint-plugin-whippet",
+  "version": "0.0.0",
+  "description": "ESLint parser, rules and recommended config for Whippet (.whip) templates. An experiment.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@typescript-eslint/parser": "^8.79.0",
+    "whippet-lang": "workspace:*"
+  },
+  "peerDependencies": {
+    "eslint": "^10.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10.17.0"
+  }
+}

@@ -12,7 +12,9 @@
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",
+    "eslint-plugin-whippet": "workspace:*",
     "shiki": "^4.8.3",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "vscode-whippet": "workspace:*"
   }
 }

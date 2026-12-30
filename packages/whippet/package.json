@@ -5,10 +5,15 @@
   "type": "module",
   "license": "MIT",
   "private": true,
+  "bin": {
+    "whippet": "./src/cli.ts"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./elysia": "./src/elysia.ts",
     "./bun": "./src/bun.ts",
+    "./auth": "./src/auth.ts",
+    "./session": "./src/session/index.ts",
     "./runtime": "./src/server/runtime.ts",
     "./compiler": "./src/compiler/index.ts",
     "./register": "./src/register.ts"
@@ -20,7 +25,13 @@
     "oxc-parser": "^0.165.1"
   },
   "peerDependencies": {
-    "elysia": "^1.4.0"
+    "elysia": "^1.4.0",
+    "typescript": "^6.0.3"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "elysia": "^1.4.34"

@@ -12,7 +12,7 @@ import { createHighlight } from "./lib/highlight";
 import { pageMarkdown, pageText } from "./lib/markdown";
 import { createRenderer, NotReadyError } from "./lib/render";
 import { loadSamples } from "./lib/samples";
-import { editUrl, nav, outputName, pages, type PageProps } from "./lib/site";
+import { editUrl, grammarScopes, lintRules, nav, outputName, pages, type PageProps } from "./lib/site";
 
 const here = import.meta.dir;
 const src = join(here, "src");
@@ -79,6 +79,9 @@ async function build(): Promise<void> {
       snippet: samples.snippet,
       error: page.error ?? null,
       errors: errorDocs,
+      rule: page.rule ?? null,
+      lintRules,
+      grammarScopes,
     };
     const html = await render(join(src, page.source), { page: props });
     const name = outputName(page.path);

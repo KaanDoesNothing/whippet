@@ -98,6 +98,8 @@
     background: var(--color-zinc-100);
     font-family: var(--font-mono);
     font-size: 0.9em;
+    /* Paths and scope names are long single words; let them wrap rather than widen the page at 360 px. */
+    overflow-wrap: anywhere;
   }
   .doc table {
     width: 100%;

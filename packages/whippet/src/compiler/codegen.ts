@@ -166,15 +166,25 @@ function emitNodes(w: Writer, nodes: readonly MarkupNode[], options: GenerateOpt
   }
 }
 
+/**
+ * Embedded code followed by a line break when it may end in a `//` comment, which would otherwise swallow the
+ * `;` or `)` generated after it. A `//` inside a string only adds a harmless line break.
+ */
+const endable = (code: string): string =>
+  code.includes("//")
+    ? `${code}
+`
+    : code;
+
 /** The props type and the destructuring that applies defaults. */
 function propsCode(params: readonly Param[]): { type: string; destructure: string | null } {
   if (params.length === 0) return { type: "Record<string, never>", destructure: null };
   const fields = params.map((param) => {
     const optional = param.optional || param.defaultValue !== null ? "?" : "";
-    return `readonly ${param.name}${optional}: ${param.type ?? "unknown"}`;
+    return `readonly ${param.name}${optional}: ${endable(param.type ?? "unknown")}`;
   });
   const names = params.map((param) =>
-    param.defaultValue === null ? param.name : `${param.name} = (${param.defaultValue})`,
+    param.defaultValue === null ? param.name : `${param.name} = (${endable(param.defaultValue)})`,
   );
   return { type: `{ ${fields.join("; ")} }`, destructure: `const { ${names.join(", ")} } = $props;` };
 }

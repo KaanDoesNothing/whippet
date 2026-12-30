@@ -7,7 +7,7 @@
 DocsLayout(page={page})
   h1 {page.title}
   p Every compiler error has a stable code, the line and column where it happened, a code frame and, where possible, a suggestion. Codes are never reused.
-  p Codes are grouped by range: 1xxx for indentation and layout, 2xxx for parsing, 3xxx for analysis, 4xxx for security and 9xxx for features that are not built yet.
+  p Codes are grouped by range: 1xxx for indentation and layout, 2xxx for parsing, 3xxx for analysis, 4xxx for security, 5xxx for type errors found by <a href="/tooling/check">whippet check</a>, and 9xxx for features that are not built yet.
   table
     thead
       tr

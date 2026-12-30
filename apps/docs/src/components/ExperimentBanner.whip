@@ -1,3 +1,6 @@
 // Shown on every page. The project's status must never be a surprise.
-aside(aria-label="Project status" class="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100")
+aside(
+  aria-label="Project status"
+  class="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+)
   p <strong>Experiment.</strong> Whippet was made out of curiosity, to see what AI can do: it is designed and built with Claude Code. It is unfinished and not for production use. <a href="/about" class="underline">About this project</a>
