@@ -38,7 +38,21 @@ export interface File {
   readonly props: PropsSection | null;
   readonly server: ServerSection | null;
   readonly client: ClientSection | null;
+  readonly style: StyleSection | null;
   readonly body: readonly MarkupNode[];
+  readonly span: Span;
+}
+
+/**
+ * `@style [css|scss|sass|less] [scoped]` followed by an indented stylesheet (decision 0005).
+ * Parsed from milestone 1 so the section order is fixed; compiling it arrives with milestone 4.
+ */
+export interface StyleSection {
+  readonly kind: "StyleSection";
+  readonly lang: "css" | "scss" | "sass" | "less";
+  readonly scoped: boolean;
+  /** The stylesheet with its indentation removed. `{` is literal here: styles never interpolate. */
+  readonly source: Code;
   readonly span: Span;
 }
 

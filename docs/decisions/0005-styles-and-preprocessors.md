@@ -1,6 +1,10 @@
 # 0005: Styles, SCSS and other preprocessors
 
-**Status:** proposed, 2026-12-30. Part of the framework scope in [0004](0004-full-framework-scope.md). Needs review.
+**Status:** partly accepted, 2026-12-30. Part of the framework scope in [0004](0004-full-framework-scope.md).
+
+**Decided:** component styles use the `@style` section (question 1). From milestone 1 the parser accepts it in
+the section order below and reports WHIP9001 when compiling it; preprocessing and scoping arrive later.
+Questions 2 and 3 are still open.
 
 ## Request
 
