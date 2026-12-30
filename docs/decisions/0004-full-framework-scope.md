@@ -1,6 +1,7 @@
 # 0004: Whippet becomes a full framework, with native Markdown
 
-**Status:** proposed, 2026-12-30. Needs review before work on it starts. Milestone 1 is unaffected.
+**Status:** accepted, 2026-12-30. The user asked for this scope and left the open questions to Claude (see
+"Decisions" at the end). Milestone 1 is unaffected except that the parser reserves `@route` (WHIP9001).
 
 ## Request
 
@@ -50,8 +51,7 @@ h1 {user.name}
 
 `@route` is a **new section** (between `@props` and `@server`). It runs once per request on the server, before
 rendering, and may `redirect()` or `notFound()`. It is separate from `@server` because a page's data does not
-need to be live. A page may still contain live components. *Open question: could `@props` with `t` schemas
-cover this instead of adding a section?*
+need to be live. A page may still contain live components.
 
 ### Markdown, natively
 
@@ -98,9 +98,18 @@ and enabled per collection. Untrusted Markdown, such as user comments, must not 
 
 Each milestone still ends with a review stop.
 
-## Questions for review
+## Decisions
 
-1. Is a new `@route` section acceptable, or should page data reuse `@props` and `load`?
-2. Is `::Component(attrs)` the right syntax for components inside Markdown?
-3. Should the framework milestones (3–4) come before live components as proposed, or after them?
-4. Should `whippet.config.ts` replace the plugin options, or should both stay, with the config passed to the plugin?
+1. **Keep `@route`.** Page data must not require `@server`, because `@server` makes a component live and ships
+   the runtime. `@props` describes what a parent passes in; `@route` describes what a request passes in
+   (params, query) plus per-request loads. Keeping them apart keeps components reusable and static pages
+   JavaScript-free. Section order: `@import`, `@props`, `@route`, `@server`, `@client`, `@style`, markup.
+   `@route` is only allowed in files under `pages/` (a compile error elsewhere).
+2. **`::Name(attrs)` for components in Markdown.** A block form `::Name(attrs)` followed by indented
+   Markdown passes that Markdown as the component's children. It reuses the attribute syntax, and a line
+   starting with `::` is not valid Markdown, so it cannot clash with existing content.
+3. **Framework core before live components**, as in the revised table. Routing, layouts and sessions are what
+   every app needs first. Live components then build on sessions (identity) and on the key derivation from 0006.
+4. **Both.** `whippet.config.ts` exports `defineConfig({...})`, and that object is exactly the plugin's options,
+   so `whippet dev` reads the file and a drop-in app passes the same object to `app.use(whippet(config))`.
+   One schema, one set of docs.

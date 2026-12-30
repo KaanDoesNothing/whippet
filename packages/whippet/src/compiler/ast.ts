@@ -44,7 +44,8 @@ export interface File {
 }
 
 /**
- * `@style [css|scss|sass|less] [scoped]` followed by an indented stylesheet (decision 0005).
+ * `@style [css|scss|sass|less] [global]` followed by an indented stylesheet (decision 0005).
+ * Scoped by default; `global` opts out.
  * Parsed from milestone 1 so the section order is fixed; compiling it arrives with milestone 4.
  */
 export interface StyleSection {

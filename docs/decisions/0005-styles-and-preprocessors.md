@@ -1,10 +1,8 @@
 # 0005: Styles, SCSS and other preprocessors
 
-**Status:** partly accepted, 2026-12-30. Part of the framework scope in [0004](0004-full-framework-scope.md).
-
-**Decided:** component styles use the `@style` section (question 1). From milestone 1 the parser accepts it in
-the section order below and reports WHIP9001 when compiling it; preprocessing and scoping arrive later.
-Questions 2 and 3 are still open.
+**Status:** accepted, 2026-12-30. Part of the framework scope in [0004](0004-full-framework-scope.md).
+The user chose the `@style` section and left the remaining questions to Claude (see "Decisions" at the end).
+From milestone 1 the parser accepts `@style` and compiling it reports WHIP9001; the rest arrives in milestone 4.
 
 ## Request
 
@@ -34,7 +32,7 @@ Stylus is left out: it is barely maintained.
 A new optional `@style` section, last among the sections and before the markup:
 
 ```pug
-@style scss scoped
+@style scss
   .card
     padding: 1rem
     &:hover { outline: 1px solid var(--accent) }
@@ -44,8 +42,8 @@ A new optional `@style` section, last among the sections and before the markup:
 ```
 
 - The language is `css` (default), `scss`, `sass` or `less`.
-- `scoped` rewrites the selectors so they match only this component's elements, using a per-component
-  attribute such as `data-w-3f9a`. Without `scoped`, styles are global.
+- Styles are **scoped by default**: selectors are rewritten to match only this component's elements, using a
+  per-component attribute such as `data-w-3f9a`. `@style global` (or `@style scss global`) opts out.
 - Styles are extracted at build time, deduplicated, and served as one stylesheet per page. Nothing is injected
   at runtime, so the page still ships no JavaScript.
 - Styles may not contain `{expr}` interpolation. Dynamic values go through `style:prop={...}` or CSS custom
@@ -58,8 +56,11 @@ A new optional `@style` section, last among the sections and before the markup:
 `@style` is a new section, so the brief's section order becomes `@import`, `@props`, `@route` (0004), `@server`,
 `@client`, `@style`, markup. Changing the order later would break files, so it needs agreement now.
 
-## Questions for review
+## Decisions
 
-1. Is `@style lang scoped` the right syntax, or should component styles live only in separate files?
-2. Should `scoped` be the default, as in Vue, or opt-in, as proposed?
-3. Should this ship with the framework core (milestone 3) or with Markdown and Tailwind (milestone 4)?
+1. **Syntax:** the `@style [lang] [global]` section (chosen by the user).
+2. **Scoped by default**, as in Svelte, with `global` to opt out. Styles written inside a component are almost
+   always meant for that component, and leaking them is a bug that is hard to find; global styles have a
+   natural home in imported stylesheet files. Writing `scoped` is an error whose suggestion is to remove it.
+3. **Milestone 4**, with Markdown and Tailwind. All three are build-time CSS and content work that share the
+   asset pipeline; the framework core (milestone 3) does not depend on them.

@@ -1,6 +1,7 @@
 # 0006: Built-in sessions, cookies and auth helpers
 
-**Status:** proposed, 2026-12-30. Part of the framework scope in [0004](0004-full-framework-scope.md). Needs review.
+**Status:** accepted, 2026-12-30. Part of the framework scope in [0004](0004-full-framework-scope.md). The user
+left the open questions to Claude (see "Decisions" at the end).
 
 ## Request
 
@@ -86,8 +87,16 @@ A second, shorter variant built on `sqliteStore` goes into the cookbook, so the 
 Part of the framework core, milestone 3 in 0004. It needs the HMAC and key code from the live-state work, so
 that code moves into milestone 3 too.
 
-## Questions for review
+## Decisions
 
-1. Should the default store be the encrypted cookie (no setup) or `sqliteStore` (revocable, safer for admin areas)?
-2. Should OAuth sign-in (GitHub, Google, ...) be a first-party add-on, and in which milestone?
-3. Should `requireSession` and `requireRole` be built in, or only shown as recipes, as `auth.ts` does today?
+1. **The default store is the encrypted cookie.** It works with no setup on every host, including read-only
+   file systems, which matches the "easy, like Nuxt" goal. Its known limit (no revocation before expiry) is
+   handled by: a default `maxAge` of 8 hours, `requireRole` always reading current data, and docs plus a
+   startup hint recommending `sqliteStore` for admin areas. The `create-whippet` "app" template uses
+   `sqliteStore` (bun:sqlite, no extra dependency).
+2. **OAuth is an optional first-party package** (`whippet-lang-oauth`), built in the brief's tooling
+   milestone (8 in 0004's table), on top of `session.set()`. It stays out of the core so the core needs no
+   third-party auth dependency.
+3. **Built in.** `requireSession`, `requireRole`, `hashPassword` and `verifyPassword` are small but easy to get
+   subtly wrong (timing leaks, reading a stale role). Shipping one tested version beats every app copying a
+   recipe. They live in `whippet-lang/auth`, so apps that do their own auth do not load them.
