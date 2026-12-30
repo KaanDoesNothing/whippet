@@ -114,6 +114,25 @@ Run the admin example (sign in as `admin@example.com` with the password you choo
 ADMIN_PASSWORD=choose-one WHIPPET_SECRET="$(openssl rand -hex 32)" bun examples/admin/server.ts
 ```
 
+## Deploying the docs (Coolify)
+
+The docs site builds into a small Docker image (Bun builds the static site, Caddy serves it). In Coolify:
+
+1. **New resource → Public or Private repository**, pointing at this repository and the `main` branch.
+2. **Build pack:** Dockerfile. **Base directory:** `/`. **Dockerfile location:** `/apps/docs/Dockerfile`.
+3. **Ports exposes:** `80`. **Health check path:** `/healthz`.
+4. **Environment variables:** add `WHIPPET_DOCS_URL` with your public address (for example
+   `https://whippet.example.com`) and mark it as a **build variable**; it is used for canonical links and the
+   sitemap.
+5. Set the domain and deploy. Coolify's proxy handles HTTPS.
+
+To try the image locally:
+
+```bash
+docker build -f apps/docs/Dockerfile --build-arg WHIPPET_DOCS_URL=http://localhost:8080 -t whippet-docs .
+docker run --rm -p 8080:80 whippet-docs
+```
+
 ## Repository layout
 
 ```text
