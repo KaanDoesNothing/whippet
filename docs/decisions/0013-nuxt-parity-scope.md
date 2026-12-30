@@ -27,3 +27,16 @@ progressive navigation) and non-Bun runtimes stay out.
 
 Each piece gets its own decision records, tests, docs and a passing `bun run check`, as before. Nothing is
 published or deployed without asking.
+
+## Additions (same day)
+
+7. **Vite support:** a first-party `whippet-lang/vite` plugin so `.whip` and `.md` files work in Vite projects
+   (Vite's dev server and SSR, with Vite handling browser assets and hot updates), and an option for a Whippet
+   project to use Vite as its asset pipeline instead of `Bun.build`. Whippet still runs on Bun; Vite runs under
+   `bun --bun vite`. This is a second build path, so it must produce the same HTML and pass the same tests.
+8. **Consistency:** `docs/conventions.md` sets the naming, configuration, error and docs rules every feature
+   follows, and a final review pass aligns existing code and docs with it.
+
+Built in two waves: server engine, real-time, modules and layers, DevTools and testing, forms and data first;
+then the built-in extras (fonts, icons, color mode, Open Graph images, robots), Vite support and the
+consistency review.

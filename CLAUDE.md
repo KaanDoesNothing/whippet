@@ -56,6 +56,7 @@ bench/                       benchmarks and baseline
 - TypeScript is pinned to 6.0.x because `typescript-eslint` 8.79 needs `<6.1.0`. Do not bump to 7.
 - Strict TS with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. No `any`, no `@ts-ignore`,
   no `as` assertion without a comment giving the reason.
+- Follow `docs/conventions.md` for public API names, config keys, errors and docs shape.
 - Small single-purpose modules, plain functions and data. No abstraction without a second real use.
 - Comments explain why. Every public export has TSDoc with an example.
 - Every compiler error has a stable `WHIPnnnn` code, exact line and column, a code frame, a suggestion where
