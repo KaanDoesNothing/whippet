@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/.dist-build
+**/.whippet
+**/coverage
+**/*.sqlite
+.git
+.vscode
