@@ -1,12 +1,15 @@
+@import Icon from "./Icon.whip"
+
 @props
   title: string
-  tone: "note" | "warning" = "note"
+  tone: "note" | "tip" | "warning" | "danger" = "note"
 
-// Tailwind variant classes such as dark:bg-sky-950 contain a colon, so they go in a class string rather than
-// the .class shorthand or a conditional class.
-@let toneClasses = tone === "warning" ? "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950" : "border-sky-300 bg-sky-50 dark:border-sky-800 dark:bg-sky-950"
+@let icon = tone === "tip" ? "lightbulb" : tone === "note" ? "info" : "warning"
 
-// The title carries the meaning, so the callout never depends on color alone.
-aside(class="rounded-lg border p-4 {toneClasses}")
-  p(class="font-semibold") {title}
+// The icon and the title carry the meaning, so the callout never depends on color alone. Colors live in
+// styles.css (.callout-*), so one place keeps every tone consistent in both themes.
+aside(class="callout callout-{tone}")
+  p.callout-title
+    Icon(name={icon})
+    span {title}
   @children

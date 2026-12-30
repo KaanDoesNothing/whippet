@@ -1,0 +1,197 @@
+/**
+ * The prerender pass of `whippet build` (decision 0165). It runs inside the built app, in a child process of the
+ * build, so pages render exactly as `whippet start` would render them, and functions in the config (`routes`)
+ * can call `content()`. Each page is requested like a browser without cookies would request it; a `200` HTML
+ * answer is written to `public/<path>/index.html`.
+ */
+import { existsSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { pageExports } from "../router/page-info";
+import { scanPages } from "../router/scan";
+import { settingsOf } from "../settings";
+import type { PrerenderOptions } from "./options";
+import { prerenderedPath } from "./serve";
+
+/** Which pages a build prerenders: every page (`--prerender` or `prerender` in the config) or marked ones. */
+export type PrerenderMode = "all" | "marked";
+
+/**
+ * What to prerender.
+ *
+ * @example
+ * ```ts
+ * const plan: PrerenderPlan = { paths: ["/", "/about"], crawl: true, exclude: [] };
+ * ```
+ */
+export interface PrerenderPlan {
+  /** Paths that must prerender; anything other than a `200` HTML answer is an error. */
+  readonly paths: readonly string[];
+  /** Follow links to other pages of the site; a broken link is a warning. */
+  readonly crawl: boolean;
+  /** Paths never prerendered; a final `*` matches the rest of the path. */
+  readonly exclude: readonly string[];
+}
+
+/**
+ * What a prerender pass did.
+ *
+ * @example
+ * ```ts
+ * const result: PrerenderResult = { written: ["/"], errors: [], warnings: [] };
+ * ```
+ */
+export interface PrerenderResult {
+  readonly written: readonly string[];
+  readonly errors: readonly string[];
+  readonly warnings: readonly string[];
+}
+
+const ORIGIN = "http://localhost";
+
+/**
+ * Whether `path` matches one of the `exclude` patterns.
+ *
+ * @example
+ * ```ts
+ * isExcluded("/admin/users", ["/admin/*"]); // true
+ * ```
+ */
+export function isExcluded(path: string, exclude: readonly string[]): boolean {
+  return exclude.some((pattern) => (pattern.endsWith("*") ? path.startsWith(pattern.slice(0, -1)) : path === pattern));
+}
+
+/**
+ * A link's path when it points at another page of the same site: no other origin, no file extension. The
+ * query and fragment are dropped, and so is a trailing slash.
+ *
+ * @example
+ * ```ts
+ * linkTarget("../guide#setup", "/docs/intro"); // "/guide"
+ * linkTarget("https://example.com/", "/"); // null
+ * ```
+ */
+export function linkTarget(href: string, from: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(href, `${ORIGIN}${from}`);
+  } catch {
+    return null;
+  }
+  if (url.origin !== ORIGIN) return null;
+  const path = url.pathname.length > 1 && url.pathname.endsWith("/") ? url.pathname.slice(0, -1) : url.pathname;
+  const last = path.slice(path.lastIndexOf("/") + 1);
+  return /\.[A-Za-z0-9]+$/.test(last) ? null : path;
+}
+
+/** The `href` of every `<a>` in `html`. */
+async function linksOf(html: string): Promise<string[]> {
+  const hrefs: string[] = [];
+  const rewriter = new HTMLRewriter().on("a[href]", {
+    element(element) {
+      const href = element.getAttribute("href");
+      if (href !== null) hrefs.push(href);
+    },
+  });
+  await rewriter.transform(new Response(html)).text();
+  return hrefs;
+}
+
+/**
+ * Requests every planned path from `handle` (and, with `crawl`, every page they link to) and writes each HTML
+ * page under `outDir`. A file that is already there (from `public/`) is never overwritten.
+ *
+ * @example
+ * ```ts
+ * const result = await prerender((request) => app.handle(request), plan, "/repo/site/dist/public");
+ * ```
+ */
+export async function prerender(
+  handle: (request: Request) => Promise<Response>,
+  plan: PrerenderPlan,
+  outDir: string,
+): Promise<PrerenderResult> {
+  const written: string[] = [];
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const queue: { readonly path: string; readonly required: boolean; readonly from: string | null }[] = plan.paths.map(
+    (path) => ({ path, required: true, from: null }),
+  );
+  const seen = new Set(queue.map((item) => item.path));
+  for (let item = queue.shift(); item !== undefined; item = queue.shift()) {
+    const { path, required, from } = item;
+    const problems = required ? errors : warnings;
+    const segments = prerenderedPath(path);
+    if (segments === null) {
+      problems.push(`${path}: this path cannot be written as a file.`);
+      continue;
+    }
+    const response = await handle(new Request(`${ORIGIN}${path}`));
+    const type = response.headers.get("content-type") ?? "";
+    if (response.status !== 200 || !type.startsWith("text/html")) {
+      const link = from === null ? "" : ` (linked from ${from})`;
+      problems.push(
+        `${path}${link}: answered ${String(response.status)} ${type}, not a 200 HTML page; not prerendered.`,
+      );
+      continue;
+    }
+    const html = await response.text();
+    const file = join(outDir, ...segments);
+    if (existsSync(file)) {
+      errors.push(`${path}: ${file} already exists in public/; remove it or exclude the page.`);
+      continue;
+    }
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, html);
+    written.push(path);
+    if (!plan.crawl) continue;
+    for (const href of await linksOf(html)) {
+      const target = linkTarget(href, path);
+      if (target === null || seen.has(target) || isExcluded(target, plan.exclude)) continue;
+      seen.add(target);
+      queue.push({ path: target, required: false, from: path });
+    }
+  }
+  return { written, errors, warnings };
+}
+
+function optionsOf(value: boolean | PrerenderOptions | undefined): PrerenderOptions {
+  return typeof value === "object" ? value : {};
+}
+
+/** A `.md` page's frontmatter `prerender`, or `undefined` for other pages. */
+async function pageFlag(file: string): Promise<unknown> {
+  if (!file.endsWith(".md")) return undefined;
+  return pageExports(await import(pathToFileURL(file).href)).frontmatter.prerender;
+}
+
+/**
+ * The plan for a project: in `all` mode every page without parameters (unless a `.md` page says
+ * `prerender: false`), the config's `routes`, and crawled links; in `marked` mode only `.md` pages whose
+ * frontmatter says `prerender: true`, without crawling.
+ *
+ * @example
+ * ```ts
+ * const plan = await planPrerender(config, "/repo/site/dist", "all");
+ * ```
+ */
+export async function planPrerender(config: unknown, root: string, mode: PrerenderMode): Promise<PrerenderPlan> {
+  const options = optionsOf(settingsOf(config).prerender);
+  const exclude = options.exclude ?? [];
+  const pagesOption: unknown = typeof config === "object" && config !== null ? Reflect.get(config, "pages") : undefined;
+  const pagesDir = resolve(root, typeof pagesOption === "string" ? pagesOption : "app/pages");
+  const paths: string[] = [];
+  if (existsSync(pagesDir)) {
+    for (const page of scanPages(pagesDir).pages) {
+      if (page.path.includes(":") || page.path.includes("*") || isExcluded(page.path, exclude)) continue;
+      const flag = await pageFlag(page.file);
+      if (mode === "all" ? flag !== false : flag === true) paths.push(page.path);
+    }
+  }
+  if (mode === "all") {
+    const routes = typeof options.routes === "function" ? await options.routes() : (options.routes ?? []);
+    for (const route of routes) if (!paths.includes(route) && !isExcluded(route, exclude)) paths.push(route);
+  }
+  return { paths, crawl: mode === "all" && options.crawl !== false, exclude };
+}

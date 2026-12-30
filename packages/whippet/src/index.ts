@@ -67,6 +67,19 @@ export type { SessionHandle, ResolvedContext } from "./session/types";
 export type { Component, Content, RenderOptions as ComponentRenderOptions } from "./server/component";
 
 /**
+ * The `page` prop every layout of a file route receives (decision 0161): the page's title, URL path, and a
+ * Markdown page's frontmatter and headings.
+ *
+ * @example
+ * ```ts
+ * import type { PageInfo } from "whippet-lang";
+ *
+ * const title = (page: PageInfo) => (page.title === null ? "My site" : `${page.title} | My site`);
+ * ```
+ */
+export type { PageInfo } from "./router/page-info";
+
+/**
  * Props type of a `.whip` import until `whippet check` (milestone 2) generates exact types per file.
  *
  * @example

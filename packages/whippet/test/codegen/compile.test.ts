@@ -117,11 +117,10 @@ describe("errors", () => {
     ]);
   });
 
-  test("@style reports WHIP9001", () => {
+  test("@style compiles since milestone 4 (its own tests are in test/styles)", () => {
     const result = compile(`@style\n  .a { color: red }\n\np Hi\n`, { filename: "S.whip", id: "S" });
-    expect(result.diagnostics.map((d) => [d.code, d.message])).toEqual([
-      ["WHIP9001", "Component styles (@style) are available in milestone 4."],
-    ]);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.css).toMatch(/^\.a\[data-w-[0-9a-z]{7}\] \{ color: red \}$/);
   });
 
   test("parse errors stop code generation", () => {

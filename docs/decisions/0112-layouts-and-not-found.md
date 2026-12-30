@@ -38,3 +38,6 @@ methods keep Elysia's own answer, so an API client is not sent HTML.
 
 A request that matched no route never reached `resolve`, so its context is built in `onError`. Elysia leaves
 `cookie` undefined there (despite its type), so the jar is parsed with `elysia/cookies`' `parseCookie`.
+
+**Update (milestone 4):** layouts now receive one prop, `page` (title, path, and a Markdown page's frontmatter and
+headings), which closes the title gap above; see [0161](0161-markdown-pages-and-page-prop.md).

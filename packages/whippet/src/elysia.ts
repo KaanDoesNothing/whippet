@@ -16,9 +16,16 @@ import { staticFiles } from "./router/static";
 import { isForbidden } from "./server/forbidden";
 import { checkSecret } from "./server/keys";
 import { crossSiteCheck, type CrossSiteOptions } from "./server/origin";
+import type { PageStyles } from "./server/head";
 import { htmlResponse, renderPage } from "./server/render";
+import { createPageStyles } from "./styles/page";
+import type { TailwindOption } from "./styles/tailwind";
 import { disabledSession, openSession, sessionConfig, type CookieIO, type SessionConfig } from "./session/handle";
 import type { ResolvedContext, SessionHandle, SessionOptions } from "./session/types";
+import type { ContentConfig } from "./content/config";
+import { configureContent } from "./content/registry";
+import type { PrerenderOptions } from "./prerender/options";
+import type { MarkdownConfig } from "./settings";
 
 /**
  * The parts of Elysia's request context that the `context` option receives, and the request's session.
@@ -126,6 +133,29 @@ export interface BaseOptions {
   readonly public?: string;
   /** The directory `pages` and `public` are relative to. Defaults to the working directory. */
   readonly root?: string;
+  /**
+   * Builds Tailwind CSS 4 and adds it to every page through `@whippetHead` (decision 0154): `true` for
+   * `@import "tailwindcss"` with automatic source detection from `root`, which scans `.whip` and `.md` files, or
+   * `{ input }` naming the project's own Tailwind stylesheet. Needs `tailwindcss`, `@tailwindcss/postcss` and
+   * `postcss` installed.
+   */
+  readonly tailwind?: TailwindOption;
+  /**
+   * How `.md` files and `@markdown` blocks compile: a build-time `highlight(code, lang)` for code blocks and
+   * `allowHtml` for raw HTML in `.md` files (decision 0160). Read by the loader and `whippet build`.
+   */
+  readonly markdown?: MarkdownConfig;
+  /**
+   * Content collections for `content("blog")` from `whippet-lang/content`: the content directory (default
+   * `app/content`) and a schema per collection (decision 0163).
+   */
+  readonly content?: ContentConfig;
+  /**
+   * Prerenders pages to static HTML in `whippet build` (decision 0165): `true` for every page without route
+   * parameters and the pages they link to, or options with more `routes`. Off by default; `whippet build
+   * --prerender` turns it on for one build.
+   */
+  readonly prerender?: boolean | PrerenderOptions;
 }
 
 /**
@@ -273,11 +303,13 @@ async function notFoundResponse(
   table: PageTable | null,
   request: Request,
   context: ResolvedContext,
+  styles: PageStyles,
 ): Promise<Response> {
   const entry = table === null ? null : notFoundPage(table, new URL(request.url).pathname);
   if (entry !== null) {
     try {
-      const html = await renderEntry(entry, { params: {}, query: queryOf(request), context });
+      const path = new URL(request.url).pathname;
+      const html = await renderEntry(entry, { params: {}, query: queryOf(request), context, styles, path });
       return htmlResponse(html, 404);
     } catch (error) {
       if (isRedirect(error)) return redirectResponse(error);
@@ -328,6 +360,15 @@ export function whippet(options: WhippetOptions) {
   // Scanned now, so a bad file name or a duplicate route stops the server from starting.
   const table = options.pages === undefined ? null : scanPages(resolvePath(root, options.pages));
   const serveStatic = options.public === undefined ? null : staticFiles(resolvePath(root, options.public));
+  // Component styles and Tailwind for `@whippetHead`, and the stylesheets a build extracted (decision 0152).
+  const pageStyles = createPageStyles({
+    root,
+    production,
+    path: options.path ?? DEFAULT_PATH,
+    ...(options.tailwind === undefined ? {} : { tailwind: options.tailwind }),
+  });
+  // `content("blog")` in a `@route` load reads the collections of the app that was created last (decision 0163).
+  configureContent({ root, content: options.content ?? {}, markdown: options.markdown ?? {} });
 
   // The resolved context of each request, so `onError` can render a 404 page with it.
   const contexts = new WeakMap<Request, ResolvedContext>();
@@ -344,6 +385,8 @@ export function whippet(options: WhippetOptions) {
   // onRequest is always global in Elysia: it runs before routing, for every request the app receives.
   if (crossSite) plugin.onRequest(({ request }) => crossSite(request));
   if (serveStatic) plugin.onRequest(async ({ request }) => (await serveStatic(request)) ?? undefined);
+  // Only a production build has extracted stylesheets to serve.
+  if (production) plugin.onRequest(async ({ request }) => (await pageStyles.serve(request)) ?? undefined);
   const app = plugin
     .onError({ as: "global" }, async ({ error, code, request, cookie, headers, set, server, path }) => {
       if (isRedirect(error)) return redirectResponse(error);
@@ -359,7 +402,7 @@ export function whippet(options: WhippetOptions) {
           const jar = (cookie as typeof cookie | undefined) ?? (await parseCookie(set, request.headers.get("cookie")));
           context = await resolveRequest({ request, cookie: jar, headers, set, server, path });
         }
-        return notFoundResponse(table, request, context);
+        return notFoundResponse(table, request, context, pageStyles.styles);
       }
       if (!production || !isServerFault(code)) return;
       const id = crypto.randomUUID();
@@ -378,14 +421,22 @@ export function whippet(options: WhippetOptions) {
           renderOptions && "layout" in renderOptions
             ? { component: renderOptions.layout, props: renderOptions.layoutProps }
             : undefined;
-        const html = await renderPage(component, props, context, layout);
+        const html = await renderPage(component, props, context, layout, pageStyles.styles);
         return htmlResponse(html, renderOptions?.status);
       };
       return { whippet: context, session, render };
     });
   for (const entry of table?.pages ?? []) {
-    app.get(entry.path, async ({ whippet: context, params, query }) =>
-      htmlResponse(await renderEntry(entry, { params, query, context })),
+    app.get(entry.path, async ({ whippet: context, params, query, request }) =>
+      htmlResponse(
+        await renderEntry(entry, {
+          params,
+          query,
+          context,
+          styles: pageStyles.styles,
+          path: new URL(request.url).pathname,
+        }),
+      ),
     );
   }
   return app;

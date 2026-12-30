@@ -6,9 +6,12 @@
  * way in development and production, while no template is compiled at runtime (decision 0122).
  */
 import { plugin } from "bun";
-import type { AnyElysia } from "elysia";
+import { Elysia, type AnyElysia } from "elysia";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { prerenderedFiles } from "../prerender/serve";
 import { buildApp, defaultFramework, type Framework } from "./framework";
+import { prerenderBuilt, prerenderMode } from "./prerender";
 
 /**
  * What the generated server entry passes to {@link serveBuilt}.
@@ -75,7 +78,12 @@ export async function createBuiltApp<Config>(built: BuiltApp, framework: Framewo
   // that reads `Bun.env` must see the same. An empty value counts as unset.
   if (Bun.env.NODE_ENV === undefined || Bun.env.NODE_ENV === "") Bun.env.NODE_ENV = "production";
   registerBuiltModules(built);
-  return buildApp(framework, built.root, false);
+  const app = await buildApp(framework, built.root, false);
+  // Prerendered pages are answered before any route runs (decision 0165). Not while prerendering itself.
+  const pages = join(built.root, "public");
+  if (prerenderMode(Bun.env) !== null || !existsSync(pages)) return app;
+  const serve = prerenderedFiles(pages);
+  return new Elysia().onRequest(async ({ request }) => (await serve(request)) ?? undefined).use(app);
 }
 
 /**
@@ -105,6 +113,17 @@ export function listenOptions(env: Readonly<Record<string, string | undefined>>)
 export async function serveBuilt<Config>(built: BuiltApp, framework?: Framework<Config>): Promise<AnyElysia> {
   const app =
     framework === undefined ? await createBuiltApp(built, defaultFramework) : await createBuiltApp(built, framework);
+  const mode = prerenderMode(Bun.env);
+  if (mode !== null) {
+    // `whippet build` ran this bundle to prerender it; it prints its own summary and exits.
+    const code =
+      framework === undefined
+        ? await prerenderBuilt(app, defaultFramework, built.root, mode)
+        : await prerenderBuilt(app, framework, built.root, mode);
+    process.exit(code);
+    // Not reached in a real run; keeps the app from listening if `process.exit` was replaced.
+    return app;
+  }
   app.listen(listenOptions(process.env));
   console.log(`Whippet: listening on ${app.server?.url.href ?? "?"}`);
   return app;

@@ -7,7 +7,7 @@ import { Elysia } from "elysia";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createApp } from "../../src/app";
+import { createApp, defineServer } from "../../src/app";
 import { defineConfig, loadConfig } from "../../src/config";
 import { whippet, type WhippetOptions } from "../../src/elysia";
 import { notFound, type Context } from "../../src/index";
@@ -274,5 +274,13 @@ describe("config and createApp", () => {
     );
     expect((await get("/about", "GET", site)).body).toContain("<p>about</p>");
     expect((await get("/robots.txt", "GET", site)).status).toBe(200);
+  });
+
+  test("defineServer returns its function, whose routes get the typed session (decision 0130)", async () => {
+    const extend = defineServer((site) =>
+      site.get("/who", ({ session, whippet: ctx }) => String(session === ctx.session)),
+    );
+    const site = extend(app());
+    expect((await get("/who", "GET", site)).body).toBe("true");
   });
 });

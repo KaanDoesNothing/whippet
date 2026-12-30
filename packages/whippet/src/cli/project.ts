@@ -44,8 +44,8 @@ export async function listFiles(root: string, extension: string): Promise<string
  * // app/server.ts
  * import { Elysia } from "elysia";
  * export default new Elysia().get("/api/health", () => ({ ok: true }));
- * // or
- * export default (app: AnyElysia) => app.get("/api/health", () => ({ ok: true }));
+ * // or, with `session`, `whippet` and `render` typed in the routes (decision 0130):
+ * export default defineServer((app) => app.post("/logout", async ({ session }) => session.clear()));
  * ```
  */
 export type ServerExtension = AnyElysia | ((app: AnyElysia) => AnyElysia | Promise<AnyElysia>);

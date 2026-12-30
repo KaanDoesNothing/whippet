@@ -18,6 +18,7 @@ const entrypoints = [
   "./src/bun.ts",
   "./src/auth.ts",
   "./src/session/index.ts",
+  "./src/content/index.ts",
   "./src/register.ts",
   "./src/server/runtime.ts",
   "./src/compiler/index.ts",

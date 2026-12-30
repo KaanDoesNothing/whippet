@@ -1,0 +1,9 @@
+@props
+  title: string
+
+@style
+  .card { border: 1px solid var(--accent); }
+
+.card
+  h2 {title}
+  @children

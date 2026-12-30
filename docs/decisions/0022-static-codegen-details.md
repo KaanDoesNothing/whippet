@@ -24,6 +24,6 @@ Choices made while generating code for milestone 1, where the brief leaves room.
 8. **`@match`** compiles to `switch`, so cases compare with `===`. Without a matching case and without
    `@default` it renders nothing; the exhaustiveness check (WHIP3002) needs types and comes with `whippet check`.
 9. **Void elements** (`input`, `br`, `img`, ...) get no closing tag, and content inside one is WHIP3004.
-10. **`@whippetHead`** renders nothing for static pages.
+10. **`@whippetHead`** renders nothing for static pages. (Since milestone 4 it writes the page's styles, see 0152.)
 11. **Generated names** start with `$` (`$w`, `$ctx`, `$props`, `$o`, `$i1`). Templates should not declare names
     that start with `$`.

@@ -8,6 +8,10 @@ import { analyze } from "./analyze";
 import { generate } from "./codegen";
 import type { Diagnostic } from "./diagnostics";
 import { parse } from "./parser";
+import { compileStyle } from "./style/index";
+import { lex } from "./lexer";
+import type { Highlight } from "./markdown";
+import { renderMarkdownBlocks } from "./markdown/template-block";
 
 export type { Diagnostic, DiagnosticCode, Position, Span } from "./diagnostics";
 // The formatter (prettier-plugin-whippet) prints from the syntax tree, so it needs the parser and node types.
@@ -20,6 +24,16 @@ export {
   type MarkdownOptions,
   type MarkdownResult,
 } from "./markdown";
+// Component styles (decisions 0005 and 0150): the loader runs preprocessors and maps their errors with these.
+export {
+  findInterpolations,
+  scopeAttribute,
+  scopeCss,
+  styleHeader,
+  styleSpan,
+  type CssProblem,
+  type ScopedCss,
+} from "./style/index";
 // Shadow TypeScript for `whippet check` and the ESLint parser (decision 0050).
 export {
   declaration,
@@ -41,6 +55,13 @@ export interface CompileOptions {
   readonly id: string;
   /** `true` in development: adds source location comments to the output. Defaults to `false`. */
   readonly dev?: boolean;
+  /**
+   * The `@style` section after the loader's preprocessor (Sass, Less, PostCSS) ran, as plain CSS that is not yet
+   * scoped. Without it, `@style` and `@style css` are used as written and other languages are WHIP3007.
+   */
+  readonly css?: string;
+  /** For `@markdown` blocks: highlights fenced code at compile time, as for `.md` files (decision 0162). */
+  readonly markdown?: { readonly highlight?: Highlight };
 }
 
 /**
@@ -50,6 +71,8 @@ export interface CompileOptions {
 export interface CompileResult {
   readonly code: string;
   readonly diagnostics: readonly Diagnostic[];
+  /** The component's final, scoped CSS when it has a non-empty `@style` section; the build extracts it. */
+  readonly css?: string;
 }
 
 /**
@@ -78,12 +101,34 @@ export function componentName(filename: string): string {
 export function compile(source: string, options: CompileOptions): CompileResult {
   const parsed = parse(source, options.filename);
   const diagnostics = [...parsed.diagnostics, ...analyze(parsed.file, source, options.filename)];
+  const style =
+    parsed.file.style === null
+      ? null
+      : compileStyle(
+          source,
+          parsed.file.style,
+          options.css === undefined ? { id: options.id } : { id: options.id, css: options.css },
+        );
+  if (style !== null) diagnostics.push(...style.diagnostics);
+  // `@markdown` blocks render at compile time (decision 0162); only files that have one pay for it.
+  const markdown = source.includes("@markdown")
+    ? renderMarkdownBlocks(
+        parsed.file.body,
+        source,
+        options.filename,
+        lex(source).lines,
+        options.markdown?.highlight ?? null,
+      )
+    : null;
+  if (markdown !== null) diagnostics.push(...markdown.diagnostics);
   if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) return { code: "", diagnostics };
   const code = generate(parsed.file, {
     name: componentName(options.filename),
     id: options.id,
     filename: options.filename,
     dev: options.dev ?? false,
+    ...(style === null ? {} : { style: { css: style.css, attribute: style.attribute } }),
+    ...(markdown === null ? {} : { markdown: markdown.blocks }),
   });
-  return { code, diagnostics };
+  return style === null || style.css === null ? { code, diagnostics } : { code, diagnostics, css: style.css };
 }

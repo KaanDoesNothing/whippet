@@ -1,16 +1,17 @@
 /**
  * Checks a parsed file for problems the parser cannot see: features that are not built yet (WHIP9001),
  * dynamic values where they would run as code (WHIP4001), duplicate attributes (WHIP3001), content in void
- * elements (WHIP3004), `@route` outside `pages/` (WHIP3005), names `@route` declares twice, and invalid style
- * properties or local component parameters.
+ * elements (WHIP3004), `@route` outside `pages/` (WHIP3005), `{expr}` inside `@style` (WHIP4002), names `@route`
+ * declares twice, and invalid style properties or local component parameters.
  *
  * Code generation runs only when this reports no errors, so it can trust the tree.
  */
-import type { AttributeNode, Code, File, MarkupNode, Template } from "./ast";
+import type { AttributeNode, Code, File, MarkupNode, StyleSection, Template } from "./ast";
 import { RAW_TEXT_ELEMENTS, STYLE_PROPERTY, VOID_ELEMENTS, isExecutableAttribute, tagName } from "./codegen/html";
 import { codeSpan } from "./codegen/positions";
 import { findCalls, splitParams } from "./codegen/scan";
 import type { Diagnostic, DiagnosticCode, Span } from "./diagnostics";
+import { findInterpolations } from "./style/interpolation";
 
 interface Analysis {
   readonly source: string;
@@ -132,6 +133,19 @@ function checkAttribute(a: Analysis, attribute: AttributeNode, element: string |
   }
 }
 
+/** Reports `{expr}` in a `@style` section: styles never interpolate (decision 0005). */
+function checkStyle(a: Analysis, style: StyleSection): void {
+  for (const found of findInterpolations(style.source.code)) {
+    report(
+      a,
+      "WHIP4002",
+      "Styles cannot contain `{expr}` interpolation.",
+      codeSpan(a.source, style.source, found.start, found.end - found.start),
+      "Set dynamic values with `style:prop={value}` on the element, or through a CSS custom property.",
+    );
+  }
+}
+
 /** Reports dynamic content inside `script` or `style`, which would run as code. */
 function checkRawText(a: Analysis, node: MarkupNode, element: string): void {
   const dynamic = (span: Span): void => {
@@ -150,6 +164,7 @@ function checkRawText(a: Analysis, node: MarkupNode, element: string): void {
       });
       return;
     case "RawHtml":
+    case "Markdown":
     case "ComponentCall":
     case "Children":
     case "Render":
@@ -190,6 +205,7 @@ function checkNode(a: Analysis, node: MarkupNode, rawText: string | null): void 
       for (const slot of node.slots) checkNodes(a, slot.children, rawText);
       return;
     case "Text":
+    case "Markdown":
       codesOf(node.content).forEach((code) => {
         checkPending(a, code);
       });
@@ -291,7 +307,7 @@ export function analyze(file: File, source: string, filename = ""): Diagnostic[]
   checkRoute(a, file, filename);
   if (file.server !== null) notYet(a, "Live components (@server) are", 3, file.server.span);
   if (file.client !== null) notYet(a, "Client state (@client) is", 4, file.client.span);
-  if (file.style !== null) notYet(a, "Component styles (@style) are", 4, file.style.span);
+  if (file.style !== null) checkStyle(a, file.style);
   checkNodes(a, file.body, null);
   return a.diagnostics.sort((x, y) => x.span.start.offset - y.span.start.offset);
 }

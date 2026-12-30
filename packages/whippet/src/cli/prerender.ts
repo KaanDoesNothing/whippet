@@ -1,0 +1,107 @@
+/**
+ * Prerendering from the build output (decision 0165). `whippet build` runs the new `server.js` with
+ * `WHIPPET_PRERENDER` set; the bundle then builds its app as `whippet start` would, prerenders instead of
+ * listening, and exits. Running the real bundle means prerendered pages are exactly what the server would send.
+ */
+import type { AnyElysia } from "elysia";
+import { join } from "node:path";
+import { planPrerender, prerender, type PrerenderMode } from "../prerender/run";
+import type { Framework } from "./framework";
+
+/** The environment variable that turns a server bundle into a prerender pass, with its mode as value. */
+export const PRERENDER_ENV = "WHIPPET_PRERENDER";
+
+/**
+ * The prerender mode asked for by the environment, or `null` for a normal start.
+ *
+ * @example
+ * ```ts
+ * prerenderMode({ WHIPPET_PRERENDER: "all" }); // "all"
+ * ```
+ */
+export function prerenderMode(env: Readonly<Record<string, string | undefined>>): PrerenderMode | null {
+  const value = env[PRERENDER_ENV];
+  return value === "all" || value === "marked" ? value : null;
+}
+
+/**
+ * Prerenders the built app at `root` into `root/public` and returns the exit code: 1 when a required page
+ * failed. Progress goes to stdout and problems to stderr, which the build forwards.
+ *
+ * @example
+ * ```ts
+ * process.exitCode = await prerenderBuilt(app, framework, built.root, "all");
+ * ```
+ */
+export async function prerenderBuilt<Config>(
+  app: AnyElysia,
+  framework: Framework<Config>,
+  root: string,
+  mode: PrerenderMode,
+): Promise<number> {
+  const plan = await planPrerender(await framework.loadConfig(root), root, mode);
+  const result = await prerender((request) => app.handle(request), plan, join(root, "public"));
+  for (const warning of result.warnings) console.error(`warning: ${warning}`);
+  for (const error of result.errors) console.error(`error: ${error}`);
+  console.log(`prerendered ${String(result.written.length)} pages`);
+  return result.errors.length > 0 ? 1 : 0;
+}
+
+/** A frontmatter line `prerender: true`, before the closing `---`. */
+const MARKED = /^---\r?\n(?:(?!---)[^\n]*\n)*?prerender:[ \t]*true[ \t]*\r?\n/;
+
+/**
+ * Whether and how a build prerenders: `all` with `--prerender` or a `prerender` config other than `false`;
+ * `marked` when a `.md` page under `app/pages` says `prerender: true` in its frontmatter; otherwise `null`.
+ * `prerender: false` in the config turns prerendering off unless `--prerender` is given.
+ *
+ * @example
+ * ```ts
+ * await buildPrerenderMode("/repo/site", ["app/pages/about.md"], undefined, false); // "marked" or null
+ * ```
+ */
+export async function buildPrerenderMode(
+  root: string,
+  files: readonly string[],
+  config: boolean | object | undefined,
+  flag: boolean,
+): Promise<PrerenderMode | null> {
+  if (flag || (config !== undefined && config !== false)) return "all";
+  if (config === false) return null;
+  for (const file of files) {
+    if (!file.startsWith("app/pages/") || !file.endsWith(".md")) continue;
+    if (MARKED.test(await Bun.file(join(root, file)).text())) return "marked";
+  }
+  return null;
+}
+
+/**
+ * Runs the server bundle in `outdir` as a prerender pass in a child process and returns its exit code. Its
+ * output goes to `log` and `error`.
+ *
+ * @example
+ * ```ts
+ * const code = await runPrerender("/repo/site/.dist-build", "all", { log: console.log, error: console.error });
+ * ```
+ */
+export async function runPrerender(
+  outdir: string,
+  mode: PrerenderMode,
+  io: { readonly log: (text: string) => void; readonly error: (text: string) => void },
+): Promise<number> {
+  const child = Bun.spawn([process.execPath, join(outdir, "server.js")], {
+    cwd: outdir,
+    env: { ...process.env, [PRERENDER_ENV]: mode, NODE_ENV: "production" },
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [out, err, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  for (const line of out.split("\n")) if (line.trim() !== "") io.log(`whippet build: ${line.trimEnd()}`);
+  for (const line of err.split("\n")) if (line.trim() !== "") io.error(`whippet build: ${line.trimEnd()}`);
+  return code;
+}

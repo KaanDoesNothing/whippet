@@ -7,11 +7,15 @@
 import { mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { DIAGNOSTIC_CODES } from "../../packages/whippet/src/compiler/diagnostics";
+import { errorRanges } from "./lib/error-ranges";
 import { errorDocs } from "./lib/errors";
 import { createHighlight } from "./lib/highlight";
 import { pageMarkdown, pageText } from "./lib/markdown";
 import { createRenderer, NotReadyError } from "./lib/render";
 import { loadSamples } from "./lib/samples";
+import { pageLinks } from "./lib/nav";
+import { searchEntry, type SearchEntry } from "./lib/search";
+import { addHeadingIds } from "./lib/toc";
 import { editUrl, grammarScopes, lintRules, nav, outputName, pages, type PageProps } from "./lib/site";
 
 const here = import.meta.dir;
@@ -58,7 +62,8 @@ async function build(): Promise<void> {
   const highlight = await createHighlight();
   const samples = await loadSamples(join(src, "samples"), highlight, render);
 
-  const index: { title: string; path: string; text: string }[] = [];
+  const index: SearchEntry[] = [];
+  const ranges = errorRanges(errorDocs);
   const llms: string[] = [
     "# Whippet",
     "",
@@ -72,6 +77,8 @@ async function build(): Promise<void> {
       description: page.description,
       path: page.path,
       nav,
+      links: pageLinks(nav, page.path),
+      toc: [],
       editUrl: editUrl(page),
       sample: samples.sample,
       output: samples.output,
@@ -79,15 +86,20 @@ async function build(): Promise<void> {
       snippet: samples.snippet,
       error: page.error ?? null,
       errors: errorDocs,
+      errorRanges: ranges,
       rule: page.rule ?? null,
       lintRules,
       grammarScopes,
     };
-    const html = await render(join(src, page.source), { page: props });
+    // Two renders: the first finds the headings, the second shows them in "On this page".
+    const { toc } = addHeadingIds(await render(join(src, page.source), { page: props }));
+    const { html } = addHeadingIds(await render(join(src, page.source), { page: { ...props, toc } }));
     const name = outputName(page.path);
     await write(join(dist, `${name}.html`), html);
     await write(join(dist, `${name}.md`), `# ${page.title}\n\n${pageMarkdown(html).replace(/^# .*\n\n/, "")}`);
-    index.push({ title: page.title, path: page.path, text: pageText(html).slice(0, 4000) });
+    if (page.path !== "/search") {
+      index.push(searchEntry({ ...page, section: props.links.section, toc, text: pageText(html) }));
+    }
     llms.push(`- [${page.title}](/${name}.md): ${page.description}`);
   }
 

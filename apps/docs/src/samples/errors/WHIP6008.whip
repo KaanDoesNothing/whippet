@@ -1,0 +1,5 @@
+@props
+  profile: string
+
+@markdown
+  See [your profile]({profile}) for details.

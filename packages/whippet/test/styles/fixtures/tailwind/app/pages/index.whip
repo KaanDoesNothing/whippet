@@ -1,0 +1,6 @@
+@doctype
+html
+  head
+    @whippetHead
+  body
+    p(class="text-red-500 underline") Tailwind

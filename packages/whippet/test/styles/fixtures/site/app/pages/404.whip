@@ -1,0 +1,4 @@
+@style
+  .missing { color: red; }
+
+p.missing Not here

@@ -70,7 +70,10 @@ export const DIAGNOSTIC_CODES = {
   WHIP3003: "Unknown slot",
   WHIP3004: "Content inside a void element",
   WHIP3005: "@route outside pages",
+  WHIP3006: "Invalid stylesheet",
+  WHIP3007: "Stylesheet preprocessor not available",
   WHIP4001: "Dynamic value in script, style or event attribute",
+  WHIP4002: "Interpolation inside @style",
   WHIP5001: "Type error",
   WHIP5002: "Unknown prop",
   WHIP5003: "Missing required prop",
@@ -81,6 +84,7 @@ export const DIAGNOSTIC_CODES = {
   WHIP6005: "Attribute not allowed in a directive",
   WHIP6006: "Code highlighter failed",
   WHIP6007: "Unsafe URL in a link or image",
+  WHIP6008: "Expression not allowed here in a @markdown block",
   WHIP9001: "Feature not available yet",
 } as const;
 

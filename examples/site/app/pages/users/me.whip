@@ -1,5 +1,9 @@
+@import { requireSession } from "whippet-lang/auth"
+
 @route
-  load me = ctx.session.data ?? redirect("/login")
+  load me = requireSession(ctx)
 
 h1 {me.name}
 p This page is only for signed-in visitors.
+form(method="post" action="/logout")
+  button(type="submit") Sign out

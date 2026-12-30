@@ -1,0 +1,8 @@
+dist/
+  server.js                 the server, as without prerendering
+  public/
+    style.css               your public/ files, copied
+    index.html              /
+    about/index.html        /about
+    blog/index.html         /blog
+    blog/hello/index.html   /blog/hello, from prerender.routes or a link

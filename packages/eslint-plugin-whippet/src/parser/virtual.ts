@@ -441,6 +441,10 @@ function markup(c: Context, node: MarkupNode): Build<N.WhipMarkupNode> {
       const content = template(c, node.content);
       return (r) => r.make<N.WhipText>({ type: "WhipText", source: node.source, content: content(r) }, ...span);
     }
+    case "Markdown": {
+      const content = template(c, node.content);
+      return (r) => r.make<N.WhipMarkdown>({ type: "WhipMarkdown", content: content(r) }, ...span);
+    }
     case "RawHtml": {
       const e = expression(c, node.expression);
       return (r) => r.make<N.WhipRawHtml>({ type: "WhipRawHtml", expression: e(r) }, ...span);

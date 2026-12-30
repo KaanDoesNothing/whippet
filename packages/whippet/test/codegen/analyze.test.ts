@@ -19,7 +19,6 @@ describe("features from later milestones (WHIP9001)", () => {
     expect(diagnostics.map((d) => [d.code, d.message, d.span.start.offset])).toEqual([
       ["WHIP9001", "Live components (@server) are available in milestone 3.", 10],
       ["WHIP9001", "Client state (@client) is available in milestone 4.", 30],
-      ["WHIP9001", "Component styles (@style) are available in milestone 4.", 50],
     ]);
   });
 

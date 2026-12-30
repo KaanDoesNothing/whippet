@@ -91,14 +91,18 @@ export async function runServeCommand(
   io: CliIo,
   stop: () => Promise<void> = untilStopped,
 ): Promise<number> {
-  const parsed = parseServeArgs(args, io.cwd, command !== "build");
+  // `whippet build --prerender` writes static HTML too (decision 0165); the flag exists for build only.
+  const prerender = command === "build" && args.includes("--prerender");
+  const rest = prerender ? args.filter((arg) => arg !== "--prerender") : args;
+  const parsed = parseServeArgs(rest, io.cwd, command !== "build");
   if (typeof parsed === "string") {
-    io.stderr(`${parsed}\n\nUsage: whippet ${command} ${command === "build" ? "" : "[--port <n>] "}[--root <dir>]`);
+    const options = command === "build" ? "[--prerender] " : "[--port <n>] ";
+    io.stderr(`${parsed}\n\nUsage: whippet ${command} ${options}[--root <dir>]`);
     return 2;
   }
   if (command === "build") {
     const { runBuild } = await import("./build");
-    return runBuild({ root: parsed.root, log: io.stdout, error: io.stderr });
+    return runBuild({ root: parsed.root, log: io.stdout, error: io.stderr, prerender });
   }
   if (command === "start") {
     const { runStart } = await import("./start");

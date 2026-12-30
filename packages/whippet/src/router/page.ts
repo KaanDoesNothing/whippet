@@ -8,14 +8,18 @@ import { applySchemaDefaults } from "elysia/schema";
 import { pathToFileURL } from "node:url";
 import { notFound, redirect, type Component } from "../index";
 import { isComponent, notAComponent } from "../server/component";
+import { renderWithHead, type PageStyles } from "../server/head";
 import { isPageRoute, type PageRoute, type RouteInput } from "../server/route";
 import type { ResolvedContext } from "../session/types";
+import { pageExports, pageInfo, type PageExports } from "./page-info";
 import type { PageEntry } from "./scan";
 
 /** A page or layout module as the loader compiles it. */
 interface PageModule {
   readonly component: Component<Readonly<Record<string, unknown>>>;
   readonly route: PageRoute<Readonly<Record<string, unknown>>> | null;
+  /** `frontmatter` and `headings` of a `.md` page, for the layouts' `page` prop (decision 0161). */
+  readonly exports: PageExports;
 }
 
 /** What a request brings to a page. */
@@ -24,6 +28,10 @@ export interface PageRequest {
   readonly params: Readonly<Record<string, string | undefined>>;
   readonly query: Readonly<Record<string, unknown>>;
   readonly context: ResolvedContext;
+  /** Fills `@whippetHead` with the page's styles (decision 0152); inline `<style>` when absent. */
+  readonly styles?: PageStyles;
+  /** The URL path, for the layouts' `page.path`. Defaults to `/`. */
+  readonly path?: string;
 }
 
 /**
@@ -126,6 +134,7 @@ async function importPage(file: string): Promise<PageModule> {
   return {
     component,
     route: isPageRoute(route) ? route : null,
+    exports: pageExports(module),
   };
 }
 
@@ -173,18 +182,26 @@ export async function renderEntry(entry: PageEntry, request: PageRequest): Promi
   for (const module of modules) {
     data.push(module.route === null ? undefined : await runRoute(module.route, params, request));
   }
-  let html = "";
-  for (let i = modules.length - 1; i >= 0; i--) {
-    const module = modules[i];
-    // `i` stays inside `modules`; the check satisfies noUncheckedIndexedAccess.
-    if (module === undefined) continue;
-    const inner = html;
-    const route = data[i];
-    const children = i === modules.length - 1 ? null : () => Promise.resolve(inner);
-    html = await module.component.render(
-      {},
-      route === undefined ? { children, context: request.context } : { children, context: request.context, route },
-    );
-  }
-  return html;
+  // The page is the last module; layouts get what it says about itself as their `page` prop (decision 0161).
+  const last = modules.length - 1;
+  const own = modules[last];
+  const page = pageInfo(own?.exports ?? pageExports(null), data[last], request.path ?? "/");
+  const render = async (): Promise<string> => {
+    let html = "";
+    for (let i = modules.length - 1; i >= 0; i--) {
+      const module = modules[i];
+      // `i` stays inside `modules`; the check satisfies noUncheckedIndexedAccess.
+      if (module === undefined) continue;
+      const inner = html;
+      const route = data[i];
+      const children = i === modules.length - 1 ? null : () => Promise.resolve(inner);
+      html = await module.component.render(
+        i === last ? {} : { page },
+        route === undefined ? { children, context: request.context } : { children, context: request.context, route },
+      );
+    }
+    return html;
+  };
+  const roots = modules.map((module) => module.component);
+  return renderWithHead(roots, entry.file, request.styles, render);
 }

@@ -1,0 +1,18 @@
+{
+  // The project the framework guides quote: a Whippet app with Bun types. lib/typecheck.ts runs `whippet check`
+  // on it during the docs build, so its .whip and .ts files are both type-checked.
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "Preserve",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["bun"],
+    // An app depends on elysia itself; the docs package does not, so its copy comes from whippet-lang.
+    "paths": { "elysia": ["../../../../../packages/whippet/node_modules/elysia"] }
+  },
+  "include": ["**/*.ts", "**/*.whip"]
+}

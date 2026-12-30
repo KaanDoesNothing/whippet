@@ -1,0 +1,15 @@
+@props
+  title: string = "On call"
+
+@let people = [
+  { id: 1, name: "Ada", online: true },
+  { id: 2, name: "Grace", online: false },
+]
+
+section.team
+  h2 {title}
+  ul
+    @for person in people key person.id
+      li(.online={person.online}) {person.name}
+    @empty
+      li Nobody yet.

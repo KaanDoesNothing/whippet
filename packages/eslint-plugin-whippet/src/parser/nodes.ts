@@ -142,6 +142,12 @@ export interface WhipText extends Base {
   content: WhipTemplate;
 }
 
+/** `@markdown` with its indented Markdown; `content` holds the interpolated expressions. */
+export interface WhipMarkdown extends Base {
+  type: "WhipMarkdown";
+  content: WhipTemplate;
+}
+
 /** `@html expr`. */
 export interface WhipRawHtml extends Base {
   type: "WhipRawHtml";
@@ -275,6 +281,7 @@ export type WhipMarkupNode =
   | WhipElement
   | WhipComponentCall
   | WhipText
+  | WhipMarkdown
   | WhipRawHtml
   | WhipIf
   | WhipFor
@@ -303,6 +310,7 @@ export interface WhipNodes {
   WhipComponentCall: WhipComponentCall;
   WhipSlot: WhipSlot;
   WhipText: WhipText;
+  WhipMarkdown: WhipMarkdown;
   WhipRawHtml: WhipRawHtml;
   WhipIf: WhipIf;
   WhipIfBranch: WhipIfBranch;
@@ -350,6 +358,7 @@ export const WHIP_VISITOR_KEYS: Readonly<Record<keyof WhipNodes, readonly string
   WhipComponentCall: ["callee", "attributes", "children", "slots"],
   WhipSlot: ["children"],
   WhipText: ["content"],
+  WhipMarkdown: ["content"],
   WhipRawHtml: ["expression"],
   WhipIf: ["branches"],
   WhipIfBranch: ["test", "children"],

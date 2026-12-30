@@ -213,6 +213,7 @@ function emitNode(e: Emitter, node: MarkupNode): void {
       emitComponentCall(e, node);
       return;
     case "Text":
+    case "Markdown":
       emitParts(e, node.content);
       return;
     case "RawHtml":

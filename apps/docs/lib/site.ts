@@ -5,9 +5,15 @@
  * in the navigation, so moving a page to Markdown later means changing its `source`, not the build.
  */
 import { DIAGNOSTIC_CODES, type DiagnosticCode } from "../../../packages/whippet/src/compiler/diagnostics";
+import { errorRanges, type ErrorRange } from "./error-ranges";
 import { errorDocs, type ErrorDoc } from "./errors";
 import { grammarScopes } from "./grammar-scopes";
 import { loadLintRules, type LintRuleDoc } from "./lint-rules";
+import type { NavItem, NavSection, PageLinks } from "./nav";
+import type { TocEntry } from "./toc";
+
+export type { NavGroup, NavItem, NavSection, PageLinks } from "./nav";
+export type { TocEntry } from "./toc";
 
 /** One page of the site. */
 export interface PageEntry {
@@ -23,16 +29,6 @@ export interface PageEntry {
   readonly rule?: LintRuleDoc;
 }
 
-export interface NavItem {
-  readonly title: string;
-  readonly path: string;
-}
-
-export interface NavSection {
-  readonly title: string;
-  readonly items: readonly NavItem[];
-}
-
 /**
  * Everything a page template can use. Functions are fine here: pages render in the build process,
  * never in a browser, so props are not serialized.
@@ -42,8 +38,12 @@ export interface PageProps {
   readonly description: string;
   readonly path: string;
   readonly nav: readonly NavSection[];
-  /** Link to edit the page source, or `null` when no repository URL is configured. */
-  readonly editUrl: string | null;
+  /** The page's section, breadcrumbs and previous and next pages, from `nav`. */
+  readonly links: PageLinks;
+  /** The page's `h2` and `h3` headings, for "On this page". Empty on the first of the two renders. */
+  readonly toc: readonly TocEntry[];
+  /** Link to edit the page source. */
+  readonly editUrl: string;
   /** Highlighted HTML of `src/samples/<name>.whip`, checked by the compiler during the build. */
   readonly sample: (name: string) => string;
   /** Highlighted HTML that `src/samples/<name>.whip` renders to. */
@@ -54,6 +54,8 @@ export interface PageProps {
   readonly snippet: (file: string) => string;
   readonly error: ErrorDoc | null;
   readonly errors: readonly ErrorDoc[];
+  /** The error docs grouped by range (1xxx, 2xxx, ...), for the error index. */
+  readonly errorRanges: readonly ErrorRange[];
   readonly rule: LintRuleDoc | null;
   /** Rules of `eslint-plugin-whippet`, from its metadata, or `null` while the plugin has no entry point. */
   readonly lintRules: readonly LintRuleDoc[] | null;
@@ -92,6 +94,63 @@ export const pages: readonly PageEntry[] = [
     description: "What works in milestone 1 and how to try it from the repository.",
   },
   {
+    path: "/guides/routing",
+    source: "pages/guides/Routing.whip",
+    title: "Pages and routing",
+    description: "File names as URLs, params and query schemas, loads, notFound, 404.whip, catch-alls and route order.",
+  },
+  {
+    path: "/guides/layouts",
+    source: "pages/guides/Layouts.whip",
+    title: "Layouts",
+    description: "_layout.whip, @children, nesting, protecting a folder, and the order in which layouts run.",
+  },
+  {
+    path: "/guides/styles",
+    source: "pages/guides/Styles.whip",
+    title: "Styles",
+    description:
+      "Scoped @style sections, global styles, SCSS, Sass, Less, PostCSS, stylesheet imports and Tailwind CSS.",
+  },
+  {
+    path: "/guides/markdown",
+    source: "pages/guides/MarkdownContent.whip",
+    title: "Markdown and content",
+    description:
+      ".md pages, frontmatter, the page prop of layouts, components in Markdown, collections, @markdown and raw HTML.",
+  },
+  {
+    path: "/guides/prerendering",
+    source: "pages/guides/Prerendering.whip",
+    title: "Prerendering",
+    description:
+      "whippet build --prerender: which pages become HTML files, routes, crawling, and how start serves them.",
+  },
+  {
+    path: "/guides/sessions",
+    source: "pages/guides/Sessions.whip",
+    title: "Sessions and sign-in",
+    description: "Session stores, a complete sign-in, requireSession and requireRole, rolling sessions and the cookie.",
+  },
+  {
+    path: "/guides/configuration",
+    source: "pages/guides/Configuration.whip",
+    title: "Configuration",
+    description: "whippet.config.ts and defineConfig: every option, the secret and key rotation.",
+  },
+  {
+    path: "/guides/existing-app",
+    source: "pages/guides/ExistingApp.whip",
+    title: "Adding Whippet to an existing Elysia app",
+    description: "Mount pages, layouts and sessions in an app that already has its own server.ts.",
+  },
+  {
+    path: "/guides/deploying",
+    source: "pages/guides/Deploying.whip",
+    title: "Deploying",
+    description: "whippet build, what dist/ holds, whippet start and the environment variables.",
+  },
+  {
     path: "/reference/file-structure",
     source: "pages/reference/FileStructure.whip",
     title: "File structure",
@@ -120,6 +179,24 @@ export const pages: readonly PageEntry[] = [
     source: "pages/reference/Composition.whip",
     title: "Composition",
     description: "Components, @children, @slot and @render, @component and @doctype.",
+  },
+  {
+    path: "/reference/cli",
+    source: "pages/reference/Cli.whip",
+    title: "The whippet command",
+    description: "whippet dev, build, start, check, types and fmt: options, exit codes and environment variables.",
+  },
+  {
+    path: "/reference/auth",
+    source: "pages/reference/Auth.whip",
+    title: "whippet-lang/auth",
+    description: "requireSession, requireRole, hashPassword, verifyPassword, rateLimit and Forbidden.",
+  },
+  {
+    path: "/reference/session",
+    source: "pages/reference/SessionModule.whip",
+    title: "whippet-lang/session",
+    description: "sqliteStore, memoryStore, custom session stores and the session types.",
   },
   {
     path: "/tooling/check",
@@ -166,10 +243,22 @@ export const pages: readonly PageEntry[] = [
     error,
   })),
   {
+    path: "/concepts/security",
+    source: "pages/concepts/Security.whip",
+    title: "Security model",
+    description: "The threat model so far: escaping, cross-site checks, keys, session cookies, rate limits and replay.",
+  },
+  {
     path: "/about",
     source: "pages/About.whip",
     title: "About this site",
     description: "How this site is built, and why it is an experiment.",
+  },
+  {
+    path: "/search",
+    source: "pages/Search.whip",
+    title: "Search",
+    description: "Search the Whippet docs, or browse every page.",
   },
 ];
 
@@ -179,37 +268,88 @@ const navItem = (path: string): NavItem => {
   return { title: page.title, path };
 };
 
-/** The sidebar. Error and rule pages are reached from their index pages, so they stay out of it. */
+/** Rule pages, nested under the ESLint page in the sidebar. */
+const ruleGroups = lintRules
+  ? [
+      {
+        title: `${String(lintRules.length)} rules`,
+        items: lintRules.map((rule) => ({ title: rule.name, path: rulePath(rule.name) })),
+      },
+    ]
+  : [];
+
+/** Error pages, nested under the error index by range. The code alone is the link text; the page says the rest. */
+const errorGroups = errorRanges(errorDocs).map((range) => ({
+  title: `${range.label} ${range.title}`,
+  items: range.errors.map((error) => ({ title: error.code, path: errorPath(error.code) })),
+}));
+
+/**
+ * The sidebar, in learning order: start, guides, concepts, reference, tooling, errors, project.
+ * Sections with a `header` label also get a link in the site header. Long lists (rules, error codes) are
+ * nested under their index page and start collapsed unless they hold the current page.
+ */
 export const nav: readonly NavSection[] = [
-  { title: "Start", items: ["/what-it-is", "/getting-started"].map(navItem) },
+  { title: "Start", header: "Docs", items: ["/what-it-is", "/getting-started"].map(navItem) },
+  {
+    title: "Guides",
+    header: "Guides",
+    items: [
+      "/guides/routing",
+      "/guides/layouts",
+      "/guides/styles",
+      "/guides/markdown",
+      "/guides/prerendering",
+      "/guides/sessions",
+      "/guides/configuration",
+      "/guides/existing-app",
+      "/guides/deploying",
+    ].map(navItem),
+  },
+  { title: "Concepts", items: ["/concepts/security"].map(navItem) },
   {
     title: "Reference",
+    header: "Reference",
     items: [
       "/reference/file-structure",
       "/reference/elements",
       "/reference/text",
       "/reference/control-flow",
       "/reference/composition",
+      "/reference/cli",
+      "/reference/auth",
+      "/reference/session",
     ].map(navItem),
   },
   {
     title: "Tooling",
-    items: ["/tooling/check", "/tooling/format", "/tooling/eslint", "/tooling/editor"].map(navItem),
+    header: "Tooling",
+    items: ["/tooling/check", "/tooling/format", "/tooling/eslint", "/tooling/editor"].map((path) =>
+      path === "/tooling/eslint" ? { ...navItem(path), groups: ruleGroups } : navItem(path),
+    ),
   },
-  { title: "Errors", items: ["/errors"].map(navItem) },
+  { title: "Errors", header: "Errors", items: [{ ...navItem("/errors"), groups: errorGroups }] },
   { title: "Project", items: ["/about"].map(navItem) },
 ];
 
+/** The public repository, linked from the header and used for "Edit this page". */
+export const REPOSITORY_URL = "https://github.com/KaanDoesNothing/whippet";
+
+/** Edit links open the file on the default branch. `WHIPPET_DOCS_EDIT_BASE` overrides it, for a fork. */
+const EDIT_BASE = `${REPOSITORY_URL}/edit/main`;
+
 /**
- * Where the "Edit this page" link points, for example `https://github.com/owner/whippet/edit/main`.
- * There is no public repository yet, so the link is hidden unless `WHIPPET_DOCS_EDIT_BASE` is set.
+ * Where a page's "Edit this page" link points: its template or, for pages built from data, the data file.
+ *
+ * @example
+ * editUrl(pages[1]); // ".../edit/main/apps/docs/src/pages/WhatItIs.whip"
  */
-export function editUrl(page: PageEntry): string | null {
-  const base = Bun.env.WHIPPET_DOCS_EDIT_BASE;
-  if (!base) return null;
-  // Error pages share one template; their words live in the data file.
-  const file = page.error ? "lib/errors.ts" : `src/${page.source}`;
-  return `${base.replace(/\/$/, "")}/apps/docs/${file}`;
+export function editUrl(page: PageEntry): string {
+  const base = (Bun.env.WHIPPET_DOCS_EDIT_BASE ?? EDIT_BASE).replace(/\/$/, "");
+  // Error pages share one template; their words live in the data file. Rule pages come from rule metadata.
+  if (page.error) return `${base}/apps/docs/lib/errors.ts`;
+  if (page.rule) return `${base}/packages/eslint-plugin-whippet/src/rules/${page.rule.name}.ts`;
+  return `${base}/apps/docs/src/${page.source}`;
 }
 
 /** Output file for a page, relative to `dist/`: `/` is `index`, others keep their path. */

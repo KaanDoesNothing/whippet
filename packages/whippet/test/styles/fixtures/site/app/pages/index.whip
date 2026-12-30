@@ -1,0 +1,9 @@
+@import Card from "../components/Card.whip"
+
+@style scss
+  $gap: 1rem;
+  .grid { gap: $gap; }
+
+.grid
+  Card(title="One")
+    p Inside

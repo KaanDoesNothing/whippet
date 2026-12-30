@@ -1,0 +1,16 @@
+@import type { PageInfo } from "whippet-lang"
+
+@props
+  page: PageInfo
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    title {page.title ?? "Docs"}
+  body
+    nav(aria-label="On this page")
+      @for heading in page.headings.filter((h) => h.depth === 2) key heading.id
+        a(href="#{heading.id}") {heading.text}
+    main
+      @children

@@ -183,7 +183,8 @@ export type MarkupNode =
   | Render
   | Doctype
   | WhippetHead
-  | LocalComponent;
+  | LocalComponent
+  | MarkdownBlock;
 
 /** `tag.class#id(attrs) text` with children. A missing tag name means `div`. */
 export interface Element {
@@ -224,6 +225,21 @@ export interface Slot {
 export interface Text {
   readonly kind: "Text";
   readonly source: "inline" | "pipe" | "block";
+  readonly content: Template;
+  readonly span: Span;
+}
+
+/**
+ * `@markdown` followed by indented Markdown (decisions 0004 and 0162). Parsed like a `tag.` text block: `{expr}`
+ * interpolates, `\{` is a literal brace. The Markdown is rendered at compile time; expressions are escaped and
+ * substituted at render time.
+ */
+export interface MarkdownBlock {
+  readonly kind: "Markdown";
+  /**
+   * The block's lines with its indentation removed, joined by `"\n"` strings. Blank lines inside the block are
+   * kept, because they separate Markdown paragraphs.
+   */
   readonly content: Template;
   readonly span: Span;
 }

@@ -1,0 +1,5 @@
+@style
+  .card .title { margin: 0; }
+
+.card
+  h2.title Hello

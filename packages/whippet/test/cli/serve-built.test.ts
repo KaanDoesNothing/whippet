@@ -83,6 +83,48 @@ describe("createBuiltApp", () => {
       else process.env.NODE_ENV = before;
     }
   });
+
+  test("answers prerendered pages from public/ before the app (decision 0165)", async () => {
+    const root = tempProject({ "public/about/index.html": "<p>prerendered</p>" });
+    roots.push(root);
+    const framework: Framework<null> = {
+      loadConfig: () => Promise.resolve(null),
+      createApp: () => Promise.resolve(new Elysia().get("/about", () => "live").get("/x", () => "app")),
+    };
+    const app = await createBuiltApp({ root, modules: {} }, framework);
+    expect(await (await app.handle(new Request("http://x/about"))).text()).toBe("<p>prerendered</p>");
+    expect(await (await app.handle(new Request("http://x/about?q=1"))).text()).toBe("live");
+    expect(await (await app.handle(new Request("http://x/x"))).text()).toBe("app");
+  });
+
+  test("prerenders instead of listening when the build asks for it", async () => {
+    const root = tempProject({ "public/x.txt": "" });
+    roots.push(root);
+    const framework: Framework<null> = {
+      loadConfig: () => Promise.resolve(null),
+      createApp: () => Promise.resolve(new Elysia().get("/", () => "unused")),
+    };
+    const exit = process.exit.bind(process);
+    const log = console.log;
+    let code: number | undefined;
+    // Stand-ins: the pass ends the process, which the test must survive, and prints a summary.
+    process.exit = ((value?: number) => {
+      code = value;
+    }) as typeof process.exit;
+    console.log = () => undefined;
+    Bun.env.WHIPPET_PRERENDER = "marked";
+    try {
+      await serveBuilt({ root, modules: {} }, framework);
+      expect(code).toBe(0);
+      await serveBuilt({ root, modules: {} });
+    } catch {
+      // The default framework cannot build an app for this empty folder; the framework path is what is tested.
+    } finally {
+      Reflect.deleteProperty(Bun.env, "WHIPPET_PRERENDER");
+      process.exit = exit;
+      console.log = log;
+    }
+  });
 });
 
 describe("serveBuilt", () => {

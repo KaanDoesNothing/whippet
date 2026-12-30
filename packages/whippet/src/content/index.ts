@@ -1,12 +1,11 @@
 /**
- * Content collections: Markdown files as typed, sorted entries for listing pages (decision 0144).
+ * Content collections: Markdown files as typed, sorted entries for listing pages (decisions 0144 and 0163).
  *
  * @example
  * ```ts
- * import { t } from "elysia";
- * import { loadCollection, tableOfContents } from "whippet-lang/content";
+ * import { content, tableOfContents } from "whippet-lang/content";
  *
- * const posts = await loadCollection("app/content", "blog", { schema: t.Object({ title: t.String(), date: t.Date() }) });
+ * const posts = await content("blog"); // the collection configured in whippet.config.ts
  * const toc = tableOfContents(posts[0]!.headings);
  * ```
  */
@@ -18,3 +17,6 @@ export { loadCollection } from "./load";
 export type { LoadCollectionOptions } from "./load";
 export { tableOfContents } from "./toc";
 export type { TocItem, TocOptions } from "./toc";
+export { configureContent, content, contentDir } from "./registry";
+export type { CollectionData, ContentCollections, ContentSetup } from "./registry";
+export type { CollectionConfig, ContentConfig } from "./config";

@@ -1,0 +1,36 @@
+@import type { PageProps } from "../../lib/site"
+@import ExperimentBanner from "../components/ExperimentBanner.whip"
+@import SiteFooter from "../components/SiteFooter.whip"
+@import SiteHeader from "../components/SiteHeader.whip"
+
+@props
+  page: PageProps
+
+// The frame every page shares: head, skip link, experiment banner, header and footer. DocsLayout adds the
+// sidebar and "On this page"; the home page fills the frame itself.
+@let fullTitle = page.path === "/" ? "Whippet: lean templates, live by default" : page.title + " · Whippet"
+@let markdownHref = (page.path === "/" ? "/index" : page.path) + ".md"
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title {fullTitle}
+    meta(name="description" content={page.description})
+    meta(name="color-scheme" content="light dark")
+    link(rel="stylesheet" href="/styles.css")
+    link(rel="alternate" type="text/markdown" href={markdownHref})
+    // Sets the theme before first paint. Site script, not Whippet's runtime.
+    script(src="/theme.js")
+    script(src="/site.js" defer)
+  body(class="flex min-h-dvh flex-col bg-white font-sans text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100")
+    a(
+      href="#content"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:shadow-lg dark:focus:bg-zinc-900"
+    ) Skip to content
+    ExperimentBanner
+    SiteHeader(page={page})
+    div(class="flex-1")
+      @children
+    SiteFooter

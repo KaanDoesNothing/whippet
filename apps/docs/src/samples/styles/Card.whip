@@ -1,0 +1,18 @@
+@props
+  title: string
+
+@style
+  .card {
+    padding: 1rem;
+    border-radius: 0.5rem;
+    animation: appear 0.2s ease-out;
+  }
+  .card h2 { margin: 0; }
+  .card :global(a) { color: inherit; }
+  @keyframes appear {
+    from { opacity: 0; }
+  }
+
+.card
+  h2 {title}
+  @children

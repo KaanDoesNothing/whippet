@@ -21,6 +21,7 @@ import {
   trimRange,
   type Context,
 } from "./context";
+import { parseMarkdownBlock } from "./markdown";
 import { isSection, parseSection } from "./sections";
 import { closest } from "./suggest";
 
@@ -40,6 +41,7 @@ const MARKUP_DIRECTIVES = [
   "doctype",
   "whippetHead",
   "component",
+  "markdown",
 ];
 
 const BRANCH_PARENT: Readonly<Record<string, string>> = {
@@ -102,6 +104,8 @@ export function parseDirective(ctx: Context, index: number, level: number): Mark
       return parseMatch(ctx, head, level);
     case "let":
       return parseLet(ctx, head, level);
+    case "markdown":
+      return parseMarkdownBlock(ctx, head, level);
     case "html": {
       const expression = requiredCode(ctx, head, "an expression", "@html value");
       rejectChildren(ctx, level, "`@html`");

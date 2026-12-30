@@ -1,0 +1,3 @@
+@style less global
+  @gap: 1rem;
+  .stack > * + * { margin-top: @gap; }

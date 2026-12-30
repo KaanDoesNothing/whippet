@@ -47,3 +47,9 @@ watches `.whip`, `.md` and style files, and restarts the server or reloads the p
 would rewrite the modification times of user sources behind their back, and option (a) has no date. Until
 milestone 3, the docs say plainly that `bun --hot` reloads on `.ts` changes only. If Bun adds a plugin API
 for watched files, the loader adopts it and this limitation goes away.
+
+**Update (milestone 3):** `whippet dev` exists now (decision [0120](0120-dev-server-process-model.md)): it watches
+`.whip` files and everything else in the project, restarts the app in a fresh process and reloads open pages. Use it
+instead of `bun --hot`. `bun --hot` still reloads on `.ts` changes only, which matters for an existing Elysia app
+that runs its own `server.ts` and is not started by `whippet dev`: it must be restarted after a `.whip` file changes
+(the drop-in guide says so).

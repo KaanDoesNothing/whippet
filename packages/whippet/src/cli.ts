@@ -20,7 +20,7 @@ const USAGE = `Usage: whippet <command> [options] [paths...]
 
 Commands:
   dev [--port <n>] [--root <dir>]     Serve the project, rebuild on change and reload open pages
-  build [--root <dir>]                Bundle the project into dist/ for production
+  build [--prerender] [--root <dir>]  Bundle the project into dist/; --prerender also writes static HTML
   start [--port <n>] [--root <dir>]   Serve the build in dist/ in production mode (PORT, HOST)
   check [paths...]                    Compile and type-check .whip files and the TypeScript around them
   types [paths...]                    Write .whippet/types/**/*.d.whip.ts declarations for TypeScript importers

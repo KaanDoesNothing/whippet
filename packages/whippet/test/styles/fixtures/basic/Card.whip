@@ -1,0 +1,12 @@
+@props
+  title: string
+
+@style scss
+  $pad: 1rem;
+  .card {
+    padding: $pad;
+    h2 { color: var(--accent); }
+  }
+
+.card
+  h2 {title}

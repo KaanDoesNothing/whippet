@@ -9,6 +9,7 @@ DocsLayout(page={page})
   h1 {page.title}
   Callout(title="Milestone 1 only" tone="warning")
     p Whippet is an unfinished experiment and is not published. You can try it from the repository. The ten-minute tutorial that ends with a live todo list arrives with live components in a later milestone.
+  p This page renders a template from your own Elysia route, which is how milestone 1 works. Since milestone 3, a project can also be a folder of pages served by <code>whippet dev</code>: see <a href="/guides/routing">pages and routing</a> and <code>examples/site</code> in the repository.
 
   h2 What works in milestone 1
   ul

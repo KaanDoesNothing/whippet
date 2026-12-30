@@ -1,0 +1,13 @@
+@import "../theme.css"
+
+@style global
+  body { margin: 0; }
+
+@doctype
+html(lang="en")
+  head
+    title Styles
+    @whippetHead
+  body
+    main
+      @children

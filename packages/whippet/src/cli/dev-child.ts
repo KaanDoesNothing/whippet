@@ -5,6 +5,8 @@
  * local port and reports the port, or the errors, to the dev command over IPC.
  */
 import { plugin } from "bun";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { WhippetCompileError, whippetPlugin } from "../bun";
 import { buildApp, defaultFramework, importFramework, type Framework } from "./framework";
@@ -50,7 +52,9 @@ export async function compileErrors(
   load: (url: string) => Promise<unknown> = (url) => import(url),
 ): Promise<DevProblem[]> {
   const problems = new Map<string, DevProblem>();
-  for (const file of await listFiles(root, ".whip")) {
+  // Markdown under `app/` is the app's too (pages and content, decision 0160); a README elsewhere is not.
+  const markdown = existsSync(join(root, "app")) ? await listFiles(join(root, "app"), ".md") : [];
+  for (const file of [...(await listFiles(root, ".whip")), ...markdown]) {
     try {
       await load(pathToFileURL(file).href);
     } catch (error) {

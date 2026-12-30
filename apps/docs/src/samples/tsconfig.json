@@ -10,5 +10,7 @@
     "noEmit": true,
     "types": []
   },
-  "include": ["**/*.whip"]
+  "include": ["**/*.whip"],
+  // framework/ is a project of its own, with Bun types and TypeScript files (see lib/typecheck.ts).
+  "exclude": ["framework"]
 }

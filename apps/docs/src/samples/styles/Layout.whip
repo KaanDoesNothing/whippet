@@ -1,0 +1,12 @@
+@import "./theme.css"
+
+@style global
+  body { margin: 0; font-family: system-ui, sans-serif; }
+
+@doctype
+html(lang="en")
+  head
+    title My site
+    @whippetHead
+  body
+    @children

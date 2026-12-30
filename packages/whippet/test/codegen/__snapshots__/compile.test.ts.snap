@@ -88,6 +88,8 @@ exports[`generated modules Page matches its snapshot 1`] = `
 import * as $w from "whippet-lang/runtime";
 import StatTile from "./StatTile.whip";
 import StatusBadge from "./StatusBadge.whip";
+import * as $u0 from "./StatTile.whip";
+import * as $u1 from "./StatusBadge.whip";
 
 type $Props = { readonly title: string; readonly items?: { id: number, name: string, status: "pending" | "paid" }[]; readonly extra?: Record<string, unknown>; readonly width?: number };
 
@@ -108,6 +110,7 @@ const Card = $w.component<{ readonly heading: string; readonly tone?: string }>(
 export default $w.component<$Props>({
   name: "Page",
   id: "test/fixtures/Page",
+  styles: { css: null, uses: () => [$u0.default, $u1.default] },
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { title, items = ([]), extra = ({}), width = (50) } = $props;
     let $o = "";

@@ -1,0 +1,14 @@
+@import { requireRole } from "whippet-lang/auth"
+@import { currentRole, findUser } from "../../db"
+
+// Runs before every page under admin/, so none of them can forget the check.
+@route
+  load session = requireRole(ctx, "admin", currentRole)
+  load user = findUser(session.userId) ?? redirect("/login")
+
+header
+  p Signed in as {user.name}.
+  form(method="post" action="/logout")
+    button(type="submit") Sign out
+main
+  @children

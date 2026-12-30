@@ -1,0 +1,35 @@
+@import type { PageProps } from "../../../lib/site"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  p A file named <code>_layout.whip</code> wraps every page in its folder and in the folders below it. The page goes where the layout writes <code>@children</code>. Layouts nest: <code>app/pages/_layout.whip</code> wraps <code>app/pages/admin/_layout.whip</code>, which wraps <code>app/pages/admin/users.whip</code>.
+
+  h2 The outer layout
+  p The top layout usually holds the document: <code>@doctype</code>, <code>head</code> and the navigation. This is the one in <code>examples/site</code>:
+  @html page.snippet("examples/site/app/pages/_layout.whip")
+  p Its <code>@route</code> reads the session, so every page shows who is signed in without loading it itself.
+
+  h2 Layouts get one prop: page
+  p A page is rendered without props, and each layout gets exactly one, <code>page</code>: the page's title, URL path, and a Markdown page's frontmatter and headings. A <code>.whip</code> page sets its title with a <code>@route</code> load named <code>title</code>. See <a href="/guides/markdown">Markdown and content</a> for a layout that fills <code>&lt;title&gt;</code> from it. A layout that needs other data loads it in its own <code>@route</code>, which runs for the same request with the same <code>params</code>, <code>query</code> and <code>ctx</code>. That keeps pages and layouts independent: a page never has to pass its layout anything, and a layout works for every page below it.
+  p A layout's <code>params</code> schema may describe only the parameters it uses. Extra properties are allowed, so <code>[org]/_layout.whip</code> can read <code>params.org</code> while the page below also reads <code>params.id</code>.
+
+  h2 Protecting a folder
+  p Because a layout runs before the pages below it, it is the place for a check that every page in a folder needs:
+  @html page.sample("framework/app/pages/admin/_layout")
+  p Every page under <code>admin/</code>, such as this one, is now for admins only, and cannot forget the check:
+  @html page.sample("framework/app/pages/admin/index")
+  p <code>requireRole</code> loads the current role through <code>currentRole</code> on every request, so a demotion takes effect on the next click. See <a href="/guides/sessions">sessions and sign-in</a>.
+
+  h2 Order of work
+  ol
+    li Every <code>@route</code> runs first: the outermost layout, then each layout inward, then the page. A redirect or <code>notFound()</code> anywhere stops the request there, before later loads run.
+    li The page renders.
+    li Each layout renders around the result, innermost first.
+  p So nothing is rendered for a request that ends in a redirect or a 404, and a signed-in layout redirects before the page queries anything.
+
+  h2 Not-found pages and layouts
+  p A <code>404.whip</code> is rendered inside the layouts of its folder, with its own <code>@route</code> and empty <code>params</code>. If one of those layouts redirects (a signed-in area), the redirect is honoured. If the <code>404.whip</code> itself calls <code>notFound()</code>, a short built-in page is used, so it can never loop.

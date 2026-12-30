@@ -7,7 +7,10 @@ import { parser } from "../src/parser";
 
 RuleTester.describe = describe;
 RuleTester.it = it;
-RuleTester.itOnly = it.only;
+// Looked up lazily: under CI, bun throws as soon as `it.only` is read, even if no case uses `only`.
+RuleTester.itOnly = (name: string, fn: () => void) => {
+  it.only(name, fn);
+};
 
 /**
  * A tester whose cases parse as `.whip` files.

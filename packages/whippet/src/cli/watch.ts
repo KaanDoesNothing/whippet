@@ -7,7 +7,7 @@ import { watch } from "node:fs";
 import { IGNORED_DIRS } from "./project";
 
 /** Source extensions that change what the app serves. */
-const WATCHED_EXTENSIONS = /\.(?:whip|md|ts|tsx|mts|js|mjs|json|css)$/i;
+const WATCHED_EXTENSIONS = /\.(?:whip|md|ts|tsx|mts|js|mjs|cjs|json|css|scss|sass|less)$/i;
 
 /**
  * Whether a change to `path` (relative to the project, either separator) should rebuild the app: any file under

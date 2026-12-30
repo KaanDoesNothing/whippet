@@ -1,0 +1,53 @@
+@import type { PageProps } from "../../../lib/site"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  p The server-side session stores and the types of the <code>session</code> option. The default store, an encrypted cookie, needs no import: <code>session: \{}</code>. <a href="/guides/sessions">Sessions and sign-in</a> explains when to use which.
+
+  h2 sqliteStore(db, options?)
+  p Keeps sessions in a <code>bun:sqlite</code> database, so they survive restarts and can be ended at once: delete a row and that session is gone.
+  @html page.snippet("framework/config-sqlite.ts")
+  ul
+    li Creates its table when missing: <code>id</code> (the SHA-256 hash of the cookie's token, so the database never holds a usable token), <code>data</code> (JSON) and <code>expires_at</code> (milliseconds), with an index on <code>expires_at</code>.
+    li <code>options.table</code> names the table: letters, digits and <code>_</code>, default <code>whippet_sessions</code>.
+    li Expired rows are never returned, and are deleted at most once a minute when a session is written. <code>store.cleanup()</code> deletes them now.
+
+  h2 memoryStore()
+  p Keeps sessions in a <code>Map</code> in the process. They are lost on restart and not shared between processes, so it is for tests and development. <code>store.size</code> tells how many sessions it holds.
+
+  h2 A store of your own
+  p Any object with these three methods is a store; each may return a promise:
+  @html page.snippet("framework/custom-store.ts")
+  ul
+    li <code>get(id)</code> returns <code>\{ data, expiresAt }</code>, or <code>null</code> or <code>undefined</code> when there is none. Sessions past <code>expiresAt</code> are ignored even when a store returns them, so a store that keeps stale rows cannot extend a session.
+    li <code>set(id, session)</code> stores it; <code>expiresAt</code> is a Unix time in milliseconds, handy for a database's own expiry.
+    li <code>delete(id)</code> removes it.
+    li <code>id</code> is already a hash of the cookie's token. Data has been through <code>JSON.stringify</code>, so a store may keep it as text.
+
+  h2 Types
+  table
+    thead
+      tr
+        th(scope="col") Type
+        th(scope="col") What it is
+    tbody
+      tr
+        td <code>SessionOptions</code>
+        td The <code>session</code> option: <code>store</code>, <code>maxAge</code>, <code>rolling</code>, <code>cookieName</code>
+      tr
+        td <code>SessionStore</code>
+        td A store: <code>get</code>, <code>set</code>, <code>delete</code>
+      tr
+        td <code>StoredSession</code>
+        td What a store keeps: <code>\{ data: Session; expiresAt: number }</code>
+      tr
+        td <code>SessionHandle</code>
+        td The session of a request: <code>data</code>, <code>id</code>, <code>loginPath</code>, <code>set</code>, <code>clear</code>, <code>regenerate</code>
+      tr
+        td <code>DurationString</code>
+        td A whole number and a unit: <code>"30s"</code>, <code>"15m"</code>, <code>"8h"</code>, <code>"7d"</code>, <code>"2w"</code>
+  p <code>Session</code> itself, the interface you augment with your fields, is exported from <code>whippet-lang</code>.

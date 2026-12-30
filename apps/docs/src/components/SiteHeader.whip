@@ -1,0 +1,75 @@
+@import type { PageProps } from "../../lib/site"
+@import { REPOSITORY_URL } from "../../lib/site"
+@import Icon from "./Icon.whip"
+@import Logo from "./Logo.whip"
+
+@props
+  page: PageProps
+
+// Sticky from tablet width up; on phones it scrolls away so the content gets the whole screen.
+header(
+  class="z-30 border-b border-zinc-200/80 bg-white/90 backdrop-blur md:sticky md:top-0 dark:border-zinc-800/80 dark:bg-zinc-950/85"
+)
+  div(
+    class="mx-auto flex max-w-[90rem] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 md:h-header md:flex-nowrap md:py-0 lg:px-6"
+  )
+    a(href="/" class="flex items-center gap-2.5 rounded-md text-zinc-950 no-underline dark:text-white")
+      Logo
+      span(class="text-[1.0625rem] font-semibold tracking-tight") Whippet
+    a(
+      href="/about"
+      class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200 dark:hover:bg-amber-900"
+    ) Experiment
+
+    nav(aria-label="Sections" class="ml-4 hidden items-center gap-1 lg:flex")
+      @for section in page.nav.filter((entry) => entry.header !== undefined) key section.title
+        a(
+          href={section.items[0]?.path ?? "/"}
+          aria-current={page.links.section === section.title ? "true" : null}
+          class="rounded-md px-2.5 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 aria-[current=true]:text-brand-700 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-white dark:aria-[current=true]:text-brand-300"
+        ) {section.header}
+
+    div(class="ml-auto flex items-center gap-1 md:order-last md:ml-0")
+      a(
+        href={REPOSITORY_URL}
+        class="grid size-9 place-items-center rounded-md text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-white"
+      )
+        Icon(name="github" size="size-5")
+        span.sr-only Whippet on GitHub
+      // Needs the site script to remember the choice, so it stays hidden until the script runs.
+      button#theme-toggle(
+        type="button"
+        aria-label="Dark theme"
+        class="grid size-9 place-items-center rounded-md text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-white"
+        hidden
+      )
+        span(class="dark:hidden")
+          Icon(name="moon" size="size-5")
+        span(class="hidden dark:block")
+          Icon(name="sun" size="size-5")
+
+    // Without scripts, submitting opens the search page, which lists every page. The site script turns it into
+    // live results under the box.
+    form#search(action="/search" method="get" role="search" class="relative w-full md:ml-auto md:w-64 lg:w-72")
+      label(for="search-input" class="sr-only") Search the docs
+      span(
+        class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-zinc-500 dark:text-zinc-400"
+      )
+        Icon(name="search")
+      input#search-input(
+        type="search"
+        name="q"
+        placeholder="Search docs"
+        autocomplete="off"
+        aria-controls="search-results"
+        class="h-9 w-full rounded-lg border border-zinc-300 bg-zinc-50 pl-9 pr-10 text-sm text-zinc-900 placeholder:text-zinc-500 hover:border-zinc-400 focus:bg-white dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:hover:border-zinc-600 dark:focus:bg-zinc-950"
+      )
+      kbd#search-key(
+        class="pointer-events-none absolute right-2 top-1/2 max-md:hidden -translate-y-1/2 rounded border border-zinc-300 bg-white px-1.5 font-mono text-xs text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+        hidden
+      ) /
+      ul#search-results(
+        aria-live="polite"
+        class="absolute right-0 z-40 mt-2 max-h-[70vh] w-full overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1.5 text-sm shadow-xl md:w-[28rem] dark:border-zinc-700 dark:bg-zinc-900"
+        hidden
+      )

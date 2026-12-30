@@ -81,6 +81,10 @@ function markupCodes(node: ast.MarkupNode, visit: (code: ast.Code, role: Role) =
     case "Text":
       templateCodes(node.content, visit, "expression");
       return;
+    case "Markdown":
+      // Printed verbatim with its block (decision 0162), so its expressions are too.
+      templateCodes(node.content, visit, "verbatim");
+      return;
     case "RawHtml":
       visit(node.expression, "expression");
       return;

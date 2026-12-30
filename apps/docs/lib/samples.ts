@@ -22,7 +22,10 @@ export interface Samples {
   readonly output: (name: string) => string;
   /** The compiler's diagnostics for a sample, one per line, exactly as the compiler printed them. */
   readonly message: (name: string) => string;
-  /** Highlighted source of a non-template file, such as `start/server.ts`. Not compiled. */
+  /**
+   * Highlighted source of a non-template file, such as `start/server.ts`, or of any file of the example projects,
+   * such as `examples/site/app/server.ts`. TypeScript files under `framework/` are type-checked; others are not.
+   */
   readonly snippet: (file: string) => string;
 }
 
@@ -33,6 +36,7 @@ const LANGUAGES: Readonly<Record<string, string>> = {
   html: "html",
   json: "json",
   txt: "text",
+  md: "markdown",
 };
 
 interface Checked {
@@ -105,16 +109,30 @@ export async function loadSamples(dir: string, highlight: Highlight, render: Ren
       problems.push(`${display}: expected no errors, compiler reported\n${messages}`);
       continue;
     }
-    const output = name.startsWith("errors/") ? null : await render(path, {});
+    // `framework/` holds pages and layouts, which only the router can render (their `@route` needs a request).
+    const output = name.startsWith("errors/") || name.startsWith("framework/") ? null : await render(path, {});
     checked.set(name, { source, messages, output });
   }
   await checkMarkdownSamples(dir, highlight, checked, problems);
 
   const snippets = new Map<string, string>();
-  for await (const file of new Bun.Glob("**/*.{ts,toml,sh,html,json,txt}").scan({ cwd: dir })) {
+  // Markdown files outside `errors/` are pages and content of the framework sample project, shown as they are.
+  for await (const file of new Bun.Glob("**/*.{ts,toml,sh,html,json,txt,md}").scan({ cwd: dir })) {
     const name = file.replaceAll("\\", "/");
     const lang = LANGUAGES[name.slice(name.lastIndexOf(".") + 1)] ?? "text";
     snippets.set(name, highlight(await Bun.file(join(dir, file)).text(), lang));
+  }
+  // The example projects are type-checked and tested by the repository's own checks, so pages quote them as they
+  // are, under `examples/...`, rather than keeping copies that could drift.
+  const examples = join(dir, "../../../../examples");
+  for await (const file of new Bun.Glob("{site,dropin}/**/*.{ts,toml,whip}").scan({ cwd: examples })) {
+    const name = `examples/${file.replaceAll("\\", "/")}`;
+    if (name.includes("/node_modules/")) continue;
+    const ext = name.slice(name.lastIndexOf(".") + 1);
+    snippets.set(
+      name,
+      highlight(await Bun.file(join(examples, file)).text(), ext === "whip" ? "whip" : (LANGUAGES[ext] ?? "text")),
+    );
   }
 
   if (problems.length > 0) throw new Error(`Docs samples disagree with the compiler:\n${problems.join("\n")}`);

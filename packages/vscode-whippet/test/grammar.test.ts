@@ -347,3 +347,14 @@ describe("real files", () => {
     },
   );
 });
+
+describe("@markdown blocks", () => {
+  test("the directive is a keyword and the indented lines are Markdown text with interpolation", () => {
+    const lines = tokenize("section\n  @markdown\n    # Hello {user.name}\n\n    // still text\n  p after");
+    expectScope(lines, 1, "@markdown", "keyword.control.directive");
+    expectWithin(lines, 2, "    # Hello ", "meta.text.markdown");
+    expectScope(lines, 2, "{", "punctuation.section.embedded.begin");
+    expectWithin(lines, 4, "    // still text", "meta.text.markdown");
+    expectScope(lines, 5, "p", "entity.name.tag");
+  });
+});

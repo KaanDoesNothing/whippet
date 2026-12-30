@@ -1,0 +1,7 @@
+dist/
+  server.js              the server: every page, the config and app/server.ts, compiled and bundled
+  server.js.map          its source map, so stack traces point at your files
+  public/                a copy of public/
+  app/pages/**/*.whip    placeholders: the router finds pages on disk, the code comes from server.js
+  whippet.config.ts      placeholders, as above
+  app/server.ts

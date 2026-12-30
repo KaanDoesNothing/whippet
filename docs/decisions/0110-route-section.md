@@ -68,5 +68,6 @@ The formatter prints `params`, `query`, then the loads.
 
 ## Not done
 
-- Typing `ctx` as `ResolvedContext` in `@server` (0103 asks for it) is left to the live-components milestone.
+- ~~Typing `ctx` as `ResolvedContext` in `@server` (0103 asks for it) is left to the live-components milestone.~~ Done in
+  milestone 3, see [0131](0131-server-ctx-resolved-context.md).
 - `whippet check` does not know that pages are rendered without props; a required prop in a page goes unreported.

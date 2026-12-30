@@ -1,0 +1,8 @@
+@let name = "Ada <admin>"
+
+section.welcome
+  @markdown
+    ## Welcome, {name}
+
+    Your account is **ready**. Every value is *escaped*,
+    and Markdown inside a value stays text.

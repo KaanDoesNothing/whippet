@@ -40,7 +40,8 @@ function describeFocus(): FocusStop | null {
   const kinds: [FocusStop["kind"], string][] = [
     ["skip", 'a[href="#content"]'],
     ["menu", ".nav-menu > summary"],
-    ["nav", 'nav[aria-label="Documentation"] *'],
+    // The sidebar (links and its group toggles) and the header's section links.
+    ["nav", 'nav[aria-label="Documentation"] *, nav[aria-label="Sections"] *'],
     ["search", "#search-input"],
     ["theme", "#theme-toggle"],
     ["copy", ".code .copy"],
@@ -72,11 +73,16 @@ async function checkKeyboard(page: Page, where: string): Promise<void> {
     if (!stop.onScreen) fail(where, `focused element is not on screen: ${stop.label}`);
   }
   const count = (kind: FocusStop["kind"]) => stops.filter((stop) => stop.kind === kind).length;
-  // On small screens the pages list starts closed behind its "Pages" toggle; checkMenu opens it.
-  const navLinks = await page.locator('nav[aria-label="Documentation"] a:visible').count();
+  // On small screens the pages list starts closed behind its "Menu" toggle; checkMenu opens it. Sidebar groups
+  // are disclosures, so their toggles are tab stops too.
+  const navLinks = await page
+    .locator(
+      'nav[aria-label="Documentation"] :is(a, .nav-group > summary, .nav-sub > summary):visible, nav[aria-label="Sections"] a:visible',
+    )
+    .count();
   if (count("nav") !== navLinks) fail(where, `reached ${count("nav")} of ${navLinks} navigation links`);
   const menus = await page.locator(".nav-menu > summary:visible").count();
-  if (count("menu") !== menus) fail(where, 'the "Pages" toggle is not reachable by keyboard');
+  if (count("menu") !== menus) fail(where, 'the "Menu" toggle is not reachable by keyboard');
   if (menus === 0 && navLinks === 0) fail(where, "no navigation is visible");
   if (count("search") !== 1) fail(where, "search box not reachable by keyboard");
   if (count("theme") !== 1) fail(where, "theme toggle not reachable by keyboard");
@@ -132,14 +138,14 @@ async function checkThemeToggle(page: Page, base: string): Promise<void> {
   });
 }
 
-/** On a small screen the "Pages" toggle opens the pages list from the keyboard, and its links take focus. */
+/** On a small screen the "Menu" toggle opens the pages list from the keyboard, and its entries take focus. */
 async function checkMenu(page: Page, base: string): Promise<void> {
   const where = "/ pages menu [360px]";
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(base);
   const summary = page.locator(".nav-menu > summary");
   if (!(await summary.isVisible())) {
-    fail(where, 'the "Pages" toggle is not shown on a small screen');
+    fail(where, 'the "Menu" toggle is not shown on a small screen');
     return;
   }
   await summary.focus();

@@ -2,7 +2,7 @@
  * Markup: elements, component calls, text and directives, printed as entries in source order.
  */
 import type { Span, ast } from "whippet-lang/compiler";
-import { lineStartAt, verbatim } from "../source";
+import { lineEndAt, lineIndexAt, lineStartAt, verbatim } from "../source";
 import { printHead } from "./attributes";
 import { entry, inlineCode, type Entry, type PrintContext } from "./context";
 import { printTemplate } from "./template";
@@ -91,7 +91,30 @@ function printNode(ctx: PrintContext, node: ast.MarkupNode, level: number, out: 
     case "LocalComponent":
       out.push(entry(start(node), level, `@component ${node.name}(${verbatim(ctx.source, node.params)})`));
       printMarkup(ctx, node.children, level + 1, out);
+      return;
+    case "Markdown":
+      printMarkdown(ctx, node, level, out);
   }
+}
+
+/**
+ * `@markdown` blocks are printed verbatim (decision 0162): Markdown has its own meaning for indentation, line
+ * breaks and blank lines (inside a code fence every blank line counts), so the block's lines are one entry
+ * that keeps the text, indentation and blank lines as written. Only trailing spaces go.
+ */
+function printMarkdown(ctx: PrintContext, node: ast.MarkdownBlock, level: number, out: Entry[]): void {
+  out.push(entry(start(node), level, "@markdown"));
+  const { text, lineStarts } = ctx.source;
+  const first = lineIndexAt(ctx.source, start(node)) + 1;
+  const lines: string[] = [];
+  for (let index = first; index < lineStarts.length; index++) {
+    const lineStart = lineStarts[index] ?? text.length;
+    if (lineStart > node.span.end.offset) break;
+    lines.push(text.slice(lineStart, lineEndAt(ctx.source, lineStart)).trimEnd());
+  }
+  const blockStart = lineStarts[first];
+  if (blockStart === undefined || lines.length === 0) return;
+  out.push({ start: blockStart, level: level + 1, text: lines.join("\n"), absolute: true });
 }
 
 /** The first `@if` always has a test; this keeps the types honest without an assertion. */

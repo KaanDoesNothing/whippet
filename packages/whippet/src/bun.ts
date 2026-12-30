@@ -9,7 +9,12 @@ import type { BunPlugin } from "bun";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { formatDiagnostic } from "./compiler/codeframe";
-import { compile, type Diagnostic } from "./compiler/index";
+import { compile, compileMarkdown, type Diagnostic } from "./compiler/index";
+import { allowHtmlFor, readSettings, type ProjectSettings } from "./settings";
+import { componentCss } from "./styles/compile";
+import { setupStylesheets, styleImports, type StyleGraph } from "./styles/loader";
+
+export type { StyleGraph, StyleRecord } from "./styles/loader";
 
 /**
  * Options of {@link whippetPlugin}.
@@ -24,6 +29,16 @@ export interface WhippetPluginOptions {
   readonly root?: string;
   /** Development output: readable code and source comments. Defaults to `NODE_ENV !== "production"`. */
   readonly dev?: boolean;
+  /**
+   * The Markdown and content settings of `whippet.config.ts` (decision 0160), or a function that reads them. By
+   * default the config in `root` is read once, when the first `.md` file or `@markdown` block compiles.
+   */
+  readonly settings?: ProjectSettings | (() => Promise<ProjectSettings>);
+  /**
+   * Filled with every compiled template's and stylesheet's CSS and style imports, by absolute path. `whippet build`
+   * passes one to extract each page's stylesheet (decision 0152).
+   */
+  readonly styles?: StyleGraph;
 }
 
 /**
@@ -84,7 +99,7 @@ export function projectPath(file: string, root: string): string {
  * ```
  */
 export function componentId(file: string, root: string): string {
-  return projectPath(file, root).replace(/\.whip$/, "");
+  return projectPath(file, root).replace(/\.(?:whip|md)$/, "");
 }
 
 export { formatDiagnostic };
@@ -112,12 +127,21 @@ const RUNTIME_PATH = fileURLToPath(new URL("./server/runtime.ts", import.meta.ur
 export function whippetPlugin(options: WhippetPluginOptions = {}): BunPlugin {
   const root = resolve(options.root ?? process.cwd());
   const dev = options.dev ?? Bun.env.NODE_ENV !== "production";
+  let settings: Promise<ProjectSettings> | null = null;
+  // Read lazily, so templates without Markdown never import the config. A config that imports a template with
+  // Markdown would wait for itself; the guide says to keep templates out of the config.
+  const projectSettings = (): Promise<ProjectSettings> => {
+    const given = options.settings;
+    settings ??=
+      typeof given === "function" ? given() : given === undefined ? readSettings(root) : Promise.resolve(given);
+    return settings;
+  };
 
   return {
     name: "whippet",
     setup(build) {
       build.onResolve({ filter: /^whippet-lang\/runtime$/ }, (args) =>
-        args.importer.endsWith(".whip") ? { path: RUNTIME_PATH } : undefined,
+        args.importer.endsWith(".whip") || args.importer.endsWith(".md") ? { path: RUNTIME_PATH } : undefined,
       );
 
       // The file is read on every load and nothing is cached, so `bun --hot` always sees the current template.
@@ -125,14 +149,51 @@ export function whippetPlugin(options: WhippetPluginOptions = {}): BunPlugin {
         const source = await Bun.file(args.path).text();
         const filename = projectPath(args.path, root);
         const id = filename.replace(/\.whip$/, "");
-        const { code, diagnostics } = compile(source, { filename, id, dev });
+        // Only a template with a `@markdown` block needs the highlighter from the config.
+        const highlight = source.includes("@markdown") ? (await projectSettings()).markdown.highlight : undefined;
+        // Sass, Less and PostCSS run here, so the compiler stays pure (decision 0153).
+        const style = await componentCss(source, args.path, filename, root);
+        const result = compile(source, {
+          filename,
+          id,
+          dev,
+          ...(highlight === undefined ? {} : { markdown: { highlight } }),
+          ...(style.css === undefined ? {} : { css: style.css }),
+        });
+        const { code } = result;
+        const diagnostics = [...result.diagnostics, ...style.diagnostics].sort(
+          (a, b) => a.span.start.offset - b.span.start.offset,
+        );
         if (diagnostics.some((d) => d.severity === "error")) {
           throw new WhippetCompileError(filename, source, diagnostics);
         }
         for (const warning of diagnostics) console.warn(formatDiagnostic(warning, source, filename));
+        options.styles?.set(args.path, { css: result.css ?? null, uses: styleImports(source, args.path) });
         // Compiled code is TypeScript (decision 0020); Bun strips the types.
         return { contents: code, loader: "ts" };
       });
+
+      // Markdown pages and imports compile to the same module shape as templates (decisions 0140 and 0160).
+      build.onLoad({ filter: /\.md$/ }, async (args) => {
+        const source = await Bun.file(args.path).text();
+        const filename = projectPath(args.path, root);
+        const current = await projectSettings();
+        const { highlight } = current.markdown;
+        const { code, diagnostics } = compileMarkdown(source, {
+          filename,
+          id: filename.replace(/\.md$/, ""),
+          allowHtml: allowHtmlFor(args.path, root, current),
+          ...(highlight === undefined ? {} : { highlight }),
+        });
+        if (diagnostics.some((d) => d.severity === "error")) {
+          throw new WhippetCompileError(filename, source, diagnostics);
+        }
+        for (const warning of diagnostics) console.warn(formatDiagnostic(warning, source, filename));
+        return { contents: code, loader: "ts" };
+      });
+
+      // Stylesheets imported from templates (decision 0151).
+      setupStylesheets(build, root, RUNTIME_PATH, options.styles);
     },
   };
 }

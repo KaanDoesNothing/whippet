@@ -1,0 +1,10 @@
+@style scss
+  $radius: 0.5rem;
+
+  .card {
+    border-radius: $radius;
+    &:hover { outline: 1px solid var(--accent); }
+  }
+
+.card
+  @children

@@ -1,0 +1,68 @@
+@import type { PageProps } from "../../../lib/site"
+@import Callout from "../../components/Callout.whip"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  p A component can carry its own styles in a <code>@style</code> section, the last section before the markup. They are scoped to the component by default, compiled when the template compiles, and written into the page head through <code>@whippetHead</code>. Pages still ship no JavaScript: nothing is injected at runtime.
+
+  h2 Scoped styles
+  @html page.sample("styles/Card")
+  p Every element the component writes gets an attribute named after the component, such as <code>data-w-0k3x9ab</code>, and every selector in the section is rewritten to require it. <code>.card h2</code> becomes <code>.card[data-w-…] h2[data-w-…]</code>, so the rules match this component's elements and nothing else on the page:
+  @html page.output("styles/Card")
+  p The rules, as in Svelte:
+  ul
+    li Every compound selector gets the attribute, before its pseudo-classes and pseudo-elements: <code>a:hover::after</code> becomes <code>a[data-w-…]:hover::after</code>.
+    li Elements written in this file are this component's, including content it passes to another component as <code>@children</code> or a slot, and the elements of its local <code>@component</code>s.
+    li A child component's elements belong to the child, its root element included. To style them from outside, pass a class or a CSS custom property, or use <code>:global(...)</code>.
+    li <code>:global(.x)</code> is written out as <code>.x</code> without the attribute. <code>.card :global(a)</code> styles every link inside the card, from any component.
+    li <code>:root</code>, <code>html</code> and <code>body</code> are left as they are, and those elements never get the attribute: there is one of each per page.
+    li Rules nested with CSS nesting are scoped too, and a selector with <code>&amp;</code> refers to its already scoped parent.
+    li <code>@keyframes</code> names get the component's suffix, and the <code>animation</code> and <code>animation-name</code> declarations of the same section follow them, so two components can both have an <code>appear</code> animation.
+    li <code>@media</code>, <code>@supports</code>, <code>@container</code> and <code>@layer</code> blocks are scoped inside; <code>@font-face</code>, <code>@page</code> and <code>@property</code> are copied as written.
+  p Writing <code>@style scoped</code> is an error whose suggestion is to remove it: scoping is the default.
+
+  h2 Global styles
+  p <code>@style global</code> turns scoping off for the section: its rules apply to the whole page, like a stylesheet file. A layout is the usual place for them:
+  @html page.sample("styles/Layout")
+  p Global styles apply on every page that renders the component, so keep them in layouts or in imported stylesheets, where they are easy to find.
+
+  h2 SCSS, Sass and Less
+  p Name the language after <code>@style</code>: <code>css</code> (the default), <code>scss</code>, <code>sass</code> (the indented syntax) or <code>less</code>, then <code>global</code> if wanted. Relative <code>@use</code> and <code>@import</code> inside the section resolve next to the template.
+  @html page.snippet("styles/scss.txt")
+  @html page.snippet("styles/less.txt")
+  p The preprocessors are optional: Whippet loads one only when a file needs it, from your project, and a project that writes plain CSS installs nothing extra. A missing package is <a href="/errors/whip3007">WHIP3007</a>, which names it:
+  @html page.snippet("styles/install.sh")
+  p A preprocessor's error is <a href="/errors/whip3006">WHIP3006</a> at the line and column of the template it names, with the code frame of the template, not of a temporary file.
+
+  h2 PostCSS
+  p When the project has a <code>postcss.config.ts</code> (or <code>.js</code>, <code>.mjs</code>, <code>.cjs</code>), every <code>@style</code> section and every imported stylesheet runs through its plugins after Sass or Less and before scoping. Plugins may be listed as an array or as an object of package names and options:
+  @html page.snippet("styles/postcss.config.ts")
+
+  h2 Stylesheet files
+  p A template imports a stylesheet file like any module. <code>.css</code>, <code>.scss</code>, <code>.sass</code> and <code>.less</code> files are compiled by the same loader and added, unscoped, to the head of every page that renders the template. In the layout above, <code>@import "./theme.css"</code> puts the theme on every page under it.
+  p A stylesheet is added once per page however many components import it, before the styles of the component that imports it, so a component can override a theme. Plain <code>@import</code> inside a stylesheet is not supported: import each file from the template, or use Sass's <code>@use</code>.
+  p Stylesheets imported from TypeScript files, such as <code>app/server.ts</code>, are left to Bun and never reach a page. Import them from the root layout instead.
+
+  h2 How styles reach the page
+  p <code>@whippetHead</code> in the layout's <code>head</code> is where styles go. A page's styles are those of its layouts, outermost first, then the page, each preceded by everything it imports: components, through their own imports, and stylesheet files. Each appears once. The list comes from the imports, not from what a request happened to render, so a page always gets the same stylesheet.
+  ul
+    li In development (<code>whippet dev</code>, or any server without a build) they are written inline, in one <code>&lt;style&gt;</code> element.
+    li <code>whippet build</code> extracts each page's styles into a file named after a hash of its content, under <code>dist/_whippet/styles/</code>, with a manifest. The production server then writes a <code>&lt;link rel="stylesheet"&gt;</code> and serves the file with a one-year immutable cache. Pages that share all their styles share one file.
+  p A page without <code>@whippetHead</code> gets no styles. A route that calls <code>render()</code> itself gets its component's and its layout's styles inline, in production too, because a build only knows the file routes.
+
+  h2 Tailwind CSS
+  p Set <code>tailwind: true</code> in <code>whippet.config.ts</code> and install Tailwind 4 with its PostCSS plugin:
+  @html page.snippet("styles/whippet.config.ts")
+  p Whippet builds Tailwind through its official PostCSS plugin, starting from <code>@import "tailwindcss";</code>. Tailwind's automatic source detection scans the project folder for class names: <code>.whip</code> and <code>.md</code> files are plain text to it, so classes in templates and Markdown are found, while <code>node_modules</code>, files ignored by git and CSS files are skipped. The result comes first in every page's styles, so component styles can override utilities. In development it is built once per server start, which <code>whippet dev</code> does after every change; <code>whippet build</code> writes it as its own hashed file, shared by every page.
+  p With <code>tailwind: &#123; input: "app/tailwind.css" &#125;</code>, your own file is the input. It starts with <code>@import "tailwindcss";</code> and can add <code>@theme</code>, <code>@source</code>, <code>@custom-variant</code> and plain CSS.
+
+  h2 No dynamic values
+  p A <code>@style</code> section cannot interpolate: <code>color: &#123;accent&#125;</code> is <a href="/errors/whip4002">WHIP4002</a>. Styles are compiled once for every render, and a value from a request written into CSS could end the rule and add its own. Put dynamic values on the element instead, with <code>style:width="&#123;percent&#125;%"</code>, or set a custom property there and read it in the stylesheet:
+  @html page.sample("errors/WHIP4002.fixed")
+
+  Callout(title="Not built yet")
+    p Styles of a component reached only through a TypeScript file (a component passed as a prop, or re-exported from a <code>.ts</code> module) are not found, because the style list follows template imports. Import such components in the template that renders them, or put their styles in a stylesheet the layout imports. <code>whippet check</code> reports interpolation but not CSS syntax errors, which need the loader.

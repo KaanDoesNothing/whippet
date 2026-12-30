@@ -1,0 +1,42 @@
+@import type { PageProps } from "../../../lib/site"
+@import Callout from "../../components/Callout.whip"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  p Prerendering writes pages as HTML files when the project builds. A content site can then be served by any static host, and a server that runs <code>whippet start</code> answers those pages from files without rendering them again.
+  @html page.snippet("framework/prerender.sh")
+
+  h2 Turning it on
+  ul
+    li <code>whippet build --prerender</code> prerenders for one build.
+    li <code>prerender: true</code> in <code>whippet.config.ts</code> does it in every build, and <code>prerender: \{ routes, exclude, crawl }</code> does it with options. <code>prerender: false</code> turns it off unless the flag is given.
+    li Without either, a build still writes the <code>.md</code> pages whose frontmatter says <code>prerender: true</code>, and only those.
+
+  h2 Which pages
+  ol
+    li Every page without route parameters: <code>index.whip</code>, <code>about.md</code>, <code>blog/index.whip</code>, but not <code>blog/[slug].whip</code>. A <code>.md</code> page with <code>prerender: false</code> is left out.
+    li The paths <code>prerender.routes</code> lists, usually the pages with parameters. It can be a function, which runs inside the built app, so it can read a collection:
+  @html page.snippet("framework/content-config.ts")
+  ol(start="3")
+    li Every page those pages link to, found by following their <code>&lt;a href&gt;</code> links within the site. Links to files (a path with an extension), other sites, query strings and fragments are not followed. <code>crawl: false</code> turns this off.
+  p Paths in <code>prerender.exclude</code> are never written; a final <code>*</code> matches the rest of the path, as in <code>"/admin/*"</code>.
+
+  h2 What the build writes
+  @html page.snippet("framework/prerender-dist.txt")
+  p Each page goes to <code>dist/public/&lt;path&gt;/index.html</code>, next to the copy of your <code>public/</code> folder, so <code>dist/public</code> is the whole site for a static host. A file that already exists there is never overwritten: the build fails and names it.
+  p The build runs the new server bundle in a separate process and requests every page from it, exactly as a browser without cookies would. A page answers in one of three ways:
+  ul
+    li <code>200</code> with HTML: the page is written.
+    li Anything else for a page from step 1 or 2, such as a redirect to <code>/login</code> or a <code>404</code>: the build fails and says which page answered what. Exclude pages that need a signed-in visitor.
+    li Anything else for a crawled link: a warning that names the page with the link, which makes broken links visible. The build continues.
+  p A failed build leaves the previous <code>dist/</code> as it was.
+
+  h2 Serving
+  p <code>whippet start</code> answers a <code>GET</code> or <code>HEAD</code> request from <code>dist/public/&lt;path&gt;/index.html</code> when the file exists and the URL has no query string, before any route or <code>@route</code> load runs. Every other request reaches the app, so forms, sessions and pages that were not prerendered work as before. A static host serves the same files from <code>dist/public</code>; pages that need the server then need <code>whippet start</code>.
+
+  Callout(title="Prerendered pages are the same for everyone" tone="warning")
+    p A prerendered page was rendered once, for a visitor without a session. A layout that shows who is signed in shows the signed-out version on every prerendered page. Prerender pages whose content does not depend on the visitor, and exclude the rest.

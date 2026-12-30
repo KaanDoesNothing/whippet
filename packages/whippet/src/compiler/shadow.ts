@@ -3,7 +3,7 @@
  * expression in its real scope, plus a table that maps shadow offsets back to the `.whip` source
  * (decision 0050). `whippet check` and the ESLint parser both build on it.
  *
- * Pure: no file access. The module imports `whippet-lang` for `Component` and `Context`, and `elysia` for
+ * Pure: no file access. The module imports `whippet-lang` for `Component` and `ResolvedContext`, and `elysia` for
  * `t` when the file has `@server` or `@route`; the caller resolves those imports and `.whip` imports.
  */
 import type { File } from "./ast";
@@ -41,7 +41,7 @@ export interface ShadowResult {
 
 // Declared helpers. Their names start with `$$`, which user code never uses, so they cannot clash with
 // imports or template names.
-const PRELUDE = `import type { Component as $$Component, Context as $$Context } from "whippet-lang";
+const PRELUDE = `import type { Component as $$Component, ResolvedContext as $$ResolvedContext } from "whippet-lang";
 declare function $$props<P>(component: $$Component<P>, props: NoInfer<P>): void;
 declare function $$local<P>(render: (props: P) => Promise<void>): $$Component<P>;
 declare function $$never(value: never): void;
@@ -54,8 +54,9 @@ type $$Event = CustomEvent<any>;
 const ELYSIA_PRELUDE = `import type { Static as $$Static, t as $$t } from "elysia";
 `;
 
+// `ctx` is the resolved context with the request's session, as in `@route` (decision 0103).
 const SERVER_PRELUDE = `interface $$Server {
-  readonly ctx: $$Context;
+  readonly ctx: $$ResolvedContext;
   readonly t: typeof $$t;
   fail(errors: Readonly<Record<string, string>>): never;
   dispatch(event: string, detail?: unknown): void;
@@ -67,8 +68,7 @@ declare function $$server(): $$Server;
 `;
 
 // `@route` (decision 0110): loads see the resolved context with its session, `t`, and the throwing built-ins.
-const ROUTE_PRELUDE = `import type { ResolvedContext as $$ResolvedContext } from "whippet-lang";
-interface $$Route {
+const ROUTE_PRELUDE = `interface $$Route {
   readonly ctx: $$ResolvedContext;
   readonly t: typeof $$t;
   redirect(url: string): never;

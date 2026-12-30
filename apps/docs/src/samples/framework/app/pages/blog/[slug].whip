@@ -1,0 +1,11 @@
+@import { content } from "whippet-lang/content"
+
+@route
+  params: t.Object({ slug: t.String() })
+  load entry = (await content("blog")).find((found) => found.slug === params.slug) ?? notFound()
+  load title = entry.data.title
+  load Body = entry.load()
+
+article
+  p.date {entry.data.date.toDateString()}
+  Body

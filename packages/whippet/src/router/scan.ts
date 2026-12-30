@@ -5,7 +5,8 @@
  * - `index.whip` is its directory (`/`, `/users`), any other file adds a segment (`about.whip` is `/about`);
  * - `[id]` is a parameter (`/users/:id`), `[...rest].whip` matches the rest of the path;
  * - `_layout.whip` wraps every page below it through `@children`; `404.whip` is the not-found page below it;
- * - other files starting with `_`, and files that are not `.whip`, are not routes.
+ * - `.md` files are pages too, with the same names (`about.md` is `/about`, decision 0161);
+ * - other files starting with `_`, and files that are not `.whip` or `.md`, are not routes.
  */
 import { readdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -110,8 +111,10 @@ function walk(
       walk(join(dir, entry.name), [...prefix, segment], here, where, out);
       continue;
     }
-    if (!entry.isFile() || !entry.name.endsWith(".whip") || entry.name.startsWith("_")) continue;
-    const name = entry.name.slice(0, -".whip".length);
+    // `.md` pages follow the same naming rules as `.whip` pages (decision 0161); layouts stay `.whip`.
+    const extension = /\.(?:whip|md)$/.exec(entry.name)?.[0];
+    if (!entry.isFile() || extension === undefined || entry.name.startsWith("_")) continue;
+    const name = entry.name.slice(0, -extension.length);
     const file = join(dir, entry.name);
     if (name === "404") {
       const key = prefix.map((segment) => (segment.kind === "static" ? segment.text : `[${segment.name}]`)).join("/");

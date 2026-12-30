@@ -1,0 +1,15 @@
+@import "./theme.scss"
+@import Card from "./Card.whip"
+
+@style less
+  @gap: 2px;
+  main { gap: @gap; }
+
+@doctype
+html
+  head
+    @whippetHead
+  body
+    main
+      Card(title="Hi")
+      @children

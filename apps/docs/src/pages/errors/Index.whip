@@ -7,15 +7,17 @@
 DocsLayout(page={page})
   h1 {page.title}
   p Every compiler error has a stable code, the line and column where it happened, a code frame and, where possible, a suggestion. Codes are never reused.
-  p Codes are grouped by range: 1xxx for indentation and layout, 2xxx for parsing, 3xxx for analysis, 4xxx for security, 5xxx for type errors found by <a href="/tooling/check">whippet check</a>, and 9xxx for features that are not built yet.
-  table
-    thead
-      tr
-        th(scope="col") Code
-        th(scope="col") Meaning
-    tbody
-      @for error in page.errors key error.code
+  p Codes are grouped by their first digit, so the range says what kind of problem it is. Each code links to a page with a failing example, the reason and the fix. Type errors come from <a href="/tooling/check">whippet check</a>.
+  @for range in page.errorRanges key range.label
+    h2 {range.label}: {range.title}
+    table
+      thead
         tr
-          td
-            a(href="/errors/{error.code.toLowerCase()}") {error.code}
-          td {error.summary}
+          th(scope="col" class="w-32") Code
+          th(scope="col") Meaning
+      tbody
+        @for error in range.errors key error.code
+          tr
+            td(class="whitespace-nowrap")
+              a(href="/errors/{error.code.toLowerCase()}" class="font-mono") {error.code}
+            td {error.summary}

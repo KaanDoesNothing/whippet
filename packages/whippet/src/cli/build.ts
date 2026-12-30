@@ -10,10 +10,13 @@
  */
 import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { whippetPlugin } from "../bun";
+import { whippetPlugin, type StyleGraph } from "../bun";
 import { CONFIG_FILES } from "../config";
+import { DEFAULT_CONTENT_DIR, readSettings } from "../settings";
+import { buildPrerenderMode, runPrerender } from "./prerender";
+import { extractStyles, readStyleConfig } from "../styles/extract";
 import { listFiles, serverEntry } from "./project";
 
 const SERVE_BUILT = fileURLToPath(new URL("./serve-built.ts", import.meta.url));
@@ -40,21 +43,31 @@ export interface BuildOptions {
   readonly log: (text: string) => void;
   /** Receives build errors, with code frames for templates. */
   readonly error: (text: string) => void;
+  /** Prerenders every page, as `--prerender` does, whatever the config says (decision 0165). */
+  readonly prerender?: boolean;
 }
 
 const posix = (path: string): string => path.split(sep).join("/");
 
 /**
- * The project files that go into the bundle, by project-relative path: every template, the config and
- * `app/server.ts`.
+ * The project files that go into the bundle, by project-relative path: every template, every Markdown file under
+ * `app/` and the content directory (decision 0160), the config and `app/server.ts`. Markdown elsewhere, such as
+ * a README, is not part of the app.
  *
  * @example
  * ```ts
- * await bundledFiles("/repo/site"); // ["app/pages/index.whip", "whippet.config.ts"]
+ * await bundledFiles("/repo/site"); // ["app/pages/index.whip", "app/content/blog/hello.md", "whippet.config.ts"]
  * ```
  */
-export async function bundledFiles(root: string): Promise<string[]> {
+export async function bundledFiles(root: string, contentDir = DEFAULT_CONTENT_DIR): Promise<string[]> {
   const files = (await listFiles(root, ".whip")).map((file) => posix(relative(root, file)));
+  const markdownDirs = [join(root, "app"), resolve(root, contentDir)].filter((dir) => existsSync(dir));
+  for (const dir of markdownDirs) {
+    for (const file of await listFiles(dir, ".md")) {
+      const path = posix(relative(root, file));
+      if (!files.includes(path) && !path.startsWith("../")) files.push(path);
+    }
+  }
   const config = CONFIG_FILES.find((name) => existsSync(join(root, name)));
   if (config !== undefined) files.push(config);
   if (serverEntry(root) !== null) files.push("app/server.ts");
@@ -95,7 +108,7 @@ async function writePlaceholders(root: string, outdir: string, files: readonly s
     await mkdir(dirname(target), { recursive: true });
     // Templates keep their source so the framework core can read them like in development; TypeScript files
     // become a stub that fails loudly if anything ever loads it without the bundle's plugin.
-    const content = file.endsWith(".whip")
+    const content = /\.(?:whip|md)$/.test(file)
       ? await readFile(join(root, file), "utf8")
       : `throw new Error(${JSON.stringify(`${file} is compiled into server.js; start it with \`whippet start\`.`)});\n`;
     await writeFile(target, content);
@@ -114,7 +127,8 @@ async function writePlaceholders(root: string, outdir: string, files: readonly s
 export async function runBuild(options: BuildOptions): Promise<number> {
   const { root } = options;
   const outdir = join(root, options.outdir ?? "dist");
-  const files = await bundledFiles(root);
+  const settings = await readSettings(root);
+  const files = await bundledFiles(root, settings.content.dir);
   const entry = join(root, ".whippet", "build", "server.ts");
   await mkdir(dirname(entry), { recursive: true });
   await writeFile(entry, serverEntrySource(root, files, options.framework));
@@ -123,6 +137,8 @@ export async function runBuild(options: BuildOptions): Promise<number> {
   // failed build leaves the previous one in place.
   const stage = join(root, `.${basename(outdir)}-build`);
   await rm(stage, { recursive: true, force: true });
+  // Every template's and stylesheet's CSS, recorded while bundling, for one stylesheet per page (decision 0152).
+  const styles: StyleGraph = new Map();
   const result = await Bun.build({
     entrypoints: [entry],
     outdir: stage,
@@ -130,7 +146,7 @@ export async function runBuild(options: BuildOptions): Promise<number> {
     format: "esm",
     naming: "server.js",
     sourcemap: "linked",
-    plugins: [whippetPlugin({ root, dev: false })],
+    plugins: [whippetPlugin({ root, dev: false, styles, settings })],
     external: EXTERNAL,
     throw: false,
   });
@@ -143,9 +159,22 @@ export async function runBuild(options: BuildOptions): Promise<number> {
   for (const log of result.logs) options.log(log.message);
 
   if (existsSync(join(root, "public"))) await cp(join(root, "public"), join(stage, "public"), { recursive: true });
+  try {
+    const sheets = await extractStyles({ root, outdir: stage, graph: styles, config: await readStyleConfig(root) });
+    if (sheets > 0) options.log(`whippet build: ${String(sheets)} stylesheets extracted`);
+  } catch (error) {
+    options.error(`whippet build: ${error instanceof Error ? error.message : String(error)}`);
+    options.error(`whippet build: failed; ${posix(relative(root, outdir))}/ was not changed.`);
+    await rm(stage, { recursive: true, force: true });
+    return 1;
+  }
   await writePlaceholders(root, stage, files);
-  // Prerendering (milestone 4, decision 0004) goes here: start the built app with `createBuiltApp`, request every
-  // static route and write the HTML under `stage`.
+  const mode = await buildPrerenderMode(root, files, settings.prerender, options.prerender ?? false);
+  if (mode !== null && (await runPrerender(stage, mode, options)) !== 0) {
+    options.error(`whippet build: prerendering failed; ${posix(relative(root, outdir))}/ was not changed.`);
+    await rm(stage, { recursive: true, force: true });
+    return 1;
+  }
   await rm(outdir, { recursive: true, force: true });
   await rename(stage, outdir);
   options.log(`whippet build: ${String(files.length)} files bundled into ${posix(relative(root, outdir))}/server.js`);

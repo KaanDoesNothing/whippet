@@ -257,6 +257,7 @@
         { "include": "#directive-let" },
         { "include": "#directive-component" },
         { "include": "#directive-named" },
+        { "include": "#directive-markdown" },
         { "include": "#directive-bare" },
         { "include": "#text-line" },
         { "include": "#text-block" },
@@ -315,6 +316,15 @@
         "1": { "name": "keyword.control.directive.whip" },
         "2": { "name": "variable.other.slot.whip" }
       }
+    },
+    "directive-markdown": {
+      "comment": "`@markdown`: every deeper-indented line is Markdown with `{expr}` interpolation, like a text block (decision 0162).",
+      "begin": "^(\\s*)(@markdown)[ \\t]*$",
+      "beginCaptures": { "2": { "name": "keyword.control.directive.whip" } },
+      "while": "^(?=\\1[ \\t]|[ \\t]*$)",
+      "name": "meta.directive.markdown.whip",
+      "contentName": "meta.text.markdown.whip",
+      "patterns": [{ "include": "#text" }]
     },
     "directive-bare": {
       "comment": "@else, @empty, @default, @children, @doctype, @whippetHead, and anything the rules above did not take.",

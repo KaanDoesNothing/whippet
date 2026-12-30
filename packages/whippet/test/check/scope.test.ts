@@ -284,10 +284,27 @@ button(disabled={pending(save)} on:click={goTo(page + 1); open = !open}) {result
       "WHIP5001 2:26 Argument of type 'string' is not assignable to parameter of type 'number'. (TS2345)",
     ]);
   });
+
+  test("ctx is the resolved context, with the request's session (decision 0103)", () => {
+    const body =
+      '@server\n  load id = ctx.session.id ?? "guest"\n  load nope = ctx.session.token\n\np {id} {String(nope)}';
+    expect(typeProblems(body)).toEqual([
+      "WHIP5001 3:27 Property 'token' does not exist on type 'SessionHandle'. (TS2339)",
+    ]);
+  });
 });
 
 test("a file that does not parse reports only its parse errors", () => {
   const problems = typeProblems("p {nope\n");
   expect(problems.every((line) => !line.startsWith("WHIP5"))).toBe(true);
   expect(problems.length).toBeGreaterThan(0);
+});
+
+describe("@markdown blocks", () => {
+  test("expressions are type-checked in scope", () => {
+    expect(typeProblems("@props\n  name: string\n\n@markdown\n  # Hi {name.nope}\n\n  {nmae}")).toEqual([
+      "WHIP5001 5:14 Property 'nope' does not exist on type 'string'. (TS2339)",
+      "WHIP5001 7:4 Cannot find name 'nmae'. (TS2304)",
+    ]);
+  });
 });

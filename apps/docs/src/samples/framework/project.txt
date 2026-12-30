@@ -1,0 +1,11 @@
+my-site/
+  whippet.config.ts      the config (optional: without it, WHIPPET_SECRET is the only setting)
+  app/
+    pages/               file routes
+      _layout.whip       wraps every page
+      index.whip         /
+      404.whip           pages that do not exist
+      users/[id].whip    /users/42
+    server.ts            optional: extra Elysia routes, plugins and hooks
+  public/                static files: /robots.txt, /favicon.ico
+  package.json

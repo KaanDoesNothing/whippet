@@ -26,7 +26,7 @@ function coveredRanges(source: Source, file: ast.File): [number, number][] {
   });
   if (file.style !== null) ranges.push([file.style.span.start.offset, file.style.span.end.offset]);
   eachNode(file.body, (node) => {
-    if (node.kind === "Text" && node.source === "block") {
+    if ((node.kind === "Text" && node.source === "block") || node.kind === "Markdown") {
       ranges.push([node.span.start.offset, node.span.end.offset]);
     } else if (node.kind === "Element" || node.kind === "ComponentCall") {
       const list = attributeList(source.text, node);

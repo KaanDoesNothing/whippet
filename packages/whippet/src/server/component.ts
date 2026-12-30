@@ -2,6 +2,8 @@
  * The shape of a compiled component and the helpers its `render` uses for composition (decision 0003).
  */
 
+import type { StyleNode } from "./styles";
+
 /** Rendered content passed to a component: default content (`@children`) or a named slot (`@render`). */
 export type Content = () => Promise<string>;
 
@@ -45,12 +47,15 @@ export interface Component<Props> {
   readonly id: string;
   /** Renders the component to an HTML string. */
   readonly render: (props: Props, options?: RenderOptions) => Promise<string>;
+  /** Its `@style` CSS and the imports that may carry styles (decision 0151); absent when it has neither. */
+  readonly styles?: StyleNode;
 }
 
 /** What compiled code passes to {@link component}. */
 export interface ComponentDefinition<Props> {
   readonly name: string;
   readonly id: string;
+  readonly styles?: StyleNode;
   readonly render: (props: Props, ctx: RenderContext) => Promise<string>;
 }
 
@@ -73,6 +78,7 @@ export function component<Props>(definition: ComponentDefinition<Props>): Compon
     [BRAND]: true as const,
     name: definition.name,
     id: definition.id,
+    ...(definition.styles === undefined ? {} : { styles: definition.styles }),
     render: (props: Props, options: RenderOptions = {}) =>
       definition.render(
         props,

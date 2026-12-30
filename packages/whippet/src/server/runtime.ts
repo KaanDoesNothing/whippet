@@ -13,3 +13,6 @@ export { children, component, isComponent, renderComponent, slot } from "./compo
 export type { Component, ComponentDefinition, Content, RenderContext, RenderOptions } from "./component";
 export { route, routeData } from "./route";
 export type { PageRoute, RouteDefinition, RouteInput } from "./route";
+export { head } from "./head";
+export { stylesheet } from "./styles";
+export type { StyleNode, Stylesheet } from "./styles";

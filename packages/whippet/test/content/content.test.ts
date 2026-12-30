@@ -224,9 +224,10 @@ describe("loadCollection", () => {
     await expect(loadCollection(FIXTURES, join(FIXTURES, "blog"))).rejects.toThrow(TypeError);
   });
 
-  test("without a .md loader, load() says the file is not a component", async () => {
-    // `unloaded/` is outside the stand-in loader's filter, as every .md file is until the Bun plugin handles them.
+  test("load() imports the file through the Bun plugin's .md loader", async () => {
+    // `unloaded/` is outside the stand-in loader's filter; the `.md` loader of `whippet-lang/bun` compiles it.
     const [entry] = await loadCollection(import.meta.dir, "unloaded");
-    await expect(entry?.load()).rejects.toThrow("is not a Whippet component");
+    const page = await entry?.load();
+    expect(page?.name).toBe("plain");
   });
 });

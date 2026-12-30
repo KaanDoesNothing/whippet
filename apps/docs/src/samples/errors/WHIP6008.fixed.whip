@@ -1,0 +1,6 @@
+@props
+  profile: string
+
+@markdown
+  Your profile has the details.
+a(href={profile}) Open your profile

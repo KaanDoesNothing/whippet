@@ -206,6 +206,31 @@ export const errorDocs: readonly ErrorDoc[] = [
     unchecked: null,
   },
   {
+    code: "WHIP3006",
+    summary: "A @style section or an imported stylesheet is not valid CSS, or its preprocessor reported an error.",
+    reason: [
+      "Styles are scoped to the component when it compiles, which needs a stylesheet whose blocks are closed and whose declarations sit inside rules. A block that is never closed would swallow the rest of the page's styles.",
+      "@import cannot be used inside @style or a plain imported .css file: one stylesheet per page is assembled from many components, and @import only works at the very top of a stylesheet. Errors from Sass, Less and PostCSS are reported with this code too, at the line they name.",
+    ],
+    fix: [
+      'Close the block, or move the declaration into a rule. Import other stylesheets from the template with @import "./theme.css" instead of @import inside the styles. For a preprocessor error, the message comes from the tool itself.',
+    ],
+    unchecked: null,
+  },
+  {
+    code: "WHIP3007",
+    summary:
+      "A @style section in SCSS, Sass or Less cannot be compiled, because its preprocessor is not installed or not available.",
+    reason: [
+      "Whippet does not bundle Sass, Less or PostCSS. They are optional: the loader imports the one a file needs from the project, so a project that writes plain CSS installs nothing extra.",
+      "compile() on its own never runs a preprocessor, because the compiler stays free of file access. Only the whippet-lang/bun loader, which whippet dev, whippet build and the bunfig.toml preload use, runs them.",
+    ],
+    fix: [
+      "Install the package the message names, for example bun add -d sass for SCSS and Sass, or bun add -d less. If the file is compiled with compile() directly, write the section as plain CSS.",
+    ],
+    unchecked: null,
+  },
+  {
     code: "WHIP4001",
     summary: "An expression is used inside a script element, a style element or an on* attribute.",
     reason: [
@@ -213,6 +238,17 @@ export const errorDocs: readonly ErrorDoc[] = [
     ],
     fix: [
       "Put the value in a data-* attribute and read it from a script file, or use a style: property for a single style value.",
+    ],
+    unchecked: null,
+  },
+  {
+    code: "WHIP4002",
+    summary: "A @style section contains {expression} interpolation.",
+    reason: [
+      "Styles are compiled once and shared by every render of the component, so they cannot depend on props or data. A value put into CSS from a request could also end a rule and inject styles of its own.",
+    ],
+    fix: [
+      'Set the dynamic value on the element with a style: property, for example .bar(style:width="{percent}%"), or set a CSS custom property there and read it in the stylesheet with var(--name).',
     ],
     unchecked: null,
   },
@@ -312,6 +348,17 @@ export const errorDocs: readonly ErrorDoc[] = [
       "A javascript: or similar URL runs code when the link is followed. Markdown URLs pass the same allow list as template attributes: http, https, mailto, tel, sms, relative URLs and raster data: images. Anything else becomes a link that goes nowhere.",
     ],
     fix: ["Link to an http or https URL, or a relative path."],
+    unchecked: null,
+  },
+  {
+    code: "WHIP6008",
+    summary: "An expression in a @markdown block sits in a link or image URL, or another place it cannot go.",
+    reason: [
+      "A @markdown block is rendered when the template compiles, and each {expression} is filled in, escaped, when the page renders. In text, alt text and titles that is safe. In a link or image URL a value could change where the link goes, for example to a javascript: URL, and the check that template attributes get cannot run on Markdown that was rendered before the value existed. A code fence's language name is part of the element, not text, so it cannot hold a value either.",
+    ],
+    fix: [
+      "Write the link as an element outside the block, as in a(href={url}) Open, where the URL is checked when the page renders. Keep values in the text of the block.",
+    ],
     unchecked: null,
   },
   {

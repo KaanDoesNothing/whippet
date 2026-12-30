@@ -315,3 +315,18 @@ describe("tree", () => {
     );
   });
 });
+
+describe("@markdown blocks", () => {
+  test("expressions are linted at their .whip positions", () => {
+    const code = "@props\n  a: number\n\n@markdown\n  # Title {a == 1}\n\n  Text {missing}";
+    expect(summary(lint(code, { eqeqeq: "error", "no-undef": "error" }))).toEqual([
+      "5:14-5:16 eqeqeq",
+      "7:9-7:16 no-undef",
+    ]);
+  });
+
+  test("the block is a WhipMarkdown node whose template ESLint visits", () => {
+    const { visitorKeys } = parseForESLint("@markdown\n  Hi {name}");
+    expect(visitorKeys.WhipMarkdown).toEqual(["content"]);
+  });
+});

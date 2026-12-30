@@ -1,0 +1,116 @@
+@import type { PageProps } from "../../../lib/site"
+@import Callout from "../../components/Callout.whip"
+@import DocsLayout from "../../layouts/DocsLayout.whip"
+
+@props
+  page: PageProps
+
+DocsLayout(page={page})
+  h1 {page.title}
+  p Whippet has sessions and sign-in helpers built in, so an app does not have to write its own cookie handling, password hashing or cross-site checks. This page builds the sign-in of <code>examples/site</code>, which is tested against both a fresh project and an existing Elysia app.
+
+  h2 Turn sessions on
+  p Sessions are off until the config has a <code>session</code> option. <code>session: \{}</code> keeps them in an encrypted cookie for 8 hours:
+  @html page.snippet("examples/site/whippet.config.ts")
+  p Then say what a session holds, by adding fields to the <code>Session</code> interface, as you do for <code>Context</code>. Keep it small: ids, not whole records.
+  @html page.snippet("examples/site/app/session.ts")
+  p Now <code>session.data</code> is typed in routes, <code>ctx.session.data</code> in <code>@route</code> and <code>@server</code>, and <code>session.set()</code> checks what you store.
+
+  h2 Two kinds of store
+  table
+    thead
+      tr
+        th(scope="col") Store
+        th(scope="col") Where the data lives
+        th(scope="col") Ending a session at once
+    tbody
+      tr
+        td <code>"cookie"</code> (the default)
+        td In the cookie, encrypted with AES-256-GCM. At most about 4 KB.
+        td No. It is valid until it expires.
+      tr
+        td <code>sqliteStore(db)</code>, or your own store
+        td On the server. The cookie holds only a random token; the database holds its SHA-256 hash.
+        td Yes: delete the row. Signing a user out everywhere is one query.
+      tr
+        td <code>memoryStore()</code>
+        td In the process's memory. Lost on restart, not shared between processes.
+        td Yes
+  p The cookie suits small apps without a database, where a session grants little. Use <code>sqliteStore</code> for roles, admin areas and anything where losing access must take effect at once, and <code>memoryStore</code> for tests and development.
+
+  Callout(title="A cookie session cannot be revoked" tone="warning")
+    p With the default cookie store, the session lives in the visitor's browser. Signing out deletes the cookie there, but a copy taken before (by malware, on a shared computer, from a leaked backup) stays valid until it expires. There is no list on the server to remove it from. Replacing <code>secret</code> without keeping the old key ends every session of every user at once, and nothing less does.
+    p That is why the default <code>maxAge</code> is 8 hours, why <code>rolling</code> is off by default, and why <code>requireRole</code> always loads the current role. For an admin area, use <code>sqliteStore</code>.
+
+  p A server store needs one line in the config. The table <code>whippet_sessions</code> is created when missing:
+  @html page.snippet("framework/config-sqlite.ts")
+  p With a server store, signing a user out on every device is a query, because each session is a row:
+  @html page.snippet("framework/sign-out-everywhere.ts")
+  p A custom store is an object with <code>get</code>, <code>set</code> and <code>delete</code>, synchronous or async. See <a href="/reference/session">whippet-lang/session</a>.
+
+  h2 The session in a request
+  table
+    thead
+      tr
+        th(scope="col") Member
+        th(scope="col") What it does
+    tbody
+      tr
+        td <code>session.data</code>
+        td The session's data, typed as <code>Session</code>, or <code>null</code> when signed out
+      tr
+        td <code>await session.set(data)</code>
+        td Signs in: starts a new session under a <strong>new id</strong>, replacing any current one. A new id on every sign-in prevents session fixation.
+      tr
+        td <code>await session.clear()</code>
+        td Signs out: deletes the session and removes the cookie
+      tr
+        td <code>await session.regenerate()</code>
+        td Moves the data to a new id and keeps the expiry. Use it after a change of privileges.
+      tr
+        td <code>session.id</code>
+        td A public id, or <code>null</code>. Never the cookie's value, so it is safe in logs.
+      tr
+        td <code>session.loginPath</code>
+        td Where <code>requireSession</code> sends signed-out visitors: the config's <code>auth.loginPath</code>, default <code>/login</code>
+  p It is <code>session</code> in every Elysia route of an app that uses the plugin, <code>ctx.session</code> in <code>@route</code> and <code>@server</code>, and <code>session</code> in the argument of the config's <code>context</code> function, so <code>context</code> can load the user.
+
+  h2 A complete sign-in
+  p The example has two users in memory and one demo password, so it runs without a database. A real app keeps one <code>hashPassword()</code> result per user in its database:
+  @html page.snippet("examples/site/app/users.ts")
+  p The sign-in page is a plain form, so signing in works without JavaScript:
+  @html page.snippet("examples/site/app/pages/login.whip")
+  p The form posts to <code>/login</code>, which <code>app/server.ts</code> handles. <code>defineServer</code> gives the function an app that already has the Whippet plugin, so <code>session</code> is typed in its routes:
+  @html page.snippet("examples/site/app/server.ts")
+  ul
+    li <code>verifyPassword</code> checks an unknown address against a dummy hash, so the response takes as long whether or not the account exists. The message does not say which part was wrong.
+    li <code>session.set()</code> gives the visitor a new session id, and the 303 sends the browser on with a GET, so reloading the next page does not post the form again.
+    li A failed attempt goes back to <code>/login?failed=1</code>; the page's <code>query</code> schema accepts only that value.
+    li <code>rateLimit</code> allows ten tries per address every 15 minutes, then answers 429 with <code>Retry-After</code>.
+    li Signing out is a POST, not a link: a GET must never change state, and the cross-site check only covers other methods.
+  p A page for signed-in visitors calls <code>requireSession</code> in its <code>@route</code>. It returns the session data, or redirects to the login page:
+  @html page.snippet("examples/site/app/pages/users/me.whip")
+  p An existing Elysia app applies the same function to its own app, right after <code>.use(whippet(...))</code>:
+  @html page.snippet("examples/dropin/app.ts")
+
+  h2 Cross-site requests
+  p Browsers attach cookies to a form posted from another site, so without a check, any page on the web could post to <code>/logout</code>, or worse, as your signed-in visitor. The plugin refuses POST, PUT, PATCH and DELETE requests to every route of the app unless they come from a page of the same origin, using the <code>Sec-Fetch-Site</code> and <code>Origin</code> headers. The answer is 403. No token is needed, so plain forms work unchanged. The <a href="/concepts/security">security model</a> gives the exact rule, and the <a href="/guides/configuration">configuration</a> page the <code>crossSite</code> option.
+
+  h2 Roles: always load the current one
+  p A role stored in the session is a copy from the moment of sign-in. With the cookie store, that copy cannot be taken back. So <code>requireRole</code> does not read it: it takes a function that loads the user's current role, and calls it on every check.
+  @html page.snippet("framework/app/server.ts")
+  ul
+    li When the loader returns <code>null</code> or <code>undefined</code> (the user was deleted or disabled), the session is cleared and the visitor is sent to the login page.
+    li A signed-in user without the role gets a 403 page.
+    li A demotion takes effect on the very next request, with either store.
+  p Do the same in your own checks: anything that grants access should come from the database, not from the session. Store ids in the session, not permissions. A layout can run the check for a whole folder; see <a href="/guides/layouts">layouts</a>.
+
+  h2 Rolling sessions
+  p <code>rolling: true</code> renews a session's expiry on activity, at most once a minute, so active visitors stay signed in. The cost, with the cookie store: a session that keeps being used never expires and can never be revoked, so <code>maxAge</code> no longer limits how long a stolen cookie works. Turn it on with a server store, where you can delete sessions, or leave it off and let visitors sign in again after <code>maxAge</code>.
+
+  h2 The cookie
+  ul
+    li Named <code>whippet_session</code> (option <code>cookieName</code>), and <code>__Host-whippet_session</code> in production. Browsers accept a <code>__Host-</code> cookie only over HTTPS, for the whole site, and only from the site itself.
+    li <code>HttpOnly</code>, so scripts cannot read it; <code>SameSite=Lax</code>; <code>Path=/</code>; <code>Secure</code> in production; <code>Max-Age</code> is the time left.
+    li With the cookie store, the value is encrypted with a key derived from <code>secret</code> for sessions only. A changed byte, a wrong key or an expired session counts as no session.
+    li <code>session.set()</code> throws when the cookie would be larger than 4 KB, rather than letting the browser drop it silently. Store less, or use <code>sqliteStore</code>.

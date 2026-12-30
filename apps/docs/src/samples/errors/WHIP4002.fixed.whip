@@ -1,0 +1,7 @@
+@props
+  accent: string
+
+@style
+  .badge { color: var(--accent); }
+
+span.badge(style:--accent={accent}) New

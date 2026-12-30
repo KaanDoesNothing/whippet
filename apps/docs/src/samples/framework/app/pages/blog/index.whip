@@ -1,0 +1,11 @@
+@import { content } from "whippet-lang/content"
+
+@route
+  load title = "Blog"
+  load posts = content("blog")
+
+ul.posts
+  @for entry in posts key entry.slug
+    li
+      a(href="/blog/{entry.slug}") {entry.data.title}
+      |  ({entry.readingTime} min)
