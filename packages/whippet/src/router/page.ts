@@ -7,6 +7,7 @@ import { getSchemaValidator, t } from "elysia";
 import { applySchemaDefaults } from "elysia/schema";
 import { pathToFileURL } from "node:url";
 import { traceLoad, traceRender } from "../devtools/trace";
+import { sourceFile, traced } from "../telemetry/instrument";
 import { notFound, redirect, type Component } from "../index";
 import { isComponent, notAComponent } from "../server/component";
 import { renderWithHead, type PageStyles } from "../server/head";
@@ -222,7 +223,14 @@ export async function renderEntry(entry: PageEntry, request: PageRequest): Promi
     const { route } = module;
     // Timed for the DevTools panel under `whippet dev` only (decision 0441).
     const file = files[index] ?? entry.file;
-    data.push(route === null ? undefined : await traceLoad(file, () => runRoute(route, params, request)));
+    // A span per `@route` section when telemetry is on (decision 0728).
+    data.push(
+      route === null
+        ? undefined
+        : await traced("load", { "code.file.path": sourceFile(file) }, () =>
+            traceLoad(file, () => runRoute(route, params, request)),
+          ),
+    );
   }
   // The page is the last module; layouts get what it says about itself as their `page` prop (decision 0161).
   const last = modules.length - 1;
@@ -252,5 +260,11 @@ export async function renderEntry(entry: PageEntry, request: PageRequest): Promi
   };
   const roots = modules.map((module) => module.component);
   // The page's description, canonical link and Open Graph tags go into `@whippetHead` (decision 0214).
-  return renderWithHead(roots, entry.file, request.styles, () => traceRender(render), headTags(page));
+  return renderWithHead(
+    roots,
+    entry.file,
+    request.styles,
+    () => traced("render", { "code.file.path": sourceFile(entry.file) }, () => traceRender(render)),
+    headTags(page),
+  );
 }

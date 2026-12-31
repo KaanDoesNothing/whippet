@@ -8,6 +8,7 @@ import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { notFound, redirect } from "../index";
 import type { ResolvedContext, SessionHandle } from "../session/types";
+import { sourceFile, traced } from "../telemetry/instrument";
 
 /**
  * What a middleware function receives.
@@ -173,8 +174,10 @@ export async function runMiddleware(files: readonly string[], input: MiddlewareI
   if (files.length === 0) return null;
   const functions = await Promise.all(files.map(loadMiddleware));
   const context: MiddlewareContext = { ...input, redirect: throwRedirect, notFound: throwNotFound };
-  for (const middleware of functions) {
-    const result = await middleware(context);
+  for (const [index, middleware] of functions.entries()) {
+    // A span per file when telemetry is on (decision 0728).
+    const file = files[index] ?? "";
+    const result = await traced("middleware", { "code.file.path": sourceFile(file) }, async () => middleware(context));
     if (result instanceof Response) return result;
   }
   return null;

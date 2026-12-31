@@ -6,6 +6,7 @@ import { applySchemaDefaults } from "elysia/schema";
 import { can } from "../accounts/authorize";
 import { currentUser } from "../accounts/user";
 import { apiError } from "../router/file-routes";
+import { traced } from "../telemetry/instrument";
 import type { ResolvedContext } from "../session/types";
 import type { BlueprintAction, BlueprintPlan, Blueprints, BodyCheck, LooseRow } from "./define";
 import { coerce, fieldsSelection, listQuery } from "./params";
@@ -245,7 +246,9 @@ function routesOf(
       handle: async (input: BlueprintInput): Promise<Response> => {
         if (handler === undefined) return json(405, { status: 405, error: "Method not allowed" }, { allow });
         try {
-          return await handler(plan, input);
+          return await traced("blueprint", { "http.route": path, "whippet.blueprint.method": method }, () =>
+            handler(plan, input),
+          );
         } catch (thrown) {
           // A write that breaks a unique index is the client's conflict, not a server fault (decision 0627).
           if (isUniqueViolation(thrown)) return error(409, "A row with the same unique value already exists.");

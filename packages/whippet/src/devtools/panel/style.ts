@@ -68,4 +68,7 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.75rem
 dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
 section.card { border: 1px solid var(--line); border-radius: 0.375rem; padding: 0.5rem; margin: 0 0 0.75rem; }
+.track { display: block; width: 100%; height: 0.6rem; background: var(--soft); border-radius: 0.2rem; }
+.bar { display: block; height: 100%; background: var(--accent); border-radius: 0.2rem; }
+.bad-bar { background: var(--bad); }
 `;

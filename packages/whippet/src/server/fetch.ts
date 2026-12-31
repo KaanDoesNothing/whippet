@@ -20,6 +20,7 @@ import {
   type FetchError,
   type PayloadEntry,
 } from "../client/fetch-shared";
+import { traceOutgoing } from "../telemetry/outgoing";
 
 /**
  * What a `fetch` line gives the template, on the server and in the browser.
@@ -122,8 +123,10 @@ async function request(running: Running, url: string, options: ReturnType<typeof
     if (options.credentials === "include" && cookie !== null) headers.set("cookie", cookie);
   }
   try {
+    // The in-process dispatch gets its own client span and traceparent; other origins go through the traced
+    // global fetch (decision 0723).
     const response = same
-      ? await running.dispatch(new Request(target, { headers }))
+      ? await traceOutgoing("GET", target, headers, () => running.dispatch(new Request(target, { headers })))
       : await fetch(target, { headers, redirect: "follow" });
     if (!response.ok) {
       return {

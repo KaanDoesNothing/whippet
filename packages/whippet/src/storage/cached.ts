@@ -9,6 +9,7 @@ import { storage as appStorage } from "./registry";
 import { isStorable, isStoredResponse, restoreResponse, storeResponse } from "./response";
 import type { Storage } from "./storage";
 import { logger } from "../log/index";
+import { traceCache } from "../telemetry/instrument";
 
 /** How a cached call was answered: from a fresh entry, a stale one (refreshing behind it), or by computing. */
 export type CacheState = "hit" | "stale" | "miss" | "bypass";
@@ -39,6 +40,8 @@ export interface CacheValueOptions {
   readonly shouldStore?: (value: unknown) => boolean;
   /** Receives errors of background refreshes and of the storage itself. Defaults to the app's logger (decision 0583). */
   readonly log?: (error: unknown, key: string) => void;
+  /** The cache's name in spans and metrics: the `cached()` function's name, or `page` (decision 0728). */
+  readonly name?: string;
 }
 
 /** Computations in flight by full key, so concurrent callers share one (request coalescing). */
@@ -65,6 +68,20 @@ function isEntry(value: unknown): value is Entry {
  * ```
  */
 export async function cachedValue(
+  store: Storage,
+  key: string,
+  compute: () => Promise<unknown>,
+  options: CacheValueOptions,
+): Promise<{ readonly value: unknown; readonly state: CacheState }> {
+  // A span per lookup and the lookups counter by result, from which the hit ratio follows (decision 0728).
+  return traceCache(options.name ?? key.split(":")[0] ?? "cache", async (report) => {
+    const found = await lookup(store, key, compute, options);
+    report(found.state);
+    return found;
+  });
+}
+
+async function lookup(
   store: Storage,
   key: string,
   compute: () => Promise<unknown>,
@@ -276,6 +293,7 @@ export function cached<Args extends readonly unknown[], Result>(
       swr: options.swr ?? true,
       staleMaxAge,
       shouldStore,
+      name,
     });
     // A JSON value round-tripped through JSON.stringify, or a stored response; `Result` is what `fn` returned.
     if (typeof value === "object" && value !== null) {

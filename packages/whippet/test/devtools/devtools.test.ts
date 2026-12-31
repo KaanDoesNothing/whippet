@@ -32,6 +32,7 @@ import {
   tracing,
   type Trace,
 } from "../../src/devtools/trace";
+import { clearDevtoolsSections } from "../../src/devtools/sections";
 import { writeFiles } from "../cli/helpers";
 
 afterEach(() => {
@@ -298,6 +299,9 @@ describe("dev server endpoints", () => {
 
 describe("the app process's data endpoint", () => {
   test("needs the token", async () => {
+    // Sections are registered process-wide (the jobs and email modules add theirs when an app starts); an app
+    // from an earlier test file may have left some.
+    clearDevtoolsSections();
     const url = `http://127.0.0.1${DEVTOOLS_DATA_PATH}`;
     expect(devtoolsData(new Request("http://127.0.0.1/other"), "t")).toBeNull();
     expect((await devtoolsData(new Request(url), "t"))?.status).toBe(403);
@@ -307,6 +311,8 @@ describe("the app process's data endpoint", () => {
       trace: null,
       routes: { pages: [], api: [], middleware: [] },
       sections: {},
+      // The request's spans for the waterfall (decision 0729): none without a trace.
+      waterfall: [],
     });
     const none = devtoolsData(new Request(url, { headers: { [DEVTOOLS_TOKEN_HEADER]: "t" } }), "t");
     const empty: unknown = await (await none)?.json();

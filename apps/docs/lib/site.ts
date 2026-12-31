@@ -286,7 +286,13 @@ const NAV: readonly { title: string; header?: string; part?: string; paths: read
   {
     title: "Deploy",
     part: "Guides",
-    paths: ["/guides/existing-app", "/guides/deploying", "/guides/scaling", "/guides/performance"],
+    paths: [
+      "/guides/existing-app",
+      "/guides/deploying",
+      "/guides/scaling",
+      "/guides/observability",
+      "/guides/performance",
+    ],
   },
   {
     title: "UI components",

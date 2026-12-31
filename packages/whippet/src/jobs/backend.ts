@@ -45,6 +45,8 @@ export interface JobRecord {
   readonly createdAt: number;
   /** When it failed for good. */
   readonly failedAt: number | null;
+  /** The `traceparent` of the span that queued it, so its run links back to the request (decision 0728). */
+  readonly trace?: string;
 }
 
 /**
@@ -63,6 +65,8 @@ export interface NewJob {
   readonly maxAttempts: number;
   readonly runAt: number;
   readonly key: string | null;
+  /** The `traceparent` of the span that queued it, so its run links back to the request (decision 0728). */
+  readonly trace?: string;
 }
 
 /**

@@ -11,6 +11,7 @@
  */
 import type { LoggedRequest } from "../server";
 import type { Trace, TraceComponent, TraceRoutes } from "../trace";
+import type { WaterfallRow } from "../../telemetry/waterfall";
 import { jobsView } from "./jobs";
 import { emailsView, flagsView, type SectionUi } from "./sections";
 
@@ -22,6 +23,8 @@ interface PanelState {
   readonly routes: TraceRoutes | null;
   /** Data of the app's extra sections: `emails` and `flags` (decision 0549). */
   readonly sections: unknown;
+  /** The page request's spans (decision 0729); absent from an older app process. */
+  readonly waterfall?: readonly WaterfallRow[];
 }
 
 const BASE = "/__whippet/devtools/";
@@ -142,6 +145,8 @@ function pageView(state: PanelState): Child[] {
     json(trace.query),
     h("h3", {}, "Timings"),
     definitionList(timings),
+    h("h3", {}, "Trace"),
+    waterfallView(state.waterfall ?? []),
     h("h3", {}, "Loads"),
     ...(trace.loads.length === 0
       ? [h("p", { class: "muted" }, "No @route section loaded anything.")]
@@ -149,6 +154,32 @@ function pageView(state: PanelState): Child[] {
           h("section", { class: "card" }, h("p", {}, fileLink(load.file), ` ${String(load.ms)} ms`), json(load.data)),
         )),
   ];
+}
+
+/**
+ * The request's spans as a table: name indented by depth, start and duration, and a bar placed on the request's
+ * time line. The bar is decoration (the numbers are in the cells), sized through the CSSOM, which a strict
+ * `style-src` allows.
+ */
+function waterfallView(rows: readonly WaterfallRow[]): HTMLElement {
+  if (rows.length === 0) return h("p", { class: "muted" }, "No spans for this page.");
+  const total = Math.max(...rows.map((row) => row.start + row.ms), 0.01);
+  return table(
+    "Spans of this request",
+    ["Span", "Start", "Duration", "Timeline"],
+    rows.map((row) => {
+      const name = h("span", { class: row.error ? "bad" : "" }, row.name);
+      name.style.paddingLeft = `${String(row.depth)}rem`;
+      const bar = h("span", { class: row.error ? "bar bad-bar" : "bar", "aria-hidden": "true" });
+      bar.style.marginLeft = `${String((row.start / total) * 100)}%`;
+      bar.style.width = `${String(Math.max((row.ms / total) * 100, 0.5))}%`;
+      const label = Object.entries(row.attributes)
+        .map(([key, value]) => `${key}=${String(value)}`)
+        .join("\n");
+      if (label !== "") name.title = label;
+      return [name, `${String(row.start)} ms`, `${String(row.ms)} ms`, h("span", { class: "track" }, bar)];
+    }),
+  );
 }
 
 function tree(nodes: readonly TraceComponent[], top: boolean): HTMLElement {
