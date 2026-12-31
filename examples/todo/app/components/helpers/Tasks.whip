@@ -1,0 +1,64 @@
+@import { addTask, listTasks, removeTask, toggleTask } from "../../helpers-data"
+@import { startVisit } from "../../visitor"
+
+@server
+  guard startVisit(ctx)
+  state draft: t.String({ maxLength: 100 }) = ""
+  load tasks = listTasks()
+
+  action add()
+    if (draft.trim() === "") return fail({ draft: "Enter a task." })
+    addTask(draft.trim())
+    draft = ""
+
+  action toggle(id: t.Integer())
+    toggleTask(id)
+
+  action remove(id: t.Integer())
+    removeTask(id)
+
+@style
+  form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
+  label.new { flex: 1 1 100%; font-weight: 600; }
+  input.new { flex: 1 1 12rem; padding: 0.375rem 0.5rem; font: inherit; border: 1px solid #6e7781; border-radius: 0.25rem; }
+  button { padding: 0.375rem 0.75rem; font: inherit; border: 1px solid #6e7781; border-radius: 0.25rem; background: #f6f8fa; color: #1f2328; cursor: pointer; }
+  ul { padding: 0; list-style: none; }
+  li { display: flex; gap: 0.5rem; align-items: center; padding: 0.25rem 0; }
+  li label { flex: 1; }
+  .done { text-decoration: line-through; color: #57606a; }
+  .error { flex: 1 1 100%; margin: 0; color: #b42318; }
+
+section(aria-labelledby="tasks-title")
+  h2#tasks-title Tasks
+  p#offline-note(data-offline hidden role="status") You are offline. New tasks are sent when the connection is back.
+  form(on:submit.prevent.queue={add()})
+    label.new(for="draft") New task
+    input.new#draft(
+      name="draft"
+      autocomplete="off"
+      bind:value={draft}
+      aria-invalid={errors.draft ? "true" : null}
+      aria-describedby={errors.draft ? "draft-error" : null}
+    )
+    button#add(type="submit") Add
+    @if errors.draft
+      p.error#draft-error(role="alert") {errors.draft}
+  ul#tasks(aria-label="Tasks")
+    @for task in tasks key task.id
+      li(id="task-{task.id}" show={!pending(remove, task.id)})
+        input(
+          type="checkbox"
+          id="check-{task.id}"
+          checked={pending(toggle, task.id) ? !task.done : task.done}
+          on:change={toggle(task.id)}
+        )
+        label(for="check-{task.id}" .done={pending(toggle, task.id) ? !task.done : task.done}) {task.title}
+        button(
+          type="button"
+          id="remove-{task.id}"
+          aria-label="Remove {task.title}"
+          data-undo="Removed {task.title}."
+          on:click.undo={remove(task.id)}
+        ) Remove
+    @empty
+      li Nothing to do.

@@ -55,6 +55,11 @@ declare function $$bindValue(target: string | number | null | undefined): void;
 declare function $$bindChecked(target: boolean | null | undefined): void;
 `;
 
+// `fetch` lines (decision 0500): the URL is text or a URL, the options are `FetchOptions` of the data's type.
+const FETCH_PRELUDE = `import type { FetchOptions as $$FetchOptions, FetchResult as $$FetchResult } from "whippet-lang/client";
+declare function $$fetch<T = unknown>(url: () => string | URL, options?: () => $$FetchOptions<NoInfer<T>>): $$FetchResult<T>;
+`;
+
 const ELYSIA_PRELUDE = `import type { Static as $$Static, t as $$t } from "elysia";
 `;
 
@@ -71,8 +76,10 @@ interface $$Server {
   redirect(url: string): never;
 }
 declare function $$server(): $$Server;
+type $$ListenTarget = string | { readonly name: string; readonly publish: boolean; readonly primaryKey: string } | { readonly model: { readonly name: string; readonly publish: boolean; readonly primaryKey: string } };
+declare function $$listen(topics: $$ListenTarget | readonly $$ListenTarget[]): void;
 declare function $$errors<K extends string>(): Readonly<Partial<Record<K, string>>>;
-declare function $$pending<A>(): (action?: A) => boolean;
+declare function $$pending<A>(): (action?: A, ...args: readonly unknown[]) => boolean;
 declare function $$notLive<C>(component: C & (C extends { readonly live: object } ? never : unknown)): void;
 `;
 
@@ -121,6 +128,7 @@ export function shadow(file: File, source: string, options: ShadowOptions): Shad
   if (file.server !== null || file.route !== null) emit(e, ELYSIA_PRELUDE);
   if (file.server !== null) emit(e, SERVER_PRELUDE);
   if ((file.client?.stores.length ?? 0) > 0) emit(e, STORE_PRELUDE);
+  if ((file.client?.fetches.length ?? 0) > 0) emit(e, FETCH_PRELUDE);
   if (file.route !== null) emit(e, ROUTE_PRELUDE);
   if (usesMotion(file.body)) emit(e, TRANSITION_PRELUDE);
   emit(e, "type $$Props = ");

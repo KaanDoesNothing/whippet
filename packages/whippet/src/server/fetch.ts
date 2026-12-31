@@ -1,0 +1,171 @@
+/**
+ * `fetch` lines on the server (decision 0503): like Nuxt's `useFetch`, a page's fetch runs while the page renders,
+ * the page is rendered with the data, and the result goes into one JSON payload in the page, from which the
+ * browser hydrates without a second request.
+ *
+ * A same-origin URL is answered by the app itself, in process, without a network round trip; other origins go
+ * through the global `fetch` when the config lists them. Cookies reach a same-origin call only with
+ * `credentials: "include"`. Outside a page request (a live action, a component rendered on its own), on pages
+ * rendered for the browser only (`render: "client"`, decision 0506), and for `server: false`, `lazy: true` and
+ * `immediate: false`, nothing is fetched here and the template renders `pending` (or the idle state).
+ */
+import { AsyncLocalStorage } from "node:async_hooks";
+import {
+  PAYLOAD_ID,
+  fetchOptions,
+  payloadKey,
+  pick,
+  urlText,
+  withBase,
+  type FetchError,
+  type PayloadEntry,
+} from "../client/fetch-shared";
+
+/**
+ * What a `fetch` line gives the template, on the server and in the browser.
+ *
+ * @example
+ * ```ts
+ * const posts: FetchResult<Post[]> = await fetchData({ id: "app/pages/index", name: "posts", url: () => "/api/posts" });
+ * ```
+ */
+export interface FetchResult<T> {
+  data: T | null;
+  pending: boolean;
+  error: FetchError | null;
+  /** In the browser, loads the data again. On the server it does nothing. */
+  refresh(): Promise<void>;
+}
+
+/** The page request a fetch runs for, set by the page route (decision 0503). */
+export interface FetchScope {
+  readonly request: Request;
+  /** Answers a same-origin request in process: the app's own handler. */
+  readonly dispatch: (request: Request) => Promise<Response>;
+  /** Other origins the config allows (`fetch.origins`), as origins (`https://api.example.com`). */
+  readonly origins: readonly string[];
+  /** `runtimeConfig.public.apiBase`, which relative URLs are joined to. */
+  readonly apiBase: unknown;
+  /** The page renders for the browser only: no fetch runs on the server (decision 0506). */
+  readonly clientOnly: boolean;
+}
+
+interface Running extends FetchScope {
+  readonly payload: Map<string, PayloadEntry>;
+}
+
+const scope = new AsyncLocalStorage<Running>();
+
+/**
+ * Runs `render` with fetches enabled for `fetchScope`, and returns its result with the payload collected meanwhile.
+ *
+ * @example
+ * ```ts
+ * const html = await withFetchScope({ request, dispatch: app.handle, origins: [], apiBase: undefined, clientOnly: false }, render);
+ * ```
+ */
+export function withFetchScope<T>(fetchScope: FetchScope, render: () => Promise<T>): Promise<T> {
+  return scope.run({ ...fetchScope, payload: new Map() }, render);
+}
+
+/** Whether the page being rendered is rendered for the browser only. */
+export function isClientOnly(): boolean {
+  return scope.getStore()?.clientOnly === true;
+}
+
+/**
+ * The tag with the page's payload and allowed origins, or `""` when there is nothing to write. Written at the end
+ * of the body, so smooth navigation, which replaces the body, brings the next page's payload with it.
+ *
+ * @example
+ * ```ts
+ * html = html.replace("</body>", payloadTag() + "</body>");
+ * ```
+ */
+export function payloadTag(): string {
+  const running = scope.getStore();
+  if (running === undefined || (running.payload.size === 0 && running.origins.length === 0)) return "";
+  const json = JSON.stringify({ origins: running.origins, data: Object.fromEntries(running.payload) }).replace(
+    /[<>&]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+  return `<script type="application/json" id="${PAYLOAD_ID}">${json}</script>`;
+}
+
+const IDLE = { data: null, pending: false, error: null };
+
+function result<T>(state: { data: unknown; pending: boolean; error: FetchError | null }): FetchResult<T> {
+  // The data is JSON from the response, typed by the line's annotation (`fetch posts: Post[] = ...`).
+  return { ...state, data: state.data as T | null, refresh: () => Promise.resolve() };
+}
+
+async function request(running: Running, url: string, options: ReturnType<typeof fetchOptions>): Promise<PayloadEntry> {
+  let target: URL;
+  try {
+    target = new URL(withBase(url, running.apiBase), running.request.url);
+  } catch {
+    return { error: { status: 0, message: `Not a URL: ${url}` } };
+  }
+  const own = new URL(running.request.url).origin;
+  const base =
+    typeof running.apiBase === "string" && running.apiBase !== "" ? new URL(running.apiBase, own).origin : own;
+  const same = target.origin === own;
+  if (!same && target.origin !== base && !running.origins.includes(target.origin)) {
+    return { error: { status: 0, message: `${target.origin} is not in the fetch origins of the config.` } };
+  }
+  const headers = new Headers(options.headers ?? {});
+  headers.set("accept", "application/json");
+  if (same) {
+    headers.set("x-whippet-fetch", "1");
+    // Cookies are the visitor's: forwarded to the app only when the line asks for them (decision 0503).
+    const cookie = running.request.headers.get("cookie");
+    if (options.credentials === "include" && cookie !== null) headers.set("cookie", cookie);
+  }
+  try {
+    const response = same
+      ? await running.dispatch(new Request(target, { headers }))
+      : await fetch(target, { headers, redirect: "follow" });
+    if (!response.ok) {
+      return {
+        error: {
+          status: response.status,
+          message: `Request failed: ${String(response.status)} ${response.statusText}`.trim(),
+        },
+      };
+    }
+    return { data: pick(await response.json(), options.pick) };
+  } catch (error) {
+    return { error: { status: 0, message: error instanceof Error ? error.message : String(error) } };
+  }
+}
+
+/**
+ * Runs one `fetch` line for the first render. Compiled templates call it as `$w.fetchData`.
+ *
+ * @example
+ * ```ts
+ * const posts = await fetchData<Post[]>({ id: "app/pages/index", name: "posts", url: () => `/api/posts?page=${page}` });
+ * ```
+ */
+export async function fetchData<T>(line: {
+  readonly id: string;
+  readonly name: string;
+  readonly url: () => unknown;
+  readonly options?: () => unknown;
+}): Promise<FetchResult<T>> {
+  const options = fetchOptions(line.options?.());
+  const fallback = options.default ?? null;
+  if (options.immediate === false) return result({ ...IDLE, data: fallback });
+  const running = scope.getStore();
+  const waiting = { data: fallback, pending: true, error: null };
+  if (running === undefined || running.clientOnly || options.server === false || options.lazy === true) {
+    return result(waiting);
+  }
+  const url = urlText(line.url());
+  const key = payloadKey(line.id, line.name, url, options.key);
+  const entry = running.payload.get(key) ?? (await request(running, url, options));
+  running.payload.set(key, entry);
+  return "data" in entry
+    ? result({ data: entry.data, pending: false, error: null })
+    : result({ data: fallback, pending: false, error: entry.error });
+}

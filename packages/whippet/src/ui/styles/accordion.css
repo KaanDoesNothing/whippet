@@ -1,0 +1,68 @@
+/* Accordion (decision 0521). Each rule is wrapped in :where(), so app classes win. */
+:where(.ui-accordion) {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+}
+
+:where(.ui-accordion-item + .ui-accordion-item) {
+  border-block-start: 1px solid var(--ui-border);
+}
+
+:where(.ui-accordion-heading) {
+  margin: 0;
+}
+
+:where(.ui-accordion-trigger) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  color: var(--ui-fg);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+:where(.ui-accordion-trigger:hover) {
+  background: var(--ui-hover);
+}
+
+:where(.ui-accordion-icon) {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-block-end: 2px solid currentColor;
+  border-inline-end: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform var(--ui-duration) ease;
+}
+
+:where(.ui-accordion-trigger[aria-expanded="true"] .ui-accordion-icon) {
+  transform: rotate(225deg);
+}
+
+/* Closed regions take no space and leave the accessibility tree; the height animates through the grid row. */
+:where(.ui-accordion-panel) {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--ui-duration) ease,
+    visibility var(--ui-duration) allow-discrete;
+}
+
+:where(.ui-accordion-item:has(> .ui-accordion-heading [aria-expanded="true"]) > .ui-accordion-panel) {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
+:where(.ui-accordion-content) {
+  min-height: 0;
+  overflow: hidden;
+  padding-inline: 1rem;
+}

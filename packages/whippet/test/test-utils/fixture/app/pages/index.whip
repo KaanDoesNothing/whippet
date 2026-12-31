@@ -1,0 +1,6 @@
+@import Greeting from "../components/Greeting.whip"
+@import Counter from "../components/Counter.whip"
+
+h1 Home
+Greeting(name="Ada")
+Counter(start={2})

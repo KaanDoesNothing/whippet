@@ -37,7 +37,7 @@ export function parseDuration(value: number | string, option: string): number {
     }
   }
   throw new Error(
-    `${option}: ${JSON.stringify(value)} is not a duration; use a positive whole number of seconds or a string ` +
-      `such as "30m", "8h" or "7d".`,
+    `whippet: ${option}: ${JSON.stringify(value)} is not a duration. Use a positive whole number of seconds or a ` +
+      `string such as "30m", "8h" or "7d".`,
   );
 }

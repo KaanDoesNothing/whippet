@@ -121,6 +121,8 @@ export async function serveBuilt<Config>(bundle: BuiltApp, framework?: Framework
   // Inside the executable of `whippet build --compile`, the build's files are embedded; served from a copy on
   // disk (decision 0301).
   const built = Bun.isStandaloneExecutable ? { ...bundle, root: await extractEmbedded(bundle.root) } : bundle;
+  // Where `whippet-lang/db` finds the migrations the build copied (decision 0483), read on its first query.
+  Bun.env.WHIPPET_BUILT_ROOT = built.root;
   const app =
     framework === undefined ? await createBuiltApp(built, defaultFramework) : await createBuiltApp(built, framework);
   const mode = prerenderMode(Bun.env);
@@ -137,6 +139,6 @@ export async function serveBuilt<Config>(bundle: BuiltApp, framework?: Framework
   const timeout = shutdownTimeout(process.env);
   app.listen(listenOptions(process.env));
   if (built.main === true) stopOnSignal(app, timeout);
-  console.log(`Whippet: listening on ${app.server?.url.href ?? "?"}`);
+  console.log(`whippet start: listening on ${app.server?.url.href ?? "?"}`);
   return app;
 }

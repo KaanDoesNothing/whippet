@@ -117,14 +117,12 @@ function policyText(csp: ContentSecurityPolicy, frameOptions: SecurityHeadersOpt
   for (const [name, sources] of entries) {
     if (sources === undefined) continue;
     if (!DIRECTIVE_NAME.test(name)) {
-      throw new Error(
-        `whippet({ securityHeaders: { contentSecurityPolicy } }): ${JSON.stringify(name)} is not a directive.`,
-      );
+      throw new Error(`whippet: securityHeaders.contentSecurityPolicy: ${JSON.stringify(name)} is not a directive.`);
     }
     for (const source of sources) {
       if (source === "" || BAD_SOURCE.test(source)) {
         throw new Error(
-          `whippet({ securityHeaders: { contentSecurityPolicy } }): ${JSON.stringify(source)} in "${name}" is not ` +
+          `whippet: securityHeaders.contentSecurityPolicy: ${JSON.stringify(source)} in "${name}" is not ` +
             `a source; give one source per array item, such as "'self'" or "https://cdn.example.com".`,
         );
       }
@@ -135,6 +133,25 @@ function policyText(csp: ContentSecurityPolicy, frameOptions: SecurityHeadersOpt
     parts.push(`frame-ancestors ${frameOptions === "DENY" ? "'none'" : "'self'"}`);
   }
   return parts.join("; ");
+}
+
+/**
+ * The policy with the config's `fetch.origins` allowed in `connect-src` (decision 0507), so `fetch` lines can reach
+ * them under the policy. `connect-src` starts from `default-src` when the policy has no `connect-src` of its own;
+ * a policy with neither restricts no connections, and is left as it is.
+ *
+ * @example
+ * ```ts
+ * withConnectSources({ directives: { "default-src": ["'self'"] } }, ["https://api.example.com"]);
+ * // { directives: { "default-src": ["'self'"], "connect-src": ["'self'", "https://api.example.com"] } }
+ * ```
+ */
+export function withConnectSources(csp: ContentSecurityPolicy, origins: readonly string[]): ContentSecurityPolicy {
+  const base = csp.directives["connect-src"] ?? csp.directives["default-src"];
+  if (origins.length === 0 || base === undefined || base.includes("*")) return csp;
+  const kept = base.filter((source) => source !== "'none'");
+  const sources = [...kept, ...origins.filter((origin) => !kept.includes(origin))];
+  return { ...csp, directives: { ...csp.directives, "connect-src": sources } };
 }
 
 /**
@@ -153,7 +170,10 @@ function policyText(csp: ContentSecurityPolicy, frameOptions: SecurityHeadersOpt
  * securityHeaders(false); // {}
  * ```
  */
-export function securityHeaders(options: SecurityHeadersOptions | false = {}): Readonly<Record<string, string>> {
+export function securityHeaders(
+  options: SecurityHeadersOptions | false = {},
+  fetchOrigins: readonly string[] = [],
+): Readonly<Record<string, string>> {
   if (options === false) return {};
   const headers: Record<string, string> = {};
   if (options.contentTypeOptions !== false) headers["x-content-type-options"] = "nosniff";
@@ -166,7 +186,7 @@ export function securityHeaders(options: SecurityHeadersOptions | false = {}): R
   const csp = options.contentSecurityPolicy ?? false;
   if (csp !== false) {
     const name = csp.reportOnly === true ? "content-security-policy-report-only" : "content-security-policy";
-    headers[name] = policyText(csp, frameOptions);
+    headers[name] = policyText(withConnectSources(csp, fetchOrigins), frameOptions);
   }
   return headers;
 }

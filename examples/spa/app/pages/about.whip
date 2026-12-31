@@ -1,0 +1,2 @@
+h1 About
+p This blog is a static site: every page is a shell, and the posts come from a separate API in the browser.

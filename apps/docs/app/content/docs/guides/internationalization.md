@@ -7,19 +7,13 @@ imports:
 
 One set of pages, served in every language of the site: `/about` in English, `/de/about` in German. Messages live in one catalog per language, templates read them with `t()`, and the head tells search engines about each version. There is no new template syntax.
 
-## Turning it on
-
 ::Snippet(file="framework/config-i18n.ts")
 
-- `locales` are language tags such as `en`, `de` or `pt-BR`. Each one is also its URL prefix.
-- `defaultLocale` is the language of unprefixed URLs, and the language a missing message falls back to.
-- `strategy` is `"prefix_except_default"` (the default: `/about` and `/de/about`) or `"prefix"` (`/en/about` and `/de/about`, and `/` redirects).
-- `messages` is the catalog folder, `./app/locales` by default. `whippet build` bundles the catalogs of `app/locales`.
-- `detect` sends visitors of `/` to their language; see [choosing the language](#choosing-the-language). Off by default.
+## How it works
 
 Every page file is served once per locale; nothing is copied. A page folder named like a locale, such as `pages/de/`, stops the server, because its addresses would collide with the generated ones. A 404 or error page under `/de/...` is the one for the same path without `/de`, rendered in German.
 
-## Catalogs
+### Catalogs
 
 One file per locale: `app/locales/en.json`, `app/locales/de.json`, or a `.ts` file with a default export. Keys nest, and templates name them with dots: `cart.items`.
 
@@ -32,18 +26,17 @@ One file per locale: `app/locales/en.json`, `app/locales/de.json`, or a `.ts` fi
 
 A key missing in German comes from the English catalog; a key missing in both is shown as the key itself, so the gap is visible. A message that does not parse fails the first request that loads its catalog, naming the file and the key.
 
-## Messages in templates
+### Messages in templates
 
 Import `t` from `whippet-lang/i18n`. It reads the language of the request being answered, so components need no prop for it:
 
 ::Snippet(file="examples/site/app/pages/about.whip")
 
-- `t()` returns text, and the template escapes it like any other value, so neither a message nor a parameter can inject markup.
 - In `@route`, `t` is the schema builder, so loads use `translate`, the same function under another name. A translated `title` or `description` load reaches the head as usual.
 - `locale()` is the current language, for `Intl` formatters: `new Intl.DateTimeFormat(locale()).format(date)`.
 - `localePath(path)` is `path` in the current language; `localePath(path, "de")` in German.
 
-## The layout: lang and a language switcher
+### The layout: lang and a language switcher
 
 `@whippetHead` sits inside the head, so it cannot set the language of the document. The layout does, from `page.locale`, and builds the switcher from `locales()` and `page.path`:
 
@@ -53,7 +46,7 @@ Import `t` from `whippet-lang/i18n`. It reads the language of the request being 
 - `localePath(page.path, code)` accepts a path that already has a prefix and moves it to the other language, keeping the query string.
 - Mark each switcher link with `hreflang` and `lang`, so screen readers pronounce the language names correctly.
 
-## Typed keys
+### Typed keys
 
 Register the default catalog once, and `whippet check` and the editor report a key that does not exist:
 
@@ -61,7 +54,7 @@ Register the default catalog once, and `whippet check` and the editor report a k
 
 Without this file, any string is accepted. Other catalogs are not compared with the default one: a missing message falls back at runtime.
 
-## Choosing the language
+### Choosing the language
 
 With `detect: true`, only `/` is ever redirected, never a deeper page, because a link to `/de/about` already names its language:
 
@@ -71,7 +64,7 @@ With `detect: true`, only `/` is ever redirected, never a deeper page, because a
 
 The redirect is a `302` with `Vary: Accept-Language, Cookie`, so caches keep one answer per language. Search engine crawlers and link-preview fetchers are never redirected: they see every language at its own address.
 
-## Search engines
+### Search engines
 
 With `site.url` set, `@whippetHead` writes each version's canonical link and an alternate link per language:
 
@@ -83,7 +76,7 @@ With `site.url` set, `@whippetHead` writes each version's canonical link and an 
 
 `whippet build --prerender` writes every page in every language, `about/index.html` and `de/about/index.html`. Under the `prefix` strategy `/` is a redirect, so a static host needs its own redirect from `/` to the default language.
 
-## Outside templates
+### Outside templates
 
 Middleware, `@route` loads and server routes can call `t()` and `locale()` too. This middleware names each answer's language:
 
@@ -92,3 +85,25 @@ Middleware, `@route` loads and server routes can call `t()` and `locale()` too. 
 - Server routes, live component actions and `render()` in your own Elysia routes are not under a language prefix; they use the language of the page that sent the request, else the remembered choice, else the default.
 - `redirect()` keeps the path it is given. To stay in the visitor's language, redirect to `localePath("/login")`.
 - Called outside a request of an app with `i18n`, for example in a test that renders a component by hand, `t()` throws and says so.
+
+## Options
+
+`i18n` in `whippet.config.ts`:
+
+- `locales` are language tags such as `en`, `de` or `pt-BR`. Each one is also its URL prefix.
+- `defaultLocale` is the language of unprefixed URLs, and the language a missing message falls back to.
+- `strategy` is `"prefix_except_default"` (the default: `/about` and `/de/about`) or `"prefix"` (`/en/about` and `/de/about`, and `/` redirects).
+- `messages` is the catalog folder, `./app/locales` by default. `whippet build` bundles the catalogs of `app/locales`.
+- `detect` sends visitors of `/` to their language; see [choosing the language](#choosing-the-language). Off by default.
+
+## Security
+
+- `t()` returns text, and the template escapes it like any other value, so neither a message nor a parameter can inject markup.
+- The `whippet_locale` cookie only records a choice the visitor made by following a link; arriving from a search engine sets nothing.
+
+## Limits
+
+- Other catalogs are not compared with the default one: a missing message falls back at runtime.
+- A page folder named like a locale, such as `pages/de/`, stops the server.
+- Under the `prefix` strategy `/` is a redirect, so a static host needs its own redirect from `/` to the default language.
+- Called outside a request of an app with `i18n`, `t()` throws.

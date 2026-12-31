@@ -29,9 +29,10 @@ Then `prettier --write .` and `prettier --check .` include .whip files, and edit
 - Embedded TypeScript, from `@import` lines and `@props` types to expressions and `@server` code, is formatted by Prettier's own TypeScript printer, so it looks like the rest of your code.
 - It keeps comments, text and literal HTML in text as they are.
 - It writes a component call without props as `Banner`, not `Banner()`.
+- It keeps an `on:` handler on its attribute line when you wrote it on one line, with statements separated by `; `. A handler you wrote over several lines stays a block: `{` on the attribute line, one statement per line one level deeper, and `}` on its own line.
 - It only changes layout. A formatted file compiles to the same output as before.
 
-Formatting twice changes nothing. The plugin is tested for this on its fixtures, the admin example, every page of this site and generated input.
+Formatting twice changes nothing. The plugin is tested for this on its fixtures, every example, the UI kit, the starter templates, every page of this site and generated input.
 
 ## What it does not do
 

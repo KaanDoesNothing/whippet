@@ -7,11 +7,13 @@ imports:
 
 Files in `public/` are served under their own names, so browsers must check them on every visit. An image or font you import instead gets a URL with a hash of its content, which browsers keep for a year without asking, and an image also tells the template how big it is. Nothing to install: Whippet reads and resizes images with Bun's built-in `Bun.Image`.
 
-## Importing a file
-
 Import an image like a module, with a path relative to the template. The about page of the example site shows two:
 
 ::Snippet(file="examples/site/app/pages/about.whip")
+
+## How it works
+
+### Importing a file
 
 An image import is an object:
 
@@ -26,7 +28,7 @@ The same imports work in TypeScript, for helpers and server routes:
 
 ::Snippet(file="framework/asset-values.ts")
 
-## Responsive images with image()
+### Responsive images with image()
 
 `image()` from `whippet-lang/image` returns the attributes of an `<img>`; spread them on the element. The about page above renders to:
 
@@ -40,13 +42,13 @@ The same imports work in TypeScript, for helpers and server routes:
 
 `alt` is required. `whippet check` reports a call without it, and `image()` throws if it is still missing at runtime. Write what the image shows, or `alt: ""` for a decorative image. An `img` written by hand, like the logo above, is checked by the [img-has-alt](/tooling/eslint/img-has-alt) lint rule.
 
-## Resized copies
+### Resized copies
 
 Every JPEG, PNG and WebP gets copies at the steps of a fixed ladder below its own width: 320, 640, 960, 1280, 1920 and 2560 pixels, in the same format. A 1600 pixel photo gets four. SVG scales by itself, and GIF and AVIF are served as they are.
 
 `whippet build` writes the copies into the output. During development, and on a server started without a build, each copy is made the first time a browser asks for it and kept in `.whippet/assets/`. Only the widths on the ladder can be asked for, so a request cannot make the server resize to any size.
 
-## Caching
+### Caching
 
 | Where | `Cache-Control` |
 | --- | --- |
@@ -54,7 +56,7 @@ Every JPEG, PNG and WebP gets copies at the steps of a fixed ladder below its ow
 | `whippet start` and the drop-in plugin in production | `public, max-age=31536000, immutable`: a changed file gets a new name, so a kept copy is never stale. |
 | `public/` | `no-cache` by default, or `http.publicCacheControl`. |
 
-## The build
+### The build
 
 `whippet build` copies every imported file and its copies to `dist/_whippet/assets/` and precompresses the SVG files of 1 KB or more. Files that nothing imports are not copied.
 
@@ -62,14 +64,28 @@ Every JPEG, PNG and WebP gets copies at the steps of a fixed ladder below its ow
 
 `whippet build --static` puts them in `dist/public/_whippet/assets/`, where the prerendered pages link them, and `whippet build --compile` embeds them in the executable. The URLs start with the plugin's `path`, `/_whippet` unless your config sets another.
 
-## Safety
+## Options
+
+`image(asset, options)` takes:
+
+| Option | Type | Default | Example |
+| --- | --- | --- | --- |
+| `alt` | string, required | none | `"The harbour at dawn"`, or `""` for a decorative image |
+| `width` | pixels | the image's own width | `640` |
+| `sizes` | string | the viewport, up to the image's width | `"(min-width: 48rem) 48rem, 100vw"` |
+| `priority` | boolean | `false` | `true` |
+| `widths` | numbers | every copy | `[640, 1280]` |
+
+`http.publicCacheControl` sets the `Cache-Control` of files in `public/`.
+
+## Security
 
 - Only files that a module imports are served from the asset folder, and only under their hashed name. Another file next to an image, a template or `.env` is never reachable from it.
 - SVG files, from imports and from `public/`, are sent with `Content-Security-Policy: sandbox`. An SVG shown in an `<img>` never runs scripts, but one opened on its own would run them with your site's origin; the sandbox stops that. Pages look the same.
 - Every asset is sent with `X-Content-Type-Options: nosniff`.
 - Import only images you trust. Visitors' uploads belong in storage and should be served from another origin.
 
-## Not yet
+## Limits
 
 - `url()` in stylesheets still points at `public/`.
 - Images are not converted to other formats, and there is no `<picture>` helper.

@@ -6,9 +6,15 @@
 import type { AnyElysia } from "elysia";
 import { join } from "node:path";
 import { STATIC_ENV, writeNotFoundPage } from "../prerender/not-found";
+import { spaRoutes, writeSpaFallback } from "../prerender/spa";
+import { SPA_ENV } from "../fetch-config";
 import { planPrerender, prerender, type PrerenderMode } from "../prerender/run";
 import { writeSitemap } from "../router/sitemap";
+import { writeRobots } from "../router/robots";
+import { writeExtrasFiles } from "../extras";
 import type { Framework } from "./framework";
+import { callHooks } from "../modules/project";
+import { builtSource } from "../modules/build";
 
 /** The environment variable that turns a server bundle into a prerender pass, with its mode as value. */
 export const PRERENDER_ENV = "WHIPPET_PRERENDER";
@@ -42,7 +48,14 @@ export async function prerenderBuilt<Config>(
   mode: PrerenderMode,
 ): Promise<number> {
   const config = await framework.loadConfig(root);
-  const plan = await planPrerender(config, root, mode);
+  const planned = await planPrerender(config, root, mode);
+  // Modules may add or drop paths (decision 0435).
+  const routes = { paths: [...planned.paths] };
+  await callHooks(config, "prerender:routes", routes);
+  // An SPA build renders one shell per page with parameters, at its pattern (decision 0508).
+  const spa = Bun.env[SPA_ENV] === "1" ? spaRoutes(config, root) : [];
+  for (const route of spa) if (!routes.paths.includes(route.shell)) routes.paths.push(route.shell);
+  const plan = { ...planned, paths: routes.paths };
   const result = await prerender((request) => app.handle(request), plan, join(root, "public"));
   for (const warning of result.warnings) console.error(`warning: ${warning}`);
   for (const error of result.errors) console.error(`error: ${error}`);
@@ -51,12 +64,22 @@ export async function prerenderBuilt<Config>(
   // A static site needs its not-found page as a file (decision 0302).
   if (Bun.env[STATIC_ENV] === "1" && (await writeNotFoundPage((request) => app.handle(request), join(root, "public"))))
     console.log("wrote 404.html");
+  if (Bun.env[SPA_ENV] === "1" && (await writeSpaFallback(join(root, "public"), spa))) console.log("wrote 200.html");
   // The prerendered pages, crawled links included, become the static site's sitemap (decision 0215).
   if ((await writeSitemap(config, join(root, "public"), result.written)) !== null) console.log("wrote sitemap.xml");
+  // Generated Open Graph images, and for a static site the color mode script, the font stylesheet and robots.txt,
+  // which a server would otherwise answer (decisions 0467 and 0468).
+  const staticSite = Bun.env[STATIC_ENV] === "1";
+  const extras = await writeExtrasFiles((request) => app.handle(request), join(root, "public"), staticSite);
+  if (extras > 0) console.log(`wrote ${String(extras)} generated files`);
+  if (staticSite && (await writeRobots(config, join(root, "public"))) !== null) console.log("wrote robots.txt");
   return 0;
 }
 
 /** A frontmatter line `prerender: true`, before the closing `---`. */
+/** A page's output path: the project's `app/pages/...`, or a layer's under `.whippet/layers/<n>/`. */
+const LAYERED_PAGE = /^(?:\.whippet\/layers\/\d+\/)?app\/pages\//;
+
 const MARKED = /^---\r?\n(?:(?!---)[^\n]*\n)*?prerender:[ \t]*true[ \t]*\r?\n/;
 
 /**
@@ -78,8 +101,9 @@ export async function buildPrerenderMode(
   if (flag || (config !== undefined && config !== false)) return "all";
   if (config === false) return null;
   for (const file of files) {
-    if (!file.startsWith("app/pages/") || !file.endsWith(".md")) continue;
-    if (MARKED.test(await Bun.file(join(root, file)).text())) return "marked";
+    // A layer's pages are bundled under `.whippet/layers/<n>/` and read from the layer (decision 0484).
+    if (!LAYERED_PAGE.test(file) || !file.endsWith(".md")) continue;
+    if (MARKED.test(await Bun.file(builtSource(root, file)).text())) return "marked";
   }
   return null;
 }

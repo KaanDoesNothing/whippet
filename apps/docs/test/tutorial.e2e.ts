@@ -82,7 +82,7 @@ afterAll(async () => {
 
 describe("the tutorial, from an empty folder", () => {
   test("step 6: check and build pass", async () => {
-    expect(await bun("run", "check")).toContain("No problems in 3 .whip files.");
+    expect(await bun("run", "check")).toContain("whippet check: no problems in 3 .whip files.");
     await bun("run", "build");
     const port = freePort();
     server = Bun.spawn([process.execPath, "node_modules/whippet-lang/src/cli.ts", "start", "--port", String(port)], {

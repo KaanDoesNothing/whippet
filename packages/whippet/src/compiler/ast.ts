@@ -114,11 +114,28 @@ export interface ServerSection {
   readonly span: Span;
 }
 
-export type ServerDeclaration = Guard | State | Load | Action;
+export type ServerDeclaration = Guard | Listen | Refresh | State | Load | Action;
 
 export interface Guard {
   readonly kind: "Guard";
   readonly expression: Code;
+  readonly span: Span;
+}
+
+/** `listen topics` in `@server` (decision 0420): a topic or a list of topics the component refreshes on. */
+export interface Listen {
+  readonly kind: "Listen";
+  readonly expression: Code;
+  readonly span: Span;
+}
+
+/**
+ * `refresh every 30s` in `@server` (decision 0535): the browser refreshes the component on this interval, through
+ * the same path as a push. `seconds` is a whole number from 1 to 86 400.
+ */
+export interface Refresh {
+  readonly kind: "Refresh";
+  readonly seconds: number;
   readonly span: Span;
 }
 
@@ -165,6 +182,22 @@ export interface ClientSection {
   readonly states: readonly State[];
   /** `store name` lines (decision 0009), in source order. */
   readonly stores: readonly StoreLine[];
+  /** `fetch name = url` lines (decisions 0014 and 0500), in source order. */
+  readonly fetches: readonly Fetch[];
+  readonly span: Span;
+}
+
+/**
+ * `fetch name = url`, `fetch name: Type = url` or `fetch name = url, { options }` in `@client` (decision 0500).
+ * `type` is the type of the JSON data; `options` is the object literal after the URL, which analysis checks.
+ */
+export interface Fetch {
+  readonly kind: "Fetch";
+  readonly name: string;
+  readonly nameSpan: Span;
+  readonly type: Code | null;
+  readonly url: Code;
+  readonly options: Code | null;
   readonly span: Span;
 }
 

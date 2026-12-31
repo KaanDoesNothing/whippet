@@ -11,7 +11,7 @@ describe("client features (milestone 6)", () => {
     const diagnostics = analyze(
       file([], {
         server: { kind: "ServerSection", declarations: [], span: at(10, 20) },
-        client: { kind: "ClientSection", states: [], stores: [], span: at(30, 40) },
+        client: { kind: "ClientSection", states: [], stores: [], fetches: [], span: at(30, 40) },
         style: { kind: "StyleSection", lang: "css", scoped: false, source: code(".a{}"), span: at(50, 60) },
       }),
       "",
@@ -180,5 +180,27 @@ describe("other checks", () => {
       "",
     );
     expect(diagnostics.map((d) => d.span.start.offset)).toEqual([5, 20]);
+  });
+});
+
+describe("class: attributes (WHIP3031, decision 0591)", () => {
+  test("warn with the .name={...} toggle as the suggestion, on elements and components", () => {
+    const [warning] = analyze(file([el("a", { attrs: [attr("class:active", code("on"))] })]), "");
+    expect(warning?.code).toBe("WHIP3031");
+    expect(warning?.severity).toBe("warning");
+    expect(warning?.suggestion).toBe('Write .active={...} to add the class "active" while the value is true.');
+    expect(codes([call("C", [attr("class:is-open", code("x"))])])).toEqual(["WHIP3031"]);
+  });
+
+  test("leave class, .name={...} and other colon attributes alone", () => {
+    const toggle = { kind: "ClassToggle", className: "active", expression: code("on"), span: SPAN } as const;
+    expect(onA([attr("class", "a"), toggle, attr("xlink:href", "#i"), attr("classy", "x")])).toEqual([]);
+  });
+
+  test("the file still compiles, so the warning does not block a build", async () => {
+    const { compile } = await import("../../src/compiler/index");
+    const result = compile("a(class:active={true}) x\n", { filename: "A.whip", id: "A" });
+    expect(result.diagnostics.map((d) => `${d.code} ${d.severity}`)).toEqual(["WHIP3031 warning"]);
+    expect(result.code).not.toBe("");
   });
 });

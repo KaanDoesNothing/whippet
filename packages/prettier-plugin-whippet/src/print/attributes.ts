@@ -3,6 +3,7 @@
  * several lines, one attribute per line with the `)` on its own line, when it was written that way, when it holds
  * a comment or multi-line value, or when it does not fit in the print width (decision 0071).
  */
+import { builders, printer } from "prettier/doc";
 import type { ast } from "whippet-lang/compiler";
 import { indent, inlineCode, width, type PrintContext } from "./context";
 import { literalText, printTemplate } from "./template";
@@ -70,7 +71,35 @@ function value(ctx: PrintContext, node: ast.Template | ast.Code): string {
 }
 
 /**
- * Prints one attribute in canonical form.
+ * An `on:` value with its braces. A handler written over several lines is printed as a block: `{`, one
+ * statement per line one level deeper than the attribute, and `}` on its own line (decision 0590). Joining
+ * it onto one line would leave a `//` comment swallowing the code after it, and lines nobody can read.
+ */
+function handlerValue(ctx: PrintContext, node: ast.EventHandler, level: number): string {
+  const text = ctx.source.text.slice(node.span.start.offset, node.span.end.offset);
+  if (!text.includes("\n")) return `{${inlineCode(ctx, node.handler)}}`;
+  const doc = ctx.statements.get(node.handler);
+  const pad = (level + 1) * 2;
+  // `align` indents every line Prettier breaks, but not lines inside template literals, which are content.
+  const body =
+    doc === undefined
+      ? ""
+      : printer
+          .printDocToString([" ".repeat(pad), builders.align(pad, doc)], {
+            printWidth: ctx.printWidth,
+            tabWidth: 2,
+            useTabs: false,
+          })
+          .formatted.trimEnd();
+  // Without a document (Prettier could not parse it, or formatting is off) the braces and all between them
+  // stay exactly as written, which keeps the meaning.
+  if (body.trim() === "") return text.slice(text.indexOf("{"));
+  return `{\n${body}\n${indent(level)}}`;
+}
+
+/**
+ * Prints one attribute in canonical form. `level` is the depth of the line the attribute starts on, which places
+ * the lines of a multi-line handler.
  *
  * @example
  * ```ts
@@ -78,7 +107,7 @@ function value(ctx: PrintContext, node: ast.Template | ast.Code): string {
  * printAttribute(ctx, node); // "on:click.prevent={save()}"
  * ```
  */
-export function printAttribute(ctx: PrintContext, node: ast.AttributeNode): string {
+export function printAttribute(ctx: PrintContext, node: ast.AttributeNode, level = 0): string {
   switch (node.kind) {
     case "Attribute":
       if (node.value === null) return node.name;
@@ -92,7 +121,7 @@ export function printAttribute(ctx: PrintContext, node: ast.AttributeNode): stri
     case "StyleProperty":
       return `style:${node.property}=${value(ctx, node.value)}`;
     case "EventHandler":
-      return `on:${[node.event, ...node.modifiers].join(".")}={${inlineCode(ctx, node.handler)}}`;
+      return `on:${[node.event, ...node.modifiers].join(".")}=${handlerValue(ctx, node, level)}`;
     case "Binding":
       return `bind:${node.property}={${inlineCode(ctx, node.target)}}`;
     case "Transition": {
@@ -135,7 +164,8 @@ export function printHead(ctx: PrintContext, node: Head, level: number, suffix: 
   const head = written === "" ? "div" : written;
   const list = attributeList(text, node);
   if (list === null) return head + suffix;
-  const attributes = node.attributes.map((attribute) => printAttribute(ctx, attribute));
+  // Printed for the broken layout, one attribute per line: an attribute that spans lines forces that layout.
+  const attributes = node.attributes.map((attribute) => printAttribute(ctx, attribute, level + 1));
   const starts = node.attributes.map((attribute) => attribute.span.start.offset);
   const ends = node.attributes.map((attribute) => attribute.span.end.offset);
   const gaps = [...starts, list.close].map((to, i) =>

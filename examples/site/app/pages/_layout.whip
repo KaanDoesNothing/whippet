@@ -1,11 +1,18 @@
 @import type { PageInfo } from "whippet-lang"
 @import { localePath, locales, t } from "whippet-lang/i18n"
+@import ThemeToggle from "../components/ThemeToggle.whip"
 
 @props
   page: PageInfo
 
 @route
   load visitor = ctx.session.data
+
+// The self-hosted Inter and its fallback from `fonts` (decision 0461), and the colors of each mode (decision 0464).
+@style global
+  body { font-family: var(--font-inter); }
+  :root.dark { background: #0f172a; color: #e2e8f0; }
+  :root.dark a { color: #7dd3fc; }
 
 @doctype
 html(lang={page.locale ?? "en"})
@@ -24,12 +31,15 @@ html(lang={page.locale ?? "en"})
         a(href={localePath("/users")}) {t("nav.users")}
         |
         a(href={localePath("/users/me")}) {t("nav.account")}
+        |
+        a(href={localePath("/contact")}) {t("nav.contact")}
       nav(aria-label={t("nav.languages")})
         @for code in locales() key code
           @if code === page.locale
             span(lang={code} aria-current="true") {code.toUpperCase()}
           @else
             a(href={localePath(page.path, code)} hreflang={code} lang={code}) {code.toUpperCase()}
+      ThemeToggle()
       @if visitor
         p {t("visitor.signedIn", { name: visitor.name })}
       @else

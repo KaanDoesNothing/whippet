@@ -1,0 +1,37 @@
+@import Tabs from "whippet-lang/ui/Tabs.whip"
+@import TabPanel from "whippet-lang/ui/TabPanel.whip"
+
+@route
+  load title = "Tabs"
+
+@let tabs = [{ id: "general", label: "General" }, { id: "billing", label: "Billing" }, { id: "team", label: "Team" }]
+
+h1 Tabs
+Tabs(id="settings" label="Settings" tabs={tabs})
+  TabPanel(tabs="settings" id="general")
+    p General settings.
+  TabPanel(tabs="settings" id="billing")
+    p Billing settings.
+  TabPanel(tabs="settings" id="team")
+    p Team settings.
+h2 Right to left
+div(dir="rtl" lang="ar")
+  Tabs(
+    id="rtl"
+    label="الإعدادات"
+    tabs={[{ id: "one", label: "الأول" }, { id: "two", label: "الثاني" }, { id: "three", label: "الثالث" }]}
+  )
+    TabPanel(tabs="rtl" id="one")
+      p اللوحة الأولى
+    TabPanel(tabs="rtl" id="two")
+      p اللوحة الثانية
+    TabPanel(tabs="rtl" id="three")
+      p اللوحة الثالثة
+h2 Vertical
+Tabs(id="side" label="Sections" tabs={tabs} selected="team" vertical={true})
+  TabPanel(tabs="side" id="general")
+    p General section.
+  TabPanel(tabs="side" id="billing")
+    p Billing section.
+  TabPanel(tabs="side" id="team")
+    p Team section.

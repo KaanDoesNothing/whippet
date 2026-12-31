@@ -1,0 +1,27 @@
+// One labelled field of the built-in accounts pages (decision 0566): its message is tied to it with
+// aria-describedby and flagged with aria-invalid, and the page shows it again after a refused post.
+@props
+  form: string
+  name: string
+  label: string
+  type: string = "text"
+  autocomplete: string = "off"
+  value: string = ""
+  error: string = ""
+  required: boolean = true
+  hint: string = ""
+
+label(for="{form}-{name}") {label}
+input(
+  id="{form}-{name}"
+  name={name}
+  type={type}
+  autocomplete={autocomplete}
+  value={type === "password" ? null : value}
+  required={required}
+  aria-invalid={error === "" ? null : "true"}
+  aria-describedby={hint === "" ? `${form}-${name}-error` : `${form}-${name}-error ${form}-${name}-hint`}
+)
+@if hint
+  p.auth-hint(id="{form}-{name}-hint") {hint}
+p.auth-error(id="{form}-{name}-error") {error}

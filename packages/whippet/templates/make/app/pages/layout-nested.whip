@@ -1,0 +1,5 @@
+@style
+  .__name__ { display: grid; gap: 1rem; }
+
+section.__name__(aria-label="__title__")
+  @children

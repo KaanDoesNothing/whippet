@@ -12,9 +12,9 @@
  */
 import type { Doc, Parser, Printer, SupportLanguage } from "prettier";
 import { utils } from "prettier/doc";
-import { formatCode, type TextToDoc } from "./embed";
+import { formatCode, type FormattedFile, type TextToDoc } from "./embed";
 import { parseWhippet, type WhippetRoot } from "./parse";
-import { printFile, type FormattedCode } from "./print";
+import { printFile } from "./print";
 
 export { WhippetSyntaxError, type WhippetRoot } from "./parse";
 
@@ -56,8 +56,8 @@ function isRoot(node: unknown): node is WhippetRoot {
   return typeof node === "object" && node !== null && "type" in node && node.type === "WhippetRoot";
 }
 
-function toDoc(root: WhippetRoot, printWidth: number, formatted?: FormattedCode): Doc {
-  const text = printFile(root.file, root.source, formatted === undefined ? { printWidth } : { printWidth, formatted });
+function toDoc(root: WhippetRoot, printWidth: number, code?: FormattedFile): Doc {
+  const text = printFile(root.file, root.source, code === undefined ? { printWidth } : { printWidth, ...code });
   // Line breaks are literal: indentation is already in the text, and code inside template literals must keep
   // its exact whitespace, which a hard line break would trim.
   return utils.replaceEndOfLine(text);

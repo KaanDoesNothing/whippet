@@ -89,6 +89,7 @@
       "while": "^(?=\\s|$)",
       "name": "meta.section.server.whip",
       "patterns": [
+        { "include": "#declaration-refresh" },
         { "include": "#declaration-guard" },
         { "include": "#declaration-state" },
         { "include": "#declaration-load" },
@@ -101,7 +102,30 @@
       "beginCaptures": { "1": { "name": "keyword.control.directive.section.whip" } },
       "while": "^(?=\\s|$)",
       "name": "meta.section.client.whip",
-      "patterns": [{ "include": "#declaration-store" }, { "include": "#declaration-state" }, { "include": "source.ts" }]
+      "patterns": [
+        { "include": "#declaration-store" },
+        { "include": "#declaration-fetch" },
+        { "include": "#declaration-state" },
+        { "include": "source.ts" }
+      ]
+    },
+    "declaration-fetch": {
+      "comment": "`fetch name: Type = url, { options }` in @client loads JSON (decision 0500).",
+      "begin": "^\\s*(fetch)\\s+([A-Za-z_$][\\w$]*)",
+      "beginCaptures": {
+        "1": { "name": "storage.type.fetch.whip" },
+        "2": { "name": "variable.other.fetch.whip" }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "begin": "\\G\\s*(:)",
+          "beginCaptures": { "1": { "name": "keyword.operator.type.annotation.ts" } },
+          "end": "(?==)",
+          "patterns": [{ "include": "source.ts#type" }]
+        },
+        { "include": "source.ts#expression" }
+      ]
     },
     "declaration-store": {
       "comment": "`store name` in @client names an imported store (decision 0009).",
@@ -111,8 +135,18 @@
         "2": { "name": "variable.other.store.whip" }
       }
     },
+    "declaration-refresh": {
+      "comment": "`refresh every 30s` in @server polls the component (decision 0535).",
+      "match": "^\\s*(refresh)\\s+(every)\\s+(\\d+)(s|m|h)?\\s*$",
+      "captures": {
+        "1": { "name": "storage.type.refresh.whip" },
+        "2": { "name": "keyword.other.every.whip" },
+        "3": { "name": "constant.numeric.decimal.whip" },
+        "4": { "name": "keyword.other.unit.whip" }
+      }
+    },
     "declaration-guard": {
-      "begin": "^\\s*(guard)(?![\\w$])",
+      "begin": "^\\s*(guard|listen)(?![\\w$])",
       "beginCaptures": { "1": { "name": "storage.type.guard.whip" } },
       "end": "$",
       "patterns": [{ "include": "source.ts#expression" }]
@@ -450,6 +484,14 @@
     },
     "event-modifier": {
       "patterns": [
+        {
+          "comment": "System keys of a key combination; `mod` is Ctrl, or Cmd on Apple platforms (decision 0516).",
+          "match": "(\\.)(mod|ctrl|shift|alt|meta|cmd|super)(?![\\w-])",
+          "captures": {
+            "1": { "name": "punctuation.separator.modifier.whip" },
+            "2": { "name": "storage.modifier.key.whip" }
+          }
+        },
         {
           "match": "(\\.)(\\d+m?s)",
           "captures": {

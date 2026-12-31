@@ -11,15 +11,23 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { CONFIG_FILES } from "../config";
 import { STATIC_ENV } from "../prerender/not-found";
+import { SPA_ENV } from "../fetch-config";
 import { scanPages } from "../router/scan";
 import { readSettings } from "../settings";
 import { STYLES_DIR } from "../styles/manifest";
 import { ASSETS_DIR } from "../assets/names";
-import { contentHash, RUNTIME_CSS, RUNTIME_FILE } from "../client/asset";
+import { contentHash, readRuntimeChunks, RUNTIME_CSS, RUNTIME_FILE } from "../client/asset";
+import { HELPERS_FILE } from "../client/helpers/asset";
+import { UI_FILES } from "../client/ui/asset";
 import { CLIENT_DIR } from "../client/bundle";
 import { NAVIGATION_FILE } from "../client/navigate/server";
 import { bundledFiles, runBuild, type BuildOptions } from "./build";
+import { builtSource } from "../modules/build";
+import { builtLayers } from "../modules/layers";
 import { filesUnder } from "./embedded";
+
+/** The output folder of a layer's files in a build (decision 0437). */
+const LAYER_PREFIX = /^\.whippet\/layers\/\d+\//;
 
 /** Where the static build is staged inside the project before it becomes `dist/public`. */
 const STAGE = join(".whippet", "static");
@@ -39,16 +47,18 @@ const DEFAULT_PATH = "/_whippet";
  */
 export async function staticProblems(root: string, files: readonly string[]): Promise<string[]> {
   const problems: string[] = [];
-  for (const file of files) {
+  for (const key of files) {
+    // A layer's file has the same meaning as the project's at the same place (decision 0484).
+    const file = key.replace(LAYER_PREFIX, "");
     const name = file.slice(file.lastIndexOf("/") + 1);
     if (file === "app/server.ts") {
-      problems.push(`${file}: adds routes, plugins or hooks that run on a server.`);
+      problems.push(`${key}: adds routes, plugins or hooks that run on a server.`);
     } else if (name === "_middleware.ts" || file.startsWith("app/middleware/")) {
-      problems.push(`${file}: middleware runs on every request.`);
+      problems.push(`${key}: middleware runs on every request.`);
     } else if (file.startsWith("app/api/")) {
-      problems.push(`${file}: a server route answers requests at runtime (GET, POST, ...).`);
-    } else if (file.endsWith(".whip") && /^@server\b/m.test(await Bun.file(join(root, file)).text())) {
-      problems.push(`${file}: a live component (@server) sends its actions to the server.`);
+      problems.push(`${key}: a server route answers requests at runtime (GET, POST, ...).`);
+    } else if (file.endsWith(".whip") && /^@server\b/m.test(await Bun.file(builtSource(root, key)).text())) {
+      problems.push(`${key}: a live component (@server) sends its actions to the server.`);
     }
   }
   return problems;
@@ -115,7 +125,8 @@ async function pluginPath(root: string): Promise<string> {
 /**
  * Writes the browser files a server would answer under the plugin path, at the URLs the prerendered pages link them
  * from (decision 0336): the runtime and its stylesheet at `<path>/runtime/<hash>`, the client bundles at
- * `<path>/client/` and the navigation script at `<path>/navigate/<hash>.js`. Islands (`@client` without
+ * `<path>/client/`, the navigation script at `<path>/navigate/<hash>.js`, and the helper scripts at `<path>/helpers/`
+ * and `<path>/ui/`. Islands (`@client` without
  * `@server`) and smooth navigation need no server, so a static site keeps them. Returns the files it wrote,
  * relative to `publicDir`.
  *
@@ -137,6 +148,8 @@ export async function copyBrowserAssets(stage: string, publicDir: string, path: 
     const code = await runtime.text();
     await write(["runtime", `${contentHash(code)}.js`], code);
     await write(["runtime", `${contentHash(RUNTIME_CSS)}.css`], RUNTIME_CSS);
+    // The lazy chunks sit next to the core, which imports them by their file names (decision 0612).
+    for (const chunk of await readRuntimeChunks(stage)) await write(["runtime", chunk.file], chunk.code);
   }
   const clients = join(stage, ...CLIENT_DIR.split("/"));
   if (existsSync(clients)) {
@@ -148,6 +161,15 @@ export async function copyBrowserAssets(stage: string, publicDir: string, path: 
   if (await navigation.exists()) {
     const code = await navigation.text();
     await write(["navigate", `${contentHash(code)}.js`], code);
+  }
+  // The app helpers script and the toasts and shortcuts scripts, when the build wrote them (decision 0594).
+  const helpers: [file: string, folder: string][] = [[HELPERS_FILE, "helpers"]];
+  for (const file of Object.values(UI_FILES)) helpers.push([file, "ui"]);
+  for (const [file, folder] of helpers) {
+    const script = Bun.file(join(stage, ...file.split("/")));
+    if (!(await script.exists())) continue;
+    const code = await script.text();
+    await write([folder, `${contentHash(code)}.js`], code);
   }
   return written;
 }
@@ -164,7 +186,7 @@ export async function copyBrowserAssets(stage: string, publicDir: string, path: 
 export async function missingBrowserAssets(publicDir: string, path: string): Promise<string[]> {
   // The plugin checks at startup that its path holds only `[\w\-./]`, so a dot is the only character to escape.
   const prefix = path.replace(/\/$/, "").replaceAll(".", "\\.");
-  const pattern = new RegExp(`(?:src|href)="(${prefix}/(?:runtime|client|navigate)/[^"]+)"`, "g");
+  const pattern = new RegExp(`(?:src|href)="(${prefix}/(?:runtime|client|navigate|helpers|ui)/[^"]+)"`, "g");
   const missing: string[] = [];
   for (const file of (await filesUnder(publicDir)).filter((name) => name.endsWith(".html"))) {
     const html = await Bun.file(join(publicDir, file)).text();
@@ -186,7 +208,7 @@ export async function missingBrowserAssets(publicDir: string, path: string): Pro
  * process.exitCode = await runStaticBuild({ root: process.cwd(), log: console.log, error: console.error });
  * ```
  */
-export async function runStaticBuild(options: BuildOptions): Promise<number> {
+export async function runStaticBuild(options: BuildOptions & { readonly spa?: boolean }): Promise<number> {
   const { root } = options;
   const outdir = join(root, options.outdir ?? "dist");
   const settings = await readSettings(root);
@@ -203,20 +225,30 @@ export async function runStaticBuild(options: BuildOptions): Promise<number> {
   const stage = join(root, STAGE);
   await rm(stage, { recursive: true, force: true });
   const previous = Bun.env[STATIC_ENV];
+  const previousSpa = Bun.env[SPA_ENV];
   Bun.env[STATIC_ENV] = "1";
+  // With `--spa` every page is a shell, pages with parameters at their pattern (decision 0508).
+  if (options.spa === true) Bun.env[SPA_ENV] = "1";
   try {
     const code = await runBuild({ ...options, outdir: STAGE, prerender: true });
     if (code !== 0) return code;
   } finally {
     if (previous === undefined) Reflect.deleteProperty(Bun.env, STATIC_ENV);
     else Bun.env[STATIC_ENV] = previous;
+    if (previousSpa === undefined) Reflect.deleteProperty(Bun.env, SPA_ENV);
+    else Bun.env[SPA_ENV] = previousSpa;
   }
   try {
     const publicDir = join(stage, "public");
     await mkdir(publicDir, { recursive: true });
     const pagesDir = join(stage, ...(settings.pages ?? "app/pages").split("/"));
-    const pages = existsSync(pagesDir) ? scanPages(pagesDir).pages : [];
-    const uncovered = uncoveredPages(pages, await prerenderedPaths(publicDir, join(root, "public")), stage);
+    // The layers' pages too, at their place in the output, lowest priority first (decision 0484).
+    const layerPages = (builtLayers(stage) ?? []).map((layer) => join(layer, "app", "pages"));
+    const pagesDirs = [...layerPages, pagesDir].filter((dir) => existsSync(dir));
+    const pages = pagesDirs.length > 0 ? scanPages(pagesDirs).pages : [];
+    // An SPA covers every page with its shell and the fallback (decision 0508).
+    const uncovered =
+      options.spa === true ? [] : uncoveredPages(pages, await prerenderedPaths(publicDir, join(root, "public")), stage);
     if (uncovered.length > 0) {
       return fail(
         uncovered,
@@ -248,7 +280,8 @@ export async function runStaticBuild(options: BuildOptions): Promise<number> {
     await rm(outdir, { recursive: true, force: true });
     await mkdir(outdir, { recursive: true });
     await rename(publicDir, join(outdir, "public"));
-    options.log(`whippet build --static: ${options.outdir ?? "dist"}/public is a static site; deploy that folder.`);
+    const kind = options.spa === true ? "a single-page app with a 200.html fallback" : "a static site";
+    options.log(`whippet build --static: ${options.outdir ?? "dist"}/public is ${kind}; deploy that folder.`);
     return 0;
   } finally {
     await rm(stage, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

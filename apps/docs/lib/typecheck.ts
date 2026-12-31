@@ -18,10 +18,11 @@ export interface TypeReport {
 }
 
 /**
- * Folders of `src/samples` that are projects of their own, with Bun types: `framework/` for the framework guides and
+ * Folders of `src/samples` that are projects of their own, with Bun types: `framework/` for the framework guides,
+ * `testing/` for the testing guide (decision 0444, its tests also run), `auto-imports/` for that guide (decision 0447) and
  * `tutorial/` for the tutorial (decision 0331). Their `.ts` files are type-checked too.
  */
-const SUBPROJECTS = ["framework", "tutorial"] as const;
+const SUBPROJECTS = ["framework", "tutorial", "testing", "auto-imports"] as const;
 
 /**
  * Type-checks every `.whip` file under `dir` and returns the reports by sample name (`errors/WHIP5002`).

@@ -3,17 +3,28 @@
     "name": "Whippet example site",
     "language": "English"
   },
+  "theme": {
+    "dark": "Dark theme"
+  },
   "nav": {
     "label": "Main",
     "home": "Home",
     "about": "About",
     "users": "Users",
     "account": "Account",
-    "languages": "Languages"
+    "languages": "Languages",
+    "contact": "Contact"
   },
   "visitor": {
     "signedIn": "Signed in as {name}.",
     "signedOut": "Not signed in."
+  },
+  "signup": {
+    "title": "Sign up",
+    "intro": "We send you an email to confirm your address.",
+    "name": "Name",
+    "email": "Email",
+    "submit": "Sign up"
   },
   "home": {
     "description": "An example of Whippet file routes, server routes, middleware and error pages.",
@@ -26,5 +37,24 @@
     "body": "Whippet is an experiment, built out of curiosity to see what AI can do.",
     "photo": "A harbour at dusk, drawn as a gradient",
     "logo": "The Whippet logo"
+  },
+  "form": {
+    "required": "This field is required."
+  },
+  "contact": {
+    "title": "Contact",
+    "name": "Name",
+    "email": "Email",
+    "message": "Message",
+    "send": "Send",
+    "sent": "Thank you. Your message was sent.",
+    "tooShort": "Tell us a little more: at least 10 characters."
+  },
+  "account": {
+    "avatar": "Avatar",
+    "choose": "Choose a picture (PNG, JPEG or WebP, up to 1 MB)",
+    "upload": "Save avatar",
+    "none": "No avatar yet.",
+    "progress": "Upload progress"
   }
 }

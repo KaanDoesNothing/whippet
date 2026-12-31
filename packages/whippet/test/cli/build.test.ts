@@ -82,6 +82,29 @@ describe("serverEntrySource", () => {
 });
 
 describe("whippet build", () => {
+  test("writes the helper scripts the pages use, so production never bundles them (decision 0594)", async () => {
+    const root = project({
+      ...SITE,
+      "app/pages/index.whip": 'button(type="button" data-shortcut="mod+k") Search',
+      "app/content/notes/contact.md": '# Contact\n\n<form method="post" data-autosave="contact"></form>\n',
+      "whippet.config.ts": "export default { toasts: true };\n",
+    });
+    expect(await runBuild({ root, framework: FAKE_FRAMEWORK, log: () => undefined, error: () => undefined })).toBe(0);
+    const dist = join(root, "dist", "_whippet");
+    expect(readFileSync(join(dist, "ui", "toasts.js"), "utf8")).toContain("data-w-toasts");
+    expect(readFileSync(join(dist, "ui", "shortcuts.js"), "utf8")).toContain("data-w-shortcuts");
+    // The plain form in a Markdown file asks for the app helpers script, without any live component.
+    expect(existsSync(join(dist, "helpers.js"))).toBe(true);
+    expect(existsSync(join(dist, "runtime.js"))).toBe(false);
+  });
+
+  test("writes no helper scripts for an app that uses none", async () => {
+    const root = project(SITE);
+    expect(await runBuild({ root, framework: FAKE_FRAMEWORK, log: () => undefined, error: () => undefined })).toBe(0);
+    expect(existsSync(join(root, "dist", "_whippet", "ui"))).toBe(false);
+    expect(existsSync(join(root, "dist", "_whippet", "helpers.js"))).toBe(false);
+  });
+
   test("bundles the project into dist/ and the bundle serves it in production mode", async () => {
     const root = project(SITE);
     const log: string[] = [];

@@ -1,0 +1,34 @@
+@import "../styles/tokens.css"
+@import "../styles/dialog.css"
+
+// Dialog (decision 0522): a modal <dialog> with a title, a close button, content and an optional footer slot.
+// Buttons open and close it through the browser's invoker commands, so it needs no script: any button with
+// `commandfor` set to its id and `command="show-modal"` opens it. Focus moves in, the page behind is inert,
+// Escape or a click on the backdrop closes it, and focus returns to the opener. `open` shows it when the page or
+// a live update renders it.
+@props
+  id: string
+  title: string
+  label: string | null = null
+  description: string | null = null
+  open: boolean = false
+
+@if label
+  button.ui-button(type="button" commandfor={id} command="show-modal") {label}
+dialog.ui-dialog(
+  id={id}
+  data-w-modal={open ? "true" : null}
+  closedby="any"
+  aria-labelledby="{id}-title"
+  aria-describedby={description === null ? null : `${id}-description`}
+)
+  header.ui-dialog-header
+    h2.ui-dialog-title(id="{id}-title") {title}
+    button.ui-button.ui-button-icon(type="button" commandfor={id} command="close" aria-label="Close")
+      span(aria-hidden="true") ×
+  @if description
+    p.ui-dialog-description(id="{id}-description") {description}
+  div.ui-dialog-body
+    @children
+  footer.ui-dialog-footer
+    @render footer

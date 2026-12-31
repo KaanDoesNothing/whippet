@@ -29,7 +29,7 @@ function app(overrides: Partial<WhippetOptions> = {}) {
       pages: "app/pages",
       api: "app/api",
       middleware: "app/middleware",
-      log: (error, id) => logged.push({ error, id }),
+      onError: (error, id) => logged.push({ error, id }),
       ...overrides,
     }),
   );
@@ -262,7 +262,7 @@ describe("error pages", () => {
 
   test("without error.whip, development keeps Elysia's answer and production the built-in page", async () => {
     const plain = new Elysia()
-      .use(whippet({ secret: SECRET, production: true, root: ROOT, log: () => undefined }))
+      .use(whippet({ secret: SECRET, production: true, root: ROOT, onError: () => undefined }))
       .get("/x", () => {
         throw new Error("nope");
       });
@@ -284,7 +284,7 @@ describe("error pages", () => {
         '@route\n  load value = JSON.parse("[") as unknown\n\np {String(value)}\n',
       );
       const broken = new Elysia().use(
-        whippet({ secret: SECRET, production: true, root: dir, pages: "pages", log: () => undefined }),
+        whippet({ secret: SECRET, production: true, root: dir, pages: "pages", onError: () => undefined }),
       );
       const answer = await broken.handle(new Request("http://localhost/boom"));
       expect(answer.status).toBe(500);

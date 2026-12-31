@@ -21,6 +21,7 @@
     "packages/*/src",
     "packages/*/test",
     "packages/*/*.ts",
+    "packages/whippet/templates/make",
     "examples",
     "bench",
     "apps/docs/*.ts",
@@ -29,5 +30,5 @@
     "apps/docs/test",
     "*.ts"
   ],
-  "exclude": ["**/node_modules", "**/dist", "examples/admin", "examples/site", "examples/dropin"]
+  "exclude": ["**/node_modules", "**/dist", "examples/admin", "examples/site", "examples/dropin", "examples/engine"]
 }

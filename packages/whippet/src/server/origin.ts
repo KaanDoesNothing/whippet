@@ -33,7 +33,7 @@ function normaliseOrigin(origin: string): string {
   }
   if ((url.protocol !== "https:" && url.protocol !== "http:") || url.origin !== origin.replace(/\/$/, "")) {
     throw new Error(
-      `whippet({ crossSite: { allowOrigins } }): ${JSON.stringify(origin)} must be an origin such as ` +
+      `whippet: crossSite.allowOrigins: ${JSON.stringify(origin)} must be an origin such as ` +
         `"https://admin.example.com", without a path.`,
     );
   }
@@ -51,7 +51,8 @@ function sameHost(origin: string, requestUrl: string): boolean {
 /**
  * Builds the check. It returns a 403 response for a request to refuse, and `undefined` otherwise:
  *
- * 1. `GET`, `HEAD` and `OPTIONS` pass, as do skipped requests and those from an allowed origin.
+ * 1. `GET`, `HEAD` and `OPTIONS` pass (unless `methods` is `"all"`), as do skipped requests and those from an
+ *    allowed origin.
  * 2. With `Sec-Fetch-Site` (every current browser sends it), only `same-origin` and `none` (typed in the address
  *    bar, bookmarks) pass. `same-site` is refused too: a sibling subdomain may be run by someone else.
  * 3. Without it, a request without `Origin` passes (it did not come from a browser page), and one with `Origin`
@@ -63,11 +64,15 @@ function sameHost(origin: string, requestUrl: string): boolean {
  * app.onRequest(({ request }) => check(request));
  * ```
  */
-export function crossSiteCheck(options: CrossSiteOptions = {}): (request: Request) => Response | undefined {
+export function crossSiteCheck(
+  options: CrossSiteOptions = {},
+  methods: "unsafe" | "all" = "unsafe",
+): (request: Request) => Response | undefined {
   const allowed = new Set((options.allowOrigins ?? []).map(normaliseOrigin));
   const { skip } = options;
   return (request) => {
-    if (SAFE_METHODS.has(request.method) || skip?.(request)) return undefined;
+    // `"all"` checks GET too: a WebSocket upgrade is a GET that opens a channel which can change state (0427).
+    if ((methods === "unsafe" && SAFE_METHODS.has(request.method)) || skip?.(request)) return undefined;
     const origin = request.headers.get("origin");
     if (origin !== null && allowed.has(origin)) return undefined;
     const site = request.headers.get("sec-fetch-site");

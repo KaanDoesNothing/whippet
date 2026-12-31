@@ -1,9 +1,17 @@
 @import { requireSession } from "whippet-lang/auth"
+@import { translate } from "whippet-lang/i18n"
+@import AvatarForm from "../../components/AvatarForm.whip"
+@import Inbox from "../../components/Inbox.whip"
+@import { avatar } from "../../forms"
 
 @route
   load me = requireSession(ctx)
+  load submitted = await avatar.submitted()
 
 h1 {me.name}
 p This page is only for signed-in visitors.
+h2 {translate("account.avatar")}
+AvatarForm(problem={submitted.errors.avatar ?? ""})
+Inbox
 form(method="post" action="/logout")
   button(type="submit") Sign out

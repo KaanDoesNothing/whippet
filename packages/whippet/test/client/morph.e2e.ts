@@ -37,6 +37,51 @@ beforeEach(async () => {
   await page.addScriptTag({ content: bundle });
 });
 
+describe("ranges (decision 0593)", () => {
+  test("a block among other items of a list changes only between its comments, keeping its items", async () => {
+    const result = await page.evaluate(() => {
+      const root = document.getElementById("root")!;
+      root.innerHTML =
+        '<ul><li>First</li><!--w:1--><li data-w-key="a">A</li><li data-w-key="b">B</li><!--/w:1--><li>Last</li></ul>';
+      const list = root.querySelector("ul")!;
+      const [first, a, b, last] = [...list.children];
+      window.whippetMorph!.rangeTo(
+        list,
+        1,
+        '<li data-w-key="b">B!</li><li data-w-key="c">C</li><li data-w-key="a">A</li>',
+      );
+      const after = [...list.children];
+      return {
+        html: list.innerHTML,
+        kept: after[0] === first && after[1] === b && after[3] === a && after[4] === last,
+      };
+    });
+    expect(result).toEqual({
+      html: '<li>First</li><!--w:1--><li data-w-key="b">B!</li><li data-w-key="c">C</li><li data-w-key="a">A</li><!--/w:1--><li>Last</li>',
+      kept: true,
+    });
+  });
+
+  test("rows of a table body: emptied, filled again, and the rows around stay", async () => {
+    const result = await page.evaluate(() => {
+      const root = document.getElementById("root")!;
+      root.innerHTML =
+        "<table><tbody><tr><th>Head</th></tr><!--w:2--><tr><td>1</td></tr><!--/w:2--><tr><td>Total</td></tr></tbody></table>";
+      const body = root.querySelector("tbody")!;
+      const [head, , total] = [...body.children];
+      window.whippetMorph!.rangeTo(body, 2, "");
+      const empty = body.innerHTML;
+      window.whippetMorph!.rangeTo(body, 2, "<tr><td>1</td></tr><tr><td>2</td></tr>");
+      return { empty, html: body.innerHTML, kept: body.firstElementChild === head && body.lastElementChild === total };
+    });
+    expect(result).toEqual({
+      empty: "<tr><th>Head</th></tr><!--w:2--><!--/w:2--><tr><td>Total</td></tr>",
+      html: "<tr><th>Head</th></tr><!--w:2--><tr><td>1</td></tr><tr><td>2</td></tr><!--/w:2--><tr><td>Total</td></tr>",
+      kept: true,
+    });
+  });
+});
+
 describe("matching", () => {
   test("patches attributes and text in place, keeping every element", async () => {
     const result = await page.evaluate(() => {

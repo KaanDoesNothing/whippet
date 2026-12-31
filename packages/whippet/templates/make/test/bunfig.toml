@@ -1,0 +1,3 @@
+# Compiles .whip imports in `bun test` too (whippet make test wrote this file).
+[test]
+preload = ["./test/preload.ts"]

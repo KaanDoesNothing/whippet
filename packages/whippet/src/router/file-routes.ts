@@ -3,7 +3,9 @@
  * middleware, the JSON answers under `/api`, and the startup checks that tie pages and server routes together.
  * Kept out of `elysia.ts` so the plugin only registers routes.
  */
-import { isForbidden } from "../server/forbidden";
+import { traceRequest } from "../devtools/trace";
+import { inFormScope } from "../forms/flash";
+import { isForbidden, isUnauthorized } from "../server/forbidden";
 import type { PageStyles } from "../server/head";
 import { htmlResponse } from "../server/render";
 import type { ResolvedContext } from "../session/types";
@@ -47,7 +49,13 @@ export interface PageInput {
  * app.get(entry.path, ({ whippet, params, query, request }) => answerPage(entry, { ... }));
  * ```
  */
-export async function answerPage(entry: PageEntry, input: PageInput): Promise<Response> {
+export function answerPage(entry: PageEntry, input: PageInput): Promise<Response> {
+  // Recorded for the DevTools panel under `whippet dev` only (decision 0441); otherwise a plain call.
+  const info = { ...entry, request: input.request, route: entry.path, params: input.params, query: input.query };
+  return traceRequest(info, () => answerUntraced(entry, input));
+}
+
+async function answerUntraced(entry: PageEntry, input: PageInput): Promise<Response> {
   const url = new URL(input.request.url);
   const headers = new Headers();
   const early = await runMiddleware([...input.middleware, ...entry.middleware], {
@@ -60,15 +68,18 @@ export async function answerPage(entry: PageEntry, input: PageInput): Promise<Re
     headers,
   });
   if (early !== null) return withHeaders(early, headers);
-  const html = await renderEntry(entry, {
-    params: input.params,
-    query: input.query,
-    context: input.context,
-    styles: input.styles,
-    path: url.pathname,
-    site: input.site,
-    locale: input.locale ?? null,
-  });
+  // `form.submitted()` in a `@route` reads the request's form cookie and removes it through `headers` (decision 0452).
+  const html = await inFormScope(input.request, headers, () =>
+    renderEntry(entry, {
+      params: input.params,
+      query: input.query,
+      context: input.context,
+      styles: input.styles,
+      path: url.pathname,
+      site: input.site,
+      locale: input.locale ?? null,
+    }),
+  );
   return withHeaders(htmlResponse(html), headers);
 }
 
@@ -84,7 +95,7 @@ export function checkPagesOutsideApi(table: PageTable): void {
   const page = table.pages.find((entry) => isApiPath(entry.path));
   if (page !== undefined) {
     throw new Error(
-      `whippet({ pages }): ${page.file}: ${page.path} is under ${API_PREFIX}, which belongs to the server routes in ` +
+      `whippet: pages: ${page.file}: ${page.path} is under ${API_PREFIX}, which belongs to the server routes in ` +
         `the api directory; move the page or turn it into a server route.`,
     );
   }
@@ -123,6 +134,8 @@ export function apiError(
   options: { readonly production: boolean; readonly log: (error: unknown, id: string) => void },
 ): Response | undefined {
   if (isForbidden(error)) return jsonError(403, "Forbidden");
+  // `requireUser` without a session or a valid API token (decision 0567).
+  if (isUnauthorized(error)) return jsonError(401, "Unauthorized", {}, { "www-authenticate": "Bearer" });
   if (isNotFound(error) || code === "NOT_FOUND") return jsonError(404, "Not found");
   if (code === "PARSE") return jsonError(400, "The body could not be parsed.");
   if (!isServerFault(code)) return undefined;

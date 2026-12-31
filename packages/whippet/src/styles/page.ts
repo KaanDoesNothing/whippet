@@ -5,7 +5,7 @@
  */
 import { join } from "node:path";
 import { fileResponse } from "../server/cache";
-import { inlineStyles, type PageStyles } from "../server/head";
+import { inlineStyles, warnMissingHead, type PageStyles } from "../server/head";
 import { collectStyles, styleElement } from "../server/styles";
 import { STYLES_DIR, pageKey, readManifest, type StyleManifest } from "./manifest";
 import { buildTailwind, type TailwindOption } from "./tailwind";
@@ -25,12 +25,23 @@ export interface PageStylesOptions {
   /** The plugin's `path`; stylesheets are served under `<path>/styles/`. */
   readonly path: string;
   readonly tailwind?: TailwindOption;
-  /** The tags that load the browser runtime on pages with a live or client component (decisions 0192, 0271). */
-  readonly live?: () => Promise<string>;
+  /**
+   * The tags that load the browser runtime on pages with a live or client component (decisions 0192, 0271), with
+   * preloads of the lazy chunks the page's `html` needs (decision 0612).
+   */
+  readonly live?: (html: string) => Promise<string>;
   /** The script with the page's client modules (decision 0271). */
   readonly client?: (roots: readonly unknown[]) => Promise<string>;
   /** The navigation settings and script for every page, when `navigation` is on (decision 0311). */
   readonly navigation?: () => Promise<string>;
+  /** The push script, for pages with a listening live component (decision 0424). */
+  readonly push?: () => Promise<string>;
+  /** The helper scripts a rendered page needs: toasts and keyboard shortcuts (decision 0517). */
+  readonly helpers?: (html: string) => Promise<string>;
+  /** The app helpers' script, for pages whose HTML uses one (decision 0530). */
+  readonly appHelpers?: (html: string) => Promise<string>;
+  /** The rendered `head` option, for every page (decision 0434). */
+  readonly tags?: string;
 }
 
 /** The page styles of one plugin, and the handler that serves extracted stylesheets. */
@@ -74,6 +85,12 @@ export function createPageStyles(options: PageStylesOptions): PluginStyles {
     ...(options.live === undefined ? {} : { live: options.live }),
     ...(options.client === undefined ? {} : { client: options.client }),
     ...(options.navigation === undefined ? {} : { navigation: options.navigation }),
+    ...(options.push === undefined ? {} : { push: options.push }),
+    ...(options.helpers === undefined ? {} : { helpers: options.helpers }),
+    ...(options.appHelpers === undefined ? {} : { appHelpers: options.appHelpers }),
+    ...(options.tags === undefined || options.tags === "" ? {} : { tags: options.tags }),
+    // A live or client component without @whippetHead does nothing; development says so (decision 0485).
+    ...(options.production ? {} : { missingHead: warnMissingHead }),
     async head(roots, page) {
       const built = await manifest;
       const files = page === null ? undefined : built?.pages[pageKey(page, root)];

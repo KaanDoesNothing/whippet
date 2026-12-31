@@ -2,11 +2,11 @@
 @import { appPages, docsChrome } from "../../../lib/site"
 @import DocsPage from "../../components/DocsPage.whip"
 
-// Every option of the plugin and of whippet.config.ts, generated from the TSDoc of BaseOptions and ContextOptions in
-// packages/whippet/src/elysia.ts and the option types they name (decision 0333).
+// Every key of whippet.config.ts, generated from the TSDoc of BaseOptions and ContextOptions in
+// packages/whippet/src/elysia.ts, ProjectOptions in src/config.ts and the option types they name (decisions 0333, 0626).
 @route
-  load title = "Options"
-  load description = "Every option of whippet.config.ts and the Elysia plugin, generated from the source's TSDoc."
+  load title = "Configuration reference"
+  load description = "Every key of whippet.config.ts and the Elysia plugin, generated from the source's types and TSDoc."
   load chrome = docsChrome(await appPages(), "/reference/options", optionsToc)
 
 DocsPage(page={chrome})

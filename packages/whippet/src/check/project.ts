@@ -98,6 +98,24 @@ function parseConfig(configPath: string): ts.ParsedCommandLine {
   return parsed ?? { options: {}, fileNames: [], errors: [] };
 }
 
+/** Folders of templates in layers, from the `.whippet/layers.json` that dev, build and check write. */
+function layerFolders(rootDir: string): string[] {
+  const file = `${rootDir}/.whippet/layers.json`;
+  if (!ts.sys.fileExists(file)) return [];
+  try {
+    const parsed: unknown = JSON.parse(ts.sys.readFile(file) ?? "{}");
+    const list: unknown = typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "layers") : undefined;
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((dir): dir is string => typeof dir === "string")
+      .map(normalize)
+      .filter((dir) => dir !== rootDir && ts.sys.directoryExists(`${dir}/app`))
+      .map((dir) => `${dir}/app`);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Loads the project for `whippet check` or `whippet types`. The config is looked up from the first path,
  * or from the working directory, unless `project` names one.
@@ -125,8 +143,13 @@ export function loadProject(options: ProjectOptions): Project {
   const fileNames = (parsed?.fileNames ?? []).map(normalize);
   const generated = `${rootDir}/.whippet/`;
   const tsFiles = fileNames.filter((file) => !file.endsWith(".whip") && !file.startsWith(generated));
+  // Declarations from modules' addTypes() (decision 0438).
+  const moduleTypes = `${generated}modules.d.ts`;
+  if (ts.sys.fileExists(moduleTypes)) tsFiles.push(moduleTypes);
   const whip = new Set(fileNames.filter((file) => file.endsWith(".whip")));
-  const roots = paths.length > 0 ? paths : configPath === null ? [rootDir] : [];
+  // The templates of layers outside the project, as `whippet dev` and `build` listed them (decision 0438).
+  const layers = paths.length > 0 ? [] : layerFolders(rootDir);
+  const roots = [...(paths.length > 0 ? paths : configPath === null ? [rootDir] : []), ...layers];
   for (const root of roots) for (const file of findWhipFiles(root)) whip.add(file);
 
   return {

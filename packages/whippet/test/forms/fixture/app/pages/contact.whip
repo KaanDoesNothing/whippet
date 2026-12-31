@@ -1,0 +1,22 @@
+@import { contact } from "../forms"
+
+@route
+  load submitted = await contact.submitted()
+
+form(method="post" action="/api/contact" novalidate)
+  label(for="name") Name
+  input#name(
+    name="name"
+    value={submitted.values.name}
+    aria-invalid={submitted.errors.name ? "true" : null}
+    aria-describedby="name-error"
+  )
+  p#name-error {submitted.errors.name}
+  label(for="email") Email
+  input#email(
+    name="email"
+    value={submitted.values.email}
+    aria-invalid={submitted.errors.email ? "true" : null}
+    aria-describedby="email-error"
+  )
+  p#email-error {submitted.errors.email}

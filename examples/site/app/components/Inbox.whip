@@ -1,0 +1,30 @@
+@import { countUnread, listNotifications, markAsRead, notify } from "whippet-lang/notifications"
+@import { requireSession } from "whippet-lang/auth"
+@import hello from "../notifications/hello"
+@import { inboxText } from "../inbox-text"
+
+// The signed-in visitor's notifications (decision 0577). `notify` publishes on `notifications:<user id>`, so every
+// open page with this component renders again when one arrives, from this page or any other.
+@server
+  guard requireSession(ctx)
+  listen `notifications:${String(requireSession(ctx).userId)}`
+  load items = listNotifications(requireSession(ctx).userId, { limit: 10 })
+  load unread = countUnread(requireSession(ctx).userId)
+
+  action sendHello()
+    await notify({ id: requireSession(ctx).userId }, hello, { at: new Date().toISOString().slice(11, 19) })
+
+  action readAll()
+    markAsRead(requireSession(ctx).userId)
+
+section#inbox(aria-labelledby="inbox-title")
+  h2#inbox-title Notifications
+  p#unread {unread} unread
+  ul(aria-live="polite")
+    @for item in items key item.id
+      li(class={item.readAt === null ? "unread" : null}) {inboxText(item)}
+    @empty
+      li#no-notifications Nothing yet.
+  button#send-hello(type="button" on:click={sendHello()} disabled={pending(sendHello)}) Send me a notification
+  @if unread > 0
+    button#read-all(type="button" on:click={readAll()} disabled={pending(readAll)}) Mark all read

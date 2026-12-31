@@ -11,8 +11,14 @@ bun run build    # bundle into dist/
 bun run start    # serve the build
 ```
 
-- `app/pages/` holds the pages. `notes.whip` is only for signed-in visitors (`requireSession`).
-- `app/server.ts` handles the forms: sign up, sign in, sign out and new notes.
-- `app/db.ts` opens `app.sqlite` (or `DATABASE_PATH`) and creates the tables. Sessions are stored there too,
-  through `sqliteStore` in `whippet.config.ts`, so signing out ends a session at once.
+- `app/pages/` holds the pages. `notes.whip` is only for signed-in visitors (`requireUser`).
+- Accounts come ready made (`accounts` in `whippet.config.ts`): sign up at `/signup`, sign in at `/login`, password
+  reset, email confirmation, remember me, settings at `/auth/settings` and API tokens. Put your own
+  `app/pages/login.whip` next to the others to replace a page.
+- `app/server.ts` handles the notes form.
+- `app/models.ts` describes the tables with `defineModel`; `app/db.ts` opens `app.sqlite` (or `DATABASE_PATH`),
+  binds the models with `defineData` (`db.notes.where({ userId }).all()`) and applies the migrations in
+  `app/db/migrations`. After changing a model, `bunx whippet make:migration` writes the next migration;
+  `bunx whippet db status` lists them. Sessions are
+  stored there too, through `sqliteSessionStore` in `whippet.config.ts`, so signing out ends a session at once.
 - `.env` holds `WHIPPET_SECRET`. It is ignored by git; keep it out of the repository.

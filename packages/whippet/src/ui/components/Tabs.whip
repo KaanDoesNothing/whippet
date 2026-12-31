@@ -1,0 +1,20 @@
+@import "../styles/tokens.css"
+@import "../styles/tabs.css"
+@import TabList from "../parts/TabList.whip"
+
+// Tabs (decision 0521), the WAI-ARIA tabs pattern with automatic activation. Panels are TabPanel calls in the
+// same order as `tabs`; the selected one shows through CSS, so the server renders the right panel and the
+// panels' content keeps the caller's own browser code.
+@props
+  id: string
+  label: string
+  tabs: readonly { id: string, label: string }[]
+  selected: string | null = null
+  vertical: boolean = false
+
+@let index = Math.max(0, tabs.findIndex((tab) => tab.id === selected))
+
+div.ui-tabs(id={id} .ui-tabs-vertical={vertical})
+  TabList(id={id} label={label} tabs={tabs} selected={index} vertical={vertical})
+  div.ui-tabpanels
+    @children

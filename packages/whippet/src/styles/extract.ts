@@ -8,7 +8,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { CONFIG_FILES, type WhippetConfig } from "../config";
-import { scanPages } from "../router/scan";
+import { scanConfiguredPages } from "../router/scan";
+import { layerProjectPath, resolvedConfig } from "../modules/project";
 import { orderStyles } from "../server/styles";
 import type { StyleGraph } from "./loader";
 import { MANIFEST, STYLES_DIR, pageKey, styleFileName } from "./manifest";
@@ -49,7 +50,9 @@ export async function readStyleConfig(root: string): Promise<StyleConfig> {
   const name = CONFIG_FILES.find((file) => existsSync(join(root, file)));
   if (name === undefined) return {};
   const module: unknown = await import(pathToFileURL(join(root, name)).href);
-  const config: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
+  const raw: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
+  // With its layers and modules applied, so their pages get stylesheets too (decision 0433).
+  const config = await resolvedConfig(raw, root);
   if (typeof config !== "object" || config === null) return {};
   const pick = (key: keyof StyleConfig): object => {
     const value: unknown = Reflect.get(config, key);
@@ -72,9 +75,9 @@ export async function readStyleConfig(root: string): Promise<StyleConfig> {
 export async function extractStyles(options: ExtractOptions): Promise<number> {
   const { config, graph } = options;
   const pluginRoot = resolve(options.root, config.root ?? ".");
-  const pages = config.pages ?? (existsSync(join(pluginRoot, "app/pages")) ? "app/pages" : undefined);
-  if (pages === undefined) return 0;
-  const table = scanPages(resolve(pluginRoot, pages));
+  // Every pages folder of the config, layers and modules included (decision 0433).
+  const table = scanConfiguredPages(config, pluginRoot);
+  if (table === null) return 0;
   const byPath = new Map([...graph].map(([path, record]) => [resolve(path), record]));
   const tailwind =
     config.tailwind === undefined || config.tailwind === false ? "" : await buildTailwind(pluginRoot, config.tailwind);
@@ -97,7 +100,7 @@ export async function extractStyles(options: ExtractOptions): Promise<number> {
     )
       .map((style) => style.css)
       .join("\n");
-    manifest[pageKey(entry.file, pluginRoot)] = [...shared, ...add(css)];
+    manifest[layerProjectPath(entry.file, pluginRoot) ?? pageKey(entry.file, pluginRoot)] = [...shared, ...add(css)];
   }
   if (files.size === 0) return 0;
   const dir = join(options.outdir, relative(options.root, pluginRoot), STYLES_DIR);

@@ -1,0 +1,13 @@
+@import PostList from "../components/PostList.whip"
+
+@route
+  load title = "Posts"
+
+h1 Posts
+p
+  | Posts come from
+  code GET /api/posts
+  | , generated from the model. Create one with
+  code POST /api/posts
+  |  in another browser and this list updates without a reload.
+PostList()

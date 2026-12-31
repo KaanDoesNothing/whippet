@@ -11,6 +11,25 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # Real database servers, so the Postgres driver (decision 0559) and the Redis storage, jobs and broker code
+    # (decisions 0400 and 0570) are tested against the real thing, not only against doubles.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: whippet
+          POSTGRES_DB: whippet_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      WHIPPET_TEST_POSTGRES_URL: postgres://postgres:whippet@localhost:5432/whippet_test
+      WHIPPET_TEST_REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2

@@ -2,7 +2,7 @@
  * Milestone 3's acceptance check: the fresh project (`examples/site`, through `createApp` as `whippet dev` and
  * `whippet start` run it) and an existing Elysia app (`examples/dropin`, which mounts the same pages with
  * `app.use(whippet(...))`) answer the same requests with the same status, headers and HTML, and handle sign-in
- * and sign-out (the site's `app/server.ts`, decision 0130) the same way.
+ * and sign-out (the accounts system at /login and /logout, decision 0569) the same way.
  */
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
@@ -54,8 +54,8 @@ const CASES: readonly (readonly [string, number, string])[] = [
   ["/docs/guide/routing", 200, "<p>You asked for guide › routing.</p>"],
   ["/users/me", 303, ""],
   ["/login", 200, '<form method="post" action="/login">'],
-  ["/login?failed=1", 200, '<p role="alert">Wrong email or password.</p>'],
-  ["/login?failed=yes", 400, "<h1>Bad request</h1>"],
+  ["/login?notice=signed-out", 200, '<p class="auth-notice" role="status">You are signed out.</p>'],
+  [`/login?notice=${"x".repeat(41)}`, 400, "<h1>Bad request</h1>"],
   ["/no/such/page", 404, "<h1>Page not found</h1>"],
   ["/robots.txt", 200, "User-agent: *"],
   ["/%2e%2e/whippet.config.ts", 404, "<h1>Page not found</h1>"],
@@ -248,11 +248,15 @@ describe.each(APPS)("signing in to %s", (_name, app) => {
   test.each([
     ["a wrong password", { email: ADA.email, password: "nope" }],
     ["an unknown address", { email: "nobody@example.com", password: ADA.password }],
-  ])("%s sends the visitor back to the form, without a cookie", async (_case, fields) => {
+  ])("%s sends the visitor back to the form with one message, without a session", async (_case, fields) => {
     const response = await app.handle(post("/login", fields));
     expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("/login?failed=1");
-    expect(response.headers.getSetCookie()).toEqual([]);
+    expect(response.headers.get("location")).toBe("/login");
+    expect(response.headers.getSetCookie().some((line) => line.startsWith("whippet_session="))).toBe(false);
+    // The message and the typed address come back once, through the form cookie (decision 0452).
+    const form = response.headers.getSetCookie()[0]?.split(";")[0] ?? "";
+    const page = await (await app.handle(new Request("http://localhost/login", { headers: { cookie: form } }))).text();
+    expect(page).toContain('<p class="auth-error" role="alert">Wrong email or password.</p>');
   });
 
   test("signing out removes the cookie", async () => {

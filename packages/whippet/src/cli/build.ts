@@ -11,17 +11,27 @@
 import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { whippetPlugin, type StyleGraph } from "../bun";
 import { ASSETS_DIR } from "../assets/names";
 import { writeAssets } from "../assets/variants";
+import { buildFonts } from "../fonts/serve";
+import { buildOgFiles } from "../og/build";
 import type { AssetGraph } from "../assets/value";
-import { RUNTIME_FILE, bundleRuntime } from "../client/asset";
+import { RUNTIME_CHUNKS_FILE, RUNTIME_FILE } from "../client/asset";
+import { PUSH_FILE } from "../realtime/push-asset";
+import { bundleHelpers, HELPERS_FILE, sourceUsesHelpers } from "../client/helpers/asset";
+import { bundleHelper, sourceUsesShortcuts, UI_FILES, type HelperScript } from "../client/ui/asset";
+import { browserScripts, configVite } from "./browser-scripts";
 import { extractClient, type ClientSources } from "../client/bundle";
-import { NAVIGATION_FILE, bundleNavigation, configUsesNavigation } from "../client/navigate/server";
+import { NAVIGATION_FILE, configUsesNavigation } from "../client/navigate/server";
 import { CONFIG_FILES } from "../config";
 import { routeModuleFiles } from "../router/api-scan";
 import { localeFiles } from "../i18n/messages";
+import { jobFiles } from "../jobs/config";
+import { taskFiles } from "../tasks/task";
+import { MIGRATIONS_DIR } from "../db/migrations";
+import { configPrerenders } from "../rules/prerender";
 import { DEFAULT_CONTENT_DIR, readSettings } from "../settings";
 import { buildPrerenderMode, runPrerender } from "./prerender";
 import { precompressDir } from "./precompress";
@@ -29,6 +39,8 @@ import { STYLES_DIR } from "../styles/manifest";
 import { extractStyles, readStyleConfig } from "../styles/extract";
 import { externalsPlugin } from "./externals";
 import { listFiles, serverEntry } from "./project";
+import { builtFiles, builtSource, writeBuiltProject } from "../modules/build";
+import { callHooks, projectConfigAt } from "../modules/project";
 
 const SERVE_BUILT = fileURLToPath(new URL("./serve-built.ts", import.meta.url));
 
@@ -81,9 +93,50 @@ const posix = (path: string): string => path.split(sep).join("/");
 /** Whether any bundled `.whip` file has a `@server` section, so the build needs the browser runtime. */
 async function hasLiveTemplate(root: string, files: readonly string[]): Promise<boolean> {
   for (const file of files) {
-    if (file.endsWith(".whip") && /^@server\b/m.test(await readFile(join(root, file), "utf8"))) return true;
+    if (file.endsWith(".whip") && /^@server\b/m.test(await readFile(builtSource(root, file), "utf8"))) return true;
   }
   return false;
+}
+
+/**
+ * Whether a template or Markdown page of the app passes `uses`: an app helper (decision 0530), whose script the build
+ * then writes. Markdown counts too, since a plain `<form data-autosave>` in a page's HTML gets the script without
+ * the runtime (decision 0594).
+ */
+async function sourcesUse(root: string, files: readonly string[], uses: (source: string) => boolean): Promise<boolean> {
+  for (const file of files) {
+    if (!file.endsWith(".whip") && !file.endsWith(".md")) continue;
+    if (uses(await readFile(builtSource(root, file), "utf8"))) return true;
+  }
+  return false;
+}
+
+/**
+ * The helper scripts of decision 0517 that the app's pages may link: `toasts` when the config turns it on,
+ * `shortcuts` when a source lists a `data-shortcut` (decision 0594).
+ */
+async function usedHelperScripts(root: string, files: readonly string[], toasts: unknown): Promise<HelperScript[]> {
+  const used: HelperScript[] = [];
+  if (toasts === true) used.push("toasts");
+  if (await sourcesUse(root, files, sourceUsesShortcuts)) used.push("shortcuts");
+  return used;
+}
+
+/**
+ * The config file's default export, for build steps that read a key of it. `projectConfigAt` has a config only for
+ * projects with layers or modules; any other project's config is read from the file (as `configVite` does), so a
+ * build step never sees a project without one as having no `fonts` or `og` (decision 0630).
+ */
+async function configFile(root: string): Promise<unknown> {
+  const name = CONFIG_FILES.find((file) => existsSync(join(root, file)));
+  if (name === undefined) return undefined;
+  const module: unknown = await import(pathToFileURL(join(root, name)).href);
+  return typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
+}
+
+/** The config's `toasts` key. */
+function configToasts(config: unknown): unknown {
+  return typeof config === "object" && config !== null ? Reflect.get(config, "toasts") : undefined;
 }
 
 export async function bundledFiles(
@@ -116,6 +169,14 @@ export async function bundledFiles(
   files.push(...routeModuleFiles(root));
   // Message catalogs are imported on first use like pages, so they are bundled too (decision 0292).
   files.push(...localeFiles(root));
+  // Tasks are found on disk at startup and imported when they run, like server routes (decision 0417).
+  files.push(...taskFiles(root));
+  // Jobs, listeners and notifications are imported at startup the same way (decision 0575).
+  files.push(...jobFiles(root));
+  // The files of layers and modules, at their place in the output (decision 0437).
+  for (const key of (await builtFiles(root, (dir) => bundledFiles(dir))).keys()) {
+    if (!files.includes(key)) files.push(key);
+  }
   return files;
 }
 
@@ -136,7 +197,7 @@ export function serverEntrySource(
   buildId: string = crypto.randomUUID(),
 ): string {
   const spec = (path: string): string => JSON.stringify(posix(path));
-  const imports = files.map((file, i) => `import * as m${String(i)} from ${spec(join(root, file))};`);
+  const imports = files.map((file, i) => `import * as m${String(i)} from ${spec(builtSource(root, file))};`);
   const entries = files.map((file, i) => `    ${JSON.stringify(file)}: m${String(i)},`);
   if (framework !== undefined) imports.push(`import * as framework from ${spec(framework)};`);
   return `// Generated by \`whippet build\`; do not edit. Run the bundle with \`whippet start\` or \`bun dist/server.js\`.
@@ -162,7 +223,7 @@ async function writePlaceholders(root: string, outdir: string, files: readonly s
     // Templates keep their source so the framework core can read them like in development; TypeScript files
     // become a stub that fails loudly if anything ever loads it without the bundle's plugin.
     const content = /\.(?:whip|md)$/.test(file)
-      ? await readFile(join(root, file), "utf8")
+      ? await readFile(builtSource(root, file), "utf8")
       : `throw new Error(${JSON.stringify(`${file} is compiled into server.js; start it with \`whippet start\`.`)});\n`;
     await writeFile(target, content);
   }
@@ -181,6 +242,10 @@ export async function runBuild(options: BuildOptions): Promise<number> {
   const { root } = options;
   const outdir = join(root, options.outdir ?? "dist");
   const settings = await readSettings(root);
+  // Reading the settings applied the config's layers and modules; their hooks see the build (decision 0435).
+  const config = projectConfigAt(root);
+  const configValue = config ?? (await configFile(root));
+  await callHooks(config, "build:before", { root, outdir });
   const files = await bundledFiles(root, settings.content.dir, settings.pages);
   const entry = join(root, ".whippet", "build", "server.ts");
   await mkdir(dirname(entry), { recursive: true });
@@ -216,7 +281,15 @@ export async function runBuild(options: BuildOptions): Promise<number> {
   for (const log of result.logs) options.log(log.message);
 
   if (existsSync(join(root, "public"))) await cp(join(root, "public"), join(stage, "public"), { recursive: true });
+  // Layers' and modules' public folders and the manifests the built app reads (decision 0437).
+  await writeBuiltProject(root, stage);
+  // Copied as they are, so their checksums match the database's record of them (decision 0483).
+  if (existsSync(join(root, MIGRATIONS_DIR))) {
+    await cp(join(root, MIGRATIONS_DIR), join(stage, MIGRATIONS_DIR), { recursive: true });
+  }
   try {
+    // `vite build` makes the browser scripts when the config has `vite` (decision 0476), else `Bun.build`.
+    const scripts = await browserScripts(root, config === null ? await configVite(root) : config.vite);
     const styleConfig = await readStyleConfig(root);
     const sheets = await extractStyles({ root, outdir: stage, graph: styles, config: styleConfig });
     if (sheets > 0) options.log(`whippet build: ${String(sheets)} stylesheets extracted`);
@@ -226,12 +299,33 @@ export async function runBuild(options: BuildOptions): Promise<number> {
       join(stage, relative(root, resolve(root, styleConfig.root ?? ".")), ASSETS_DIR),
     );
     if (assetFiles > 0) options.log(`whippet build: ${String(assetFiles)} asset files written`);
+    // Remote fonts are downloaded now, so the built server never contacts the font host (decision 0461).
+    const fontFiles = await buildFonts(
+      configValue,
+      root,
+      join(stage, relative(root, resolve(root, styleConfig.root ?? "."))),
+    );
+    if (fontFiles > 0) options.log(`whippet build: ${String(fontFiles)} font files written`);
+    // The built server reads the Open Graph fonts from disk, relative to the plugin root (decision 0630).
+    const ogFiles = await buildOgFiles(
+      configValue,
+      resolve(root, styleConfig.root ?? "."),
+      join(stage, relative(root, resolve(root, styleConfig.root ?? "."))),
+    );
+    if (ogFiles > 0) options.log(`whippet build: ${String(ogFiles)} Open Graph font files copied`);
     // The browser runtime, where the built server's plugin looks for it, when a template is live (decision 0191),
     // and the pages' client bundles, which import it by its hash (decision 0271).
     if (clients.size > 0 || (await hasLiveTemplate(root, files))) {
       const pluginRoot = resolve(root, styleConfig.root ?? ".");
-      const runtime = await bundleRuntime();
+      // With its lazy chunks when the scripts make them (decision 0612); `vite build` keeps them in the core.
+      const files = scripts.runtimeFiles === undefined ? null : await scripts.runtimeFiles();
+      const runtime = files === null ? await scripts.runtime() : files.code;
       await Bun.write(join(stage, relative(root, pluginRoot), RUNTIME_FILE), runtime);
+      if (files !== null) {
+        await Bun.write(join(stage, relative(root, pluginRoot), RUNTIME_CHUNKS_FILE), JSON.stringify(files.chunks));
+      }
+      // The push script for pages with a listening component (decision 0424); small, so written with the runtime.
+      await Bun.write(join(stage, relative(root, pluginRoot), PUSH_FILE), await scripts.push());
       const bundles = await extractClient({
         root,
         outdir: stage,
@@ -239,13 +333,25 @@ export async function runBuild(options: BuildOptions): Promise<number> {
         sources: clients,
         config: styleConfig,
         runtime,
+        bundle: scripts.client,
       });
       if (bundles > 0) options.log(`whippet build: ${String(bundles)} client bundles written`);
+    }
+    // The app helpers script (decision 0530), for any template that uses a helper, live or not: a plain form with
+    // `data-autosave` needs it too, and a built server may not have the sources to bundle it from.
+    if (await sourcesUse(root, files, sourceUsesHelpers)) {
+      const pluginRoot = resolve(root, styleConfig.root ?? ".");
+      await Bun.write(join(stage, relative(root, pluginRoot), HELPERS_FILE), await bundleHelpers());
+    }
+    // The toasts and shortcuts scripts (decision 0517) the pages link, so a built server never bundles them (0594).
+    for (const name of await usedHelperScripts(root, files, configToasts(configValue))) {
+      const pluginRoot = resolve(root, styleConfig.root ?? ".");
+      await Bun.write(join(stage, relative(root, pluginRoot), UI_FILES[name]), await bundleHelper(name));
     }
     // The navigation script, where the built server's plugin looks for it (decision 0311).
     if (await configUsesNavigation(root)) {
       const pluginRoot = resolve(root, styleConfig.root ?? ".");
-      await Bun.write(join(stage, relative(root, pluginRoot), NAVIGATION_FILE), await bundleNavigation());
+      await Bun.write(join(stage, relative(root, pluginRoot), NAVIGATION_FILE), await scripts.navigation());
     }
   } catch (error) {
     options.error(`whippet build: ${error instanceof Error ? error.message : String(error)}`);
@@ -254,7 +360,10 @@ export async function runBuild(options: BuildOptions): Promise<number> {
     return 1;
   }
   await writePlaceholders(root, stage, files);
-  const mode = await buildPrerenderMode(root, files, settings.prerender, options.prerender ?? false);
+  // A `prerender: true` route rule prerenders its pages even when the config has no `prerender` (0419).
+  const mode =
+    (await buildPrerenderMode(root, files, settings.prerender, options.prerender ?? false)) ??
+    (settings.prerender !== false && (await configPrerenders(root)) ? "marked" : null);
   if (mode !== null && (await runPrerender(stage, mode, options)) !== 0) {
     options.error(`whippet build: prerendering failed; ${posix(relative(root, outdir))}/ was not changed.`);
     await rm(stage, { recursive: true, force: true });
@@ -268,6 +377,7 @@ export async function runBuild(options: BuildOptions): Promise<number> {
   if (precompressed > 0) options.log(`whippet build: ${String(precompressed)} files precompressed`);
   await rm(outdir, { recursive: true, force: true });
   await rename(stage, outdir);
+  await callHooks(config, "build:done", { root, outdir });
   options.log(`whippet build: ${String(files.length)} files bundled into ${posix(relative(root, outdir))}/server.js`);
   return 0;
 }

@@ -22,6 +22,11 @@ export interface NavSection {
   readonly items: readonly NavItem[];
   /** Header label, when the section appears in the header, for example "Docs" for "Start". */
   readonly header?: string;
+  /**
+   * The header section this one belongs to, for groups that share one header link: the guide groups ("Basics",
+   * "Data", ...) are all part of "Guides".
+   */
+  readonly part?: string;
 }
 
 /** Where a page sits in the navigation. */

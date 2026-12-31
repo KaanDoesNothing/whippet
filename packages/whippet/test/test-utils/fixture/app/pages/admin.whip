@@ -1,0 +1,5 @@
+@route
+  load user = ctx.session.data ?? redirect("/login")
+
+h1 Admin
+p Signed in as {JSON.stringify(user)}.

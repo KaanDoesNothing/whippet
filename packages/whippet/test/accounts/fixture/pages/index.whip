@@ -1,0 +1,8 @@
+@import { can, currentUser } from "../../../../src/accounts/index"
+
+@route
+  load user = currentUser(ctx)
+
+p {user?.name ?? "guest"}
+@if can("see-secrets")
+  p The secret.

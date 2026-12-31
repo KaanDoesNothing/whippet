@@ -1,6 +1,6 @@
 ---
 title: The whippet command
-description: "whippet dev, build, start, check, types and fmt: options, exit codes and environment variables."
+description: "whippet dev, build, start, check, types, fmt, make, console, down and up: options, exit codes and environment variables."
 imports:
   Snippet: ../../../components/Snippet.whip
 ---
@@ -17,6 +17,8 @@ The `whippet` command comes with `whippet-lang`. Run it from a project folder, o
 | `1` | The command found errors: templates that do not compile or type-check, unformatted files with `fmt --check`, a failed build, or nothing to start. |
 | `2` | A usage problem: an unknown command or option, a missing folder or `tsconfig.json`, or TypeScript or Prettier not installed. `whippet` without a command prints the usage and exits with 2; `whippet --help` exits with 0. |
 
+Every command follows these codes. Its messages and summary lines start with the command, such as `whippet check: no problems in 3 .whip files.` or `whippet db: 4 migrations, 1 pending.`, so a line in a CI log says where it came from. Listings (diagnostics with code frames, file lists, tables) are printed as they are. Results go to stdout and problems to stderr.
+
 ## whippet dev
 
 `whippet dev [--port <n>] [--root <dir>]`
@@ -30,13 +32,14 @@ Serves the project on `http://localhost:3000`, rebuilds when a file changes and 
 
 ## whippet build
 
-`whippet build [--prerender] [--compile [--target <t>] | --static] [--root <dir>]`
+`whippet build [--prerender] [--compile [--target <t>] | --static [--spa]] [--root <dir>]`
 
 Bundles the project into `dist/`: every template, `whippet.config.ts` and `app/server.ts` into `dist/server.js`, and a copy of `public/`. A template with errors fails the build, and `dist/` is only replaced by a build that succeeded. See [deploying](/guides/deploying).
 
 - `--prerender` also writes every page that can be prerendered as static HTML.
 - `--compile` also compiles `dist/server` (`server.exe` on Windows), one executable with the whole build inside; `--target` picks another platform, such as `bun-linux-x64`.
 - `--static` writes only `dist/public`, every page prerendered, and fails with a list of the files that need a server.
+- `--static --spa` writes every page as a shell whose `fetch` lines load in the browser, one shell per page with parameters, and a `200.html` fallback; it turns smooth navigation on. See [static and SPA output](/guides/static-and-spa).
 
 ## whippet init docker
 
@@ -67,6 +70,24 @@ Writes a `.d.whip.ts` declaration for every .whip file into `.whippet/types`, so
 `whippet fmt [--check] [paths...]`
 
 Formats .whip files in place, or with `--check` only reports the ones that are not formatted. Without paths it formats the current folder. Needs `prettier`. See [formatting](/tooling/format).
+
+## whippet make
+
+`whippet make <kind> <name> [--force] [--root <dir>]`, or `whippet make:<kind> <name>`
+
+Writes a page, layout, component, live component, server route, middleware, model, migration, factory, seeder, job, event, listener, notification, email, policy, task, module or test from checked templates. An existing file is never replaced without `--force`: the command exits with 1 and writes nothing. `whippet make list` shows every kind, including those modules add. See [generators](/guides/generators).
+
+## whippet console
+
+`whippet console [--env <name>] [--force] [--root <dir>]`
+
+Opens a REPL with the app loaded: config, storage, the logger, `db`, the models and jobs, `enqueue`, `emit` and `runTask`. History is kept in `.whippet/console_history`. `--env production` needs `--force`. See [console](/guides/console).
+
+## whippet down and whippet up
+
+`whippet down [--secret <s>] [--retry <seconds>] [--message <text>] [--root <dir>]` and `whippet up [--root <dir>]`
+
+Take every server process of the app down for maintenance, answering 503 with `Retry-After`, and bring it back. Health checks, static and prerendered files keep working; `/<secret>` sets a cookie that lets you through. See [maintenance mode](/guides/maintenance-mode).
 
 ## Environment variables
 

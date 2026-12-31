@@ -6,14 +6,14 @@ import type { Session } from "../index";
 import type { SessionStore } from "./types";
 
 /**
- * Options of {@link sqliteStore}.
+ * Options of {@link sqliteSessionStore}.
  *
  * @example
  * ```ts
- * const options: SqliteStoreOptions = { table: "sessions" };
+ * const options: SqliteSessionStoreOptions = { table: "sessions" };
  * ```
  */
-export interface SqliteStoreOptions {
+export interface SqliteSessionStoreOptions {
   /** Table name; created if missing. Letters, digits and `_` only. Defaults to `whippet_sessions`. */
   readonly table?: string;
 }
@@ -27,16 +27,19 @@ export interface SqliteStoreOptions {
  * @example
  * ```ts
  * import { Database } from "bun:sqlite";
- * import { sqliteStore } from "whippet-lang/session";
+ * import { sqliteSessionStore } from "whippet-lang/session";
  *
  * const db = new Database("app.sqlite");
- * new Elysia().use(whippet({ secret, session: { store: sqliteStore(db), maxAge: "8h" } }));
+ * new Elysia().use(whippet({ secret, session: { store: sqliteSessionStore(db), maxAge: "8h" } }));
  * ```
  */
-export function sqliteStore(db: Database, options: SqliteStoreOptions = {}): SessionStore & { cleanup(): void } {
+export function sqliteSessionStore(
+  db: Database,
+  options: SqliteSessionStoreOptions = {},
+): SessionStore & { cleanup(): void } {
   const table = options.table ?? "whippet_sessions";
   if (!/^[A-Za-z_]\w*$/.test(table)) {
-    throw new Error(`sqliteStore({ table }): ${JSON.stringify(table)} must be letters, digits and "_".`);
+    throw new Error(`sqliteSessionStore({ table }): ${JSON.stringify(table)} must be letters, digits and "_".`);
   }
   db.run(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER NOT NULL)`);
   db.run(`CREATE INDEX IF NOT EXISTS ${table}_expires_at ON ${table} (expires_at)`);

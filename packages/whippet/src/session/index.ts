@@ -8,13 +8,13 @@
  *
  * @example
  * ```ts
- * import { sqliteStore } from "whippet-lang/session";
+ * import { sqliteSessionStore } from "whippet-lang/session";
  *
- * whippet({ secret, session: { store: sqliteStore(db) } });
+ * whippet({ secret, session: { store: sqliteSessionStore(db) } });
  * ```
  */
-export { memoryStore } from "./memory";
-export { sqliteStore, type SqliteStoreOptions } from "./sqlite";
+export { memorySessionStore } from "./memory";
+export { sqliteSessionStore, type SqliteSessionStoreOptions } from "./sqlite";
 
 /**
  * Types of the `session` option and of custom stores.
@@ -27,4 +27,3 @@ export { sqliteStore, type SqliteStoreOptions } from "./sqlite";
  * ```
  */
 export type { SessionHandle, SessionOptions, SessionStore, StoredSession } from "./types";
-export type { DurationString } from "./duration";

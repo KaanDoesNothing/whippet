@@ -1,0 +1,7 @@
+@props
+  label: string
+
+@style
+  .__name__ { margin: 0; }
+
+p.__name__ {label}

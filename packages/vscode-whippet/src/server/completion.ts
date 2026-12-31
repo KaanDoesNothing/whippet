@@ -56,8 +56,8 @@ const DIRECTIVES: readonly Directive[] = [
 ];
 
 const SECTION_KEYWORDS = {
-  server: ["state", "load", "action", "guard"],
-  client: ["state"],
+  server: ["state", "load", "action", "guard", "listen", "refresh"],
+  client: ["state", "store", "fetch"],
   route: ["params", "query", "load"],
 } as const;
 

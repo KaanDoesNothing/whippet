@@ -117,7 +117,12 @@ function emitFor(w: Writer, node: For, options: GenerateOptions): void {
   const children =
     key === null
       ? node.children
-      : node.children.map((child) => (child.kind === "Element" ? liveElement(child, key) : child));
+      : node.children.map((child) =>
+          // A client-rendered block wrote the key already (decision 0501).
+          child.kind === "Element" && !child.attributes.some((a) => a.kind === "Attribute" && a.name === "data-w-key")
+            ? liveElement(child, key)
+            : child,
+        );
   const loop = (): void => {
     if (counted) line(w, `let ${counter} = 0;`);
     block(w, `for (const ${node.item.code} of ${js(node.iterable)})`, () => {
@@ -368,7 +373,7 @@ export function generate(source: File, options: GenerateOptions): string {
   // Browser code becomes runtime attributes first (decision 0261); a file without any keeps its tree.
   const plan = options.client ?? planClient(source);
   const file = plan.browser || plan.elements.size > 0 ? applyPlan(source, plan, options.id) : source;
-  const client = clientStates(file);
+  const client = [...clientStates(file), ...fetchStatements(file, options.id)];
   const params = fileParams(file.props);
   const { type } = propsCode(params);
   const imports = file.imports.map((node) => {
@@ -450,6 +455,48 @@ function liveModule(
 export function planClient(file: File): ClientPlan {
   // The file was analyzed without errors before generation, so the problems found again here are none.
   return checkMarkup({ source: "", names: fileNames(file), diagnostics: [] }, file);
+}
+
+/**
+ * Each `fetch` line as the server runs it for the first render (decision 0503): the URL and options as written,
+ * evaluated after the client state they may read. The result object is what the markup reads.
+ */
+function fetchStatements(file: File, id: string): string[] {
+  return (file.client?.fetches ?? []).map((line) => {
+    const type = line.type === null ? "unknown" : endable(line.type.code);
+    const options = line.options === null ? "" : `, options: () => ${js(line.options)}`;
+    return (
+      `const ${line.name} = await $w.fetchData<${type}>({ id: ${JSON.stringify(id)}, name: ${JSON.stringify(line.name)}, ` +
+      `url: () => ${js(line.url)}${options} });`
+    );
+  });
+}
+
+/**
+ * The render function of a client-rendered block (decision 0501), for the client module: the block's browser copy
+ * written with the server's own code generation, so escaping and the value rules are the same. `$w` is the
+ * browser-safe part of the runtime (`whippet:template`), and `styleAttribute` the component's scope attribute.
+ *
+ * @example
+ * ```ts
+ * browserTemplate(block.browser, null); // '($$s) => { let $o = ""; ... return $o; }'
+ * ```
+ */
+export function browserTemplate(node: MarkupNode, styleAttribute: string | null): string {
+  const w = createWriter(3);
+  line(w, `let $o = "";`);
+  const options: GenerateOptions = {
+    name: "",
+    id: "",
+    filename: "",
+    dev: false,
+    live: false,
+    ...(styleAttribute === null ? {} : { style: { css: null, attribute: styleAttribute } }),
+  };
+  emitNodes(w, [node], options);
+  line(w, "return $o;");
+  flush(w);
+  return `($$s) => {\n${w.lines.join("\n")}\n    }`;
 }
 
 /**

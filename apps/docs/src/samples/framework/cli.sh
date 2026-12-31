@@ -4,3 +4,6 @@ whippet check               # compile and type-check every .whip file and the Ty
 whippet fmt --check         # fail when a .whip file is not formatted
 whippet build               # bundle everything into dist/
 whippet start               # serve dist/ in production mode
+whippet make page about     # write app/pages/about.whip from a checked template (whippet make list)
+whippet console             # a REPL with the app loaded
+whippet down --retry 60     # answer 503 for maintenance; whippet up brings the app back

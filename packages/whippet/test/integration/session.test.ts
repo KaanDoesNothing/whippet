@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { Elysia, t } from "elysia";
 import { whippet, type WhippetOptions } from "../../src/elysia";
 import { redirect, type Context, type Session } from "../../src/index";
-import { memoryStore } from "../../src/session/index";
+import { memorySessionStore } from "../../src/session/index";
 
 const SECRET = "x".repeat(32);
 // These tests read no Context field; see elysia.test.ts.
@@ -54,7 +54,7 @@ const me = async (target: ReturnType<typeof app>, cookie: string) => {
 describe("sessions through Elysia", () => {
   for (const [name, session] of [
     ["cookie store", {}],
-    ["memory store", { store: memoryStore() }],
+    ["memory store", { store: memorySessionStore() }],
   ] as const) {
     test(`${name}: sign in, read, sign out`, async () => {
       const server = app({ session });

@@ -1,0 +1,5 @@
+@import Tooltip from "whippet-lang/ui/Tooltip.whip"
+
+p
+  Tooltip(id="copy-tip" text="Copies the link to the clipboard")
+    | Copy link

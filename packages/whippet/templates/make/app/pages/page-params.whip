@@ -1,0 +1,10 @@
+@route
+  params: t.Object({
+    __param__: t.String({ maxLength: 200 }),
+  })
+  load title = "__title__"
+
+h1 {title}
+dl
+  dt __param__
+  dd {params.__param__}

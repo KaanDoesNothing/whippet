@@ -1,0 +1,7 @@
+GET /blog/hello                       (no cookie)
+X-Whippet-Cache: MISS                 rendered and stored
+GET /blog/hello                       (no cookie)
+X-Whippet-Cache: HIT                  served from storage
+GET /blog/hello                       (Cookie: whippet_session=...)
+X-Whippet-Cache: BYPASS               rendered for this visitor, never stored
+Cache-Control: private, no-store

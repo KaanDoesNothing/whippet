@@ -1,0 +1,21 @@
+@import "../../ui/styles/tokens.css"
+@import "./auth.css"
+@import { accountsPage } from "../page-data"
+
+// The page a sign-in link opens (decision 0566). It signs in only when the button is pressed, so a mail scanner
+// that follows the link does not use it up.
+@route
+  query: t.Object({ token: t.Optional(t.String({ maxLength: 200 })) })
+  load title = "Sign in"
+  load accounts = accountsPage(ctx)
+  load token = query.token ?? ""
+
+section.auth
+  h1 Sign in
+  form(method="post" action="{accounts.paths.signIn}/magic-link")
+    input(type="hidden" name="token" value={token})
+    @if accounts.remember
+      label.auth-check
+        input(type="checkbox" name="remember" value="on")
+        | Remember me on this device
+    button(type="submit") Continue

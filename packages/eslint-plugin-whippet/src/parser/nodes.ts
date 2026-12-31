@@ -50,13 +50,23 @@ export interface WhipRoute extends Base {
 /** `@server`. */
 export interface WhipServer extends Base {
   type: "WhipServer";
-  body: (WhipGuard | WhipState | WhipLoad | WhipAction)[];
+  body: (WhipGuard | WhipListen | WhipRefresh | WhipState | WhipLoad | WhipAction)[];
 }
 
 /** `@client`. */
 export interface WhipClient extends Base {
   type: "WhipClient";
-  body: (WhipState | WhipStore)[];
+  body: (WhipState | WhipStore | WhipFetch)[];
+}
+
+/** `fetch name: Type = url, { options }` in `@client` (decision 0500). */
+export interface WhipFetch extends Base {
+  type: "WhipFetch";
+  id: EsNode;
+  /** The type of the data, when the line has one. */
+  typeAnnotation: EsNode | null;
+  url: EsNode;
+  options: EsNode | null;
 }
 
 /** `store name` in `@client` (decision 0009): `id` is a reference to the imported store. */
@@ -68,6 +78,18 @@ export interface WhipStore extends Base {
 /** `guard expr`. */
 export interface WhipGuard extends Base {
   type: "WhipGuard";
+  expression: EsNode;
+}
+
+/** `refresh every 30s` (decision 0535): a literal interval, no code. */
+export interface WhipRefresh extends Base {
+  type: "WhipRefresh";
+  seconds: number;
+}
+
+/** `listen topics` (decision 0420). */
+export interface WhipListen extends Base {
+  type: "WhipListen";
   expression: EsNode;
 }
 
@@ -330,7 +352,10 @@ export interface WhipNodes {
   WhipServer: WhipServer;
   WhipClient: WhipClient;
   WhipGuard: WhipGuard;
+  WhipListen: WhipListen;
+  WhipRefresh: WhipRefresh;
   WhipState: WhipState;
+  WhipFetch: WhipFetch;
   WhipStore: WhipStore;
   WhipLoad: WhipLoad;
   WhipAction: WhipAction;
@@ -381,7 +406,10 @@ export const WHIP_VISITOR_KEYS: Readonly<Record<keyof WhipNodes, readonly string
   WhipServer: ["body"],
   WhipClient: ["body"],
   WhipGuard: ["expression"],
+  WhipListen: ["expression"],
+  WhipRefresh: [],
   WhipState: ["id", "schema", "typeAnnotation", "init"],
+  WhipFetch: ["id", "typeAnnotation", "url", "options"],
   WhipStore: ["id"],
   WhipLoad: ["id", "expression"],
   WhipAction: ["schemas", "function"],

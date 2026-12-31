@@ -222,7 +222,7 @@ describe("pending()", () => {
       "WHIP3012 21:26 `nope` is not an action of this component.",
     ]);
     expect(problems(LIVE + "\nbutton(disabled={pending(1, 2) || open}) a\n")).toEqual([
-      "WHIP3012 21:18 `pending()` takes the name of one action, or nothing for any action.",
+      "WHIP3012 21:18 `pending()` takes the name of one action and optionally its arguments, or nothing for any action.",
     ]);
   });
 });
@@ -286,17 +286,17 @@ describe("compile errors", () => {
       '\n@if open\n  p a\n@for x in [open] key x\n  p {x}\n@match open\n  @case true\n    p b\n@let o = open\n@html String(open)\nC(x={open})\np(class={open ? "a" : "b"} {...{ a: open }})\n';
     expect(problems(source).map((line) => line.split(" ").slice(0, 2).join(" "))).toEqual([
       "WHIP3013 12:12",
-      "WHIP3015 21:5",
-      "WHIP3015 23:12",
-      "WHIP3015 25:8",
+      // @if, @for and @match on client state render in the browser in a component with @client (decision 0501).
       "WHIP3015 28:10",
       "WHIP3015 29:14",
       "WHIP3015 30:6",
       "WHIP3015 31:10",
       "WHIP3015 31:37",
     ]);
-    expect(problems(LIVE + "\n@if open\n  p a\n")[0]).toContain("control flow runs on the server");
-    expect(compiled(LIVE + "\n@if open\n  p a\n").diagnostics[0]?.suggestion).toContain("show={...}");
+    // Without @client, control flow on pending() still runs on the server.
+    const serverOnly = "@server\n  state x = 1\n  action save()\n\n@if pending(save)\n  p a\n";
+    expect(problems(serverOnly)[0]).toContain("control flow runs on the server");
+    expect(compiled(serverOnly).diagnostics[0]?.suggestion).toContain("show={...}");
   });
 
   test("binding to state without a schema is WHIP3011", () => {
@@ -404,9 +404,10 @@ describe("the plan reaches every kind of markup", () => {
       "@props\n  kind: string\n\n@client\n  state open = false\n\n" +
         "@component Row(label: string)\n  button(on:click={console.log(label)}) {label}\n" +
         '@match kind\n  @case "a"\n    p({...{ id: "x" }} show={open}) a\n  @default\n    p(show={open}) b\n' +
-        "C\n  p(show={open}) c\n  @slot side\n    p(show={open}) d\n@if open\n  p e\n",
+        "C\n  p(show={open}) c\n  @slot side\n    p(show={open}) d\n@if open\n  C\n",
     );
-    expect(diagnostics.map((d) => d.code)).toEqual(["WHIP3015"]);
+    // @if on client state renders in the browser (decision 0501), where a component cannot.
+    expect(diagnostics.map((d) => d.code)).toEqual(["WHIP3026"]);
     expect(code).toBe("");
     const ok = compiled(
       "@props\n  kind: string\n\n@client\n  state open = false\n\n" +

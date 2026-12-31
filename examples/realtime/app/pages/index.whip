@@ -1,0 +1,8 @@
+@import Room from "../components/Room.whip"
+
+@route
+  load title = "Chat"
+
+h1 Chat
+p Open this page in two windows: a message sent in one shows up in the other without a reload.
+Room()

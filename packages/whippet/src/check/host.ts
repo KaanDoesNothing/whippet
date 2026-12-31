@@ -3,6 +3,7 @@
  * Shadows exist only in memory; `.whip` imports resolve to them before normal resolution runs, so the
  * checker always uses the current templates and never a stale generated declaration (decision 0053).
  */
+import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -10,6 +11,8 @@ import type { File } from "../compiler/ast";
 import type { Diagnostic } from "../compiler/diagnostics";
 import { parse } from "../compiler/parser";
 import { shadow, type ShadowResult } from "../compiler/shadow";
+import { shadowImports } from "../auto-imports/inject";
+import { tableForFile } from "../auto-imports/manifest";
 import { normalize } from "./project";
 
 /** A `.whip` file and its shadow. */
@@ -70,12 +73,16 @@ export function createShadowStore(readFile: (path: string) => string | undefined
       }
       const filename = whipPath.startsWith(`${rootDir}/`) ? whipPath.slice(rootDir.length + 1) : whipPath;
       const parsed = parse(source, filename);
+      const typed = shadow(parsed.file, source, { filename });
+      // Opt-in auto-imports (decision 0447): imports appended after the shadow, so no mapped offset moves.
+      const table = tableForFile(whipPath);
+      const extra = table === null ? "" : shadowImports(source, whipPath, filename, table);
       const file: ShadowFile = {
         path: whipPath,
         source,
         parseDiagnostics: parsed.diagnostics,
         tree: parsed.file,
-        shadow: shadow(parsed.file, source, { filename }),
+        shadow: extra === "" ? typed : { ...typed, code: typed.code + extra },
       };
       files.set(path, file);
       return file;
@@ -83,9 +90,22 @@ export function createShadowStore(readFile: (path: string) => string | undefined
   };
 }
 
+/** A package's `.whip` file (`whippet-lang/ui/Tabs.whip`, decision 0520) through its `exports`, or `null`. */
+function resolvePackageWhip(specifier: string, containingFile: string): string | null {
+  try {
+    return createRequire(containingFile).resolve(specifier);
+  } catch {
+    return null;
+  }
+}
+
 function resolveWhip(specifier: string, containingFile: string, store: ShadowStore): ts.ResolvedModuleFull | null {
-  if (!specifier.endsWith(".whip") || !/^\.{0,2}\//.test(specifier)) return null;
-  const target = shadowPath(normalize(resolve(dirname(containingFile), specifier)));
+  if (!specifier.endsWith(".whip")) return null;
+  const file = /^\.{0,2}\//.test(specifier)
+    ? resolve(dirname(containingFile), specifier)
+    : resolvePackageWhip(specifier, containingFile);
+  if (file === null) return null;
+  const target = shadowPath(normalize(file));
   if (store.get(target) === undefined) return null;
   return { resolvedFileName: target, extension: ts.Extension.Ts, isExternalLibraryImport: false };
 }

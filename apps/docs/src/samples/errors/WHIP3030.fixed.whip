@@ -1,0 +1,3 @@
+@import { emoji } from "whippet-lang/emoji"
+
+p {emoji.partyPopper} Saved

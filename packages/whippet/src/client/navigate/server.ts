@@ -5,6 +5,7 @@
  */
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { SPA_ENV } from "../../fetch-config";
 import { MAX_CACHE, settingsTag, type PrefetchMode } from "./settings";
 
 /**
@@ -188,7 +189,9 @@ export async function configUsesNavigation(root: string): Promise<boolean> {
     const config: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
     const option: unknown =
       typeof config === "object" && config !== null ? Reflect.get(config, "navigation") : undefined;
-    return option !== undefined && option !== false;
+    // An SPA build turns navigation on unless the config turns it off (decision 0508).
+    if (option === undefined) return Bun.env[SPA_ENV] === "1";
+    return option !== false;
   }
-  return false;
+  return Bun.env[SPA_ENV] === "1";
 }

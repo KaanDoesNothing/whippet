@@ -1,0 +1,6 @@
+@import Tasks from "../../components/helpers/Tasks.whip"
+
+h1 Optimistic updates, Undo and the offline queue
+Tasks()
+p
+  a(href="/") Back to the task list

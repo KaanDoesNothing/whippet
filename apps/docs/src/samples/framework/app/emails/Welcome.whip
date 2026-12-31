@@ -1,0 +1,19 @@
+@props
+  name: string
+  link: string
+
+// Inlined into each element when the email is rendered; the media query stays in a style element.
+@style
+  .card { background: #ffffff; color: #0f172a; padding: 24px; font-family: Arial, sans-serif; }
+  .button { background: #0f766e; color: #ffffff; padding: 12px 20px; text-decoration: none; }
+  @media (prefers-color-scheme: dark) {
+    .card { background: #0f172a; color: #e2e8f0; }
+  }
+
+title Welcome, {name}
+meta(name="preheader" content="Confirm your address to get started.")
+div.card
+  h1 Welcome, {name}!
+  p Confirm your address to finish signing up:
+  p
+    a.button(href={link}) Confirm my address

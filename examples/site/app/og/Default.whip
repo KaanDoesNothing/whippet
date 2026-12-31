@@ -1,0 +1,14 @@
+// The Open Graph image of every page that loads `og` (decision 0466): one 1200 × 630 SVG, turned into a PNG.
+// The text uses app/og/inter-bold.ttf, a Latin subset of Inter (SIL Open Font License), named in whippet.config.ts.
+@props
+  title: string | null
+  description: string | null
+  kicker: string = "Whippet example site"
+
+svg(xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630")
+  rect(width="1200" height="630" fill="#0f172a")
+  rect(x="80" y="96" width="96" height="8" fill="#38bdf8")
+  text(x="80" y="180" font-family="Inter" font-size="36" fill="#94a3b8") {kicker}
+  text(x="80" y="300" font-family="Inter" font-size="88" fill="#ffffff") {title ?? kicker}
+  @if description
+    text(x="80" y="390" font-family="Inter" font-size="34" fill="#cbd5e1") {description}

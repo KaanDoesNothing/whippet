@@ -79,7 +79,8 @@ export function catalogFile(dir: string, locale: string): string | null {
 
 /**
  * Loads catalogs on demand and keeps them for the life of the app; `whippet dev` restarts the server when a file
- * changes. A failed load is retried on the next request.
+ * changes. A failed load is retried on the next request. Given several folders (the layers', decision 0484), a
+ * locale's catalogs are merged key by key, a later folder's message winning.
  *
  * @example
  * ```ts
@@ -87,15 +88,21 @@ export function catalogFile(dir: string, locale: string): string | null {
  * const de = await catalogs("de");
  * ```
  */
-export function catalogLoader(dir: string): (locale: string) => Promise<Catalog> {
+export function catalogLoader(dir: string | readonly string[]): (locale: string) => Promise<Catalog> {
+  const dirs = typeof dir === "string" ? [dir] : dir;
   const cache = new Map<string, Promise<Catalog>>();
-  const load = async (locale: string): Promise<Catalog> => {
-    const file = catalogFile(dir, locale);
+  const loadOne = async (folder: string, locale: string): Promise<Catalog> => {
+    const file = catalogFile(folder, locale);
     // A locale without a catalog falls back to the default locale's messages, key by key.
     if (file === null) return new Map();
     const module: unknown = await import(pathToFileURL(file).href);
     const messages = isRecord(module) ? (module.default ?? module) : module;
     return flattenCatalog(messages, file);
+  };
+  const load = async (locale: string): Promise<Catalog> => {
+    const catalogs = await Promise.all(dirs.map((folder) => loadOne(folder, locale)));
+    if (catalogs.length === 1 && catalogs[0] !== undefined) return catalogs[0];
+    return new Map(catalogs.flatMap((catalog) => [...catalog]));
   };
   return (locale) => {
     let found = cache.get(locale);

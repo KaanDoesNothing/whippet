@@ -1,0 +1,4 @@
+@props
+  active: boolean
+
+a.tab(href="/inbox" class:active={active}) Inbox

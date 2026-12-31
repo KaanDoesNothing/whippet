@@ -1,0 +1,36 @@
+@import DataTable from "whippet-lang/ui/DataTable.whip"
+@import { PEOPLE_COLUMNS, peoplePage } from "../data"
+
+// The server-side table: a live component keeps the table's query and renders one page per action.
+@server
+  state sort: t.Union([t.String({ maxLength: 20 }), t.Null()]) = null
+  state direction: t.Union([t.Literal("ascending"), t.Literal("descending")]) = "ascending"
+  state page: t.Integer({ minimum: 1 }) = 1
+  state query: t.String({ maxLength: 100 }) = ""
+
+  // eslint-disable-next-line whippet/require-guard -- a public demo table: anyone may page through it.
+  action change(
+    table: t.Object({ sort: t.Union([t.String({ maxLength: 20 }), t.Null()]), direction: t.Union([t.Literal("ascending"), t.Literal("descending")]), page: t.Integer({ minimum: 1 }), query: t.String({ maxLength: 100 }) }),
+  )
+    sort = table.sort
+    direction = table.direction
+    page = table.page
+    query = table.query
+
+@let result = peoplePage({ sort, direction, page, query }, 5)
+
+div#server-table(on:tablechange={change($event.detail)})
+  DataTable(
+    id="people-server"
+    caption="People on the server"
+    columns={PEOPLE_COLUMNS}
+    rows={result.rows}
+    total={result.total}
+    pageSize={5}
+    server={true}
+    selectable={true}
+    sort={sort}
+    direction={direction}
+    page={page}
+    query={query}
+  )

@@ -6,6 +6,7 @@
  * The body is replaced rather than morphed (decision 0311): every component of the new page then starts exactly as
  * on a full load, and nothing of the old page lingers in a reused element.
  */
+import { reapplyColorMode } from "../color-mode";
 import { describeItem, planHead, type HeadItem } from "./head";
 
 /** How long a new stylesheet may take before the swap goes ahead without it. */
@@ -108,6 +109,8 @@ export function prepareHead(next: Document): { before: () => Promise<void>; afte
         if (value === null) html.removeAttribute(name);
         else html.setAttribute(name, value);
       }
+      // The server rendered the class without the color mode, which only the browser knows (decision 0464).
+      reapplyColorMode();
     },
   };
 }

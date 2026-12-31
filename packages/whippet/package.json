@@ -14,15 +14,35 @@
     "./config": "./src/config.ts",
     "./app": "./src/app.ts",
     "./bun": "./src/bun.ts",
+    "./vite": "./src/vite.ts",
     "./auth": "./src/auth.ts",
+    "./accounts": "./src/accounts/index.ts",
     "./session": "./src/session/index.ts",
     "./content": "./src/content/index.ts",
     "./i18n": "./src/i18n/index.ts",
     "./image": "./src/image.ts",
+    "./icons": "./src/icons/index.ts",
+    "./emoji": "./src/emoji/index.ts",
+    "./format": "./src/format/index.ts",
+    "./realtime": "./src/realtime/index.ts",
+    "./forms": "./src/forms/index.ts",
+    "./db": "./src/db/index.ts",
+    "./data": "./src/data/index.ts",
     "./runtime": "./src/server/runtime.ts",
     "./client": "./src/client/store.ts",
     "./compiler": "./src/compiler/index.ts",
-    "./register": "./src/register.ts"
+    "./register": "./src/register.ts",
+    "./test": "./src/test/index.ts",
+    "./storage": "./src/storage/index.ts",
+    "./modules": "./src/modules/index.ts",
+    "./email": "./src/email/index.ts",
+    "./flags": "./src/flags/index.ts",
+    "./log": "./src/log/index.ts",
+    "./jobs": "./src/jobs/index.ts",
+    "./events": "./src/events/index.ts",
+    "./notifications": "./src/notifications/index.ts",
+    "./ui": "./src/ui/index.ts",
+    "./ui/*.whip": "./src/ui/components/*.whip"
   },
   "scripts": {
     "build": "bun build.ts"
@@ -31,15 +51,20 @@
     "oxc-parser": "^0.165.1"
   },
   "peerDependencies": {
+    "@resvg/resvg-wasm": "^2.6.0",
     "@tailwindcss/postcss": "^4.0.0",
     "elysia": "^1.4.0",
     "less": "^4.0.0",
     "postcss": "^8.4.0",
     "sass": "^1.80.0 || ^2.0.0",
     "tailwindcss": "^4.0.0",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vite": "^8.0.0"
   },
   "peerDependenciesMeta": {
+    "@resvg/resvg-wasm": {
+      "optional": true
+    },
     "@tailwindcss/postcss": {
       "optional": true
     },
@@ -56,6 +81,9 @@
       "optional": true
     },
     "typescript": {
+      "optional": true
+    },
+    "vite": {
       "optional": true
     }
   },

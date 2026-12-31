@@ -15,8 +15,10 @@ import { join, relative } from "node:path";
 import type { Component, Context } from "../packages/whippet/src/index";
 import { whippetPlugin } from "../packages/whippet/src/bun";
 import { compile } from "../packages/whippet/src/compiler/index";
-import { bundleRuntime } from "../packages/whippet/src/client/asset";
+import { bundleRuntimeFiles } from "../packages/whippet/src/client/asset";
 import { bundleNavigation } from "../packages/whippet/src/client/navigate/server";
+import { bundlePush } from "../packages/whippet/src/realtime/push-asset";
+import { bundleHelper } from "../packages/whippet/src/client/ui/asset";
 import { parse } from "../packages/whippet/src/compiler/parser";
 import { whippet } from "../packages/whippet/src/elysia";
 import { escape } from "../packages/whippet/src/server/escape";
@@ -168,13 +170,44 @@ async function timedEntries(): Promise<TimedEntry[]> {
   return entries;
 }
 
+/** A module that page bundles carry only when a component needs it (`whippet:fetch`, `whippet:template`), minified. */
+async function bundlePageModule(file: string): Promise<string> {
+  const result = await Bun.build({
+    entrypoints: [join(import.meta.dir, "../packages/whippet/src/client", file)],
+    target: "browser",
+    format: "esm",
+    minify: true,
+  });
+  const output = result.outputs[0];
+  if (output === undefined) throw new Error(`bench: could not bundle ${file}.`);
+  return output.text();
+}
+
 /** Sizes that every page with a live component, or with navigation, downloads. */
 async function sizes(): Promise<Record<string, SizeResult>> {
+  const runtime = await bundleRuntimeFiles();
+  // Each lazy chunk of the runtime (decision 0612), loaded only by pages that use it.
+  const chunks = Object.fromEntries(
+    runtime.chunks.map((chunk): [string, SizeResult] => [
+      `runtime chunk ${chunk.name} (gzip)`,
+      { unit: "bytes", value: Bun.gzipSync(chunk.code).length },
+    ]),
+  );
   return {
-    // What a page with a live component downloads (decision 0193): the minified runtime, gzipped as servers send it.
-    "browser runtime (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundleRuntime()).length },
+    // What a page with a live component downloads (decision 0193): the minified runtime's core (decision 0613),
+    // gzipped as servers send it.
+    "browser runtime (gzip)": { unit: "bytes", value: Bun.gzipSync(runtime.code).length },
+    ...chunks,
     // What every page downloads when `navigation` is on (decision 0311), live component or not.
     "navigation script (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundleNavigation()).length },
+    // What a page with a listening live component downloads on top of the runtime (decision 0424).
+    "push script (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundlePush()).length },
+    // What every page downloads with `toasts: true`, and pages that list a `data-shortcut` (decision 0517).
+    "toasts script (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundleHelper("toasts")).length },
+    "shortcuts script (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundleHelper("shortcuts")).length },
+    // What a page bundle adds for `fetch` lines and for client-rendered @if/@for blocks (decision 0505).
+    "fetch helpers (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundlePageModule("fetch.ts")).length },
+    "client block helpers (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundlePageModule("template.ts")).length },
   };
 }
 

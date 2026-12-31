@@ -2,6 +2,7 @@
  * The `site` option (decisions 0214 and 0215): the public address of a site, which canonical links, `og:url` and
  * `sitemap.xml` need because a server behind a proxy cannot know it from the request.
  */
+import type { RobotsOptions } from "./robots";
 
 /**
  * The `site` option of `whippet.config.ts`.
@@ -19,6 +20,12 @@ export interface SiteOptions {
    * matches the rest of the path, as in `prerender.exclude`).
    */
   readonly sitemap?: false | { readonly exclude?: readonly string[] };
+  /**
+   * `/robots.txt` (decision 0468): `true` allows every crawler everything, or `{ rules, sitemap, indexable }`.
+   * Outside production it disallows everything and responses carry `X-Robots-Tag: noindex`. Off by default; a
+   * `public/robots.txt` always wins.
+   */
+  readonly robots?: RobotsOptions;
 }
 
 /**
@@ -39,9 +46,7 @@ export function checkSiteUrl(url: string): string {
     parsed.username !== "" ||
     parsed.password !== ""
   ) {
-    throw new Error(
-      `whippet({ site: { url } }): ${JSON.stringify(url)} must be an http(s) URL such as "https://example.com".`,
-    );
+    throw new Error(`whippet: site.url: ${JSON.stringify(url)} must be an http(s) URL such as "https://example.com".`);
   }
   return parsed.href.replace(/\/+$/, "");
 }

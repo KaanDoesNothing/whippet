@@ -38,6 +38,8 @@ build time. This adds the other half: pages whose data comes from an API in the 
    between pages never reloads. An `apiBase` runtime setting (public runtime config) points fetches at a separate
    backend, which can be a Whippet app's `app/api` routes or any other API.
 
+Implemented by [0500](0500-fetch-line.md) to [0509](0509-spa-example-and-tests.md).
+
 Everything else stays as it is: server rendering remains the default and the recommended mode, and pages that
 need sessions or live components still need a server.
 

@@ -1,0 +1,154 @@
+@import "../../ui/styles/tokens.css"
+@import "./auth.css"
+@import Field from "./Field.whip"
+@import { accountsPage, apiTokensPage, noticeText } from "../page-data"
+@import { accountForms } from "../forms"
+@import { requireUser } from "../user"
+
+// The built-in account settings (decision 0566): address, password, API tokens, signing out everywhere and
+// deleting the account. Every form posts to `<settings>/<step>`; replace the page with app/pages/auth/settings.whip.
+@route
+  query: t.Object({ notice: t.Optional(t.String({ maxLength: 40 })) })
+  load title = "Account settings"
+  load user = requireUser(ctx)
+  load accounts = accountsPage(ctx)
+  load notice = noticeText(query.notice)
+  load email = await accountForms.changeEmail.submitted()
+  load password = await accountForms.changePassword.submitted()
+  load remove = await accountForms.deleteAccount.submitted()
+  load token = await accountForms.createToken.submitted()
+  load tokens = await apiTokensPage(ctx)
+  load base = accounts.paths.settings ?? ""
+  load hasPassword = user.passwordHash !== null
+
+section.auth
+  h1 Account settings
+  @if notice
+    p.auth-notice(role="status") {notice}
+  h2 Email address
+  p
+    | {user.email}
+    @if user.emailVerifiedAt === null
+      |  (not confirmed yet)
+  @if user.emailVerifiedAt === null
+    form(method="post" action="{base}/verify")
+      button.auth-secondary(type="submit") Send a new confirmation link
+  form(method="post" action="{base}/email")
+    Field(
+      form="email"
+      name="email"
+      label="New email address"
+      type="email"
+      autocomplete="email"
+      value={String(email.values.email ?? "")}
+      error={email.errors.email ?? ""}
+    )
+    @if hasPassword
+      Field(
+        form="email"
+        name="current"
+        label="Current password"
+        type="password"
+        autocomplete="current-password"
+        error={email.errors.current ?? ""}
+      )
+    button(type="submit") Change email address
+  @if accounts.passwords
+    h2 Password
+    form(method="post" action="{base}/password")
+      @if hasPassword
+        Field(
+          form="password"
+          name="current"
+          label="Current password"
+          type="password"
+          autocomplete="current-password"
+          error={password.errors.current ?? ""}
+        )
+      Field(
+        form="password"
+        name="password"
+        label="New password"
+        type="password"
+        autocomplete="new-password"
+        error={password.errors.password ?? ""}
+        hint="At least {accounts.minPasswordLength} characters. Other devices are signed out."
+      )
+      button(type="submit") Change password
+  @if accounts.scopes !== null
+    h2 API tokens
+    p.auth-hint Send a token in the Authorization header, after the word Bearer, to call this site's API.
+    @if tokens.created
+      p.auth-notice(role="status")
+        | Your new token. Copy it now: it is not shown again.
+        code.auth-secret {tokens.created}
+    @if tokens.tokens.length > 0
+      table
+        thead
+          tr
+            th(scope="col") Name
+            th(scope="col") Scopes
+            th(scope="col") Expires
+            th(scope="col") Last used
+            th(scope="col")
+              span.visually-hidden Actions
+        tbody
+          @for item in tokens.tokens key item.id
+            tr
+              td {item.name}
+              td {item.scopes.join(", ")}
+              td {item.expires ?? "Never"}
+              td {item.lastUsed ?? "Never"}
+              td
+                form(method="post" action="{base}/tokens/revoke")
+                  input(type="hidden" name="id" value={item.id})
+                  button.auth-secondary(type="submit" aria-label="Revoke {item.name}") Revoke
+    form(method="post" action="{base}/tokens")
+      Field(
+        form="token"
+        name="name"
+        label="Token name"
+        value={String(token.values.name ?? "")}
+        error={token.errors.name ?? ""}
+      )
+      @if accounts.scopes.length > 0
+        fieldset
+          legend Scopes
+          @for scope in accounts.scopes key scope
+            label.auth-check
+              input(type="checkbox" name="scopes" value={scope})
+              | {scope}
+      Field(
+        form="token"
+        name="days"
+        label="Expires after (days)"
+        type="text"
+        required={false}
+        value={String(token.values.days ?? "")}
+        error={token.errors.days ?? ""}
+        hint="Leave empty for the longest time allowed."
+      )
+      button(type="submit") Create token
+  h2 Devices
+  form(method="post" action="{base}/sign-out-everywhere")
+    button.auth-secondary(type="submit") Sign out everywhere
+  h2 Delete account
+  form(method="post" action="{base}/delete")
+    Field(
+      form="delete"
+      name="confirm"
+      label="Type your email address to confirm"
+      type="email"
+      autocomplete="off"
+      error={remove.errors.confirm ?? ""}
+    )
+    @if hasPassword
+      Field(
+        form="delete"
+        name="current"
+        label="Current password"
+        type="password"
+        autocomplete="current-password"
+        error={remove.errors.current ?? ""}
+      )
+    button.auth-danger(type="submit") Delete my account

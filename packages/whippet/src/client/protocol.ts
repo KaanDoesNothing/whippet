@@ -12,12 +12,15 @@ import { isSafeUrl } from "../server/url";
  * const body: ActionRequest = { snapshot, bindings: { draft: "Buy milk" }, action: "add", args: [] };
  * ```
  */
-export interface ActionRequest {
-  readonly snapshot: string;
-  readonly bindings: Readonly<Record<string, unknown>>;
-  readonly action: string;
-  readonly args: readonly unknown[];
-}
+export type ActionRequest =
+  | {
+      readonly snapshot: string;
+      readonly bindings: Readonly<Record<string, unknown>>;
+      readonly action: string;
+      readonly args: readonly unknown[];
+    }
+  // A refresh after the server published a topic the component listens to (decision 0424).
+  | { readonly snapshot: string; readonly bindings: Readonly<Record<string, unknown>>; readonly refresh: true };
 
 /** An event from `dispatch(name, detail)` in an action. */
 export interface DispatchedEvent {
@@ -34,7 +37,14 @@ export interface DispatchedEvent {
  * ```
  */
 export type Outcome =
-  | { readonly kind: "update"; readonly html: string; readonly snapshot: string; readonly events: DispatchedEvent[] }
+  | {
+      readonly kind: "update";
+      readonly html: string;
+      readonly snapshot: string;
+      readonly events: DispatchedEvent[];
+      /** The renewed `data-w-listen` token: a string, `null` to remove it, `undefined` when the component has none. */
+      readonly listen?: string | null;
+    }
   | { readonly kind: "redirect"; readonly location: string }
   | { readonly kind: "reload" }
   | { readonly kind: "error"; readonly status: number; readonly message: string | null }
@@ -71,7 +81,14 @@ export function readOutcome(status: number, body: unknown): Outcome {
   if (status === 200 && isRecord(body)) {
     if (typeof body.redirect === "string") return { kind: "redirect", location: body.redirect };
     if (typeof body.html === "string" && typeof body.snapshot === "string") {
-      return { kind: "update", html: body.html, snapshot: body.snapshot, events: events(body.events) };
+      const listen = body.listen;
+      return {
+        kind: "update",
+        html: body.html,
+        snapshot: body.snapshot,
+        events: events(body.events),
+        ...(typeof listen === "string" || listen === null ? { listen } : {}),
+      };
     }
   }
   const message = isRecord(body) && typeof body.error === "string" ? body.error : null;

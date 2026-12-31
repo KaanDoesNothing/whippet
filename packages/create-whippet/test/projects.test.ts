@@ -125,7 +125,7 @@ describe("generated projects check, build and serve", () => {
     async () => {
       const root = await create("hello");
       await install(root);
-      expect(await sh(root, "run", "check")).toContain("No problems in 2 .whip files.");
+      expect(await sh(root, "run", "check")).toContain("whippet check: no problems in 2 .whip files.");
       await sh(root, "run", "build");
       await withServer(root, async (origin) => {
         const home = await get(origin, "/");
@@ -145,9 +145,9 @@ describe("generated projects check, build and serve", () => {
     async () => {
       const root = await create("blog", "--template", "content", "--tailwind");
       await install(root);
-      expect(await sh(root, "run", "check")).toContain("No problems in 4 .whip files.");
+      expect(await sh(root, "run", "check")).toContain("whippet check: no problems in 4 .whip files.");
       expect(await sh(root, "node_modules/whippet-lang/src/cli.ts", "build", "--prerender")).toContain(
-        "prerendered 5 pages",
+        "whippet build: prerendered 5 pages",
       );
       const html = (path: string) => readFileSync(join(root, "dist", "public", path, "index.html"), "utf8");
       expect(html("blog")).toContain('<a href="/blog/hello-world">Hello, world</a>');
@@ -178,7 +178,8 @@ describe("generated projects check, build and serve", () => {
     async () => {
       const root = await create("notes", "--template", "app");
       await install(root);
-      expect(await sh(root, "run", "check")).toContain("No problems in 5 .whip files.");
+      // Sign-up and sign-in are the accounts system's ready pages (decision 0569), not files of the project.
+      expect(await sh(root, "run", "check")).toContain("whippet check: no problems in 3 .whip files.");
       await sh(root, "run", "build");
       await withServer(root, async (origin) => {
         const guarded = await get(origin, "/notes");
@@ -191,7 +192,7 @@ describe("generated projects check, build and serve", () => {
         expect(signedUp.status).toBe(303);
         expect(signedUp.headers.get("location")).toBe("/notes");
         const cookie = sessionCookie(signedUp);
-        expect((await post(origin, "/signup", ada)).headers.get("location")).toBe("/signup?taken=1");
+        expect((await post(origin, "/signup", ada)).headers.get("location")).toBe("/signup");
 
         expect((await post(origin, "/notes", { text: "<b>milk</b>" }, cookie)).status).toBe(303);
         const notes = await get(origin, "/notes", cookie);
@@ -201,7 +202,7 @@ describe("generated projects check, build and serve", () => {
         expect(notes.body).toContain("Sign out Ada");
 
         const wrong = await post(origin, "/login", { email: "ada@example.com", password: "nope-nope" });
-        expect(wrong.headers.get("location")).toBe("/login?failed=1");
+        expect(wrong.headers.get("location")).toBe("/login");
         const signedIn = await post(origin, "/login", { email: "ada@example.com", password: "correct-horse" });
         expect(signedIn.headers.get("location")).toBe("/notes");
 

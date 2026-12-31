@@ -13,28 +13,30 @@ A component with an `@server` section is **live**. It renders on the server like
 
 ## Syntax
 
-`@server` comes after `@props` and before `@client`. It holds four kinds of lines, in any order:
+`@server` comes after `@props` and before `@client`. It holds six kinds of lines, in any order:
 
-| Line | Runs | Notes |
-| --- | --- | --- |
-| `guard expr` | Before the first render and before every action | Throw to stop: `redirect()` sends the visitor away, and `Forbidden` (from `requireRole` in `whippet-lang/auth`) answers 403. |
-| `state name = init` | `init` runs once, on the first render | Kept in the snapshot between actions. Must be JSON data. |
-| `state name: t.Schema = init` | The same | The schema makes it bindable with `bind:`, and the server checks every value the browser sends. |
-| `state name: Type = init` | The same | A plain TypeScript type. Only the server can change it. |
-| `load name = expr` | Before every render, after the action | Never sent to the browser. Sees state and the loads above it. |
-| `action name(param: t.Schema)` | When the browser calls it | Its body is indented below. Every parameter needs a `t` schema. |
+| Line                           | Runs                                            | Notes                                                                                                                                                                              |
+| ------------------------------ | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `guard expr`                   | Before the first render and before every action | Throw to stop: `redirect()` sends the visitor away, and `Forbidden` (from `requireRole` in `whippet-lang/auth`) answers 403.                                                       |
+| `listen topics`                | After the guard of every render                 | A topic, a model such as `db.posts`, or a list of them, from props and `ctx` only. `publish(topic)`, or any committed write to a listed model, makes the component load and render again on every open page. See [Real-time updates](/guides/real-time) and [Live queries](/guides/live-queries). |
+| `refresh every 30s`            | In the browser, on that interval                | Loads and renders again while the tab is visible: `30`, `30s`, `5m` or `1h`, from one second to one day; one line per component. See [Polling](/guides/polling).          |
+| `state name = init`            | `init` runs once, on the first render           | Kept in the snapshot between actions. Must be JSON data.                                                                                                                           |
+| `state name: t.Schema = init`  | The same                                        | The schema makes it bindable with `bind:`, and the server checks every value the browser sends.                                                                                    |
+| `state name: Type = init`      | The same                                        | A plain TypeScript type. Only the server can change it.                                                                                                                            |
+| `load name = expr`             | Before every render, after the action           | Never sent to the browser. Sees state and the loads above it.                                                                                                                      |
+| `action name(param: t.Schema)` | When the browser calls it                       | Its body is indented below. Every parameter needs a `t` schema.                                                                                                                    |
 
 Expressions may use `await`. A line may continue over several lines while a bracket is open.
 
 ## Names available in @server
 
-| Name | What it is |
-| --- | --- |
-| `ctx` | The request's context, from the plugin's `context` option, with `ctx.session` |
-| `t` | Elysia's schema builder, for `state` and action parameters |
-| `fail(errors)` | Stops the action and records messages by key. The template reads them as `errors.key` until the next action. |
-| `dispatch(event, detail)` | Fires a DOM event on the component in the browser after the update |
-| `redirect(url)` | In a guard or an action: the browser navigates to `url` |
+| Name                      | What it is                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `ctx`                     | The request's context, from the plugin's `context` option, with `ctx.session`                                |
+| `t`                       | Elysia's schema builder, for `state` and action parameters                                                   |
+| `fail(errors)`            | Stops the action and records messages by key. The template reads them as `errors.key` until the next action. |
+| `dispatch(event, detail)` | Fires a DOM event on the component in the browser after the update                                           |
+| `redirect(url)`           | In a guard or an action: the browser navigates to `url`                                                      |
 
 The template also sees `errors`, and `pending(action)`, which is true in the browser while that action runs. `pending()` covers any action of the component. See [events and bindings](/reference/events-and-bindings#pending).
 
@@ -63,15 +65,15 @@ Notice what the browser can reach. The `actions` object has no prototype, so `co
 
 ## Errors
 
-| Code | When |
-| --- | --- |
-| [WHIP2008](/errors/whip2008) | A malformed `state`, `load`, `action` or `guard` line |
-| [WHIP3008](/errors/whip3008) | `@for` without `key` in a live component |
-| [WHIP3009](/errors/whip3009) | Server state assigned outside an action |
-| [WHIP3011](/errors/whip3011) | `bind:` on state without a `t` schema |
+| Code                         | When                                                     |
+| ---------------------------- | -------------------------------------------------------- |
+| [WHIP2008](/errors/whip2008) | A malformed `state`, `load`, `action` or `guard` line    |
+| [WHIP3008](/errors/whip3008) | `@for` without `key` in a live component                 |
+| [WHIP3009](/errors/whip3009) | Server state assigned outside an action                  |
+| [WHIP3011](/errors/whip3011) | `bind:` on state without a `t` schema                    |
 | [WHIP3012](/errors/whip3012) | A handler calls an action the component does not declare |
-| [WHIP3014](/errors/whip3014) | `@server` in a page that has `@route` |
-| [WHIP5004](/errors/whip5004) | A live component inside a live component |
+| [WHIP3014](/errors/whip3014) | `@server` in a page that has `@route`                    |
+| [WHIP5004](/errors/whip5004) | A live component inside a live component                 |
 
 ::Callout(title="Read next" tone="tip")
-  [One click, browser to server and back](/concepts/one-click) follows an action through every check. [The snapshot](/concepts/snapshot) shows what the browser holds.
+[One click, browser to server and back](/concepts/one-click) follows an action through every check. [The snapshot](/concepts/snapshot) shows what the browser holds.

@@ -36,3 +36,37 @@ export class Forbidden extends Error {
 export function isForbidden(value: unknown): value is Forbidden {
   return typeof value === "object" && value !== null && FORBIDDEN in value;
 }
+
+const UNAUTHORIZED = Symbol.for("whippet-lang.unauthorized");
+
+/**
+ * Thrown by `requireUser` in a server route when the request carries no session and no valid API token. The
+ * plugin answers it with `401` and `WWW-Authenticate: Bearer` (decision 0567).
+ *
+ * @example
+ * ```ts
+ * if (user === null) throw new Unauthorized();
+ * ```
+ */
+export class Unauthorized extends Error {
+  /** Always 401. */
+  readonly status = 401;
+  readonly [UNAUTHORIZED] = true;
+
+  constructor(message = "Unauthorized") {
+    super(message);
+    this.name = "Unauthorized";
+  }
+}
+
+/**
+ * Tells whether a thrown value is an {@link Unauthorized}, also across duplicate copies of `whippet-lang`.
+ *
+ * @example
+ * ```ts
+ * isUnauthorized(new Unauthorized()); // true
+ * ```
+ */
+export function isUnauthorized(value: unknown): value is Unauthorized {
+  return typeof value === "object" && value !== null && UNAUTHORIZED in value;
+}

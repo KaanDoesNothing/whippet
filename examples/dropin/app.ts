@@ -18,6 +18,24 @@ const site = {
   public: "../site/public",
   // The site's message catalogs, which the config finds relative to the site (decision 0290).
   ...(config.i18n === undefined ? {} : { i18n: { ...config.i18n, messages: "../site/app/locales" } }),
+  // The site's font and Open Graph files (decisions 0461 and 0466).
+  ...(config.fonts === undefined
+    ? {}
+    : {
+        fonts: {
+          families: config.fonts.families.map((family) =>
+            family.source.startsWith("./") ? { ...family, source: `../site/${family.source.slice(2)}` } : family,
+          ),
+        },
+      }),
+  ...(config.og === undefined
+    ? {}
+    : {
+        og: {
+          template: `../site/${config.og.template}`,
+          fonts: config.og.fonts.map((font) => `../site/${font}`),
+        },
+      }),
 };
 
 // `signIn` takes a `WhippetApp`: an app right after `.use(whippet(...))`, before it has other routes.

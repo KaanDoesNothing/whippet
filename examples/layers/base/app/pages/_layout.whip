@@ -1,0 +1,14 @@
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title Layers example
+    @whippetHead
+  body
+    nav(aria-label="Main")
+      a(href="/") Home
+      |
+      a(href="/about") About
+    main
+      @children

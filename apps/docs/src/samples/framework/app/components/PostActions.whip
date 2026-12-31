@@ -1,0 +1,12 @@
+@import { can } from "whippet-lang/accounts"
+@import type { Post } from "../policies"
+
+// In a template, `can` reads the page's request: no `ctx` needed.
+@props
+  post: Post
+
+@if can("update", post)
+  a(href="/posts/{post.id}/edit") Edit
+@if can("delete", post)
+  form(method="post" action="/posts/{post.id}/delete")
+    button(type="submit") Delete

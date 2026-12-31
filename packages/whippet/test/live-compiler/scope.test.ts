@@ -137,7 +137,9 @@ describe("markup forms", () => {
   test("a whole-value pending()", () => {
     expect(pendingCall(code("pending()"))).toEqual({ action: null, invalid: false });
     expect(pendingCall(code("pending(save)"))).toEqual({ action: { name: "save", start: 8, end: 12 }, invalid: false });
-    expect(pendingCall(code("pending(a, b)"))?.invalid).toBe(true);
+    // With arguments it asks about one call (decision 0531): browser code, not the `data-w-pending` form.
+    expect(pendingCall(code("pending(a, b)"))).toBeNull();
+    expect(pendingCall(code("pending(1)"))?.invalid).toBe(true);
     expect(pendingCall(code("pending(save) || busy"))).toBeNull();
     expect(pendingCall(code("busy"))).toBeNull();
     expect(pendingCall(code("notpending()"))).toBeNull();

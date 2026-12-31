@@ -1,7 +1,10 @@
 /**
  * The shapes shared by the session stores, the per-request session and the Elysia plugin.
  */
-import type { Context, Session } from "../index";
+import type { Mailer } from "../email/mailer";
+import type { Logger } from "../log/logger";
+import type { Context, Flags, RuntimeConfig, Session } from "../index";
+import type { Storage } from "../storage/storage";
 import type { DurationString } from "./duration";
 
 /**
@@ -19,7 +22,7 @@ export interface StoredSession {
 }
 
 /**
- * A server-side session store: `sqliteStore(db)`, `memoryStore()`, or your own. Keys are the SHA-256 hash of the
+ * A server-side session store: `sqliteSessionStore(db)`, `memorySessionStore()`, or your own. Keys are the SHA-256 hash of the
  * cookie's random token (base64url), never the token itself, so reading the store does not reveal sessions
  * anyone could use. Methods may be synchronous or return promises.
  *
@@ -43,7 +46,7 @@ export interface SessionStore {
  *
  * @example
  * ```ts
- * const session: SessionOptions = { store: sqliteStore(db), maxAge: "8h", rolling: true };
+ * const session: SessionOptions = { store: sqliteSessionStore(db), maxAge: "8h", rolling: true };
  * ```
  */
 export interface SessionOptions {
@@ -102,4 +105,16 @@ export interface SessionHandle {
  * const identity = (ctx: ResolvedContext) => ctx.session.id ?? "guest";
  * ```
  */
-export type ResolvedContext = Context & { readonly session: SessionHandle };
+export type ResolvedContext = Context & {
+  readonly session: SessionHandle;
+  /** The app's runtime config (decision 0415). */
+  readonly config: RuntimeConfig;
+  /** The app's storage (decision 0405). */
+  readonly storage: Storage;
+  /** The request's feature flags (decision 0548). */
+  readonly flags: Flags;
+  /** The app's mailer (decision 0546); throws when the `email` option is missing. */
+  readonly email: Mailer;
+  /** The app's logger with the request id on every record (decision 0584); a context field named `log` wins. */
+  readonly log: Logger;
+};

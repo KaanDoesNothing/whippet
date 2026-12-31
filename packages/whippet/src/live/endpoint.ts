@@ -7,6 +7,7 @@
  * snapshot carries, so concurrent requests cannot corrupt each other (the browser queues them anyway).
  */
 import { isNotFound, isRedirect } from "../index";
+import { listenToken } from "../realtime/listen";
 import { isForbidden } from "../server/forbidden";
 import type { ResolvedContext } from "../session/types";
 import { checkArgs, findAction } from "./action";
@@ -97,37 +98,54 @@ export async function handleAction(
 
   const bound = applyBindings(entry.live, snapshot.s, message.bindings);
   if (!bound.ok) return refuse(config, bound.status, bound.message);
-  const name = message.action;
-  const action = findAction(entry.live, name);
-  if (action === undefined || typeof name !== "string") {
+  // A refresh (decision 0424) is an action without an action: a component that listens re-runs its guard and
+  // loads and renders again, because the server published one of its topics.
+  const refresh = message.refresh === true && message.action === undefined;
+  const name = refresh ? "" : message.action;
+  const action = refresh ? undefined : findAction(entry.live, name);
+  if (!refresh && (action === undefined || typeof name !== "string")) {
     return refuse(
       config,
       400,
       `${entry.name} has no action ${typeof name === "string" ? JSON.stringify(name) : `(a ${typeof name})`}.`,
     );
   }
-  const args = message.args ?? [];
-  if (!checkArgs(action, args)) {
-    return refuse(config, 422, `The arguments of ${name} do not match its parameters.`);
+  // Only a component that asked for refreshes gets them: `listen` (decision 0424) or `refresh every` (0535).
+  if (refresh && entry.live.topics === undefined && entry.live.poll === undefined) {
+    return refuse(config, 400, `${entry.name} has no \`listen\` or \`refresh\` line, so it cannot be refreshed.`);
   }
-  if (config.rateLimit && !(await config.rateLimit({ request, ctx, component: entry.id, action: name }))) {
+  const given = message.args ?? [];
+  if (action !== undefined && !checkArgs(action, given)) {
+    return refuse(config, 422, `The arguments of ${String(name)} do not match its parameters.`);
+  }
+  const args: unknown[] = Array.isArray(given) ? given : [];
+  if (
+    config.rateLimit &&
+    !(await config.rateLimit({ request, ctx, component: entry.id, action: typeof name === "string" ? name : "" }))
+  ) {
     return refuse(config, 429, "Too many requests.");
   }
 
   const state = bound.state;
   const run = createRun(snapshot.p, state, ctx);
   try {
+    let listen: string | null = null;
     const html = await inLiveScope(entry, async () => {
       await entry.live.guard(run.env);
-      const result = await action.run(run.env, args);
-      if (isRedirect(result)) throw result;
-      run.recordResult(result);
+      listen = await listenToken(config, ctx, entry, run.env);
+      if (action !== undefined) {
+        const result = await action.run(run.env, args);
+        if (isRedirect(result)) throw result;
+        run.recordResult(result);
+      }
       run.setLoads(await entry.live.load(run.env));
       return entry.live.render(run.env);
     });
     checkState(entry, state);
     const next = await issueSnapshot(config, ctx, { c: entry.id, i: snapshot.i, p: snapshot.p, s: state });
-    return json({ html, snapshot: next, events: run.events, errors: run.errors });
+    // `listen` renews the root's token with the snapshot, so an active page never outlives it (decision 0422).
+    const renewed = entry.live.topics === undefined ? {} : { listen };
+    return json({ html, snapshot: next, events: run.events, errors: run.errors, ...renewed });
   } catch (error) {
     if (isRedirect(error)) return json({ redirect: error.location });
     if (isForbidden(error)) return refuse(config, 403, error.message, error);

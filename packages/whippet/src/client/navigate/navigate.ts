@@ -7,6 +7,7 @@ import { PageCache } from "./cache";
 import { formTarget, linkTarget, samePage } from "./eligible";
 import { NAVIGATE, NAVIGATED, type NavigationDetail } from "./events";
 import { fetchPage, type Fetched } from "./fetch";
+import { fillParams, matchShell, spaRoutes } from "./spa";
 import { announce, focusTarget, moveFocus } from "./focus";
 import { clickFacts, formFacts, linkFacts, linkOf } from "./links";
 import { startPrefetch } from "./prefetch";
@@ -120,6 +121,19 @@ export function startNavigation(settings: NavigationSettings): void {
   };
 
   /**
+   * The page to show for `url`: `next` itself, or, when `next` is an SPA build's fallback with a shell for `url`,
+   * that shell with the URL's parameters filled in (decision 0508). `null` when the shell cannot be shown.
+   */
+  const asShell = async (next: Document, url: URL, signal: AbortSignal): Promise<Document | null> => {
+    const found = matchShell(spaRoutes(next), url.pathname);
+    if (found === null) return next;
+    const outcome = await fetchPage(new URL(found.shell, url).href, signal);
+    const shell = outcome.kind === "page" ? parse(outcome.html) : null;
+    if (shell !== null) fillParams(shell, found.params);
+    return shell;
+  };
+
+  /**
    * Swaps `next` in, then places scroll and focus. Changes nothing when a newer navigation started while the new
    * stylesheets loaded.
    */
@@ -172,7 +186,10 @@ export function startNavigation(settings: NavigationSettings): void {
       const finalUrl = new URL(outcome.url);
       // The response URL never has a hash; the visitor's still applies when no redirect changed the page.
       if (samePage(finalUrl, url)) finalUrl.hash = url.hash;
-      const next = parse(outcome.html);
+      const parsed = parse(outcome.html);
+      // A static host's SPA fallback names the shell to show for this URL (decision 0508).
+      const next = parsed === null ? null : await asShell(parsed, finalUrl, owner.signal);
+      if (controller !== owner) return;
       if (next === null) {
         fullLoad(finalUrl.href, mode === "replace");
         return;
@@ -201,7 +218,9 @@ export function startNavigation(settings: NavigationSettings): void {
       if (next === null) {
         const outcome = await fetchPage(withoutHash(url), owner.signal);
         if (controller !== owner) return;
-        next = outcome.kind === "page" ? parse(outcome.html) : null;
+        const parsed = outcome.kind === "page" ? parse(outcome.html) : null;
+        next = parsed === null ? null : await asShell(parsed, url, owner.signal);
+        if (controller !== owner) return;
       }
       // Not ours to swap: the browser loads the entry its address bar already shows.
       if (next === null) {
@@ -270,4 +289,19 @@ export function startNavigation(settings: NavigationSettings): void {
       prefetched.set(url, pending);
     },
   });
+
+  // Loaded as an SPA build's fallback for a deep link: show the shell of its pattern, keeping the URL (0508).
+  // A failure leaves the fallback on screen; reloading would only load the fallback again.
+  if (matchShell(spaRoutes(document), location.pathname) !== null) {
+    const owner = begin();
+    const here = new URL(location.href);
+    void asShell(document, here, owner.signal)
+      .then((shell) => (shell === null || shell === document ? undefined : show(shell, here, null, owner)))
+      .catch((error: unknown) => {
+        console.error("[whippet] could not load the page for this address:", error);
+      })
+      .finally(() => {
+        if (controller === owner) controller = null;
+      });
+  }
 }

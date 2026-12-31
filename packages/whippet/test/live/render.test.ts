@@ -239,9 +239,9 @@ describe("configuration", () => {
     expect(liveConfig({}, base).maxBody).toBe(1024 * 1024);
     expect(() => liveConfig({ maxBody: 10 }, base)).toThrow("at least 1024");
     expect(() => liveConfig({ maxBody: 1.5e3 + 0.5 }, base)).toThrow("whole number");
-    expect(() => liveConfig({ buildId: "" }, base)).toThrow("must not be empty");
+    expect(() => liveConfig({ buildId: "" }, base)).toThrow("the build id is empty");
     // A typo in a plain-JavaScript config.
-    expect(() => liveConfig({ expiry: "2 hours" as "2h" }, base)).toThrow("whippet({ live: { expiry } })");
+    expect(() => liveConfig({ expiry: "2 hours" as "2h" }, base)).toThrow("whippet: live.expiry:");
     expect(() => new Elysia().use(liveApp({ live: { maxBody: 1 } }))).toThrow("maxBody");
   });
 

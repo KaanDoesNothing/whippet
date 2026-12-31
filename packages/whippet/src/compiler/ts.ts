@@ -317,6 +317,22 @@ function parseTree(code: string, kind: TreeKind): AstNode | null {
 }
 
 /**
+ * Parses a whole TypeScript module, such as a template's shadow, and returns its `Program` node, or `null` when
+ * it does not parse. Auto-imports read the names a template uses from it (decision 0446).
+ *
+ * @example
+ * ```ts
+ * parseModule('import a from "a";\na(b);')?.type; // "Program"
+ * ```
+ */
+export function parseModule(code: string): AstNode | null {
+  const { program, problems } = run(code);
+  if (program === null || problems.length > 0) return null;
+  const node: unknown = program;
+  return isNode(node) ? node : null;
+}
+
+/**
  * The local names an import statement binds to values; `import type` and `type` specifiers bind none.
  * Returns an empty list for anything that is not one valid import statement.
  *

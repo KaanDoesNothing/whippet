@@ -1,0 +1,26 @@
+@import "../styles/tokens.css"
+@import "../styles/tooltip.css"
+
+// Tooltip (decision 0522), the WAI-ARIA tooltip pattern: a button described by a short text that shows on hover and
+// keyboard focus and hides with Escape. The content is the button's label, so keep it to text and icons.
+@props
+  id: string
+  text: string
+  href: string | null = null
+
+@client
+  state dismissed = false
+
+span.ui-tooltip-root(
+  .ui-tooltip-dismissed={dismissed}
+  on:keydown.window={if ($event.key === "Escape") dismissed = true}
+  on:mouseenter={dismissed = false}
+  on:focusin={dismissed = false}
+)
+  @if href
+    a.ui-tooltip-trigger(href={href} aria-describedby={id})
+      @children
+  @else
+    button.ui-button.ui-tooltip-trigger(type="button" aria-describedby={id})
+      @children
+  span.ui-tooltip(role="tooltip" id={id}) {text}

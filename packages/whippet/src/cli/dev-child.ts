@@ -9,6 +9,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { WhippetCompileError, whippetPlugin } from "../bun";
+import { devtoolsData, DEVTOOLS_TOKEN_ENV } from "../devtools/child";
+import { enableTracing } from "../devtools/trace";
+import { loadConfig } from "../config";
+import { viteConfigFile } from "../vite/option";
 import { buildApp, defaultFramework, importFramework, type Framework } from "./framework";
 import { listFiles } from "./project";
 
@@ -26,6 +30,21 @@ export interface DevProblem {
 }
 
 /**
+ * The config's `vite` value, for the dev command to start Vite's dev server (decision 0477).
+ *
+ * @example
+ * ```ts
+ * const vite: ChildVite = { path: "/_whippet", config: null };
+ * ```
+ */
+export interface ChildVite {
+  /** The plugin's `path`. */
+  readonly path: string;
+  /** The Vite config file, or `null` to let Vite find one. */
+  readonly config: string | null;
+}
+
+/**
  * What the server process tells the dev command: it is listening on `port`, or it could not start.
  *
  * @example
@@ -34,7 +53,7 @@ export interface DevProblem {
  * ```
  */
 export type ChildMessage =
-  | { readonly type: "ready"; readonly port: number }
+  | { readonly type: "ready"; readonly port: number; readonly vite?: ChildVite }
   | { readonly type: "error"; readonly problems: readonly DevProblem[] };
 
 /**
@@ -102,16 +121,34 @@ export async function runChild<Config>(
       send({ type: "error", problems });
       return null;
     }
+    // The dev server passes a token when it shows the DevTools panel (decision 0441); then requests are traced.
+    const token = Bun.env[DEVTOOLS_TOKEN_ENV] ?? "";
+    if (token !== "") enableTracing(options.root);
     const app = await buildApp(options.framework, options.root, true);
+    if (token !== "") {
+      app.onRequest((context: object) => {
+        // `AnyElysia` types its context loosely; the request is always a `Request` in `onRequest`.
+        const request: unknown = Reflect.get(context, "request");
+        return request instanceof Request ? (devtoolsData(request, token) ?? undefined) : undefined;
+      });
+    }
     app.listen({ port: 0, hostname: "127.0.0.1" });
     const port = app.server?.port;
     if (port === undefined) throw new Error("The app did not start listening.");
-    send({ type: "ready", port });
+    const vite = await childVite(options.root);
+    send(vite === null ? { type: "ready", port } : { type: "ready", port, vite });
     return () => void app.stop(true);
   } catch (error) {
     send({ type: "error", problems: [describeError(error)] });
     return null;
   }
+}
+
+/** The config's `vite` value, or `null` when Vite is off. */
+async function childVite(root: string): Promise<ChildVite | null> {
+  const config = await loadConfig(root);
+  const file = viteConfigFile(config.vite);
+  return file === null ? null : { path: config.path ?? "/_whippet", config: file ?? null };
 }
 
 /**

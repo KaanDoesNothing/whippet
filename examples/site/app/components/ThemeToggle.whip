@@ -1,0 +1,16 @@
+@import { colorMode } from "whippet-lang/client"
+@import { Icon } from "whippet-lang/icons"
+@import { t } from "whippet-lang/i18n"
+
+// Switches between light and dark (decision 0465). The head script set the mode before the page was painted; the
+// store follows it, and assigning `preference` switches the page and remembers the choice.
+@client
+  store colorMode
+
+button#theme-toggle(
+  type="button"
+  aria-pressed={colorMode.value === "dark"}
+  on:click={colorMode.preference = colorMode.value === "dark" ? "light" : "dark"}
+)
+  Icon(name="lucide:moon")
+  | {t("theme.dark")}

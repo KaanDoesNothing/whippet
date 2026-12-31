@@ -1,0 +1,8 @@
+@props
+  name: string
+
+@style
+  p { color: #333333; }
+
+title Hello, {name}
+p Hello, {name}!

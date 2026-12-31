@@ -11,6 +11,6 @@
     "types": []
   },
   "include": ["**/*.whip"],
-  // framework/ and tutorial/ are projects of their own, with Bun types and TypeScript files (see lib/typecheck.ts).
-  "exclude": ["framework", "tutorial"]
+  // framework/, tutorial/, testing/ and auto-imports/ are projects of their own, with Bun types and TypeScript files (see lib/typecheck.ts).
+  "exclude": ["framework", "tutorial", "testing", "auto-imports"]
 }

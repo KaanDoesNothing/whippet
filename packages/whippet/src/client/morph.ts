@@ -91,10 +91,24 @@ function remove(node: Node, hooks: MorphHooks): boolean {
   return true;
 }
 
-function patchChildren(from: Element, to: Element, hooks: MorphHooks): void {
+/**
+ * Patches the children of `from` into those of `to`. With `start` and `end`, only the children between those two
+ * (neither included) take part, which is how a range of a list or table is morphed (decision 0593); `null` means
+ * the first child and the end of the list.
+ */
+function patchChildren(
+  from: Element,
+  to: Element,
+  hooks: MorphHooks,
+  start: Node | null = null,
+  end: Node | null = null,
+): void {
+  /** The node, or `null` once the range ends. */
+  const inRange = (node: Node | null): Node | null => (node === end ? null : node);
+  const first = inRange(start === null ? from.firstChild : start.nextSibling);
   /** Keyed children of `from`, by key; a key matched once is taken out. Duplicate keys: the first wins. */
   const keyed = new Map<string, Node>();
-  for (let node = from.firstChild; node !== null; node = node.nextSibling) {
+  for (let node = first; node !== null; node = inRange(node.nextSibling)) {
     const key = keyOf(node);
     if (key !== null && !keyed.has(key)) keyed.set(key, node);
   }
@@ -111,14 +125,14 @@ function patchChildren(from: Element, to: Element, hooks: MorphHooks): void {
     return key !== null && wanted.has(key) && keyed.get(key) === node;
   };
 
-  let cursor: Node | null = from.firstChild;
+  let cursor: Node | null = first;
   /** Moves the cursor past nodes that are not candidates here: kept ones, and keyed ones waiting for their match. */
   const settle = () => {
     while (cursor !== null) {
       const key = keyOf(cursor);
       if (key !== null && !isWaiting(cursor) && !kept.has(cursor)) {
         // A keyed node nothing wants any more goes as soon as the cursor reaches it, so a leave plays in place.
-        const next: Node | null = cursor.nextSibling;
+        const next: Node | null = inRange(cursor.nextSibling);
         if (!remove(cursor, hooks)) kept.add(cursor);
         else {
           cursor = next;
@@ -126,7 +140,7 @@ function patchChildren(from: Element, to: Element, hooks: MorphHooks): void {
         }
       }
       if (kept.has(cursor)) {
-        cursor = cursor.nextSibling;
+        cursor = inRange(cursor.nextSibling);
         continue;
       }
       return;
@@ -149,7 +163,7 @@ function patchChildren(from: Element, to: Element, hooks: MorphHooks): void {
       if (fits(cursor, incoming)) match = cursor;
       else {
         // The old node at the cursor was removed and the next one is this one: drop it, keep the rest.
-        const after = cursor.nextSibling;
+        const after = inRange(cursor.nextSibling);
         if (after !== null && !isWaiting(after) && fits(after, incoming) && !(next !== null && fits(cursor, next))) {
           const gone = cursor;
           cursor = after;
@@ -160,13 +174,13 @@ function patchChildren(from: Element, to: Element, hooks: MorphHooks): void {
     }
     if (match === null) {
       // `incoming` belongs to `to`, a scratch element of the same document: it is moved, not copied.
-      from.insertBefore(incoming, cursor);
+      from.insertBefore(incoming, cursor ?? end);
       hooks.added?.(incoming);
       continue;
     }
-    if (match === cursor) cursor = cursor.nextSibling;
+    if (match === cursor) cursor = inRange(cursor.nextSibling);
     else {
-      place(from, match, cursor);
+      place(from, match, cursor ?? end);
       if (match instanceof Element) hooks.moved?.(match);
     }
     patch(match, incoming, hooks);
@@ -174,7 +188,7 @@ function patchChildren(from: Element, to: Element, hooks: MorphHooks): void {
   // Whatever the cursor did not reach is no longer in the new HTML.
   while (cursor !== null) {
     const node: Node = cursor;
-    cursor = node.nextSibling;
+    cursor = inRange(node.nextSibling);
     if (!kept.has(node)) remove(node, hooks);
   }
 }
@@ -194,4 +208,20 @@ export function morph(from: Element, to: Element, hooks: MorphHooks = {}): void 
   hooks.updating?.(from, to);
   patchAttributes(from, to);
   patchChildren(from, to, hooks);
+}
+
+/**
+ * Patches the children of `parent` between `start` and `end` (two of its children, neither touched) into the
+ * children of `to`, as {@link morph} does for all of them. A client-rendered block that shares a list, a table
+ * or a `select` with other content sits between two comments instead of in a wrapper (decision 0593).
+ *
+ * @example
+ * ```ts
+ * const next = list.cloneNode(false) as Element;
+ * next.innerHTML = "<li>a</li><li>b</li>";
+ * morphRange(list, startComment, endComment, next);
+ * ```
+ */
+export function morphRange(parent: Element, start: Node, end: Node, to: Element, hooks: MorphHooks = {}): void {
+  patchChildren(parent, to, hooks, start, end);
 }

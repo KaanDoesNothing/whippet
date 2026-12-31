@@ -30,11 +30,6 @@ async function formatOne(code: ast.Code, role: Role, textToDoc: TextToDoc, print
       const doc = await textToDoc(text, { parser: "__ts_expression", singleQuote: role === "quoted" });
       return oneLine(render(doc, UNLIMITED));
     }
-    case "handler": {
-      if (hasComment(text)) return null;
-      const doc = await textToDoc(text, { parser: "typescript", semi: true });
-      return joinStatements(render(doc, UNLIMITED), text.includes("`"));
-    }
     case "pattern": {
       if (hasComment(text)) return null;
       const doc = await textToDoc(`for (const ${text} of x);`, { parser: "typescript", semi: true });
@@ -54,9 +49,27 @@ async function formatOne(code: ast.Code, role: Role, textToDoc: TextToDoc, print
       const output = render([pad, builders.align(BODY_INDENT, doc)], printWidth).trimEnd();
       return output.trim() === "" ? null : output;
     }
+    // Handlers keep their document too, so `formatCode` formats them itself.
+    case "handler":
     case "verbatim":
       return null;
   }
+}
+
+/**
+ * Embedded code formatted by Prettier, ready for the printer.
+ *
+ * @example
+ * ```ts
+ * const { formatted, statements } = await formatCode(file, textToDoc, 120);
+ * printFile(file, source, { printWidth: 120, formatted, statements });
+ * ```
+ */
+export interface FormattedFile {
+  /** Code that stays on its line, or a block (imports, action bodies) that carries its own indentation. */
+  readonly formatted: Map<ast.Code, string>;
+  /** Every `on:` handler Prettier could parse, as a document of its statements (decision 0590). */
+  readonly statements: Map<ast.Code, Doc>;
 }
 
 /**
@@ -64,26 +77,33 @@ async function formatOne(code: ast.Code, role: Role, textToDoc: TextToDoc, print
  *
  * @example
  * ```ts
- * // Inside a printer's embed: return async (textToDoc) => { const formatted = await formatCode(file, textToDoc, 120); … }
+ * // Inside a printer's embed: return async (textToDoc) => { const { formatted } = await formatCode(file, textToDoc, 120); … }
  * ```
  */
-export async function formatCode(
-  file: ast.File,
-  textToDoc: TextToDoc,
-  printWidth: number,
-): Promise<Map<ast.Code, string>> {
+export async function formatCode(file: ast.File, textToDoc: TextToDoc, printWidth: number): Promise<FormattedFile> {
   const jobs: [ast.Code, Role][] = [];
   eachCode(file, (code, role) => {
     if (role !== "verbatim") jobs.push([code, role]);
   });
   const formatted = new Map<ast.Code, string>();
+  const statements = new Map<ast.Code, Doc>();
   for (const [code, role] of jobs) {
     try {
+      if (role === "handler") {
+        // One document serves both layouts: joined on the attribute's line, or a block under it. Comments are
+        // safe in a block, where Prettier keeps them on their own lines.
+        const doc = await textToDoc(code.code, { parser: "typescript", semi: true });
+        statements.set(code, doc);
+        if (hasComment(code.code)) continue;
+        const joined = joinStatements(render(doc, UNLIMITED), code.code.includes("`"));
+        if (joined !== null) formatted.set(code, joined);
+        continue;
+      }
       const result = await formatOne(code, role, textToDoc, printWidth);
       if (result !== null) formatted.set(code, result);
     } catch {
       // Prettier could not parse this code in isolation; printing it as written is always correct.
     }
   }
-  return formatted;
+  return { formatted, statements };
 }

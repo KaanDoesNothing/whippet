@@ -1,0 +1,41 @@
+@import { requireSession } from "whippet-lang/auth"
+@import { translate } from "whippet-lang/i18n"
+@import { avatarOf, setAvatar } from "../avatars"
+@import { avatar } from "../forms"
+@import { uploads } from "../storage"
+
+// With JavaScript the file uploads as soon as it is chosen, with progress, and `save()` receives its token
+// (decision 0456). Without JavaScript the form posts the file itself to /api/avatar. One `avatar` form checks both.
+@props
+  problem: string = ""
+
+@server
+  guard requireSession(ctx)
+  state file: t.String({ maxLength: 2048 }) = ""
+  load picture = avatarOf(requireSession(ctx).userId)
+
+  action save()
+    const { userId } = requireSession(ctx)
+    const result = await avatar.parse({ avatar: file }, ctx)
+    if (!result.ok) return fail(result.errors)
+    const old = setAvatar(userId, await result.data.avatar.save({ prefix: "avatars" }))
+    if (old !== null) await uploads.delete(old)
+    file = ""
+
+@if picture
+  img#avatar(src={`/api/avatars/${picture.slice("avatars/".length)}`} alt="" width="96" height="96")
+@else
+  p {translate("account.none")}
+form(method="post" action="/api/avatar" enctype="multipart/form-data" novalidate on:submit.prevent={save()})
+  label(for="avatar-file") {translate("account.choose")}
+  input#avatar-file(
+    name="avatar"
+    type="file"
+    accept="image/png,image/jpeg,image/webp"
+    bind:value={file}
+    aria-invalid={(errors.avatar ?? problem) ? "true" : null}
+    aria-describedby="avatar-error"
+  )
+  progress(data-progress-for="avatar-file" max="1" value="0" aria-label={translate("account.progress")})
+  p#avatar-error.error {errors.avatar ?? problem}
+  button(type="submit" disabled={pending(save)}) {translate("account.upload")}

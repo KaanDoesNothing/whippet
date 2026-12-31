@@ -1,0 +1,8 @@
+@route
+  load greeting = ctx.config.greeting
+  load renderedAt = new Date().toISOString()
+  load visits = (await ctx.storage.get<number>("visits")) ?? 0
+
+h1 {greeting} from the engine example
+p This page was rendered at {renderedAt}. It is cached for a minute: reload and the time stays the same.
+p Visits counted by the API: {visits}

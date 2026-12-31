@@ -1,0 +1,4 @@
+@route
+  load base = String(Reflect.get(ctx.config.public, "apiBase"))
+
+p api {base}

@@ -1,61 +1,36 @@
 /**
- * The app's SQLite database (bun:sqlite, built into Bun). Sessions live in it too: see whippet.config.ts.
+ * The app's SQLite database (bun:sqlite, built into Bun) and its models, through `whippet-lang/data`. The tables
+ * come from the migrations in app/db/migrations, which `whippet make:migration` writes from app/models.ts;
+ * `whippet db status` lists them. Sessions and accounts live in the database too: see whippet.config.ts.
  */
-import { Database } from "bun:sqlite";
+import { defineData } from "whippet-lang/data";
+import { defineDatabase } from "whippet-lang/db";
+import { notes } from "./models";
 
-/** `DATABASE_PATH`, or app.sqlite in the folder the server runs from. Git ignores *.sqlite files. */
-export const db = new Database(Bun.env.DATABASE_PATH ?? "app.sqlite", { create: true, strict: true });
+/**
+ * `DATABASE_PATH`, or app.sqlite in the folder the server runs from. Git ignores *.sqlite files. One server owns
+ * this file, so it applies new migrations as it starts; with several servers, set `migrate: "manual"` and run
+ * `whippet db migrate` once per deploy.
+ */
+export const database = defineDatabase({ path: Bun.env.DATABASE_PATH ?? "app.sqlite", migrate: "always" });
 
-db.run("PRAGMA journal_mode = WAL");
-db.run(`CREATE TABLE IF NOT EXISTS users (
-  id INTEGER PRIMARY KEY,
-  email TEXT NOT NULL UNIQUE,
-  name TEXT NOT NULL,
-  password_hash TEXT NOT NULL
-)`);
-db.run(`CREATE TABLE IF NOT EXISTS notes (
-  id INTEGER PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-  text TEXT NOT NULL,
-  created_at INTEGER NOT NULL
-)`);
+/** `db.notes`, typed from the model. `whippet db` and `whippet make:migration` load this default export. */
+const db = defineData({ database, models: { notes } });
+export default db;
 
 /** A note, as the notes page lists it. */
 export interface Note {
   readonly id: number;
   readonly text: string;
-  readonly createdAt: number;
-}
-
-/** Adds a user and returns their id, or `null` when the address is already taken. */
-export function createUser(email: string, name: string, passwordHash: string): number | null {
-  const row = db
-    .query<{ id: number }, [string, string, string]>(
-      "INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?) ON CONFLICT (email) DO NOTHING RETURNING id",
-    )
-    .get(email, name, passwordHash);
-  return row?.id ?? null;
-}
-
-/** The user with `email` and their password hash, or `null` for an unknown address. */
-export function findLogin(email: string): { id: number; name: string; passwordHash: string } | null {
-  return db
-    .query<{ id: number; name: string; passwordHash: string }, [string]>(
-      "SELECT id, name, password_hash AS passwordHash FROM users WHERE email = ?",
-    )
-    .get(email);
+  readonly createdAt: Date;
 }
 
 /** The user's notes, newest first. */
-export function listNotes(userId: number): Note[] {
-  return db
-    .query<Note, [number]>(
-      "SELECT id, text, created_at AS createdAt FROM notes WHERE user_id = ? ORDER BY created_at DESC, id DESC",
-    )
-    .all(userId);
+export async function listNotes(userId: string): Promise<Note[]> {
+  return db.notes.where({ userId }).orderBy("createdAt", "desc").orderBy("id", "desc").all();
 }
 
 /** Saves a note for the user. */
-export function addNote(userId: number, text: string): void {
-  db.query("INSERT INTO notes (user_id, text, created_at) VALUES (?, ?, ?)").run(userId, text, Date.now());
+export async function addNote(userId: string, text: string): Promise<void> {
+  await db.notes.insert({ userId, text });
 }

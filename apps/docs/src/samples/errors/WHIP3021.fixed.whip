@@ -1,0 +1,9 @@
+@import { Icon } from "whippet-lang/icons"
+
+@props
+  done: boolean
+
+@if done
+  Icon(name="lucide:check" label="Done")
+@else
+  Icon(name="lucide:x" label="Not done")

@@ -15,3 +15,5 @@ export { mapShadowDiagnostic } from "../../../whippet/src/check/diagnostics";
 export type { ShadowFile } from "../../../whippet/src/check/host";
 export { loadProject, normalize, type Project } from "../../../whippet/src/check/project";
 export { mapSourceOffset } from "../../../whippet/src/check/lsp-map";
+export { shadowImports } from "../../../whippet/src/auto-imports/inject";
+export { tableForFile } from "../../../whippet/src/auto-imports/manifest";

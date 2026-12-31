@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, setSystemTime, test } from "bun:test";
 import type { Session } from "../../src/index";
-import { memoryStore, sqliteStore, type SessionStore } from "../../src/session/index";
+import { memorySessionStore, sqliteSessionStore, type SessionStore } from "../../src/session/index";
 
 // Tests store arbitrary JSON objects; the application's Session interface is empty in this program.
 const data = (value: object) => value as Session;
@@ -53,14 +53,14 @@ function behavesLikeAStore(name: string, create: () => SessionStore) {
   });
 }
 
-behavesLikeAStore("memoryStore", memoryStore);
-behavesLikeAStore("sqliteStore", () => sqliteStore(new Database(":memory:")));
+behavesLikeAStore("memorySessionStore", memorySessionStore);
+behavesLikeAStore("sqliteSessionStore", () => sqliteSessionStore(new Database(":memory:")));
 
-describe("memoryStore cleanup", () => {
+describe("memorySessionStore cleanup", () => {
   test("sweeps expired sessions at most once a minute when writing", () => {
     setSystemTime(NOW);
     try {
-      const store = memoryStore();
+      const store = memorySessionStore();
       void store.set("a", { data: data({}), expiresAt: NOW.getTime() + 1000 });
       expect(store.size).toBe(1);
       setSystemTime(new Date(NOW.getTime() + 30_000));
@@ -75,11 +75,14 @@ describe("memoryStore cleanup", () => {
   });
 });
 
-describe("sqliteStore", () => {
+describe("sqliteSessionStore", () => {
   test("keeps sessions in the given table and survives a new store on the same database", async () => {
     const db = new Database(":memory:");
-    await sqliteStore(db, { table: "sessions" }).set("id", { data: data({ a: 1 }), expiresAt: Date.now() + 1000 });
-    expect(await sqliteStore(db, { table: "sessions" }).get("id")).toEqual({
+    await sqliteSessionStore(db, { table: "sessions" }).set("id", {
+      data: data({ a: 1 }),
+      expiresAt: Date.now() + 1000,
+    });
+    expect(await sqliteSessionStore(db, { table: "sessions" }).get("id")).toEqual({
       data: data({ a: 1 }),
       expiresAt: expect.any(Number) as number,
     });
@@ -87,7 +90,7 @@ describe("sqliteStore", () => {
   });
 
   test("refuses unsafe table names", () => {
-    expect(() => sqliteStore(new Database(":memory:"), { table: "x; DROP TABLE users" })).toThrow(
+    expect(() => sqliteSessionStore(new Database(":memory:"), { table: "x; DROP TABLE users" })).toThrow(
       'must be letters, digits and "_"',
     );
   });
@@ -96,7 +99,7 @@ describe("sqliteStore", () => {
     setSystemTime(NOW);
     try {
       const db = new Database(":memory:");
-      const store = sqliteStore(db);
+      const store = sqliteSessionStore(db);
       const count = () => db.query<{ n: number }, []>("SELECT count(*) AS n FROM whippet_sessions").get()?.n;
       await store.set("old", { data: data({}), expiresAt: NOW.getTime() + 1000 });
       setSystemTime(new Date(NOW.getTime() + 2000));

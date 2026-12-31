@@ -1,0 +1,19 @@
+// A self-signed certificate for "localhost" and 127.0.0.1, made for the SMTP tests only (expires 2126). It is
+// trusted by nothing but these tests, which pass it as their own certificate authority.
+export const TEST_KEY = `-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgrrHLRCAFO3HiClro
+6j2RKyP2mdrJb2oNWguSuV1SmpihRANCAARslZNxuahucApewaH2xzkHyJDVuWTg
+qRUnjPF/f35N7ExmPcapReR/NSELTIUPfW6MG5Z8u1tq/etH8Kz0ViTn
+-----END PRIVATE KEY-----`;
+
+export const TEST_CERT = `-----BEGIN CERTIFICATE-----
+MIIBmzCCAUGgAwIBAgIUbZeQAPBbFQOOlt2AJjCfpSNYGqEwCgYIKoZIzj0EAwIw
+FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MTIzMDIxNTkxOVoYDzIxMjYxMjA2
+MjE1OTE5WjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO
+PQMBBwNCAARslZNxuahucApewaH2xzkHyJDVuWTgqRUnjPF/f35N7ExmPcapReR/
+NSELTIUPfW6MG5Z8u1tq/etH8Kz0ViTno28wbTAdBgNVHQ4EFgQUtPom93hcEkA6
+NzFaEE1ol7X8SVUwHwYDVR0jBBgwFoAUtPom93hcEkA6NzFaEE1ol7X8SVUwDwYD
+VR0TAQH/BAUwAwEB/zAaBgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwCgYIKoZI
+zj0EAwIDSAAwRQIgMhMIYjvSM7k37JMa4zzWKOdKKS/6tj2Ql7i3ZOo6DfACIQCj
+xbwIDQI9B8qbk2S95jdkC8hZDZA29PsbPGCJNH/Muw==
+-----END CERTIFICATE-----`;

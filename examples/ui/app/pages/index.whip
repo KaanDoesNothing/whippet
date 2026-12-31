@@ -1,0 +1,24 @@
+@route
+  load title = "Gallery"
+
+h1 whippet-lang/ui
+p Accessible components written in Whippet. Each page shows one.
+ul
+  li
+    a(href="/tabs") Tabs
+  li
+    a(href="/accordion") Accordion
+  li
+    a(href="/menu") Dropdown menu
+  li
+    a(href="/combobox") Combobox
+  li
+    a(href="/tooltip") Tooltip and popover
+  li
+    a(href="/dialog") Dialog and drawer
+  li
+    a(href="/table") Data table
+  li
+    a(href="/palette") Command palette
+  li
+    a(href="/skeleton") Skeleton

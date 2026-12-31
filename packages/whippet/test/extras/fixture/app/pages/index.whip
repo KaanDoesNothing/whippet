@@ -1,0 +1,13 @@
+@import { Icon } from "whippet-lang/icons"
+
+@route
+  load title = "Home"
+  load description = "Fonts, icons and previews"
+  load og = { kicker: "Guide" }
+
+h1 Home
+p
+  Icon(name="lucide:check")
+  | Done
+a(href="/settings")
+  Icon(name="lucide:settings" size={20} label="Settings" class="icon")

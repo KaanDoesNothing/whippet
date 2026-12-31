@@ -19,7 +19,7 @@ const SALT = new TextEncoder().encode("whippet-lang/keys");
  * const purpose: KeyPurpose = "session";
  * ```
  */
-export type KeyPurpose = "snapshot" | "session" | "csrf";
+export type KeyPurpose = "snapshot" | "session" | "csrf" | "form" | "upload";
 
 /**
  * The keys of one purpose: `primary` signs or encrypts, `all` (primary first) verify or decrypt.
@@ -47,14 +47,14 @@ export interface Keyring {
  */
 export function checkSecret(secret: string | readonly string[]): readonly string[] {
   const keys: readonly unknown[] = typeof secret === "string" ? [secret] : secret;
-  if (keys.length === 0) throw new Error("whippet({ secret }): give at least one key.");
+  if (keys.length === 0) throw new Error("whippet: secret: give at least one key.");
   return keys.map((key, index) => {
     const label = typeof secret === "string" ? "secret" : `secret[${index.toString()}]`;
-    if (typeof key !== "string") throw new TypeError(`whippet({ secret }): ${label} must be a string.`);
+    if (typeof key !== "string") throw new TypeError(`whippet: secret: ${label} must be a string.`);
     const bytes = new TextEncoder().encode(key).byteLength;
     if (bytes < MIN_SECRET_BYTES) {
       throw new Error(
-        `whippet({ secret }): ${label} is ${bytes.toString()} bytes; use at least ${MIN_SECRET_BYTES.toString()}, ` +
+        `whippet: secret: ${label} is ${bytes.toString()} bytes; use at least ${MIN_SECRET_BYTES.toString()}, ` +
           `for example the output of \`openssl rand -hex 32\`.`,
       );
     }
@@ -83,7 +83,7 @@ async function ring(keys: Promise<CryptoKey>[]): Promise<Keyring> {
   const all = await Promise.all(keys);
   const [primary] = all;
   // checkSecret guarantees at least one key; this only satisfies the index check.
-  if (!primary) throw new Error("whippet({ secret }): give at least one key.");
+  if (!primary) throw new Error("whippet: secret: give at least one key.");
   return { primary, all };
 }
 

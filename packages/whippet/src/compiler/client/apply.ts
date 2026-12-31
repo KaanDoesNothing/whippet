@@ -23,6 +23,7 @@ import type {
   Element,
   File,
   MarkupNode,
+  RawHtml,
   Template,
   Text,
   Transition,
@@ -30,7 +31,7 @@ import type {
 import type { Span } from "../diagnostics";
 import { onEntry } from "../live/element";
 import { tagName } from "../codegen/html";
-import type { ClientPlan, ElementPlan } from "./plan";
+import { elementPlan, type BlockPlan, type ClientPlan, type ElementPlan } from "./plan";
 import { motionAttribute } from "./transitions";
 
 /** Code computed at render time, placed at `span` for diagnostics only. */
@@ -101,9 +102,9 @@ function entries(list: readonly [string, number][]): string {
   return list.map(([name, fn]) => `${name}:${String(fn)}`).join(" ");
 }
 
-function bindingAttribute(binding: Binding, tag: string): Attribute | null {
+function bindingAttribute(plan: ClientPlan, binding: Binding, tag: string): Attribute | null {
   if (binding.property !== "checked" && VALUE_IN_CONTENT.has(tag)) return null;
-  return { kind: "Attribute", name: binding.property, value: binding.target, span: binding.span };
+  return { kind: "Attribute", name: binding.property, value: serverCode(plan, binding.target), span: binding.span };
 }
 
 /** The attributes of a planned element, with the browser parts as `data-w-*`. */
@@ -129,7 +130,7 @@ function planned(plan: ClientPlan, element: Element, ep: ElementPlan): Attribute
       }
       case "Binding": {
         bind.push(`${attribute.property}:${attribute.target.code.replace(/\s+/g, "")}`);
-        const value = bindingAttribute(attribute, tag);
+        const value = bindingAttribute(plan, attribute, tag);
         if (value !== null) out.push(value);
         break;
       }
@@ -158,7 +159,7 @@ function planned(plan: ClientPlan, element: Element, ep: ElementPlan): Attribute
         break;
       }
       case "Spread":
-        out.push(attribute);
+        out.push({ ...attribute, expression: serverCode(plan, attribute.expression) });
         break;
       case "Transition":
       case "Animate": {
@@ -177,6 +178,8 @@ function planned(plan: ClientPlan, element: Element, ep: ElementPlan): Attribute
   if (attrs.length > 0) out.push(literal("data-w-attr", entries(attrs), span));
   if (classes.length > 0) out.push(literal("data-w-class", entries(classes), span));
   if (styles.length > 0) out.push(literal("data-w-style", entries(styles), span));
+  if (ep.block !== null) out.push(literal("data-w-block", String(ep.block), span));
+  if (ep.ranges.length > 0) out.push(literal("data-w-ranges", ep.ranges.join(" "), span));
   if (ep.modal !== null) out.push({ kind: "Attribute", name: "data-w-modal", value: null, span: ep.modal.span });
   if (ep.captures.size > 0) {
     const values = [...ep.captures].map((key) => `${JSON.stringify(key)}: (${key}${key.includes("//") ? "\n" : ""})`);
@@ -190,11 +193,55 @@ function text(plan: ClientPlan, node: Text): Text {
   return content === node.content ? node : { ...node, content };
 }
 
-function nodes(plan: ClientPlan, list: readonly MarkupNode[]): MarkupNode[] {
-  return list.map((node) => markup(plan, node));
+/**
+ * Applies `plan` to a list of nodes. Besides the runtime attributes, every piece of code with an entry in
+ * `plan.server` is replaced by it, control flow included, which is how a client-rendered block gets its browser
+ * copy (decision 0501).
+ *
+ * @example
+ * ```ts
+ * const browser = applyNodes({ ...plan, server: translations }, [block]);
+ * ```
+ */
+export function applyNodes(plan: ClientPlan, list: readonly MarkupNode[]): MarkupNode[] {
+  return list.flatMap((node) => {
+    const found = plan.blocks.get(node);
+    return found?.range === true ? range(plan, found) : [markup(plan, node)];
+  });
+}
+
+/** An HTML comment. Not a text node, which would join the text next to it with a space. */
+function comment(content: string, span: Span): RawHtml {
+  return {
+    kind: "RawHtml",
+    expression: { kind: "Code", code: JSON.stringify(`<!--${content}-->`), span, lineStarts: [span.start.offset] },
+    span,
+  };
+}
+
+/**
+ * A client-rendered block among other children of a list, table or `select` (decision 0593): between the comments
+ * `w:N` and `/w:N`, which the runtime morphs between. The element around holds `data-w-ranges` and captures.
+ */
+function range(plan: ClientPlan, found: BlockPlan): MarkupNode[] {
+  const span = found.server.span;
+  return [comment(`w:${String(found.fn)}`, span), found.server, comment(`/w:${String(found.fn)}`, span)];
+}
+
+const nodes = applyNodes;
+
+/** A client-rendered block: as the server renders it, in its wrapper `div` unless an element holds it. */
+function block(plan: ClientPlan, found: BlockPlan): MarkupNode {
+  const wrapper = found.wrapper;
+  if (wrapper === null) return found.server;
+  const ep = plan.elements.get(wrapper);
+  const attributes = ep === undefined ? wrapper.attributes : planned(plan, wrapper, ep);
+  return { ...wrapper, attributes, children: [found.server] };
 }
 
 function markup(plan: ClientPlan, node: MarkupNode): MarkupNode {
+  const found = plan.blocks.get(node);
+  if (found !== undefined) return block(plan, found);
   switch (node.kind) {
     case "Element": {
       const ep = plan.elements.get(node);
@@ -212,22 +259,34 @@ function markup(plan: ClientPlan, node: MarkupNode): MarkupNode {
     case "If":
       return {
         ...node,
-        branches: node.branches.map((branch) => ({ ...branch, children: nodes(plan, branch.children) })),
+        branches: node.branches.map((branch) => ({
+          ...branch,
+          test: branch.test === null ? null : serverCode(plan, branch.test),
+          children: nodes(plan, branch.children),
+        })),
       };
     case "For":
       return {
         ...node,
+        iterable: serverCode(plan, node.iterable),
         children: nodes(plan, node.children),
         empty: node.empty === null ? null : nodes(plan, node.empty),
       };
     case "Match":
       return {
         ...node,
-        cases: node.cases.map((matchCase) => ({ ...matchCase, children: nodes(plan, matchCase.children) })),
+        subject: serverCode(plan, node.subject),
+        cases: node.cases.map((matchCase) => ({
+          ...matchCase,
+          test: serverCode(plan, matchCase.test),
+          children: nodes(plan, matchCase.children),
+        })),
         defaultCase: node.defaultCase === null ? null : nodes(plan, node.defaultCase),
       };
     case "LocalComponent":
       return { ...node, children: nodes(plan, node.children) };
+    case "Let":
+      return { ...node, value: serverCode(plan, node.value) };
     default:
       return node;
   }
@@ -246,11 +305,24 @@ function rootAttributes(file: File, id: string, span: Span): Attribute[] {
   return out;
 }
 
-/** The body with the client root: on its single top-level element, or a `data-w-wrap` div around it. */
-function withRoot(file: File, body: readonly MarkupNode[], id: string): MarkupNode[] {
+/** The single top-level element that becomes the client root, if the body has one. */
+function singleElement(body: readonly MarkupNode[]): Element | null {
   const shown = body.filter((node) => !SILENT.has(node.kind) && node.kind !== "Doctype");
   const single = shown.length === 1 ? shown[0] : undefined;
-  if (single?.kind === "Element") {
+  return single?.kind === "Element" ? single : null;
+}
+
+/** `data-w-cap` of the server values that fetch lines read, for a wrapper root (decision 0500). */
+function rootCaptures(plan: ClientPlan, span: Span): Attribute[] {
+  if (plan.rootCaptures.size === 0) return [];
+  const values = [...plan.rootCaptures].map((key) => `${JSON.stringify(key)}: ${operand(key)}`);
+  return [dynamic("data-w-cap", `$w.json({ ${values.join(", ")} })`, span)];
+}
+
+/** The body with the client root: on its single top-level element, or a `data-w-wrap` div around it. */
+function withRoot(plan: ClientPlan, file: File, body: readonly MarkupNode[], id: string): MarkupNode[] {
+  const single = singleElement(body);
+  if (single !== null) {
     return body.map((node) =>
       node === single
         ? { ...single, attributes: [...single.attributes, ...rootAttributes(file, id, single.span)] }
@@ -267,6 +339,7 @@ function withRoot(file: File, body: readonly MarkupNode[], id: string): MarkupNo
     attributes: [
       { kind: "Attribute", name: "data-w-wrap", value: null, span: file.span },
       ...rootAttributes(file, id, file.span),
+      ...rootCaptures(plan, file.span),
     ],
     children: body.filter((node) => node.kind !== "Doctype"),
     span: file.span,
@@ -285,6 +358,9 @@ function withRoot(file: File, body: readonly MarkupNode[], id: string): MarkupNo
  * ```
  */
 export function applyPlan(file: File, plan: ClientPlan, id: string): File {
+  // The captures of fetch lines go on the root: its own element when it has one, so it keeps one `data-w-cap`.
+  const single = plan.browser ? singleElement(file.body) : null;
+  if (single !== null) for (const key of plan.rootCaptures) elementPlan(plan, single).captures.add(key);
   const body = nodes(plan, file.body);
-  return { ...file, body: plan.browser ? withRoot(file, body, id) : body };
+  return { ...file, body: plan.browser ? withRoot(plan, file, body, id) : body };
 }

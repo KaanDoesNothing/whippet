@@ -75,7 +75,9 @@ export function pendingCall(value: Code): PendingCall | null {
   const args = list(node.arguments);
   const first = args[0];
   if (first === undefined) return { action: null, invalid: false };
-  if (args.length > 1 || first.type !== "Identifier" || typeof first.name !== "string") {
+  // `pending(toggle, todo.id)` asks about one call (decision 0531): browser code, not the `data-w-pending` form.
+  if (args.length > 1) return null;
+  if (first.type !== "Identifier" || typeof first.name !== "string") {
     return { action: null, invalid: true };
   }
   return { action: { name: first.name, start: first.start, end: first.end }, invalid: false };

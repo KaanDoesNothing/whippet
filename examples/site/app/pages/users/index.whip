@@ -1,7 +1,7 @@
 @import { listUsers } from "../../users"
 
 @route
-  load users = listUsers()
+  load users = await listUsers()
 
 h1 Users
 ul

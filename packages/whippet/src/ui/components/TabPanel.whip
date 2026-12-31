@@ -1,0 +1,9 @@
+@import "../styles/tabs.css"
+
+// One panel of Tabs (decision 0521). `tabs` is the id of the Tabs around it and `id` the tab's own id.
+@props
+  tabs: string
+  id: string
+
+div.ui-tabpanel(role="tabpanel" id="{tabs}-{id}" aria-labelledby="{tabs}-{id}-tab" tabindex="0")
+  @children

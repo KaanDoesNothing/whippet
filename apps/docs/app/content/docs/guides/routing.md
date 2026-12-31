@@ -8,13 +8,13 @@ imports:
 
 Every .whip file under `app/pages` is a page. Its path is its URL: there is no route table to keep in step. The examples on this page come from `examples/site` in the repository, which is type-checked and tested on every change.
 
-## A project
-
 ::Snippet(file="framework/project.txt")
 
 `whippet dev` serves this folder. An existing Elysia app mounts the same pages with `whippet({ pages: "./app/pages" })`; see [adding Whippet to an existing app](/guides/existing-app).
 
-## File names and URLs
+## How it works
+
+### File names and URLs
 
 | File | URL | Notes |
 | --- | --- | --- |
@@ -30,13 +30,13 @@ Every .whip file under `app/pages` is a page. Its path is its URL: there is no r
 - Two files for the same URL, such as `about.whip` and `about/index.whip`, or `[id].whip` and `[slug].whip` in one folder, stop the server at startup with a message naming both.
 - The folder must be named `pages`. `@route` is only allowed in files inside a `pages` folder ([WHIP3005](/errors/whip3005)), so a pages folder with another name could never load data.
 
-## Which page wins
+### Which page wins
 
 When several pages could match, static segments come before parameters, and parameters before catch-alls, compared segment by segment. So `/users/me` is `users/me.whip` even though `users/[id].whip` also matches, and `/docs/intro` only reaches `docs/[...slug].whip` when there is no `docs/intro.whip`. Routes added in `app/server.ts` follow the same rule: `/api/health` beats a catch-all page.
 
-A file in `public/` wins over every page: `public/robots.txt` is served at `/robots.txt` as it is. Paths are checked before a file is opened: encoded slashes, `..`, hidden files such as `.env` and Windows device tricks are refused, and symbolic links may not point outside the folder.
+A file in `public/` wins over every page: `public/robots.txt` is served at `/robots.txt` as it is.
 
-## Loading data with @route
+### Loading data with @route
 
 A page loads what it needs in `@route`, between `@props` and `@server`:
 
@@ -49,7 +49,7 @@ A page loads what it needs in `@route`, between `@props` and `@server`:
 
 `whippet check` types all of it: `params.id` above is a `number`, `query.tab` is `"profile" | "posts" | undefined`, and `user` is a `User`.
 
-## Bad addresses
+### Bad addresses
 
 | Request | Answer |
 | --- | --- |
@@ -65,19 +65,36 @@ The nearest `404.whip` is the one in the deepest folder whose name matches the s
 
 Requests other than GET and HEAD that match nothing keep Elysia's own answer, so an API client is not sent HTML.
 
-## A catch-all page
+### A catch-all page
 
 ::Snippet(file="examples/site/app/pages/docs/[...slug].whip")
 
 `/docs/guide/routing` renders "You asked for guide › routing." The rest of the path is decoded, so check it before using it as a file name.
 
-## Redirects
+### Redirects
 
-`redirect("/login")` in a load answers 303 with that location. It takes a path, a relative URL or an absolute `http` or `https` URL. Other schemes and protocol-relative URLs such as `//evil.example` throw, so a target built from user input cannot become a `javascript:` link or leave the site by accident. In Elysia routes, `throw redirect(url)` with `redirect` from `whippet-lang` does the same, and `throw notFound()` renders the 404 page.
+`redirect("/login")` in a load answers 303 with that location. It takes a path, a relative URL or an absolute `http` or `https` URL. In Elysia routes, `throw redirect(url)` with `redirect` from `whippet-lang` does the same, and `throw notFound()` renders the 404 page.
 
-## How pages load
+### How pages load
 
 Routes are registered at startup, so a bad file name stops the server at once. Each page module is imported on its first request and kept, so startup stays fast and a template with an error only breaks its own page. `whippet dev` restarts the app on every change, so you always see the current files.
 
-::Callout(title="Not built yet")
-  A page cannot set its layout's `<title>` yet; that is planned together with Markdown pages in milestone 4. Pages are rendered without props, and `whippet check` does not yet report a required prop in a page.
+## Options
+
+| Option or line | What it does | Example |
+| --- | --- | --- |
+| `pages` in the config | The folder of pages, `app/pages` by default | `pages: "./app/pages"` |
+| `params:` in `@route` | A `t` schema for the URL parameters | `params: t.Object({ id: t.Integer() })` |
+| `query:` in `@route` | A `t` schema for the query string | `query: t.Object({ tab: t.Optional(t.String()) })` |
+| `load name = ...` in `@route` | Loads a value the template sees by name | `load user = findUser(params.id) ?? notFound()` |
+
+## Security
+
+- Paths in `public/` are checked before a file is opened: encoded slashes, `..`, hidden files such as `.env` and Windows device tricks are refused, and symbolic links may not point outside the folder.
+- `redirect()` refuses other schemes and protocol-relative URLs such as `//evil.example`, so a target built from user input cannot become a `javascript:` link or leave the site by accident.
+- A catch-all parameter is decoded, so check it before using it as a file name.
+
+## Limits
+
+- Pages are rendered without props, and `whippet check` does not yet report a required prop in a page.
+- Two files for the same URL stop the server at startup.

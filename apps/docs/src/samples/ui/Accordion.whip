@@ -1,0 +1,8 @@
+@import Accordion from "whippet-lang/ui/Accordion.whip"
+@import AccordionItem from "whippet-lang/ui/AccordionItem.whip"
+
+Accordion(id="faq" single={true})
+  AccordionItem(id="faq-shipping" title="How fast do you ship?" open={true})
+    p Within two working days.
+  AccordionItem(id="faq-returns" title="Can I return an order?")
+    p Yes, within thirty days.

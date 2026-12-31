@@ -1,0 +1,10 @@
+// No @import lines: Card, FormField, money and shortDate come from autoImports.
+@route
+  load order = { total: 1250, placed: new Date("2026-12-24T12:00:00Z") }
+
+h1 Your order
+Card(title="Summary")
+  p Total: {money(order.total)}
+  p Placed on {shortDate(order.placed)}
+form(method="post")
+  FormField(label="Coupon" name="coupon")

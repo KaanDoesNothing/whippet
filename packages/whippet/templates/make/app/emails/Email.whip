@@ -1,0 +1,7 @@
+@props
+  name: string
+
+title __title__
+meta(name="preheader" content="__title__")
+h1 Hello, {name}
+p This is the __title__ email. Change it in app/emails/__Name__.whip.

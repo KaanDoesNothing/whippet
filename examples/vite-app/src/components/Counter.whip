@@ -1,0 +1,12 @@
+@props
+  label: string
+
+@client
+  state count = 0
+
+@style
+  .counter { display: flex; gap: 0.5rem; align-items: center; }
+
+div.counter
+  button#add(type="button" on:click={count++}) {label}
+  output#count(aria-live="polite") {count}

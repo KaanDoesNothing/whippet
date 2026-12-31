@@ -53,7 +53,7 @@ export async function seal(keys: Keyring, name: string, payload: CookiePayload):
     throw new Error(
       `session.set(): the session cookie would be ${size.toString()} bytes, over the browser limit of ` +
         `${MAX_COOKIE_BYTES.toString()}. Keep only ids in the session (load the rest per request), or use ` +
-        `a server store such as sqliteStore(db).`,
+        `a server store such as sqliteSessionStore(db).`,
     );
   }
   return value;

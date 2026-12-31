@@ -36,6 +36,8 @@ export interface MarkdownOptions {
    * for Markdown you wrote yourself, never for Markdown from users.
    */
   readonly allowHtml?: boolean;
+  /** Turns `:shortcode:` into accessible emoji (decision 0510). Off by default. */
+  readonly emoji?: boolean;
 }
 
 /** Result of {@link compileMarkdown}. */
@@ -87,6 +89,7 @@ export function compileMarkdown(source: string, options: MarkdownOptions): Markd
   const rendered = renderBody(state, scanned, {
     highlight: options.highlight ?? null,
     allowHtml: options.allowHtml ?? false,
+    emoji: options.emoji ?? false,
     bodyOffset,
     slug: createSlugger(),
   });

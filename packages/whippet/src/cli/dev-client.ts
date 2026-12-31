@@ -25,6 +25,8 @@ events.addEventListener("hello", (event) => {
   build = event.data;
 });
 events.addEventListener("reload", () => location.reload());
+// The DevTools panel (decision 0440): the button in the corner, or Shift+Alt+D.
+import("/__whippet/devtools/panel.js");
 `;
 
 /** The tag that loads {@link DEV_SCRIPT}. */

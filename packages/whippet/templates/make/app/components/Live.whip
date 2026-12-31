@@ -1,0 +1,13 @@
+@import { requireSession } from "whippet-lang/auth"
+
+@server
+  guard requireSession(ctx)
+  state count: t.Integer({ minimum: 0 }) = 0
+
+  action increment()
+    count += 1
+
+p
+  | __title__:
+  output(aria-live="polite") {count}
+button(type="button" on:click={increment()}) Add one

@@ -1,0 +1,3 @@
+# bunfig.toml: compile .whip imports in `bun test` too.
+[test]
+preload = ["./preload.ts"]

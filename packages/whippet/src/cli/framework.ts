@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { createApp } from "../app";
 import { loadConfig, type WhippetConfig } from "../config";
 import { applyServer, serverEntry } from "./project";
+import { layerServerEntry } from "../modules/project";
 
 /**
  * The two functions of the framework core that the CLI drives: `loadConfig` from `whippet-lang/config` and
@@ -35,7 +36,8 @@ export interface Framework<Config> {
 export async function buildApp<Config>(framework: Framework<Config>, root: string, dev: boolean): Promise<AnyElysia> {
   const config = await framework.loadConfig(root);
   const app = await framework.createApp(config, { root, dev });
-  const entry = serverEntry(root);
+  // A layer's app/server.ts applies when the project has none (decision 0433).
+  const entry = serverEntry(root) ?? layerServerEntry(config);
   if (entry === null) return app;
   return applyServer(app, await import(pathToFileURL(entry).href), "app/server.ts");
 }

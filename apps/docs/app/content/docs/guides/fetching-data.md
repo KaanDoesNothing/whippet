@@ -1,0 +1,66 @@
+---
+title: Fetching data in the browser
+description: "fetch lines in @client: JSON from an API, rendered on the server first and hydrated without a second request, refetched when their inputs change."
+imports:
+  Callout: ../../../components/Callout.whip
+  Sample: ../../../components/Sample.whip
+  Snippet: ../../../components/Snippet.whip
+---
+
+A `fetch` line in `@client` loads JSON from an API, like Nuxt's `useFetch`. On a server-rendered page the server runs it while it renders, so the page arrives with the data; the browser takes the result from the page instead of asking again, and fetches by itself whenever the state the URL reads changes. On a static host, or a page rendered for the browser only, the browser does all the fetching.
+
+::Sample(name="guides/Posts")
+
+## How it works
+
+- `posts` is an object with `data`, `pending`, `error` and `refresh()`. Read it like client state; you cannot assign `posts` itself (WHIP3009), but you may change its fields.
+- The URL is browser code. It may read client state, stores, props and route data (`params.id`), which are captured as JSON like in any browser code.
+- **On the server**, the line runs during rendering. A same-origin URL is answered by the app in process, without a network round trip. The page renders with the data.
+- **The payload.** Each result goes into one JSON tag at the end of the page, keyed by the component, the line's name and the URL (or your `key`). When the browser starts, it reads the result from there: there is no second request and no flash of `pending`.
+- **In the browser**, when state the URL reads changes, the line fetches again. A request still running is aborted, and an answer that arrives after a newer request started is dropped, so a slow first page can never overwrite the second.
+- **Blocks on client values.** `@if`, `@for` and `@match` on `posts` (or any client state) become blocks the browser renders, in components with `@client`. The server renders them first; the browser renders them again with the same escaping when their values change, and morphs the result into place, keyed by `key`, with transitions. A block can hold elements, text, handlers, bindings and transitions, but not components, `@html` or `@markdown` (WHIP3026).
+- **JSON only.** The response must be JSON. Anything else, a network error or a status of 400 or more becomes `error`: `{ status, message }`.
+
+## Options
+
+An object literal after the URL, checked by the compiler (WHIP3025):
+
+::Sample(name="guides/FetchOptions")
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `server` | `boolean` | `true` | `false`: the server renders `pending` and the browser fetches after load. |
+| `lazy` | `boolean` | `false` | `true`: the server does not wait for the API; the page renders `pending` and the browser fetches right after load. |
+| `immediate` | `boolean` | `true` | `false`: nothing is fetched until `refresh()` is called or the URL's inputs change; `pending` is `false` until then. |
+| `key` | `string` | component, name and URL | The payload key, when two lines must share a result or the URL is long. |
+| `pick` | `string[]` | all fields | Only these fields of the JSON, or of each item of an array, are kept, on the server and in the browser. |
+| `default` | data's type | `null` | `data` before the first answer and after an error. |
+| `dedupe` | `"cancel"` or `"defer"` | `"cancel"` | What `refresh()` does while a request runs: abort it and start again, or wait for it. A changed URL always aborts. |
+| `headers` | `Record<string, string>` | none | Extra request headers. `accept: application/json` is always sent. |
+| `credentials` | `"same-origin"`, `"include"` or `"omit"` | `"same-origin"` | Cookies. With `"include"` the server forwards the visitor's cookies to same-origin calls while rendering, and the browser sends cookies to listed origins. |
+
+`fetch posts: Post[] = url` types `data` as `Post[] | null`; `whippet check` checks the URL, the options and every use of the result.
+
+## Where requests may go
+
+Relative URLs are joined to `runtimeConfig.public.apiBase` when it is set, so one build can point at another backend with `WHIPPET_PUBLIC_API_BASE`. The page's own origin and `apiBase`'s are always allowed; any other origin must be listed in `fetch.origins`:
+
+::Snippet(file="framework/config-fetch.ts")
+
+The list is checked on the server and in the browser, and when the config has a Content Security Policy, its `connect-src` gets the listed origins (starting from `default-src` when it has no `connect-src` of its own).
+
+## Security
+
+::Callout(title="Everything in the payload is visible to users" tone="warning")
+  The payload is part of the page's HTML. Anyone can read it with View Source, including fields the template never shows. Use `pick` to keep only the fields the page needs, and never fetch secrets in a `fetch` line: load them in a `@route` load or a live component's `@server`, which stay on the server.
+
+- The payload is escaped like all JSON Whippet writes into a page: `<`, `>` and `&` become JSON Unicode escapes, so no value can close the tag or start markup.
+- The visitor's cookies reach an in-process call only with `credentials: "include"`. Without it, the API sees an anonymous request even while the server renders a signed-in page.
+- Browser code is compiled ahead of time, so a page with `fetch` lines still works under `script-src 'self'` without `'unsafe-eval'`.
+
+## Limits
+
+- A live action re-renders its component without running its `fetch` lines; the browser keeps its own results.
+- Smooth navigation loads the next page's HTML, which carries its payload, so moving between server-rendered or prerendered pages never calls the API from the browser.
+- Results are JSON data: dates arrive as strings, and Maps and class instances are not supported.
+- Only `GET` requests. Send changes with an action of a live component or a server route.

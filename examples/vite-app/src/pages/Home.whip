@@ -1,0 +1,11 @@
+@import Counter from "../components/Counter.whip"
+@import Notes from "./notes.md"
+
+@props
+  name: string
+
+main
+  h1#title Hello, {name}!
+  p Rendered on the server by Whippet, bundled for the browser by Vite.
+  Notes()
+  Counter(label="Add one")

@@ -7,7 +7,7 @@
  *
  * Code generation runs only when this reports no errors, so it can trust the tree.
  */
-import type { AttributeNode, Code, File, MarkupNode, StyleSection, Template } from "./ast";
+import type { Attribute, AttributeNode, Code, File, MarkupNode, StyleSection, Template } from "./ast";
 import { RAW_TEXT_ELEMENTS, STYLE_PROPERTY, VOID_ELEMENTS, isExecutableAttribute, tagName } from "./codegen/html";
 import { codeSpan } from "./codegen/positions";
 import { splitParams } from "./codegen/scan";
@@ -77,9 +77,29 @@ function checkAttributes(
   }
 }
 
+const CLASS_COLON = /^class:([\w-]+)$/i;
+
+/**
+ * `class:name={...}` is how other template languages toggle a class. In Whippet it is a plain attribute named
+ * `class:name`, so the class never changes; the toggle is `.name={...}` (decision 0591). A warning, because the
+ * attribute is valid HTML and could be meant.
+ */
+function checkClassColon(a: Analysis, attribute: Attribute): void {
+  const name = CLASS_COLON.exec(attribute.name)?.[1];
+  if (name === undefined) return;
+  a.diagnostics.push({
+    code: "WHIP3031",
+    severity: "warning",
+    message: `${attribute.name} is not a conditional class: it renders an attribute named "${attribute.name}".`,
+    span: attribute.span,
+    suggestion: `Write .${name}={...} to add the class "${name}" while the value is true.`,
+  });
+}
+
 function checkAttribute(a: Analysis, attribute: AttributeNode, element: string | null): void {
   switch (attribute.kind) {
     case "Attribute": {
+      checkClassColon(a, attribute);
       if (element === null) return;
       if (isExecutableAttribute(attribute.name) && isDynamic(attribute.value)) {
         report(

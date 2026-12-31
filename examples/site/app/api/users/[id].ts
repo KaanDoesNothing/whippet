@@ -8,8 +8,8 @@ import { findUser } from "../../users";
 
 export const GET = defineRoute({
   params: t.Object({ id: t.Integer({ minimum: 1 }) }),
-  handler: ({ params, notFound }) => {
-    const user = findUser(params.id) ?? notFound();
+  handler: async ({ params, notFound }) => {
+    const user = (await findUser(params.id)) ?? notFound();
     return { id: user.id, name: user.name, bio: user.bio };
   },
 });

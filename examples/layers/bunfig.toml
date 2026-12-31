@@ -1,0 +1,5 @@
+# Compiles `.whip` pages when the site runs from this folder. `whippet dev` registers the loader itself.
+preload = ["./preload.ts"]
+
+[test]
+preload = ["./preload.ts"]

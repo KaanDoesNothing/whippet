@@ -1,0 +1,28 @@
+@import { copy, share, toast } from "whippet-lang/client"
+@import { emoji } from "whippet-lang/emoji"
+
+@client
+  state searching = false
+
+section(aria-labelledby="tools-title")
+  h2#tools-title {emoji.hammerAndWrench} Tools
+  p.row
+    // `data-shortcut` lists the window key handlers in the `?` help dialog; `mod` is Ctrl, or Cmd on a Mac.
+    button#search-button(
+      type="button"
+      data-shortcut="Search"
+      on:click={searching = true}
+      on:keydown.window.mod.k.prevent={searching = true}
+    ) Search
+    button#hello(
+      type="button"
+      data-shortcut="Say hello"
+      on:click={toast("Hello there", { tone: "success" })}
+      on:keydown.window.h={toast("Hello there", { tone: "success" })}
+    ) Say hello
+    button#copy(type="button" on:click={copy("https://example.com/invite")}) Copy invite link
+    button#share(type="button" on:click={share({ title: "Whippet helpers", url: "https://example.com/helpers" })}) Share
+  dialog#search-dialog(modal show={searching} on:close={searching = false} aria-labelledby="search-title")
+    h3#search-title Search
+    input#search(type="search" aria-label="Search" autofocus)
+    button(type="button" on:click={searching = false}) Close

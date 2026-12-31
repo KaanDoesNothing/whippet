@@ -1,0 +1,8 @@
+@props
+  name: string
+  admin: boolean = false
+
+p.greeting
+  | Hello, {name}!
+  @if admin
+    strong  (admin)

@@ -6,6 +6,7 @@
 import { existsSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { resolvedConfig } from "./modules/project";
 import type { Highlight } from "./compiler/markdown";
 import type { CollectionConfig, ContentConfig } from "./content/config";
 import type { PrerenderOptions } from "./prerender/options";
@@ -31,6 +32,11 @@ export interface MarkdownConfig {
    * `@markdown` blocks in templates never allow raw HTML.
    */
   readonly allowHtml?: boolean;
+  /**
+   * Turns `:shortcode:` (`:tada:`, `:thumbsUp:`) into accessible emoji in `.md` files (decision 0510). Off by
+   * default; an unknown shortcode stays as written, with a warning.
+   */
+  readonly emoji?: boolean;
 }
 
 /**
@@ -104,7 +110,9 @@ export async function readSettings(root: string): Promise<ProjectSettings> {
   const name = ["whippet.config.ts", "whippet.config.js"].find((file) => existsSync(join(root, file)));
   if (name === undefined) return NO_SETTINGS;
   const module: unknown = await import(pathToFileURL(resolve(root, name)).href);
-  return settingsOf(typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined);
+  const config: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
+  // With its layers and modules applied, so a base layer's `markdown` counts too (decision 0433).
+  return settingsOf(await resolvedConfig(config, root));
 }
 
 /**

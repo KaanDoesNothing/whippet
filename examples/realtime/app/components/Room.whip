@@ -1,0 +1,39 @@
+@import { publish } from "whippet-lang/realtime"
+@import { addMessage, listMessages } from "../messages"
+@import { nameOf, startVisit } from "../visitor"
+
+@server
+  guard startVisit(ctx)
+  listen "room:lobby"
+  state draft: t.String({ maxLength: 200 }) = ""
+  load messages = listMessages()
+  load me = nameOf(ctx)
+
+  action send()
+    if (draft.trim() === "") return fail({ draft: "Write a message." })
+    addMessage(nameOf(ctx), draft.trim())
+    draft = ""
+    await publish("room:lobby", { from: nameOf(ctx) })
+
+section(aria-labelledby="room-title")
+  h2#room-title Lobby
+  p You are {me}. Messages from other pages appear here as they are sent.
+  ul#messages(aria-label="Messages" aria-live="polite")
+    @for message in messages key message.id
+      li
+        strong {message.author}
+        | : {message.text}
+    @empty
+      li#no-messages No messages yet.
+  form(on:submit.prevent={send()})
+    label(for="draft") Message
+    input#draft(
+      name="draft"
+      autocomplete="off"
+      bind:value={draft}
+      aria-invalid={errors.draft ? "true" : null}
+      aria-describedby={errors.draft ? "draft-error" : null}
+    )
+    button#send(type="submit" disabled={pending(send)}) Send
+    @if errors.draft
+      p.error#draft-error(role="alert") {errors.draft}

@@ -25,8 +25,8 @@ html(lang="en")
     meta(name="color-scheme" content="light dark")
     @whippetHead
     link(rel="alternate" type="text/markdown" href={markdownHref})
-    // Sets the theme before first paint. Site script, not Whippet's runtime; lib/client.ts bundles both.
-    script(src="/theme.js")
+    // `@whippetHead` sets the theme before first paint (`colorMode`, decision 0464). Site script, not Whippet's
+    // runtime; lib/client.ts bundles it.
     script(src="/site.js" defer)
   body(class="flex min-h-dvh flex-col bg-white font-sans text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100")
     a(

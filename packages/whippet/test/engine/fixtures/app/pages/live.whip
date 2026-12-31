@@ -1,0 +1,8 @@
+@import Clicker from "../components/Clicker.whip"
+@import { next } from "../counter"
+
+@route
+  load n = next()
+
+p live {n}
+Clicker()

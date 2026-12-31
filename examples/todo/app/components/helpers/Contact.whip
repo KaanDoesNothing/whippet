@@ -1,0 +1,40 @@
+@import { startVisit } from "../../visitor"
+
+@server
+  guard startVisit(ctx)
+  state name: t.String({ maxLength: 100 }) = ""
+  state message: t.String({ maxLength: 1000 }) = ""
+  state sent = false
+
+  action send()
+    if (name.trim() === "") return fail({ name: "Enter your name." })
+    sent = true
+    name = ""
+    message = ""
+
+@style
+  form { display: grid; gap: 0.5rem; }
+  input, textarea { padding: 0.375rem 0.5rem; font: inherit; border: 1px solid #6e7781; border-radius: 0.25rem; }
+  button { justify-self: start; padding: 0.375rem 0.75rem; font: inherit; border: 1px solid #6e7781; border-radius: 0.25rem; background: #f6f8fa; color: #1f2328; cursor: pointer; }
+  .error { margin: 0; color: #b42318; }
+
+section(aria-labelledby="contact-title")
+  h2#contact-title Write to us
+  form(data-autosave="contact" on:submit.prevent={send()})
+    label(for="name") Name
+    input#name(
+      name="name"
+      autocomplete="name"
+      bind:value={name}
+      aria-invalid={errors.name ? "true" : null}
+      aria-describedby={errors.name ? "name-error" : null}
+    )
+    @if errors.name
+      p.error#name-error(role="alert") {errors.name}
+    label(for="message") Message
+    textarea#message(name="message" rows="4" bind:value={message})
+    label(for="password") Password (never saved in the draft)
+    input#password(name="password" type="password" autocomplete="current-password")
+    button#send(type="submit") Send
+  @if sent
+    p#sent(role="status") Thank you, your message was sent.

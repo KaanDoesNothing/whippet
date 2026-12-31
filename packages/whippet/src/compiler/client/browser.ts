@@ -43,6 +43,8 @@ export interface BrowserContext {
   readonly client: boolean;
   /** The file has `@server`; without it `pending` is not a built-in. */
   readonly live: boolean;
+  /** Names of `fetch` lines, which browser code reads but never assigns (decision 0500). */
+  readonly fetches?: ReadonlySet<string>;
 }
 
 /** A piece rewritten for the browser. */
@@ -259,6 +261,16 @@ function checkWrite(t: Translation, ref: Reference, kind: Kind | undefined): boo
       }
       return !handler && clientWriteInValue(t, ref);
     case "client":
+      if (ref.write === "assign" && t.cx.fetches?.has(ref.name) === true) {
+        problem(
+          t,
+          "WHIP3009",
+          ref,
+          `\`${ref.name}\` is the result of a \`fetch\` line: the runtime fills it, so it cannot be assigned.`,
+          `Change what its URL reads, or call \`${ref.name}.refresh()\` to load it again.`,
+        );
+        return true;
+      }
       return !handler && clientWriteInValue(t, ref);
     default:
       return false;
@@ -315,7 +327,11 @@ function actionCall(t: Translation, ref: Reference): void {
   t.edits.push({ start: last.end, end: call.end, text: "])" });
 }
 
-/** `pending()` or `pending(action)`; returns the end of the replaced call, or -1. */
+/**
+ * `pending()`, `pending(action)` or `pending(action, ...args)` (decision 0531); returns where the references the
+ * rewrite already covers end, or -1. The arguments after the action are ordinary browser code (captured server
+ * values, client state), so they are translated like any other reference.
+ */
 function pendingCall(t: Translation, ref: Reference): number {
   const identifier = t.tree.identifiers.get(ref.start);
   const call = identifier === undefined ? null : directCall(t.tree, identifier);
@@ -329,9 +345,14 @@ function pendingCall(t: Translation, ref: Reference): number {
   }
   const args = call === null ? [] : list(call.arguments);
   const first = args[0];
-  const valid = first === undefined || (args.length === 1 && first.type === "Identifier");
+  const valid = first === undefined || first.type === "Identifier";
   if (call === null || !valid) {
-    problem(t, "WHIP3012", ref, "`pending()` takes the name of one action, or nothing for any action.");
+    problem(
+      t,
+      "WHIP3012",
+      ref,
+      "`pending()` takes the name of one action and optionally its arguments, or nothing for any action.",
+    );
     return -1;
   }
   const action = first === undefined ? null : String(first.name);
@@ -345,13 +366,21 @@ function pendingCall(t: Translation, ref: Reference): number {
     });
     return -1;
   }
+  // The first render happens while no action runs.
+  t.server.push({ start: call.start, end: call.end, text: "false" });
+  const second = args[1];
+  const last = args[args.length - 1];
+  if (action !== null && second !== undefined && last !== undefined) {
+    // `pending(toggle, todo.id)`: true while a call of `toggle` whose first argument equals `todo.id` waits.
+    t.edits.push({ start: call.start, end: second.start, text: `$$s.pending(${JSON.stringify(action)}, [` });
+    t.edits.push({ start: last.end, end: call.end, text: "])" });
+    return first?.end ?? call.end;
+  }
   t.edits.push({
     start: call.start,
     end: call.end,
     text: `$$s.pending(${action === null ? "" : JSON.stringify(action)})`,
   });
-  // The first render happens while no action runs.
-  t.server.push({ start: call.start, end: call.end, text: "false" });
   return call.end;
 }
 

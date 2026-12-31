@@ -2,7 +2,20 @@
  * Declarations inside `@server`, `@client` and `@route`: `guard`, `state`, `load`, `action`, and the route's
  * `params` and `query` schemas.
  */
-import type { Action, ActionParam, Code, Guard, Load, RouteSchema, ServerDeclaration, State, StoreLine } from "../ast";
+import type {
+  Action,
+  ActionParam,
+  Code,
+  Fetch,
+  Guard,
+  Listen,
+  Load,
+  Refresh,
+  RouteSchema,
+  ServerDeclaration,
+  State,
+  StoreLine,
+} from "../ast";
 import { lineIndexAt } from "../lexer";
 import { buildCode, codeAt, codeLineEnd, reportUnclosed, validateCode } from "./code";
 import {
@@ -19,7 +32,7 @@ import {
 import { findTopLevel, matchBracket } from "./scan";
 import { closest } from "./suggest";
 
-const SERVER_KEYWORDS = ["guard", "state", "load", "action"];
+const SERVER_KEYWORDS = ["guard", "listen", "refresh", "state", "load", "action"];
 const ROUTE_KEYWORDS = ["params", "query", "load"];
 
 /** Parses one line of `@server`, with its continuation lines and action body. */
@@ -30,6 +43,10 @@ export function parseServerDeclaration(ctx: Context, index: number): ServerDecla
   switch (keyword) {
     case "guard":
       return parseGuard(ctx, index, keywordEnd);
+    case "listen":
+      return parseListen(ctx, index, keywordEnd);
+    case "refresh":
+      return parseRefresh(ctx, index, keywordEnd);
     case "state":
       return parseState(ctx, index, keywordEnd);
     case "load":
@@ -42,25 +59,26 @@ export function parseServerDeclaration(ctx: Context, index: number): ServerDecla
         index,
         keywordEnd,
         SERVER_KEYWORDS,
-        "`@server` holds `guard`, `state`, `load` and `action`.",
+        "`@server` holds `guard`, `listen`, `refresh`, `state`, `load` and `action`.",
       );
       return null;
   }
 }
 
-/** Parses one line of `@client`: `state`, or `store name` for a shared store (decision 0009). */
-export function parseClientDeclaration(ctx: Context, index: number): State | StoreLine | null {
+/** Parses one line of `@client`: `state`, `store name` for a shared store (decision 0009), or `fetch` (0500). */
+export function parseClientDeclaration(ctx: Context, index: number): State | StoreLine | Fetch | null {
   const line = lineAt(ctx, index);
   const keywordEnd = readIdentifier(ctx.source, line.contentStart);
   const keyword = ctx.source.slice(line.contentStart, keywordEnd);
   if (keyword === "state") return parseState(ctx, index, keywordEnd);
   if (keyword === "store") return parseStore(ctx, index, keywordEnd);
+  if (keyword === "fetch") return parseFetch(ctx, index, keywordEnd);
   unknownDeclaration(
     ctx,
     index,
     keywordEnd,
-    ["state", "store"],
-    "`@client` holds `state` and `store`; move the rest to `@server`.",
+    ["state", "store", "fetch"],
+    "`@client` holds `state`, `store` and `fetch`; move the rest to `@server`.",
   );
   return null;
 }
@@ -230,6 +248,76 @@ function parseGuard(ctx: Context, index: number, keywordEnd: number): Guard {
   const expression = codeAt(ctx, s, e, "expression", s !== e);
   skipDeeper(ctx, index, end);
   return { kind: "Guard", expression, span: span(ctx, line.contentStart, e) };
+}
+
+/** Seconds per unit of a `refresh every` interval; a bare number is seconds, as durations are in config. */
+const INTERVAL_UNITS: Readonly<Record<string, number>> = { "": 1, s: 1, m: 60, h: 3600 };
+/** One day: a longer interval is better served by a reload or a push. */
+const MAX_INTERVAL = 86_400;
+
+/**
+ * `refresh every 30s` (decision 0535): a whole number of seconds (`30`, `30s`), minutes (`5m`) or hours (`1h`),
+ * from one second to one day. Anything else is WHIP2008 with the fix.
+ */
+function parseRefresh(ctx: Context, index: number, keywordEnd: number): Refresh {
+  const line = lineAt(ctx, index);
+  const end = lineEndAt(ctx, line.contentStart);
+  consumeThrough(ctx, end);
+  const [s, e] = trimRange(ctx.source, keywordEnd, end);
+  const text = ctx.source.slice(s, e);
+  const example = "Write `refresh every 30s`, `refresh every 5m` or `refresh every 1h`.";
+  const match = /^every\s+(\d+)(s|m|h)?$/.exec(text);
+  let seconds = 0;
+  if (match === null) {
+    const rest = /^every\s/.test(text) ? text.slice(5).trim() : "";
+    report(
+      ctx,
+      "WHIP2008",
+      s === e ? line.contentStart : s,
+      s === e ? keywordEnd : e,
+      rest === "" ? "`refresh` needs `every` and an interval." : `\`${rest}\` is not an interval.`,
+      example,
+    );
+  } else {
+    seconds = Number(match[1]) * (INTERVAL_UNITS[match[2] ?? ""] ?? 1);
+    if (seconds < 1 || seconds > MAX_INTERVAL) {
+      report(
+        ctx,
+        "WHIP2008",
+        s,
+        e,
+        seconds < 1
+          ? "A refresh interval must be at least one second."
+          : "A refresh interval can be at most one day (`24h`).",
+        seconds < 1
+          ? "For updates the moment they happen, use `listen` and `publish()` instead of a very short interval."
+          : "For data that changes this rarely, a page load is enough; or use `listen` and `publish()`.",
+      );
+    }
+  }
+  skipDeeper(ctx, index, end);
+  return { kind: "Refresh", seconds, span: span(ctx, line.contentStart, e) };
+}
+
+/** `listen topics` (decision 0420): one expression, like a guard. */
+function parseListen(ctx: Context, index: number, keywordEnd: number): Listen {
+  const line = lineAt(ctx, index);
+  const { end } = codeLineEnd(ctx, keywordEnd);
+  consumeThrough(ctx, end);
+  const [s, e] = trimRange(ctx.source, keywordEnd, end);
+  if (s === e) {
+    report(
+      ctx,
+      "WHIP2008",
+      line.contentStart,
+      keywordEnd,
+      "`listen` needs a topic.",
+      'Write `listen "orders"`, or a list such as `listen ["orders", "stock"]`.',
+    );
+  }
+  const expression = codeAt(ctx, s, e, "expression", s !== e);
+  skipDeeper(ctx, index, end);
+  return { kind: "Listen", expression, span: span(ctx, line.contentStart, e) };
 }
 
 function parseLoad(ctx: Context, index: number, keywordEnd: number): Load | null {
@@ -419,4 +507,72 @@ function parseBody(ctx: Context, base: number): Code | null {
   const code = buildCode(ctx, lineAt(ctx, first).start, lineAt(ctx, last).end);
   if (!unclosed) validateCode(ctx, code, "statements");
   return code;
+}
+
+/**
+ * `fetch name = url`, `fetch name: Type = url` or `fetch name = url, { options }` (decision 0500). The URL is
+ * everything up to the first top-level comma; the options are the object literal after it.
+ */
+function parseFetch(ctx: Context, index: number, keywordEnd: number): Fetch | null {
+  const { source } = ctx;
+  const line = lineAt(ctx, index);
+  const { end } = codeLineEnd(ctx, keywordEnd);
+  skipDeeper(ctx, index, end);
+  const named = nameAfter(ctx, keywordEnd, "fetch", "fetch posts = `/api/posts`");
+  if (named === null) return null;
+  const [name, nameEnd] = named;
+  const after = skipSpaces(source, nameEnd, end);
+  const equals = findEquals(ctx, nameEnd, end);
+  const example = `Write \`fetch ${name} = "/api/${name}"\` or \`fetch ${name}: Type = url\`.`;
+  if ((source[after] !== ":" && source[after] !== "=") || equals === -1) {
+    report(
+      ctx,
+      "WHIP2008",
+      line.contentStart,
+      trimRange(source, line.contentStart, end)[1],
+      `\`fetch ${name}\` needs a URL after \`=\`.`,
+      example,
+    );
+    return null;
+  }
+  let type: Code | null = null;
+  if (source[after] === ":") {
+    const [s, e] = trimRange(source, after + 1, equals);
+    if (s === e) report(ctx, "WHIP2008", after, equals + 1, "Expected the type of the data after `:`.", example);
+    else type = codeAt(ctx, s, e, "type");
+  }
+  const comma = findTopLevel(source, equals + 1, end, (i) => source[i] === ",");
+  const urlEnd = comma === -1 ? end : comma;
+  const [urlStart, urlStop] = trimRange(source, equals + 1, urlEnd);
+  if (urlStart === urlStop) {
+    report(ctx, "WHIP2008", equals, equals + 1, `\`fetch ${name}\` needs a URL after \`=\`.`, example);
+    return null;
+  }
+  const url = codeAt(ctx, equals + 1, urlEnd, "expression");
+  let options: Code | null = null;
+  if (comma !== -1) {
+    const [s, e] = trimRange(source, comma + 1, end);
+    if (s === e || source[s] !== "{" || source[e - 1] !== "}") {
+      report(
+        ctx,
+        "WHIP2008",
+        comma,
+        Math.max(e, comma + 1),
+        "The options of a `fetch` line are one object literal after the URL.",
+        `Write \`fetch ${name} = url, { lazy: true }\`.`,
+      );
+      return null;
+    }
+    options = codeAt(ctx, s, e, "expression");
+  }
+  const last = options ?? url;
+  return {
+    kind: "Fetch",
+    name,
+    nameSpan: span(ctx, nameEnd - name.length, nameEnd),
+    type,
+    url,
+    options,
+    span: span(ctx, line.contentStart, last.span.end.offset),
+  };
 }

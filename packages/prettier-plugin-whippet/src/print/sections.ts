@@ -41,6 +41,7 @@ export function printSections(ctx: PrintContext, file: ast.File, out: Entry[]): 
     const lines = [
       ...file.client.states.map((state) => entry(state.span.start.offset, 1, printState(ctx, state))),
       ...file.client.stores.map((line) => entry(line.span.start.offset, 1, `store ${line.name}`)),
+      ...file.client.fetches.map((line) => entry(line.span.start.offset, 1, printFetch(ctx, line))),
     ];
     out.push(...lines.sort((a, b) => a.start - b.start));
   }
@@ -57,11 +58,25 @@ function printState(ctx: PrintContext, state: ast.State): string {
   return `state ${state.name}${annotation} = ${inlineCode(ctx, state.init)}`;
 }
 
+/** `fetch name: Type = url, { options }` (decision 0500). */
+function printFetch(ctx: PrintContext, line: ast.Fetch): string {
+  const annotation = line.type === null ? "" : `: ${verbatim(ctx.source, line.type)}`;
+  const options = line.options === null ? "" : `, ${inlineCode(ctx, line.options)}`;
+  return `fetch ${line.name}${annotation} = ${inlineCode(ctx, line.url)}${options}`;
+}
+
 function printDeclaration(ctx: PrintContext, node: ast.ServerDeclaration, out: Entry[]): void {
   const at = node.span.start.offset;
   switch (node.kind) {
     case "Guard":
       out.push(entry(at, 1, `guard ${inlineCode(ctx, node.expression)}`));
+      return;
+    case "Refresh":
+      // The author's unit stays (`120s` is not rewritten to `2m`); only the spacing is normalized (decision 0535).
+      out.push(entry(at, 1, ctx.source.text.slice(at, node.span.end.offset).trim().replace(/\s+/g, " ")));
+      return;
+    case "Listen":
+      out.push(entry(at, 1, `listen ${inlineCode(ctx, node.expression)}`));
       return;
     case "State":
       out.push(entry(at, 1, printState(ctx, node)));

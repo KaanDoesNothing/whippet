@@ -1,0 +1,6 @@
+@import Feed from "../../components/helpers/Feed.whip"
+
+h1 Load more and polling
+Feed()
+p
+  a(href="/") Back to the task list

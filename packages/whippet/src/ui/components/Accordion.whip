@@ -1,0 +1,11 @@
+@import "../styles/tokens.css"
+@import "../styles/accordion.css"
+
+// Accordion (decision 0521), the WAI-ARIA accordion pattern. Items are AccordionItem calls. With `single`, opening
+// one item closes the others. It has no browser code itself, so the items' content keeps the caller's own.
+@props
+  id: string
+  single: boolean = false
+
+div.ui-accordion(id={id} data-single={single ? "true" : null})
+  @children

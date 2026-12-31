@@ -1,0 +1,12 @@
+@import DataTable from "whippet-lang/ui/DataTable.whip"
+
+@let languages = [{ id: 1, name: "Whippet", year: 2026, typed: true }, { id: 2, name: "Pug", year: 2010, typed: false }, { id: 3, name: "Haml", year: 2006, typed: false }, { id: 4, name: "TypeScript", year: 2012, typed: true }, { id: 5, name: "Elm", year: 2012, typed: true }]
+
+DataTable(
+  id="languages"
+  caption="Languages"
+  columns={[{ key: "name", label: "Name", sortable: true }, { key: "year", label: "Year", sortable: true, numeric: true }, { key: "typed", label: "Typed" }]}
+  rows={languages}
+  pageSize={3}
+  selectable={true}
+)

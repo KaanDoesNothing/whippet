@@ -170,7 +170,7 @@ describe("not found", () => {
 describe("errors in pages", () => {
   test("a throwing load is a server error", async () => {
     expect((await get("/boom")).status).toBe(500);
-    const production = app({ production: true, log: () => undefined });
+    const production = app({ production: true, onError: () => undefined });
     const response = await get("/boom", "GET", production);
     expect(response.status).toBe(500);
     expect(response.body).toContain("Something went wrong");
@@ -235,7 +235,7 @@ describe("config and createApp", () => {
 
   test("createApp mounts app/pages and public/ by convention", async () => {
     const site = await createApp(
-      { secret: SECRET, context: emptyContext, identity: () => "guest", log: () => undefined },
+      { secret: SECRET, context: emptyContext, identity: () => "guest", onError: () => undefined },
       { root: FIXTURES },
     );
     expect((await get("/", "GET", site)).body).toContain("<p>home</p>");

@@ -1,0 +1,23 @@
+@props
+  name: string
+  link: string
+
+@style
+  .card { background: #ffffff; padding: 24px; color: var(--ink, #111111); }
+  h1 { font-size: 24px; margin: 0 0 12px; }
+  a.button { background: #0f766e; color: #ffffff; padding: 12px 20px; text-decoration: none; }
+  a.button:hover { background: #115e59; }
+  @media (prefers-color-scheme: dark) {
+    .card { background: #0f172a; color: #e2e8f0; }
+  }
+
+title Welcome, {name}
+meta(name="preheader" content="Confirm your address to get started.")
+div.card
+  h1 Welcome, {name}!
+  p Thanks for signing up. Confirm your address:
+  p
+    a.button(href={link}) Confirm my address
+  ul
+    li One
+    li Two

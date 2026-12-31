@@ -1,5 +1,5 @@
 @client
-  state open = false
+  state count = 1
 
-@if open
-  p The menu is open.
+@let double = count * 2
+p Twice: {double}

@@ -1,0 +1,47 @@
+@import "../../ui/styles/tokens.css"
+@import "./auth.css"
+@import Field from "./Field.whip"
+@import { accountsPage } from "../page-data"
+@import { accountForms } from "../forms"
+
+// The built-in sign-up page (decision 0566). Replace it with app/pages/auth/sign-up.whip.
+@route
+  load title = "Sign up"
+  load accounts = accountsPage(ctx)
+  load submitted = await accountForms.signUp.submitted()
+
+section.auth
+  h1 Sign up
+  @if submitted.errors.form
+    p.auth-error(role="alert") {submitted.errors.form}
+  form(method="post" action={accounts.paths.signUp})
+    Field(
+      form="sign-up"
+      name="name"
+      label="Name"
+      autocomplete="name"
+      value={String(submitted.values.name ?? "")}
+      error={submitted.errors.name ?? ""}
+    )
+    Field(
+      form="sign-up"
+      name="email"
+      label="Email"
+      type="email"
+      autocomplete="email"
+      value={String(submitted.values.email ?? "")}
+      error={submitted.errors.email ?? ""}
+    )
+    Field(
+      form="sign-up"
+      name="password"
+      label="Password"
+      type="password"
+      autocomplete="new-password"
+      error={submitted.errors.password ?? ""}
+      hint="At least {accounts.minPasswordLength} characters."
+    )
+    button(type="submit") Create account
+  @if accounts.paths.signIn
+    p
+      a(href={accounts.paths.signIn}) Sign in to an existing account

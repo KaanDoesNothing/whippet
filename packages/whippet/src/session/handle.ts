@@ -122,7 +122,7 @@ function storeBackend(store: SessionStore): Backend {
  *
  * @example
  * ```ts
- * const config = sessionConfig({ store: memoryStore() }, { secret, production: true, loginPath: "/login" });
+ * const config = sessionConfig({ store: memorySessionStore() }, { secret, production: true, loginPath: "/login" });
  * config.cookieName; // "__Host-whippet_session"
  * ```
  */
@@ -133,7 +133,7 @@ export function sessionConfig(
   const base = options.cookieName ?? DEFAULT_COOKIE;
   if (!/^[\w.-]+$/.test(base) || base.startsWith("__")) {
     throw new Error(
-      `whippet({ session: { cookieName } }): ${JSON.stringify(base)} must be letters, digits, "_", "-" or "." ` +
+      `whippet: session.cookieName: ${JSON.stringify(base)} must be letters, digits, "_", "-" or "." ` +
         `and must not start with "__".`,
     );
   }
@@ -144,7 +144,7 @@ export function sessionConfig(
   return {
     cookieName,
     secure: plugin.production,
-    maxAge: parseDuration(options.maxAge ?? DEFAULT_MAX_AGE, "whippet({ session: { maxAge } })"),
+    maxAge: parseDuration(options.maxAge ?? DEFAULT_MAX_AGE, "session.maxAge"),
     rolling: options.rolling ?? false,
     loginPath: plugin.loginPath,
     backend,

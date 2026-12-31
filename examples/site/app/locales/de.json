@@ -3,17 +3,28 @@
     "name": "Whippet-Beispielseite",
     "language": "Deutsch"
   },
+  "theme": {
+    "dark": "Dunkles Design"
+  },
   "nav": {
     "label": "Hauptmenü",
     "home": "Start",
     "about": "Über",
     "users": "Benutzer",
     "account": "Konto",
-    "languages": "Sprachen"
+    "languages": "Sprachen",
+    "contact": "Kontakt"
   },
   "visitor": {
     "signedIn": "Angemeldet als {name}.",
     "signedOut": "Nicht angemeldet."
+  },
+  "signup": {
+    "title": "Registrieren",
+    "intro": "Wir schicken dir eine E-Mail, um deine Adresse zu bestätigen.",
+    "name": "Name",
+    "email": "E-Mail",
+    "submit": "Registrieren"
   },
   "home": {
     "description": "Ein Beispiel für Whippet-Dateirouten, Serverrouten, Middleware und Fehlerseiten.",
@@ -26,5 +37,24 @@
     "body": "Whippet ist ein Experiment, aus Neugier gebaut, um zu sehen, was KI kann.",
     "photo": "Ein Hafen in der Abenddämmerung, als Farbverlauf gezeichnet",
     "logo": "Das Whippet-Logo"
+  },
+  "form": {
+    "required": "Dieses Feld ist erforderlich."
+  },
+  "contact": {
+    "title": "Kontakt",
+    "name": "Name",
+    "email": "E-Mail",
+    "message": "Nachricht",
+    "send": "Senden",
+    "sent": "Danke. Ihre Nachricht wurde gesendet.",
+    "tooShort": "Bitte schreiben Sie etwas mehr: mindestens 10 Zeichen."
+  },
+  "account": {
+    "avatar": "Avatar",
+    "choose": "Bild wählen (PNG, JPEG oder WebP, bis 1 MB)",
+    "upload": "Avatar speichern",
+    "none": "Noch kein Avatar.",
+    "progress": "Upload-Fortschritt"
   }
 }

@@ -85,3 +85,25 @@ export function staticFiles(dir: string, options: FileOptions = {}): (request: R
     }
   };
 }
+
+/**
+ * Serves from several `staticFiles` handlers, the last one first: a project's `public/robots.txt` wins over a base
+ * layer's (decision 0433).
+ *
+ * @example
+ * ```ts
+ * const serve = layeredFiles([staticFiles("/repo/base/public"), staticFiles("/repo/site/public")]);
+ * ```
+ */
+export function layeredFiles(
+  handlers: readonly ((request: Request) => Promise<Response | null>)[],
+): (request: Request) => Promise<Response | null> {
+  if (handlers.length === 1 && handlers[0] !== undefined) return handlers[0];
+  return async (request) => {
+    for (let index = handlers.length - 1; index >= 0; index--) {
+      const response = await handlers[index]?.(request);
+      if (response !== undefined && response !== null) return response;
+    }
+    return null;
+  };
+}

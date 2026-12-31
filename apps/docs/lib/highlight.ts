@@ -40,8 +40,8 @@ export async function createHighlight(): Promise<Highlight> {
   const highlighter = await createHighlighter({
     themes: ["github-light-default", "github-dark-default"],
     // Markdown for the .md error samples; it highlights its YAML frontmatter with the yaml grammar.
-    // Pug, Vue and PHP for the "Coming from" pages. Real Pug is fenced as `jade`, because `pug` means Whippet here.
-    langs: [grammar, ...EMBEDDED, "html", "bash", "toml", "json", "markdown", "yaml", "pug", "vue", "php"],
+    // Pug, Vue and PHP for the "Coming from" pages. Real Pug is fenced as `jade`, because `pug` means Whippet here. SQL for migrations.
+    langs: [grammar, ...EMBEDDED, "html", "bash", "toml", "json", "markdown", "yaml", "pug", "vue", "php", "sql"],
   });
   return (source, given) => {
     const lang = ALIASES[given] ?? given;

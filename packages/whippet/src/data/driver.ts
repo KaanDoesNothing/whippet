@@ -1,0 +1,164 @@
+/**
+ * Drivers (decision 0552): the small interface the query builder needs from a database, with one implementation
+ * over `whippet-lang/db` (SQLite through `bun:sqlite`) and one over `Bun.SQL` (Postgres). Both are asynchronous, so
+ * code written against SQLite runs unchanged on Postgres.
+ */
+import { SQL, type TransactionSQL } from "bun";
+import type { SQLQueryBindings } from "bun:sqlite";
+import type { AppDatabase } from "../db/index";
+import type { Dialect } from "./sql";
+
+/**
+ * One row as the database returned it.
+ *
+ * @example
+ * ```ts
+ * const row: RawRow = { id: 1, email: "ada@example.com" };
+ * ```
+ */
+export type RawRow = Record<string, unknown>;
+
+/**
+ * What the data layer asks of a database.
+ *
+ * @example
+ * ```ts
+ * const rows = await driver.all('SELECT * FROM "users" WHERE "id" = ?', [1]);
+ * ```
+ */
+export interface Driver {
+  readonly dialect: Dialect;
+  /** Runs one statement with parameters and returns its rows (none for a statement without `RETURNING`). */
+  all(text: string, params: readonly unknown[]): Promise<RawRow[]>;
+  /** Runs SQL without parameters, several statements allowed (migrations). */
+  exec(text: string): Promise<void>;
+  /** Runs `fn` in a transaction (a savepoint when already in one): committed when it resolves. */
+  transaction<T>(fn: (driver: Driver) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+/** Values `bun:sqlite` binds. `toDatabase` has turned booleans, dates and JSON into these already. */
+function bindings(params: readonly unknown[]): SQLQueryBindings[] {
+  return params.map((value) => {
+    if (value === undefined) return null;
+    if (
+      value === null ||
+      typeof value === "string" ||
+      typeof value === "number" ||
+      typeof value === "bigint" ||
+      typeof value === "boolean" ||
+      value instanceof Uint8Array
+    ) {
+      return value;
+    }
+    if (value instanceof Date) return value.toISOString();
+    return JSON.stringify(value);
+  });
+}
+
+/**
+ * A driver over a `defineDatabase` SQLite database. `bun:sqlite` has one connection and synchronous calls, so an
+ * open transaction holds a gate: queries from outside it wait until it ends instead of running inside it.
+ *
+ * @example
+ * ```ts
+ * const driver = sqliteDriver(defineDatabase({ path: "data/app.sqlite" }));
+ * ```
+ */
+export function sqliteDriver(database: AppDatabase): Driver {
+  let gate: Promise<void> = Promise.resolve();
+  let savepoints = 0;
+
+  const run = (text: string, params: readonly unknown[]): RawRow[] => {
+    // Rows of bun:sqlite are plain objects keyed by column name.
+    return database.sqlite.query(text).all(...bindings(params)) as RawRow[];
+  };
+
+  const scoped = (inside: boolean): Driver => ({
+    dialect: "sqlite",
+    async all(text, params) {
+      if (!inside) await gate;
+      return run(text, params);
+    },
+    async exec(text) {
+      if (!inside) await gate;
+      database.sqlite.run(text);
+    },
+    async transaction<T>(fn: (driver: Driver) => Promise<T>): Promise<T> {
+      if (inside) {
+        savepoints += 1;
+        const name = `whippet_${savepoints.toString()}`;
+        database.sqlite.run(`SAVEPOINT ${name}`);
+        try {
+          const result = await fn(scoped(true));
+          database.sqlite.run(`RELEASE ${name}`);
+          return result;
+        } catch (error) {
+          database.sqlite.run(`ROLLBACK TO ${name}`);
+          database.sqlite.run(`RELEASE ${name}`);
+          throw error;
+        }
+      }
+      const before = gate;
+      let open: () => void = () => undefined;
+      gate = new Promise((resolve) => {
+        open = resolve;
+      });
+      await before;
+      database.sqlite.run("BEGIN IMMEDIATE");
+      try {
+        const result = await fn(scoped(true));
+        database.sqlite.run("COMMIT");
+        return result;
+      } catch (error) {
+        database.sqlite.run("ROLLBACK");
+        throw error;
+      } finally {
+        open();
+      }
+    },
+    async close() {
+      await gate;
+      database.close();
+    },
+  });
+  return scoped(false);
+}
+
+/** Anything with `unsafe`, `savepoint`: the client, a transaction or a savepoint of `Bun.SQL`. */
+type Client = SQL | TransactionSQL;
+
+/**
+ * A driver over `Bun.SQL` for Postgres. The pool hands each transaction its own connection.
+ *
+ * @example
+ * ```ts
+ * const driver = postgresDriver("postgres://app:secret@localhost:5432/app");
+ * ```
+ */
+export function postgresDriver(url: string): Driver {
+  const root = new SQL(url);
+  let savepoints = 0;
+  const wrap = (client: Client, inside: TransactionSQL | null): Driver => ({
+    dialect: "postgres",
+    async all(text, params) {
+      const rows: unknown = await client.unsafe(text, [...params]);
+      // `unsafe` resolves to the rows, an array of plain objects, with the result's metadata on it.
+      return Array.isArray(rows) ? [...(rows as RawRow[])] : [];
+    },
+    async exec(text) {
+      await client.unsafe(text);
+    },
+    async transaction<T>(fn: (driver: Driver) => Promise<T>): Promise<T> {
+      if (inside !== null) {
+        savepoints += 1;
+        return inside.savepoint(`whippet_${savepoints.toString()}`, (sp: TransactionSQL) => fn(wrap(sp, sp))); // The callback's own result.
+      }
+      return root.begin((tx) => fn(wrap(tx, tx))); // As above.
+    },
+    async close() {
+      await root.close();
+    },
+  });
+  return wrap(root, null);
+}
