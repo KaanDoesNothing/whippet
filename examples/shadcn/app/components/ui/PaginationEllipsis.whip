@@ -1,0 +1,15 @@
+@import { cn } from "whippet-lang/ui"
+@import LucideIcon from "./LucideIcon.whip"
+
+// PaginationEllipsis (decision 0655), from shadcn/ui (MIT): pages left out between links.
+@props
+  label: string = "More pages"
+  class: string = ""
+
+span(
+  class={cn("flex size-9 items-center justify-center", className)}
+  data-slot="pagination-ellipsis"
+  aria-hidden="true"
+)
+  LucideIcon(name="ellipsis")
+  span.sr-only {label}

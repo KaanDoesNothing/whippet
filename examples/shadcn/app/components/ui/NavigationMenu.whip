@@ -1,0 +1,80 @@
+@import { cn } from "whippet-lang/ui"
+@import LucideIcon from "./LucideIcon.whip"
+
+// NavigationMenu (decision 0675), shadcn/ui's navigation menu: a site's main links, where an item with `links` is a
+// button that shows a panel of them (WAI-ARIA disclosure navigation). Enter or Space opens a panel, Escape closes it
+// with focus back on its button, and moving focus or the pointer elsewhere closes it. `current` marks the page's
+// link with `aria-current="page"`.
+@props
+  id: string
+  label: string
+  items: readonly { label: string, href?: string, links?: readonly { title: string, href: string, description?: string }[] }[]
+  current: string | null = null
+  class: string = ""
+  ...attrs
+
+@client
+  state open = -1
+
+nav(
+  id={id}
+  aria-label={label}
+  class={cn("relative flex max-w-max flex-1 items-center justify-center", className)}
+  data-slot="navigation-menu"
+  on:focusout={
+    const root = $event.target instanceof Element ? $event.target.closest("[data-slot=navigation-menu]") : null;
+    if (root instanceof Node && !($event.relatedTarget instanceof Node && root.contains($event.relatedTarget)))
+      open = -1;
+  }
+  on:keydown={
+    if ($event.key !== "Escape" || open < 0) return;
+    const index = open;
+    open = -1;
+    document.getElementById(`${id}-${String(index)}-trigger`)?.focus();
+  }
+  on:mouseleave={open = -1}
+  {...attrs}
+)
+  ul(class="m-0 flex flex-1 list-none flex-wrap items-center justify-center gap-1 p-0" data-slot="navigation-menu-list")
+    @for item, index in items key item.label
+      li(class="relative" data-slot="navigation-menu-item")
+        @if item.links
+          button(
+            type="button"
+            class="group inline-flex h-9 w-max items-center justify-center gap-1 rounded-md bg-background px-4 py-2 text-sm font-medium transition-[color,box-shadow] outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-expanded:bg-accent/50 motion-reduce:transition-none"
+            aria-expanded={open === index}
+            id="{id}-{index}-trigger"
+            aria-controls="{id}-{index}-panel"
+            data-slot="navigation-menu-trigger"
+            on:click={open = open === index ? -1 : index}
+          )
+            | {item.label}
+            LucideIcon(
+              name="chevron-down"
+              class="size-3 transition-transform duration-300 group-aria-expanded:rotate-180 motion-reduce:transition-none"
+            )
+          div(
+            id="{id}-{index}-panel"
+            class="absolute start-0 top-full z-50 mt-1.5 w-[min(32rem,calc(100vw-2rem))] rounded-md border bg-popover p-2 text-popover-foreground shadow"
+            show={open === index}
+            data-slot="navigation-menu-content"
+          )
+            ul(class="m-0 grid list-none gap-1 p-0 sm:grid-cols-2")
+              @for link in item.links key link.href
+                li
+                  a(
+                    href={link.href}
+                    aria-current={link.href === current ? "page" : null}
+                    class="flex flex-col gap-1 rounded-sm p-2 text-sm transition-all outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-accent/50"
+                    data-slot="navigation-menu-link"
+                  )
+                    span(class="font-medium leading-none") {link.title}
+                    @if link.description
+                      span(class="line-clamp-2 text-muted-foreground") {link.description}
+        @else
+          a(
+            href={item.href ?? "#"}
+            aria-current={item.href === current ? "page" : null}
+            class="inline-flex h-9 w-max items-center justify-center rounded-md bg-background px-4 py-2 text-sm font-medium transition-[color,box-shadow] outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-accent/50"
+            data-slot="navigation-menu-link"
+          ) {item.label}

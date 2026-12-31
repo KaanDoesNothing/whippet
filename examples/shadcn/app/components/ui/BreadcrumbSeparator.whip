@@ -1,0 +1,20 @@
+@import { cn } from "whippet-lang/ui"
+@import LucideIcon from "./LucideIcon.whip"
+
+// BreadcrumbSeparator (decision 0655), from shadcn/ui (MIT): a chevron between items, hidden from assistive
+// technology. Content replaces the chevron.
+@props
+  class: string = ""
+  ...attrs
+
+li(
+  class={cn("[&>svg]:size-3.5", className)}
+  data-slot="breadcrumb-separator"
+  role="presentation"
+  aria-hidden="true"
+  {...attrs}
+)
+  @children
+  @if false
+    |
+  LucideIcon(name="chevron-right" class="size-3.5")

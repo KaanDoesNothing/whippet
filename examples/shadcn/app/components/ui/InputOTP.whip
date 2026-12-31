@@ -1,0 +1,68 @@
+@import { cn } from "whippet-lang/ui"
+@import LucideIcon from "./LucideIcon.whip"
+
+// InputOTP (decision 0677), shadcn/ui's one-time code field: one real `<input>` (so pasting, autofill of codes from
+// messages, the keyboard and screen readers all work as in any field) drawn as separate slots, in `groups` with a
+// separator between them. `value` is bindable (decision 0671); `complete` is sent once every slot is filled; with
+// `name` it is submitted with the form. `label` names the field. The input lies over the slots, so its own focus ring
+// (around the whole field) is the focus indicator; the active slot's ring only marks where the next character goes.
+@props
+  id: string
+  label: string
+  length: number = 6
+  groups: readonly number[] | null = null
+  value: string = ""
+  name: string | null = null
+  pattern: "digits" | "alphanumeric" = "digits"
+  disabled: boolean = false
+  class: string = ""
+  on:valuechange: string
+  on:complete: string
+  ...attrs
+
+@client
+  state focused = false
+
+@let counts = groups ?? [length]
+@let slotsByGroup = counts.map((count, at) => Array.from({ length: count }, (_, index) => counts.slice(0, at).reduce((sum, size) => sum + size, 0) + index))
+
+div(
+  class={cn("relative flex w-fit items-center gap-2 has-disabled:opacity-50", className)}
+  data-slot="input-otp"
+  {...attrs}
+)
+  input(
+    id={id}
+    aria-label={label}
+    name={name}
+    value={value}
+    autocomplete="one-time-code"
+    inputmode={pattern === "digits" ? "numeric" : "text"}
+    maxlength={length}
+    pattern={pattern === "digits" ? `\\d{${String(length)}}` : `[0-9A-Za-z]{${String(length)}}`}
+    spellcheck="false"
+    disabled={disabled}
+    class="absolute inset-0 z-10 h-full w-full cursor-text rounded-md bg-transparent text-transparent caret-transparent outline-none selection:bg-transparent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed"
+    on:input={
+      const input = $event.target;
+      if (!(input instanceof HTMLInputElement)) return;
+      const clean = input.value.replace(pattern === "digits" ? /\D/g : /[^0-9a-z]/gi, "").slice(0, length);
+      if (input.value !== clean) input.value = clean;
+      value = clean;
+      dispatch("valuechange", clean);
+      if (clean.length === length) dispatch("complete", clean);
+    }
+    on:focus={focused = true}
+    on:blur={focused = false}
+  )
+  @for slots, at in slotsByGroup key slots.join("-")
+    @if at > 0
+      div(class="text-muted-foreground" aria-hidden="true" data-slot="input-otp-separator")
+        LucideIcon(name="minus")
+    div(class="flex items-center" aria-hidden="true" data-slot="input-otp-group")
+      @for index in slots key index
+        div(
+          class="relative flex h-9 w-9 items-center justify-center border-y border-e border-input text-sm shadow-xs transition-all first:rounded-s-md first:border-s last:rounded-e-md data-[active=true]:z-10 data-[active=true]:border-ring data-[active=true]:ring-[3px] data-[active=true]:ring-ring/50 motion-reduce:transition-none dark:bg-input/30"
+          data-active={focused && Math.min(value.length, length - 1) === index}
+          data-slot="input-otp-slot"
+        ) {value[index] ?? ""}

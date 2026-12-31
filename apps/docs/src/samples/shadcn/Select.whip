@@ -1,0 +1,12 @@
+@import Label from "whippet-lang/ui/shadcn/Label.whip"
+@import Select from "whippet-lang/ui/shadcn/Select.whip"
+@import SelectGroup from "whippet-lang/ui/shadcn/SelectGroup.whip"
+@import SelectItem from "whippet-lang/ui/shadcn/SelectItem.whip"
+
+div(class="grid max-w-sm gap-2")
+  Label(for="sample-fruit") Fruit
+  Select(id="sample-fruit" name="fruit")
+    SelectGroup(label="Fruits")
+      SelectItem(value="apple") Apple
+      SelectItem(value="banana" selected={true}) Banana
+      SelectItem(value="blueberry") Blueberry

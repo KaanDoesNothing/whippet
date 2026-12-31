@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// TableCaption (decision 0655), from shadcn/ui (MIT). The table's name.
+@props
+  class: string = ""
+  ...attrs
+
+caption(class={cn("mt-4 text-sm text-muted-foreground", className)} data-slot="table-caption" {...attrs})
+  @children

@@ -1,0 +1,22 @@
+@import { cn } from "whippet-lang/ui"
+
+// Sidebar (decision 0677), shadcn/ui's sidebar: the panel of a SidebarProvider, with SidebarHeader, SidebarContent
+// and SidebarFooter in it. `side` puts it at the start or the end. With `collapsible="offcanvas"` the provider's
+// trigger slides it away (it is then hidden from the keyboard and assistive technology too); with `none` it stays.
+// `label` names its landmark.
+@props
+  label: string = "Sidebar"
+  side: "start" | "end" = "start"
+  collapsible: "offcanvas" | "none" = "offcanvas"
+  class: string = ""
+  ...attrs
+
+aside(
+  aria-label={label}
+  class={cn("fixed inset-y-0 z-50 hidden w-72 flex-col bg-sidebar text-sidebar-foreground group-data-[mobile-open=true]/sidebar-wrapper:flex md:sticky md:top-0 md:z-auto md:flex md:h-svh md:w-(--sidebar-width) md:shrink-0 md:transition-[width,visibility] md:duration-200 motion-reduce:transition-none", side === "start" ? "start-0 border-e" : "end-0 order-last border-s", collapsible === "offcanvas" ? "md:group-data-[state=collapsed]/sidebar-wrapper:invisible md:group-data-[state=collapsed]/sidebar-wrapper:w-0 md:group-data-[state=collapsed]/sidebar-wrapper:overflow-hidden md:group-data-[state=collapsed]/sidebar-wrapper:border-0" : "", className)}
+  data-side={side}
+  data-collapsible={collapsible}
+  data-slot="sidebar"
+  {...attrs}
+)
+  @children

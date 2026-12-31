@@ -1,0 +1,22 @@
+@import Sidebar from "whippet-lang/ui/shadcn/Sidebar.whip"
+@import SidebarContent from "whippet-lang/ui/shadcn/SidebarContent.whip"
+@import SidebarGroup from "whippet-lang/ui/shadcn/SidebarGroup.whip"
+@import SidebarInset from "whippet-lang/ui/shadcn/SidebarInset.whip"
+@import SidebarMenu from "whippet-lang/ui/shadcn/SidebarMenu.whip"
+@import SidebarMenuButton from "whippet-lang/ui/shadcn/SidebarMenuButton.whip"
+@import SidebarMenuItem from "whippet-lang/ui/shadcn/SidebarMenuItem.whip"
+@import SidebarProvider from "whippet-lang/ui/shadcn/SidebarProvider.whip"
+@import SidebarTrigger from "whippet-lang/ui/shadcn/SidebarTrigger.whip"
+
+div(class="overflow-hidden rounded-lg border")
+  SidebarProvider(class="min-h-64")
+    Sidebar(label="Sample sidebar" class="md:static md:h-auto")
+      SidebarContent
+        SidebarGroup(id="sample-sidebar-nav" label="Application")
+          SidebarMenu
+            SidebarMenuItem
+              SidebarMenuButton(href="/shadcn/sidebar" active={true}) Sidebar
+            SidebarMenuItem
+              SidebarMenuButton(href="/shadcn/overview") Overview
+    SidebarInset(class="p-4")
+      SidebarTrigger

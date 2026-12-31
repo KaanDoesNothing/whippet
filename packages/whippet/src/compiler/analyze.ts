@@ -18,6 +18,7 @@ import { checkServer, type LiveCheck } from "./live/check-server";
 import { fileNames, type FileNames } from "./live/names";
 import type { ClientPlan } from "./client/plan";
 import { findInterpolations } from "./style/interpolation";
+import { propLocal } from "./props";
 
 interface Analysis {
   readonly source: string;
@@ -264,7 +265,7 @@ function checkRoute(a: Analysis, file: File, filename: string): void {
       "Move the file into `pages/`, or remove `@route` and pass the data as props.",
     );
   }
-  const taken = new Set(["params", "query", ...(file.props?.props ?? []).map((prop) => prop.name)]);
+  const taken = new Set(["params", "query", ...(file.props?.props ?? []).map((prop) => propLocal(prop.name))]);
   for (const load of route.loads) {
     if (taken.has(load.name)) {
       report(

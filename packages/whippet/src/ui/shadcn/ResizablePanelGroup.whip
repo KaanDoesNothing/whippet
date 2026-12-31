@@ -1,0 +1,16 @@
+@import { cn } from "whippet-lang/ui"
+
+// ResizablePanelGroup (decision 0677), from shadcn/ui (MIT): panels side by side (or stacked with
+// `direction="vertical"`) with a ResizableHandle between each pair. Panels and handles go in it as content.
+@props
+  direction: "horizontal" | "vertical" = "horizontal"
+  class: string = ""
+  ...attrs
+
+div(
+  class={cn("flex h-full w-full data-[direction=vertical]:flex-col", className)}
+  data-direction={direction}
+  data-slot="resizable-panel-group"
+  {...attrs}
+)
+  @children

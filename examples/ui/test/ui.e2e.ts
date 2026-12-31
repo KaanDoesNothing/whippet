@@ -352,6 +352,28 @@ describe("CommandPalette", () => {
     await page.keyboard.press("Enter");
     await page.waitForURL(/\/tabs$/);
   });
+
+  test("opened again before the browser fires its close event, it stays open", async () => {
+    await open("palette");
+    await page.keyboard.press("Control+k");
+    await poll(() => visible(".ui-palette-dialog")).toBe(true);
+    // The browser fires `close` in a task of its own: reopening in the same task makes that event arrive while the
+    // dialog is open again, as a fast Ctrl+K right after choosing a command can. It must not close the dialog.
+    const stillOpen = await page.evaluate(async () => {
+      const dialog = document.querySelector(".ui-palette-dialog");
+      if (!(dialog instanceof HTMLDialogElement)) return null;
+      const fired = new Promise((resolve) => {
+        dialog.addEventListener("close", () => setTimeout(resolve), { once: true });
+      });
+      dialog.close();
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true }));
+      await fired;
+      return dialog.open;
+    });
+    expect(stillOpen).toBe(true);
+    expect(await attr(".ui-palette-button", "aria-expanded")).toBe("true");
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("role"))).toBe("combobox");
+  });
 });
 
 describe("Skeleton", () => {
@@ -362,6 +384,8 @@ describe("Skeleton", () => {
     await page.click("#toggle");
     expect(await visible("#placeholder")).toBe(false);
     expect(await visible("#content")).toBe(true);
+    // A tag chosen by client state, in a block the browser renders (decision 0683).
+    expect(await page.locator("#loaded").evaluate((element) => element.localName)).toBe("aside");
   });
 });
 

@@ -1,0 +1,10 @@
+@import "./sonner.css"
+
+// Toaster (decision 0659), shadcn/ui's Sonner toasts on Whippet's own toasts (`toasts: true`, decision 0513): put it
+// once in the layout and show messages with `toast()` from whippet-lang/client or `dispatch("toast", ...)` in an
+// action. It restyles the toast region with the theme and places it at `position`; `richColors` tints each tone.
+@props
+  position: "top-left" | "top-center" | "top-right" | "bottom-left" | "bottom-center" | "bottom-right" = "bottom-right"
+  richColors: boolean = false
+
+div(hidden data-slot="toaster" data-toaster-position={position} data-toaster-rich={richColors ? "true" : null})

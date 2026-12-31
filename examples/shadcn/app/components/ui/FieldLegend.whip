@@ -1,0 +1,16 @@
+@import { cn } from "whippet-lang/ui"
+
+// FieldLegend (decision 0674), from shadcn/ui (MIT): the `<legend>` of a FieldSet. `variant="label"` makes it the
+// size of a field label.
+@props
+  variant: "legend" | "label" = "legend"
+  class: string = ""
+  ...attrs
+
+legend(
+  class={cn("mb-3 font-medium data-[variant=label]:text-sm data-[variant=legend]:text-base", className)}
+  data-slot="field-legend"
+  data-variant={variant}
+  {...attrs}
+)
+  @children

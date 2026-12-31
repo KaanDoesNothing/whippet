@@ -1,0 +1,30 @@
+@import { cn } from "whippet-lang/ui"
+@import KitCombobox from "whippet-lang/ui/Combobox.whip"
+
+// Combobox (decision 0658), shadcn/ui's combobox on the UI kit's Combobox (WAI-ARIA combobox with a list that
+// filters as you type). Options come from `options`, or from `source`, a same-origin URL answering `?q=`. The
+// choice is submitted as `name` and sent in a `valuechange` event; `bind:value` keeps it in the caller's state
+// (decision 0671).
+@props
+  id: string
+  label: string
+  options: readonly { value: string, label: string }[] = []
+  name: string | null = null
+  source: string | null = null
+  value: string = ""
+  placeholder: string | null = null
+  class: string = ""
+  on:valuechange: string
+  ...attrs
+
+div(class={cn("grid w-full gap-2 text-sm", className)} data-slot="combobox")
+  KitCombobox(
+    id={id}
+    label={label}
+    options={options}
+    name={name}
+    source={source}
+    value={value}
+    placeholder={placeholder}
+    {...attrs}
+  )

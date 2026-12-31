@@ -1,0 +1,128 @@
+@import Calendar from "./ui/Calendar.whip"
+@import Checkbox from "./ui/Checkbox.whip"
+@import Command from "./ui/Command.whip"
+@import ContextMenu from "./ui/ContextMenu.whip"
+@import DatePicker from "./ui/DatePicker.whip"
+@import DropdownMenu from "./ui/DropdownMenu.whip"
+@import InputOTP from "./ui/InputOTP.whip"
+@import Label from "./ui/Label.whip"
+@import Menubar from "./ui/Menubar.whip"
+@import Slider from "./ui/Slider.whip"
+@import Toggle from "./ui/Toggle.whip"
+@import Button from "./ui/Button.whip"
+@import { toast } from "whippet-lang/client"
+@import ToggleGroup from "./ui/ToggleGroup.whip"
+
+// The interactive components of decisions 0674 to 0677, each reporting what it sends through `on:` or `bind:` on
+// its call (decision 0671), so the browser tests can read the result.
+@client
+  state bold = false
+  state aligned: string[] = ["left"]
+  state view = "nothing yet"
+  state picked = "2026-12-15"
+  state day = "2026-12-24"
+  state code = ""
+  state done = ""
+  state command = "nothing yet"
+  state area = "nothing yet"
+  state menu = "nothing yet"
+  state price: readonly [number, number] = [20, 80]
+  state undone = 0
+
+div(class="grid gap-8")
+  section(class="grid gap-3" aria-labelledby="toggle-title")
+    h2#toggle-title(class="text-xl font-semibold") Toggle and ToggleGroup
+    div(class="flex flex-wrap items-center gap-4")
+      Toggle(aria-label="Bold" variant="outline" bind:pressed={bold}) B
+      p#bold-state(class="text-sm text-muted-foreground") Bold: {bold ? "on" : "off"}
+      ToggleGroup(
+        id="align"
+        label="Text alignment"
+        variant="outline"
+        items={[{ value: "left", label: "Left" }, { value: "center", label: "Center" }, { value: "right", label: "Right" }]}
+        bind:value={aligned}
+      )
+      p#align-state(class="text-sm text-muted-foreground") Aligned: {aligned.join(", ") || "none"}
+  section(class="grid gap-3" aria-labelledby="menus-title")
+    h2#menus-title(class="text-xl font-semibold") Menus
+    div(class="flex flex-wrap items-center gap-4")
+      DropdownMenu(
+        id="view-menu"
+        label="View"
+        items={[
+          { type: "label", label: "Appearance" },
+          { type: "checkbox", label: "Status bar", value: "status", checked: true },
+          { type: "checkbox", label: "Activity bar", value: "activity" },
+          { type: "separator" },
+          { type: "radio", label: "Top", value: "top", group: "panel", checked: true },
+          { type: "radio", label: "Bottom", value: "bottom", group: "panel" },
+          { type: "separator" },
+          { type: "sub", label: "Share", items: [{ label: "Email", value: "email" }, { label: "Messages", value: "messages" }] },
+          { label: "Print", value: "print", shortcut: "Ctrl+P" },
+        ]}
+        on:menuselect={view = $event.detail}
+        on:checkedchange={view = `${$event.detail.value} ${$event.detail.checked ? "on" : "off"}`}
+        on:radiochange={view = `${$event.detail.group} ${$event.detail.value}`}
+      )
+      p#view-state(class="text-sm text-muted-foreground") View: {view}
+    Menubar(
+      id="app-menubar"
+      label="Application"
+      menus={[
+        { label: "File", items: [{ label: "New tab", value: "new-tab" }, { label: "Close", value: "close" }] },
+        { label: "Edit", items: [{ label: "Undo", value: "undo" }, { label: "Redo", value: "redo" }] },
+        { label: "Help", items: [{ label: "Docs", value: "docs" }] },
+      ]}
+      on:menuselect={menu = $event.detail}
+    )
+    p#menubar-state(class="text-sm text-muted-foreground") Menubar: {menu}
+    ContextMenu(
+      id="canvas-menu"
+      label="Canvas actions"
+      items={[{ label: "Back", value: "back" }, { label: "Reload", value: "reload" }]}
+      on:menuselect={area = $event.detail}
+    )
+      div(class="flex h-24 items-center justify-center rounded-md border border-dashed text-sm") Right click here
+    p#context-state(class="text-sm text-muted-foreground") Context menu: {area}
+  section(class="grid gap-3" aria-labelledby="command-title")
+    h2#command-title(class="text-xl font-semibold") Command
+    Command(
+      id="inline-command"
+      label="Commands"
+      class="max-w-md"
+      groups={[
+        { heading: "Suggestions", items: [{ value: "calendar", label: "Calendar" }, { value: "search", label: "Search emoji", keywords: "smiley" }] },
+        { heading: "Settings", items: [{ value: "profile", label: "Profile", shortcut: "Ctrl+P" }, { value: "billing", label: "Billing" }] },
+      ]}
+      on:commandselect={command = $event.detail}
+    )
+    p#command-state(class="text-sm text-muted-foreground") Command: {command}
+  section(class="grid gap-3" aria-labelledby="dates-title")
+    h2#dates-title(class="text-xl font-semibold") Calendar and DatePicker
+    div(class="flex flex-wrap items-start gap-6")
+      Calendar(id="month" class="rounded-md border" bind:value={picked})
+      div(class="grid gap-2")
+        p#picked-state(class="text-sm text-muted-foreground") Picked: {picked}
+        DatePicker(id="due" label="Due date" bind:value={day} name="due")
+        p#day-state(class="text-sm text-muted-foreground") Due: {day}
+  section(class="grid gap-3" aria-labelledby="fields-more-title")
+    h2#fields-more-title(class="text-xl font-semibold") More fields
+    div(class="grid gap-2")
+      Label(for="otp") One-time code
+      InputOTP(id="otp" label="One-time code" groups={[3, 3]} bind:value={code} on:complete={done = $event.detail})
+      p#otp-state(class="text-sm text-muted-foreground") Code: {code}, complete: {done}
+    div(class="grid max-w-sm gap-2")
+      p#price-label(class="text-sm font-medium") Price range
+      Slider(bind:range={price} labels={["Lowest price", "Highest price"]})
+      p#price-state(class="text-sm text-muted-foreground") Price: {price[0]} to {price[1]}
+    div(class="flex items-center gap-2")
+      Checkbox(id="select-all" indeterminate={true})
+      Label(for="select-all") Select all
+  section(class="grid gap-3" aria-labelledby="toast-title")
+    h2#toast-title(class="text-xl font-semibold") Toast with an action
+    div(class="flex items-center gap-4" on:undo.window={undone += 1})
+      Button(
+        variant="outline"
+        on:click={toast("Event created", { tone: "success", description: "Sunday, December 3 at 9:00", action: { label: "Undo", event: "undo" } })}
+      ) Show toast
+      p#undo-state(class="text-sm text-muted-foreground") Undone: {undone}

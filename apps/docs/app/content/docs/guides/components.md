@@ -50,6 +50,12 @@ Each line of `@props` is `name: Type`, with an optional `= default`. The type is
 
 Pass values with braces: `Panel(title={user.name})`. Pass a variable of the same name with the shorthand `Panel({title})`.
 
+A component that declares `class: string = ""` takes `class="..."` from its callers and reads it as `className`. A last line `...attrs` collects every other attribute of the call, for `{...attrs}` on an element: see [class and rest props](/reference/composition#class-and-rest-props).
+
+### Events and bindings
+
+A line `on:valuechange: string` in `@props` declares an event the component sends with `dispatch("valuechange", value)`. Callers write `Rating(on:valuechange={last = $event.detail})` or `Rating(bind:value={stars})`, and handlers such as `Button(on:click={save()})` work on any component with a rest prop: see [events and bindings on calls](/reference/composition#events-and-bindings-on-calls).
+
 ## Limits
 
 - A live component cannot render another live component ([WHIP5004](/errors/whip5004)), because the outer one re-renders on every action and would lose the inner one's state.

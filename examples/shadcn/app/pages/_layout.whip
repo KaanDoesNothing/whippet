@@ -1,0 +1,36 @@
+@import type { PageInfo } from "whippet-lang"
+@import AppCommands from "../components/AppCommands.whip"
+@import ThemeToggle from "../components/ThemeToggle.whip"
+@import Toaster from "../components/ui/Toaster.whip"
+
+@props
+  page: PageInfo
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title {page.title === null ? "Acme" : `${page.title} · Acme`}
+    @whippetHead
+  body(class="min-h-screen font-sans antialiased")
+    a(
+      href="#main"
+      class="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:rounded-md focus:bg-background focus:p-2"
+    ) Skip to content
+    header(class="border-b")
+      div(class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3")
+        a(href="/" class="font-semibold") Acme
+        nav(aria-label="Main" class="flex gap-4 text-sm")
+          a(href="/" class="hover:underline") Dashboard
+          a(href="/settings" class="hover:underline") Settings
+          a(href="/components" class="hover:underline") Components
+          a(href="/more" class="hover:underline") More
+        div(class="ms-auto flex items-center gap-2")
+          AppCommands
+          ThemeToggle
+    main#main(class="mx-auto max-w-6xl px-4 py-8")
+      @children
+    footer(class="mx-auto max-w-6xl px-4 py-8 text-sm text-muted-foreground")
+      p Whippet is an experiment, built out of curiosity to see what AI can do. Do not use it in production. Components ported from shadcn/ui (MIT).
+    Toaster(richColors={true})

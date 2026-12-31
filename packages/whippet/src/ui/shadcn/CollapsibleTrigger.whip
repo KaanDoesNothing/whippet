@@ -1,0 +1,14 @@
+@import { cn } from "whippet-lang/ui"
+
+// CollapsibleTrigger (decision 0674), from shadcn/ui (MIT): the `<summary>` of a Collapsible, its first child. It
+// is a button with its expanded state to assistive technology.
+@props
+  class: string = ""
+  ...attrs
+
+summary(
+  class={cn("flex cursor-pointer list-none items-center gap-2 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden", className)}
+  data-slot="collapsible-trigger"
+  {...attrs}
+)
+  @children

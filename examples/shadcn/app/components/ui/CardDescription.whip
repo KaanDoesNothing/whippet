@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// CardDescription (decision 0655), from shadcn/ui (MIT). Secondary text under the title.
+@props
+  class: string = ""
+  ...attrs
+
+div(class={cn("text-sm text-muted-foreground", className)} data-slot="card-description" {...attrs})
+  @children

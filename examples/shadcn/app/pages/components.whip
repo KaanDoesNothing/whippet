@@ -1,0 +1,122 @@
+@import Alert from "../components/ui/Alert.whip"
+@import AlertDescription from "../components/ui/AlertDescription.whip"
+@import AlertTitle from "../components/ui/AlertTitle.whip"
+@import Badge from "../components/ui/Badge.whip"
+@import Button from "../components/ui/Button.whip"
+@import Combobox from "../components/ui/Combobox.whip"
+@import Dialog from "../components/ui/Dialog.whip"
+@import DialogClose from "../components/ui/DialogClose.whip"
+@import DialogFooter from "../components/ui/DialogFooter.whip"
+@import DialogTrigger from "../components/ui/DialogTrigger.whip"
+@import Drawer from "../components/ui/Drawer.whip"
+@import DrawerClose from "../components/ui/DrawerClose.whip"
+@import DrawerFooter from "../components/ui/DrawerFooter.whip"
+@import DrawerTrigger from "../components/ui/DrawerTrigger.whip"
+@import Input from "../components/ui/Input.whip"
+@import Label from "../components/ui/Label.whip"
+@import Popover from "../components/ui/Popover.whip"
+@import Separator from "../components/ui/Separator.whip"
+@import Sheet from "../components/ui/Sheet.whip"
+@import SheetClose from "../components/ui/SheetClose.whip"
+@import SheetFooter from "../components/ui/SheetFooter.whip"
+@import SheetTrigger from "../components/ui/SheetTrigger.whip"
+@import Skeleton from "../components/ui/Skeleton.whip"
+@import Slider from "../components/ui/Slider.whip"
+@import Tooltip from "../components/ui/Tooltip.whip"
+@import MenuDemo from "../components/MenuDemo.whip"
+@import BoundDemo from "../components/BoundDemo.whip"
+
+@route
+  load title = "Components"
+
+h1(class="mb-6 text-3xl font-semibold tracking-tight") Components
+
+section(class="mb-8 grid gap-4" aria-labelledby="buttons-title")
+  h2#buttons-title(class="text-xl font-semibold") Buttons and badges
+  div(class="flex flex-wrap items-center gap-2")
+    Button Default
+    Button(variant="secondary") Secondary
+    Button(variant="outline") Outline
+    Button(variant="ghost") Ghost
+    Button(variant="destructive") Destructive
+    Button(variant="link" href="/settings") Link
+    Button(size="sm" variant="outline") Small
+    Button(size="lg") Large
+    Button(disabled={true}) Disabled
+  div(class="flex flex-wrap gap-2")
+    Badge Default
+    Badge(variant="secondary") Secondary
+    Badge(variant="outline") Outline
+    Badge(variant="destructive") Destructive
+
+Separator(class="my-8")
+
+section(class="mb-8 grid gap-4" aria-labelledby="overlays-title")
+  h2#overlays-title(class="text-xl font-semibold") Overlays
+  div(class="flex flex-wrap items-center gap-2")
+    DialogTrigger(for="edit-profile" variant="outline") Edit profile
+    SheetTrigger(for="filters") Filters
+    DrawerTrigger(for="move-goal") Move goal
+    Popover(id="dimensions" label="Dimensions" title="Dimensions")
+      p(class="text-sm text-muted-foreground") Set the size of the layer.
+    Tooltip(id="add-tip" content="Add to library") Add
+    MenuDemo
+  Dialog(
+    id="edit-profile"
+    title="Edit profile"
+    description="Make changes to your profile here. Save when you are done."
+  )
+    div(class="grid gap-3")
+      Label(for="dialog-name") Name
+      Input(id="dialog-name" name="name" value="Pedro Duarte")
+    DialogFooter
+      DialogClose(for="edit-profile") Cancel
+      DialogClose(for="edit-profile" variant="default") Save changes
+  Sheet(id="filters" title="Filters" description="Narrow down the payments.")
+    div(class="grid gap-3 px-4")
+      Label(for="sheet-min") Minimum amount
+      Slider(id="sheet-min" value={200} max={1000} step={50} aria-label="Minimum amount")
+    SheetFooter
+      SheetClose(for="filters") Done
+  Drawer(id="move-goal" title="Move goal" description="Set your daily activity goal.")
+    p(class="px-4 text-center text-4xl font-bold tabular-nums") 350
+    DrawerFooter
+      DrawerClose(for="move-goal" variant="default") Submit
+      DrawerClose(for="move-goal") Cancel
+
+Separator(class="my-8")
+
+section(class="mb-8 grid max-w-md gap-4" aria-labelledby="bound-title")
+  h2#bound-title(class="text-xl font-semibold") Bound to state
+  BoundDemo
+
+Separator(class="my-8")
+
+section(class="mb-8 grid max-w-md gap-4" aria-labelledby="fields-title")
+  h2#fields-title(class="text-xl font-semibold") Fields
+  Combobox(
+    id="framework"
+    label="Framework"
+    name="framework"
+    options={[{ value: "whippet", label: "Whippet" }, { value: "astro", label: "Astro" }, { value: "nuxt", label: "Nuxt" }, { value: "remix", label: "Remix" }, { value: "sveltekit", label: "SvelteKit" }]}
+    placeholder="Search frameworks"
+  )
+  div(class="grid gap-2")
+    Label(for="volume") Volume
+    Slider(id="volume" value={40} aria-label="Volume")
+
+Separator(class="my-8")
+
+section(class="grid gap-4" aria-labelledby="feedback-title")
+  h2#feedback-title(class="text-xl font-semibold") Feedback
+  Alert(role="status")
+    AlertTitle Heads up!
+    AlertDescription You can add components to your app with the CLI.
+  Alert(variant="destructive" role="status")
+    AlertTitle Your session has expired
+    AlertDescription Please log in again.
+  div(class="flex items-center gap-4" role="status" aria-label="Loading a profile")
+    Skeleton(class="size-12 rounded-full")
+    div(class="grid gap-2")
+      Skeleton(class="h-4 w-48")
+      Skeleton(class="h-4 w-32")

@@ -1,0 +1,4 @@
+@import Popover from "whippet-lang/ui/shadcn/Popover.whip"
+
+Popover(id="sample-popover" label="Open popover" title="Dimensions")
+  p(class="text-sm text-muted-foreground") Set the dimensions for the layer.

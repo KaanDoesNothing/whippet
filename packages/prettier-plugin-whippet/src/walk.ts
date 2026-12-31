@@ -80,6 +80,8 @@ function markupCodes(node: ast.MarkupNode, visit: (code: ast.Code, role: Role) =
   switch (node.kind) {
     case "Element":
     case "ComponentCall":
+      // A dynamic tag (decision 0673) is printed as written, with its head.
+      if (node.kind === "Element" && node.tag !== undefined) visit(node.tag, "verbatim");
       for (const attribute of node.attributes) attributeCodes(attribute, visit);
       return;
     case "Text":
@@ -135,6 +137,7 @@ export function eachCode(file: ast.File, visit: (code: ast.Code, role: Role) => 
     visit(prop.type, "verbatim");
     if (prop.defaultValue !== null) visit(prop.defaultValue, "expression");
   }
+  for (const event of file.props?.events ?? []) visit(event.type, "verbatim");
   if (file.route !== null) {
     if (file.route.params !== null) visit(file.route.params.schema, "expression");
     if (file.route.query !== null) visit(file.route.query.schema, "expression");

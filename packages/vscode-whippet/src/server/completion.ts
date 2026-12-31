@@ -173,11 +173,14 @@ function propItems(
 }
 
 function asProp(item: CompletionItem, replace: Range): CompletionItem {
+  // A declared event (decision 0671) is the key `"on:name"` of the props type; it is written `on:name={...}`.
+  const label = item.label.replace(/^"(.*)"$/, "$1");
   return {
     ...item,
-    kind: CompletionItemKind.Property,
+    label,
+    kind: label.startsWith("on:") ? CompletionItemKind.Event : CompletionItemKind.Property,
     insertTextFormat: InsertTextFormat.Snippet,
-    textEdit: { range: replace, newText: `${item.label}={$1}` },
+    textEdit: { range: replace, newText: `${label}={$1}` },
   };
 }
 

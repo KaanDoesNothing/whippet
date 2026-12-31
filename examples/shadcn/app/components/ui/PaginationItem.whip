@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// PaginationItem (decision 0655), from shadcn/ui (MIT). One entry of the list.
+@props
+  class: string = ""
+  ...attrs
+
+li(class={cn("", className)} data-slot="pagination-item" {...attrs})
+  @children

@@ -1,0 +1,26 @@
+@import { cn } from "whippet-lang/ui"
+
+// Field (decision 0674), shadcn/ui's field: a label, a control, a description and errors laid out together.
+// `orientation` stacks them (`vertical`), puts them side by side (`horizontal`), or stacks them on narrow screens
+// only (`responsive`). `invalid` colors the label and the description. It is a `group`; label it with FieldLabel.
+@props
+  orientation: "vertical" | "horizontal" | "responsive" = "vertical"
+  invalid: boolean = false
+  class: string = ""
+  ...attrs
+
+@let layouts = {
+  vertical: "flex-col [&>*]:w-full [&>.sr-only]:w-auto",
+  horizontal: "flex-row items-center [&>[data-slot=field-label]]:flex-auto has-[>[data-slot=field-content]]:items-start",
+  responsive: "flex-col [&>*]:w-full [&>.sr-only]:w-auto @md/field-group:flex-row @md/field-group:items-center @md/field-group:[&>*]:w-auto",
+}
+
+div(
+  role="group"
+  class={cn("group/field flex w-full gap-3 data-[invalid=true]:text-destructive", layouts[orientation], className)}
+  data-slot="field"
+  data-orientation={orientation}
+  data-invalid={invalid ? "true" : null}
+  {...attrs}
+)
+  @children

@@ -51,7 +51,7 @@ The browser module holds only those functions. They are compiled ahead of time, 
 
 ::Sample(name="reference/dialog")
 
-A `dialog` with the bare `modal` attribute opens with the browser's `showModal()` when it is shown or inserted. Focus moves into it, the rest of the page is inert, and Escape closes it. When it closes, focus returns to the element that opened it. Add `on:close` to put the state back after Escape.
+A `dialog` with the bare `modal` attribute opens with the browser's `showModal()` when it is shown or inserted. Focus moves into it, the rest of the page is inert, and Escape closes it. When it closes, focus returns to the element that opened it. Add `on:close` to put the state back after Escape. A `close` event that arrives after the dialog has opened again does not run `on:close`, because the browser fires it a moment after closing. `show` on a modal dialog opens and closes it rather than writing `hidden`: a closed dialog is already hidden by the browser.
 
 ## store
 

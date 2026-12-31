@@ -1,0 +1,18 @@
+@import Badge from "whippet-lang/ui/shadcn/Badge.whip"
+@import Card from "whippet-lang/ui/shadcn/Card.whip"
+@import CardAction from "whippet-lang/ui/shadcn/CardAction.whip"
+@import CardContent from "whippet-lang/ui/shadcn/CardContent.whip"
+@import CardDescription from "whippet-lang/ui/shadcn/CardDescription.whip"
+@import CardFooter from "whippet-lang/ui/shadcn/CardFooter.whip"
+@import CardHeader from "whippet-lang/ui/shadcn/CardHeader.whip"
+@import CardTitle from "whippet-lang/ui/shadcn/CardTitle.whip"
+
+Card(class="max-w-sm")
+  CardHeader
+    CardDescription Total revenue
+    CardTitle(level={3} class="text-2xl") $45,231.89
+    CardAction
+      Badge(variant="outline") +20.1%
+  CardContent
+    p(class="text-sm") Up from last month.
+  CardFooter(class="text-sm text-muted-foreground") Updated an hour ago

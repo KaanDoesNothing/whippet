@@ -72,16 +72,37 @@ export interface Import {
 export interface PropsSection {
   readonly kind: "PropsSection";
   readonly props: readonly Prop[];
+  /** `on:name: Type` lines: the events the component sends (decision 0671). */
+  readonly events: readonly EventDeclaration[];
   readonly span: Span;
 }
 
-/** `name: Type` or `name: Type = default` inside `@props`. */
+/**
+ * `on:name: Type` inside `@props`: the component sends the event `name` with `detail` of type `Type` (decision
+ * 0671), so a call can write `on:name={...}`, with `$event.detail` typed, or `bind:prop` for `on:propchange`.
+ */
+export interface EventDeclaration {
+  readonly kind: "Event";
+  readonly name: string;
+  readonly nameSpan: Span;
+  /** The type of `$event.detail`. */
+  readonly type: Code;
+  readonly span: Span;
+}
+
+/**
+ * `name: Type` or `name: Type = default` inside `@props`, or `...name`, which collects every attribute of a call
+ * that is not a declared prop (decision 0652). A prop named `class` is read as `className` (decision 0651).
+ */
 export interface Prop {
   readonly kind: "Prop";
   readonly name: string;
+  /** `Readonly<Record<string, unknown>>` for the rest line, which has no type of its own. */
   readonly type: Code;
   readonly defaultValue: Code | null;
   readonly span: Span;
+  /** Set on the `...name` line only. */
+  readonly rest?: true;
 }
 
 /**
@@ -243,6 +264,11 @@ export interface Element {
   readonly attributes: readonly AttributeNode[];
   readonly children: readonly MarkupNode[];
   readonly span: Span;
+  /**
+   * `{expr}(attrs)`: the tag is the value of `expr`, chosen when the server renders (decision 0673). `name` is then
+   * `div`, which the checks that look at the tag name treat as any element.
+   */
+  readonly tag?: Code;
 }
 
 /** `Name(attrs)` with optional default content and `@slot` blocks. */

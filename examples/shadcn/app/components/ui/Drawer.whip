@@ -1,0 +1,54 @@
+@import { cn } from "whippet-lang/ui"
+@import DrawerDescription from "./DrawerDescription.whip"
+@import DrawerHeader from "./DrawerHeader.whip"
+@import DrawerTitle from "./DrawerTitle.whip"
+
+// Drawer (decision 0656), shadcn/ui's drawer: a panel that slides in from the bottom (or `direction`), with a
+// handle, on the browser's modal `<dialog>`. It closes with Escape, a click outside or a DrawerClose; it is not
+// dragged (decision 0669). `title` and `description` write the header, or use DrawerHeader, DrawerTitle and
+// DrawerDescription with `for` set to this id (and `hasDescription`).
+// `open` is bindable (decision 0671): `bind:open={x}` opens and closes it from the caller's state, and the caller
+// hears `openchange` when the visitor opens or closes it.
+@props
+  id: string
+  direction: "top" | "right" | "bottom" | "left" = "bottom"
+  title: string | null = null
+  description: string | null = null
+  hasDescription: boolean = false
+  open: boolean = false
+  class: string = ""
+  on:openchange: boolean
+  ...attrs
+
+@client
+
+@let placed = {
+  bottom: "inset-x-0 top-auto bottom-0 mt-24 max-h-[80vh] w-full translate-y-full rounded-t-lg border-t open:translate-y-0 starting:open:translate-y-full",
+  top: "inset-x-0 top-0 bottom-auto mb-24 max-h-[80vh] w-full -translate-y-full rounded-b-lg border-b open:translate-y-0 starting:open:-translate-y-full",
+  right: "inset-y-0 right-0 left-auto h-full w-3/4 translate-x-full border-l open:translate-x-0 starting:open:translate-x-full sm:max-w-sm",
+  left: "inset-y-0 right-auto left-0 h-full w-3/4 -translate-x-full border-r open:translate-x-0 starting:open:-translate-x-full sm:max-w-sm",
+}[direction]
+
+dialog(
+  id={id}
+  class={cn("group/drawer-content fixed m-0 h-auto max-w-none flex-col bg-background p-0 text-foreground open:flex opacity-0 transition-[opacity,scale,translate,display,overlay] transition-discrete duration-200 open:opacity-100 starting:open:opacity-0 motion-reduce:transition-none backdrop:bg-black/50", placed, className)}
+  data-slot="drawer-content"
+  data-direction={direction}
+  modal
+  show={open}
+  on:toggle={open = $event.newState === "open"; dispatch("openchange", open)}
+  closedby="any"
+  aria-labelledby="{id}-title"
+  aria-describedby={description !== null || hasDescription ? `${id}-description` : null}
+  {...attrs}
+)
+  div(
+    class="mx-auto mt-4 hidden h-2 w-[100px] shrink-0 rounded-full bg-muted group-data-[direction=bottom]/drawer-content:block"
+    aria-hidden="true"
+  )
+  @if title !== null
+    DrawerHeader
+      DrawerTitle(for={id}) {title}
+      @if description !== null
+        DrawerDescription(for={id}) {description}
+  @children

@@ -1,0 +1,16 @@
+@import { colorMode } from "whippet-lang/client"
+@import CommandDialog from "./ui/CommandDialog.whip"
+@import { COMMANDS } from "../data"
+
+// The command menu (Ctrl+K): pages navigate, and the two theme commands set the color mode here.
+@client
+  store colorMode
+
+div(
+  class="contents"
+  on:paletteselect={
+    const chosen: unknown = $event.detail;
+    if (chosen === "dark" || chosen === "light") colorMode.preference = chosen;
+  }
+)
+  CommandDialog(id="command" items={COMMANDS})

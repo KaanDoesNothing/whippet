@@ -1,0 +1,13 @@
+@import { cn } from "whippet-lang/ui"
+@import LucideIcon from "./LucideIcon.whip"
+@import PaginationLink from "./PaginationLink.whip"
+
+// PaginationNext (decision 0655), from shadcn/ui (MIT): the link to the next page.
+@props
+  href: string
+  label: string = "Next"
+  class: string = ""
+
+PaginationLink(href={href} size="default" class={cn("gap-1 px-2.5 sm:pr-2.5", className)} aria-label="Go to next page")
+  span(class="hidden sm:block") {label}
+  LucideIcon(name="chevron-right")

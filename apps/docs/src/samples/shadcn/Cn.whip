@@ -1,0 +1,15 @@
+@import { cn, variants } from "whippet-lang/ui"
+
+// The shape of cva(): base classes, variants, defaults and compound variants.
+@let chip = variants("inline-flex items-center rounded-full px-2 text-xs", {
+  variants: {
+    tone: { neutral: "bg-secondary", danger: "bg-destructive text-white" },
+    size: { sm: "h-5", md: "h-6 px-3" },
+  },
+  defaultVariants: { tone: "neutral", size: "sm" },
+  compoundVariants: [{ tone: "danger", size: "md", class: "font-semibold" }],
+})
+
+// Later classes win per Tailwind group.
+p(class={cn("px-4 py-2 bg-primary", "px-2", { "bg-destructive": true })}) Merged
+span(class={chip({ tone: "danger", size: "md", class: "uppercase" })}) Danger

@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// SidebarMenuItem (decision 0677), from shadcn/ui (MIT): one entry of a SidebarMenu.
+@props
+  class: string = ""
+  ...attrs
+
+li(class={cn("group/menu-item relative", className)} data-slot="sidebar-menu-item" {...attrs})
+  @children

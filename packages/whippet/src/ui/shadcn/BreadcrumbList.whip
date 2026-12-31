@@ -1,0 +1,13 @@
+@import { cn } from "whippet-lang/ui"
+
+// BreadcrumbList (decision 0655), from shadcn/ui (MIT). The ordered list of pages.
+@props
+  class: string = ""
+  ...attrs
+
+ol(
+  class={cn("flex flex-wrap items-center gap-1.5 text-sm break-words text-muted-foreground sm:gap-2.5", className)}
+  data-slot="breadcrumb-list"
+  {...attrs}
+)
+  @children

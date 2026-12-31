@@ -191,7 +191,8 @@ describe("attributes", () => {
 describe("element errors", () => {
   test("unexpected characters", () => {
     expect(errors("<br>")).toEqual(["WHIP2003 1:1"]);
-    expect(errors("{x}")).toEqual(["WHIP2003 1:1"]);
+    // `{x}` is a tag chosen when rendering (decision 0673); empty braces are not.
+    expect(errors("{}")).toEqual(["WHIP2003 1:1"]);
     expect(errors("1abc\n  p")).toEqual(["WHIP2003 1:1"]);
     expect(errors("p!x")).toEqual(["WHIP2003 1:2"]);
   });

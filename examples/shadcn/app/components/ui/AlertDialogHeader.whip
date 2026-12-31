@@ -1,0 +1,13 @@
+@import { cn } from "whippet-lang/ui"
+
+// AlertDialogHeader (decision 0656), from shadcn/ui (MIT). The title and description.
+@props
+  class: string = ""
+  ...attrs
+
+div(
+  class={cn("grid grid-rows-[auto_1fr] place-items-center gap-1.5 text-center sm:group-data-[size=default]/alert-dialog-content:place-items-start sm:group-data-[size=default]/alert-dialog-content:text-left", className)}
+  data-slot="alert-dialog-header"
+  {...attrs}
+)
+  @children

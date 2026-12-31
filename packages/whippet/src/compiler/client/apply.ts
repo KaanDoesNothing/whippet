@@ -29,8 +29,10 @@ import type {
   Transition,
 } from "../ast";
 import type { Span } from "../diagnostics";
+import { bindEntry, callElement, handlersCode, hasForwarded, withForwarded } from "../live/call";
 import { onEntry } from "../live/element";
 import { tagName } from "../codegen/html";
+import { bindableProps } from "../props";
 import { elementPlan, type BlockPlan, type ClientPlan, type ElementPlan } from "./plan";
 import { motionAttribute } from "./transitions";
 
@@ -107,8 +109,18 @@ function bindingAttribute(plan: ClientPlan, binding: Binding, tag: string): Attr
   return { kind: "Attribute", name: binding.property, value: serverCode(plan, binding.target), span: binding.span };
 }
 
-/** The attributes of a planned element, with the browser parts as `data-w-*`. */
-function planned(plan: ClientPlan, element: Element, ep: ElementPlan): AttributeNode[] {
+/** The server values an element's browser code reads, as an object literal keyed by exact path (decision 0270). */
+function captureObject(ep: ElementPlan): string {
+  const values = [...ep.captures].map((key) => `${JSON.stringify(key)}: (${key}${key.includes("//") ? "\n" : ""})`);
+  return `{ ${values.join(", ")} }`;
+}
+
+/**
+ * The attributes of a planned element, with the browser parts as `data-w-*`. For the stand-in of a component call
+ * (`call`, decision 0671) the handlers wait in a `$w.forward` for the callee to place them, and each binding also
+ * listens to the callee's `<prop>change` event.
+ */
+function planned(plan: ClientPlan, element: Element, ep: ElementPlan, call = false): AttributeNode[] {
   const tag = tagName(element.name).toLowerCase();
   const out: AttributeNode[] = [];
   const on: string[] = [];
@@ -121,15 +133,21 @@ function planned(plan: ClientPlan, element: Element, ep: ElementPlan): Attribute
       case "EventHandler": {
         const fn = ep.handlers.get(attribute);
         const modifiers = JSON.stringify(attribute.modifiers);
+        // A forwarded handler carries its captured values: the callee's element has captures of its own (0671).
+        const carried = call && ep.captures.size > 0 ? `, cap: ${captureObject(ep)}` : "";
         on.push(
           fn === null || fn === undefined
             ? onEntry(attribute)
-            : `{ event: ${JSON.stringify(attribute.event)}, modifiers: ${modifiers}, fn: ${String(fn)} }`,
+            : `{ event: ${JSON.stringify(attribute.event)}, modifiers: ${modifiers}, fn: ${String(fn)}${carried} }`,
         );
         break;
       }
       case "Binding": {
-        bind.push(`${attribute.property}:${attribute.target.code.replace(/\s+/g, "")}`);
+        const path = attribute.target.code.replace(/\s+/g, "");
+        if (call) on.push(bindEntry(attribute.property, path));
+        if (!call || attribute.property === "value" || attribute.property === "checked") {
+          bind.push(`${attribute.property}:${path}`);
+        }
         const value = bindingAttribute(plan, attribute, tag);
         if (value !== null) out.push(value);
         break;
@@ -137,6 +155,9 @@ function planned(plan: ClientPlan, element: Element, ep: ElementPlan): Attribute
       case "Attribute": {
         if (attribute === ep.modal) break;
         if (attribute === ep.show?.attribute && attribute.value?.kind === "Code") {
+          // A closed modal dialog is hidden by the browser; `hidden` would keep one opened by an invoker command
+          // (`command="show-modal"`) out of sight and focus until the state caught up (decision 0671).
+          if (ep.modal !== null) break;
           const test = serverCode(plan, attribute.value);
           out.push(dynamic("hidden", `!(${test.code}${test.code.includes("//") ? "\n" : ""})`, attribute.span));
           break;
@@ -171,7 +192,7 @@ function planned(plan: ClientPlan, element: Element, ep: ElementPlan): Attribute
     }
   }
   const span = element.span;
-  if (on.length > 0) out.push(dynamic("data-w-on", `$w.json([${on.join(", ")}])`, span));
+  if (on.length > 0) out.push(dynamic("data-w-on", handlersCode(on, call), span));
   if (bind.length > 0) out.push(literal("data-w-bind", bind.join(" "), span));
   if (typeof ep.show?.fn === "number") out.push(literal("data-w-show", String(ep.show.fn), span));
   if (ep.text !== null) out.push(literal("data-w-text", String(ep.text), span));
@@ -181,10 +202,7 @@ function planned(plan: ClientPlan, element: Element, ep: ElementPlan): Attribute
   if (ep.block !== null) out.push(literal("data-w-block", String(ep.block), span));
   if (ep.ranges.length > 0) out.push(literal("data-w-ranges", ep.ranges.join(" "), span));
   if (ep.modal !== null) out.push({ kind: "Attribute", name: "data-w-modal", value: null, span: ep.modal.span });
-  if (ep.captures.size > 0) {
-    const values = [...ep.captures].map((key) => `${JSON.stringify(key)}: (${key}${key.includes("//") ? "\n" : ""})`);
-    out.push(dynamic("data-w-cap", `$w.json({ ${values.join(", ")} })`, span));
-  }
+  if (ep.captures.size > 0 && !call) out.push(dynamic("data-w-cap", `$w.json(${captureObject(ep)})`, span));
   return out;
 }
 
@@ -246,16 +264,21 @@ function markup(plan: ClientPlan, node: MarkupNode): MarkupNode {
     case "Element": {
       const ep = plan.elements.get(node);
       const children = nodes(plan, node.children);
-      return ep === undefined ? { ...node, children } : { ...node, attributes: planned(plan, node, ep), children };
+      // `{expr}(attrs)` in a client block reads the client scope like any other piece (decision 0683).
+      const tagged = node.tag === undefined ? node : { ...node, tag: serverCode(plan, node.tag) };
+      return ep === undefined ? { ...tagged, children } : { ...tagged, attributes: planned(plan, node, ep), children };
     }
     case "Text":
       return text(plan, node);
-    case "ComponentCall":
+    case "ComponentCall": {
+      const ep = hasForwarded(node) ? plan.elements.get(callElement(node)) : undefined;
+      const call = ep === undefined ? node : withForwarded(node, planned(plan, callElement(node), ep, true));
       return {
-        ...node,
+        ...call,
         children: nodes(plan, node.children),
         slots: node.slots.map((slot) => ({ ...slot, children: nodes(plan, slot.children) })),
       };
+    }
     case "If":
       return {
         ...node,
@@ -297,10 +320,11 @@ const SILENT: ReadonlySet<MarkupNode["kind"]> = new Set(["Let", "LocalComponent"
 
 /** `data-w-client` and, with client state, `data-w-state` from the server's values of the state. */
 function rootAttributes(file: File, id: string, span: Span): Attribute[] {
-  const states = file.client?.states ?? [];
+  // Bindable props start from the caller's value (decision 0671).
+  const states = [...(file.client?.states ?? []).map((state) => state.name), ...bindableProps(file)];
   const out = [literal("data-w-client", id, span)];
   if (states.length > 0) {
-    out.push(dynamic("data-w-state", `$w.json({ ${states.map((state) => state.name).join(", ")} })`, span));
+    out.push(dynamic("data-w-state", `$w.json({ ${states.join(", ")} })`, span));
   }
   return out;
 }

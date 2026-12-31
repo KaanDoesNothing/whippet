@@ -1,0 +1,20 @@
+@import { cn } from "whippet-lang/ui"
+
+// FieldError (decision 0674), from shadcn/ui (MIT): the errors of a field, such as `errors.email` from a live
+// action or `defineForm`. One message is a line; several are a list. With none it writes nothing, so it can stay in
+// the markup. Give it an `id` for the control's `aria-describedby`.
+@props
+  errors: readonly (string | null | undefined)[] = []
+  class: string = ""
+  ...attrs
+
+@let messages = [...new Set(errors.filter((message) => typeof message === "string" && message !== ""))]
+
+@if messages.length > 0
+  div(role="alert" class={cn("text-sm font-normal text-destructive", className)} data-slot="field-error" {...attrs})
+    @if messages.length === 1
+      | {messages[0]}
+    @else
+      ul(class="ml-4 flex list-disc flex-col gap-1")
+        @for message in messages key message
+          li {message}

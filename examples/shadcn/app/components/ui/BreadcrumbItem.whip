@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// BreadcrumbItem (decision 0655), from shadcn/ui (MIT). One page of the trail.
+@props
+  class: string = ""
+  ...attrs
+
+li(class={cn("inline-flex items-center gap-1.5", className)} data-slot="breadcrumb-item" {...attrs})
+  @children

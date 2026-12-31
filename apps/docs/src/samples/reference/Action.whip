@@ -1,0 +1,10 @@
+@import type { ElementTag } from "whippet-lang/ui"
+@props
+  href: string | null = null
+  as: ElementTag | null = null
+  ...attrs
+
+@let tag = as ?? (href === null ? "button" : "a")
+
+{tag}.action(href={href} type={tag === "button" ? "button" : null} {...attrs})
+  @children

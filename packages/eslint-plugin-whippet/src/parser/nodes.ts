@@ -142,6 +142,8 @@ export interface WhipElement extends Base {
   classes: string[];
   /** The `#id` shorthand, or `null`. */
   elementId: string | null;
+  /** `{expr}(...)`: the expression that chooses the tag (decision 0673), or `null`. */
+  tag: EsNode | null;
   attributes: WhipAttributeNode[];
   children: WhipMarkupNode[];
 }
@@ -395,7 +397,7 @@ export type WhipNode = WhipNodes[keyof WhipNodes];
  *
  * @example
  * ```ts
- * WHIP_VISITOR_KEYS.WhipElement; // ["attributes", "children"]
+ * WHIP_VISITOR_KEYS.WhipElement; // ["tag", "attributes", "children"]
  * ```
  */
 export const WHIP_VISITOR_KEYS: Readonly<Record<keyof WhipNodes, readonly string[]>> = {
@@ -414,7 +416,7 @@ export const WHIP_VISITOR_KEYS: Readonly<Record<keyof WhipNodes, readonly string
   WhipLoad: ["id", "expression"],
   WhipAction: ["schemas", "function"],
   WhipStyle: [],
-  WhipElement: ["attributes", "children"],
+  WhipElement: ["tag", "attributes", "children"],
   WhipComponentCall: ["callee", "attributes", "children", "slots"],
   WhipSlot: ["children"],
   WhipText: ["content"],

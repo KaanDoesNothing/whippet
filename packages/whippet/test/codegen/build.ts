@@ -107,5 +107,5 @@ export function file(body: MarkupNode[], options: Partial<Omit<File, "kind" | "b
 }
 
 export function props(...list: Prop[]): File["props"] {
-  return { kind: "PropsSection", props: list, span: SPAN };
+  return { kind: "PropsSection", props: list, events: [], span: SPAN };
 }

@@ -1,0 +1,6 @@
+@import ScrollArea from "whippet-lang/ui/shadcn/ScrollArea.whip"
+
+ScrollArea(label="Tags" class="h-48 w-48 rounded-md border")
+  ul(class="m-0 list-none p-4 text-sm")
+    @for n in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] key n
+      li(class="border-b py-2") v1.2.0-beta.{n}

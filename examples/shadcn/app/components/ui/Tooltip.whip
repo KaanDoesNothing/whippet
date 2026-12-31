@@ -1,0 +1,12 @@
+@import KitTooltip from "whippet-lang/ui/Tooltip.whip"
+
+// Tooltip (decision 0658), shadcn/ui's tooltip on the UI kit's Tooltip (WAI-ARIA tooltip): `content` describes the
+// button (or the link, with `href`) whose label is the content you pass in. It shows on hover and focus and hides
+// with Escape.
+@props
+  id: string
+  content: string
+  href: string | null = null
+
+KitTooltip(id={id} text={content} href={href})
+  @children

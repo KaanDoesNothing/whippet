@@ -1,0 +1,73 @@
+@import { cn } from "whippet-lang/ui"
+
+// SliderRange (decision 0677), the two-thumb Slider (`range`): two native range inputs on one track, each with its
+// own label, keyboard and form value, and a filled part between them. A thumb cannot pass the other one. `range` is
+// bindable (decision 0671). Slider renders it; use Slider.
+@props
+  range: readonly [number, number] = [25, 75]
+  min: number = 0
+  max: number = 100
+  step: number = 1
+  labels: readonly [string, string] = ["Minimum", "Maximum"]
+  names: readonly [string, string] | null = null
+  disabled: boolean = false
+  class: string = ""
+  on:rangechange: readonly [number, number]
+  ...attrs
+
+@client
+
+@let thumb = "pointer-events-none absolute inset-0 h-full w-full cursor-pointer appearance-none bg-transparent outline-none disabled:cursor-not-allowed [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-primary [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-sm [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-primary [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-sm focus-visible:[&::-webkit-slider-thumb]:ring-4 focus-visible:[&::-webkit-slider-thumb]:ring-ring/50 focus-visible:[&::-moz-range-thumb]:ring-4 focus-visible:[&::-moz-range-thumb]:ring-ring/50"
+
+div(class={cn("relative h-6 w-full", disabled ? "opacity-50" : "", className)} data-slot="slider" {...attrs})
+  // SVG attributes, not a `style` attribute, so a strict `style-src` holds; mirrored for right-to-left pages.
+  svg(
+    class="absolute inset-x-0 top-1/2 h-1.5 w-full -translate-y-1/2 overflow-hidden rounded-full rtl:-scale-x-100"
+    aria-hidden="true"
+  )
+    rect(width="100%" height="100%" class="fill-muted")
+    rect(
+      x="{((range[0] - min) / (max - min)) * 100}%"
+      width="{((range[1] - range[0]) / (max - min)) * 100}%"
+      height="100%"
+      class="fill-primary"
+      data-slot="slider-range"
+    )
+  input(
+    type="range"
+    aria-label={labels[0]}
+    name={names?.[0] ?? null}
+    value={range[0]}
+    min={min}
+    max={max}
+    step={step}
+    disabled={disabled}
+    class={thumb}
+    on:input={
+      const input = $event.target;
+      if (!(input instanceof HTMLInputElement)) return;
+      const low = Math.min(Number(input.value), range[1]);
+      if (Number(input.value) !== low) input.value = String(low);
+      range = [low, range[1]];
+      dispatch("rangechange", range);
+    }
+  )
+  input(
+    type="range"
+    aria-label={labels[1]}
+    name={names?.[1] ?? null}
+    value={range[1]}
+    min={min}
+    max={max}
+    step={step}
+    disabled={disabled}
+    class={thumb}
+    on:input={
+      const input = $event.target;
+      if (!(input instanceof HTMLInputElement)) return;
+      const high = Math.max(Number(input.value), range[0]);
+      if (Number(input.value) !== high) input.value = String(high);
+      range = [range[0], high];
+      dispatch("rangechange", range);
+    }
+  )

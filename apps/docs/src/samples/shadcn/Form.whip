@@ -1,0 +1,6 @@
+@import FormField from "whippet-lang/ui/shadcn/FormField.whip"
+@import Input from "whippet-lang/ui/shadcn/Input.whip"
+
+form(class="grid max-w-sm gap-4" method="post" action="/shadcn/form" novalidate)
+  FormField(name="sample-username" label="Username" description="This is your public display name." error="Use at least 2 characters.")
+    Input(id="sample-username" name="username" value="a" aria-invalid="true" aria-describedby="sample-username-description sample-username-message")

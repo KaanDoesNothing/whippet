@@ -1,0 +1,59 @@
+@import { cn } from "whippet-lang/ui"
+@import DropdownMenu from "./DropdownMenu.whip"
+@import type { MenuEntry } from "./menu-types"
+
+// Menubar (decision 0675), shadcn/ui's menubar: a row of menus, as in a desktop app (WAI-ARIA menubar pattern).
+// Left and Right move between the menus, and move the open menu along with them; Home and End go to the first and
+// the last. Only one menu is in the tab order. Each menu takes DropdownMenu's `items` and sends its events.
+@props
+  id: string
+  label: string
+  menus: readonly { label: string, items: readonly MenuEntry[] }[]
+  class: string = ""
+  on:menuselect: string
+  on:checkedchange: { value: string, checked: boolean }
+  on:radiochange: { group: string, value: string }
+  ...attrs
+
+@client
+
+div(
+  id={id}
+  role="menubar"
+  aria-label={label}
+  class={cn("flex h-9 w-fit items-center gap-1 rounded-md border bg-background p-1 shadow-xs", className)}
+  data-slot="menubar"
+  on:keydown={
+    const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+    if (!keys.includes($event.key) || !($event.target instanceof Element)) return;
+    // A submenu's own Left and Right never reach here (MenuPanel stops them).
+    const bar = document.getElementById(id);
+    if (bar === null) return;
+    const triggers = [...bar.querySelectorAll<HTMLElement>("[data-slot=dropdown-menu-trigger]")];
+    const current = $event.target
+      .closest("[data-slot=dropdown-menu]")
+      ?.querySelector<HTMLElement>("[data-slot=dropdown-menu-trigger]");
+    const at = current === null || current === undefined ? 0 : triggers.indexOf(current);
+    const rtl = getComputedStyle(bar).direction === "rtl";
+    const forward = rtl ? "ArrowLeft" : "ArrowRight";
+    const next =
+      $event.key === "Home"
+        ? 0
+        : $event.key === "End"
+          ? triggers.length - 1
+          : $event.key === forward
+            ? (at + 1) % triggers.length
+            : (at - 1 + triggers.length) % triggers.length;
+    const target = triggers[next];
+    if (target === undefined) return;
+    $event.preventDefault();
+    const wasOpen = current?.getAttribute("aria-expanded") === "true";
+    if (wasOpen) current?.click();
+    for (const trigger of triggers) trigger.setAttribute("tabindex", trigger === target ? "0" : "-1");
+    target.focus();
+    if (wasOpen) target.click();
+  }
+  {...attrs}
+)
+  @for menu, index in menus key menu.label
+    DropdownMenu(id="{id}-{index}" label={menu.label} items={menu.items} trigger="menubar" tabstop={index === 0})

@@ -9,6 +9,7 @@
 import { isSafeStyle, isSafeStyleValue } from "./css";
 import { decodeForCheck } from "./entities";
 import { escape, toText } from "./escape";
+import { joinRuntime, type JoinRuntime } from "./forward";
 import { BLOCKED_URL, isSafeUrlValue, isUrlAttribute } from "./url";
 
 /**
@@ -31,9 +32,15 @@ export class AttrText {
   ) {}
 }
 
-/** A `{...expr}` spread among an element's attributes, see {@link attrs}. */
+/**
+ * A `{...expr}` spread among an element's attributes, see {@link attrs}. `depth` is the number of browser roots
+ * around the element, which places handlers forwarded from a component call (decision 0671).
+ */
 export class Spread {
-  constructor(readonly value: unknown) {}
+  constructor(
+    readonly value: unknown,
+    readonly depth = 0,
+  ) {}
 }
 
 /**
@@ -71,15 +78,15 @@ export function lit(html: string): AttrText {
 }
 
 /**
- * Marks a value to be spread into an element's attributes.
+ * Marks a value to be spread into an element's attributes, at `depth` browser roots (decision 0671).
  *
  * @example
  * ```ts
  * attrs([spread({ title: "Hi" })]); // ' title="Hi"'
  * ```
  */
-export function spread(value: unknown): Spread {
-  return new Spread(value);
+export function spread(value: unknown, depth = 0): Spread {
+  return new Spread(value, depth);
 }
 
 // Stricter than HTML requires: a name may not contain whitespace, quotes, `<`, `>`, `/`, `=` or controls.
@@ -235,15 +242,33 @@ export type AttrEntry = readonly [name: string, value: unknown] | Spread;
  * ```
  */
 export function attrs(entries: readonly AttrEntry[]): string {
+  return spreadAttrs(entries, joinRuntime);
+}
+
+/**
+ * {@link attrs} with the joining of runtime attributes passed in (decision 0671). Client blocks call it from
+ * `whippet:template` with `joinRuntime` from a piece of its own, so pages whose blocks have no spread never
+ * download that code (decision 0682). Without `join`, runtime attributes follow the usual rules.
+ *
+ * @example
+ * ```ts
+ * spreadAttrs([spread({ title: "Hi" })]); // ' title="Hi"'
+ * ```
+ */
+export function spreadAttrs(entries: readonly AttrEntry[], join?: JoinRuntime): string {
   const classes: unknown[] = [];
   const styles: (readonly [string | null, unknown])[] = [];
   // Keyed by lower-case name, because HTML attribute names are case-insensitive. Updating a key keeps its
   // first position, so output order follows the template.
   const named = new Map<string, readonly [string, unknown]>();
 
-  const add = (name: string, value: unknown): void => {
+  const add = (name: string, value: unknown, depth = 0): void => {
     const lower = name.toLowerCase();
-    if (lower === "class") {
+    // The element's own handlers and those of its caller both run (decision 0671).
+    const joined = join?.(lower, named.get(lower), value, depth);
+    if (joined !== undefined) {
+      named.set(lower, [name, joined]);
+    } else if (lower === "class") {
       classes.push(value);
       if (!named.has(lower)) named.set(lower, [name, null]);
     } else if (lower === "style" || lower.startsWith("style:")) {
@@ -265,7 +290,7 @@ export function attrs(entries: readonly AttrEntry[]): string {
       if (typeof source !== "object" || source === null) continue;
       for (const key of Object.keys(source)) {
         // Object.keys lists only own keys of this object, so the lookup cannot reach the prototype chain.
-        add(key, (source as Record<string, unknown>)[key]);
+        add(key, (source as Record<string, unknown>)[key], entry.depth);
       }
     } else {
       add(entry[0], entry[1]);

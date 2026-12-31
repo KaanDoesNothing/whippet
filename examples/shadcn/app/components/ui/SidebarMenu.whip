@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// SidebarMenu (decision 0677), from shadcn/ui (MIT): a list of SidebarMenuItem calls.
+@props
+  class: string = ""
+  ...attrs
+
+ul(class={cn("m-0 flex w-full min-w-0 list-none flex-col gap-1 p-0", className)} data-slot="sidebar-menu" {...attrs})
+  @children

@@ -1,6 +1,6 @@
 ---
 title: Composition
-description: Components, @children, @slot and @render, @component and @doctype.
+description: "Components, @children, @slot and @render, class and rest props, @component and @doctype."
 imports:
   Compiled: ../../../components/Compiled.whip
   Output: ../../../components/Output.whip
@@ -20,6 +20,30 @@ And this calls it:
 ::Output(name="reference/slots")
 
 Lines indented below a component call are its default content, which the component outputs with `@children`. `@slot name` provides named content, which the component outputs with `@render name`.
+
+## class and rest props
+
+::Sample(name="reference/Field")
+
+::Sample(name="reference/attributes")
+
+::Output(name="reference/attributes")
+
+- A prop named `class` is passed as `class="..."` and read as `className` inside the component, because `class` is a reserved word in JavaScript. A prop named `for` is read as `htmlFor` the same way ([decision 0651](/contributing/decisions)).
+- `...attrs` in `@props` collects every attribute of the call that is not a declared prop, typed `Readonly<Record<string, unknown>>`. Spread it on an element with `{...attrs}`. Without a rest prop, an attribute the component does not declare is [WHIP5002](/errors/whip5002) ([decision 0652](/contributing/decisions)).
+- A rest prop is a name alone; a component has at most one ([WHIP2008](/errors/whip2008)).
+
+## Events and bindings on calls
+
+::Sample(name="reference/Rating")
+
+::Sample(name="reference/call-events")
+
+- `on:name: Type` in `@props` declares an event the component sends, with the type of `$event.detail`. In a handler, `dispatch("name", detail)` sends it from the component's root; it bubbles.
+- `on:name={...}` on a call passes the handler to the component in its rest prop, so the component's `{...attrs}` puts it on an element. Events the component sends, and DOM events from inside it such as `click`, reach it. `$event` is a `CustomEvent` of the declared type, or the DOM's event.
+- `bind:prop={x}` on a call passes `prop={x}` and updates `x` from the component's `propchange` event. With `value` or `checked` it also binds the native field the rest prop lands on, so `Input(bind:value={email})` works.
+- In a client component, a prop with a matching `on:propchange` event is bindable: browser code may change it, and a caller's `bind:` keeps both sides in step.
+- Content passed to a component keeps running in its author's code, even inside a client component ([decision 0672](/contributing/decisions)). See [decision 0671](/contributing/decisions) for the details.
 
 ## @component
 

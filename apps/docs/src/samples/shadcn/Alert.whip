@@ -1,0 +1,11 @@
+@import Alert from "whippet-lang/ui/shadcn/Alert.whip"
+@import AlertDescription from "whippet-lang/ui/shadcn/AlertDescription.whip"
+@import AlertTitle from "whippet-lang/ui/shadcn/AlertTitle.whip"
+
+div(class="grid gap-4")
+  Alert(role="status")
+    AlertTitle Heads up!
+    AlertDescription You can add components with the CLI.
+  Alert(variant="destructive" role="status")
+    AlertTitle Your session has expired
+    AlertDescription Please log in again.

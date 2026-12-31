@@ -1,0 +1,32 @@
+@import { cn } from "whippet-lang/ui"
+@import KitDataTable from "whippet-lang/ui/DataTable.whip"
+
+// DataTable (decision 0658), shadcn/ui's data table on the UI kit's DataTable: sorting, filtering, paging and row
+// selection in the browser, or on the server with `server` (a `tablechange` event per change). Selection sends
+// `tableselect`.
+@props
+  id: string
+  caption: string
+  columns: readonly { key: string, label: string, sortable?: boolean, numeric?: boolean }[]
+  rows: readonly Readonly<Record<string, string | number | boolean | null>>[]
+  rowKey: string = "id"
+  pageSize: number = 10
+  selectable: boolean = false
+  filterable: boolean = true
+  server: boolean = false
+  total: number | null = null
+  class: string = ""
+
+div(class={cn("w-full", className)} data-slot="data-table")
+  KitDataTable(
+    id={id}
+    caption={caption}
+    columns={columns}
+    rows={rows}
+    rowKey={rowKey}
+    pageSize={pageSize}
+    selectable={selectable}
+    filterable={filterable}
+    server={server}
+    total={total}
+  )

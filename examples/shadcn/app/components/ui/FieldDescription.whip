@@ -1,0 +1,14 @@
+@import { cn } from "whippet-lang/ui"
+
+// FieldDescription (decision 0674), from shadcn/ui (MIT): help text under or beside a field. Give it an `id` and
+// point the control's `aria-describedby` at it.
+@props
+  class: string = ""
+  ...attrs
+
+p(
+  class={cn("text-sm leading-normal font-normal text-muted-foreground group-has-[[data-orientation=horizontal]]/field:text-balance [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary", className)}
+  data-slot="field-description"
+  {...attrs}
+)
+  @children

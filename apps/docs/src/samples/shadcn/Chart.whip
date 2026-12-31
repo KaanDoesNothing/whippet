@@ -1,0 +1,10 @@
+@import Chart from "whippet-lang/ui/shadcn/Chart.whip"
+
+Chart(
+  title="Visitors"
+  description="January to March"
+  index="month"
+  series={[{ key: "desktop", label: "Desktop" }, { key: "mobile", label: "Mobile" }]}
+  data={[{ month: "January", desktop: 186, mobile: 80 }, { month: "February", desktop: 305, mobile: 200 }, { month: "March", desktop: 237, mobile: 120 }]}
+  class="max-w-md"
+)

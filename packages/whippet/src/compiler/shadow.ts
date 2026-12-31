@@ -7,6 +7,7 @@
  * `t` when the file has `@server` or `@route`; the caller resolves those imports and `.whip` imports.
  */
 import type { File } from "./ast";
+import { bindableProps } from "./props";
 import { createEmitter, emit, type MappingRole, type ShadowMapping } from "./shadow/emitter";
 import { mapShadowOffset, mapShadowRange, type MappedRange } from "./shadow/map";
 import { emitNodes, localComponents, usesMotion } from "./shadow/markup";
@@ -15,6 +16,7 @@ import {
   emitImports,
   emitLocalHead,
   emitPropsDestructure,
+  emitEvents,
   emitPropsType,
   emitRoute,
   emitRouteData,
@@ -53,6 +55,11 @@ declare function $$on<K extends string>(event: K, handler: ($event: $$EventOf<K,
 declare function $$onWindow<K extends string>(event: K, handler: ($event: $$EventOf<K, WindowEventMap>) => unknown): void;
 declare function $$bindValue(target: string | number | null | undefined): void;
 declare function $$bindChecked(target: boolean | null | undefined): void;
+type $$Detail<P, K extends string> = \`on:\${K}\` extends keyof P ? (NonNullable<P[\`on:\${K}\`]> extends ($event: infer E) => unknown ? E : $$EventOf<K, HTMLElementEventMap>) : $$EventOf<K, HTMLElementEventMap>;
+declare function $$onCall<P, K extends string>(component: $$Component<P>, event: K, handler: ($event: $$Detail<P, K>) => unknown): never;
+declare function $$bindCall<P, K extends string>(component: $$Component<P>, event: K, set: ($value: $$Detail<P, K> extends CustomEvent<infer D> ? D : any) => void): never;
+declare function $$assign<T>(target: T, value: NoInfer<T>): void;
+declare function $$tag(name: keyof HTMLElementTagNameMap): void;
 `;
 
 // `fetch` lines (decision 0500): the URL is text or a URL, the options are `FetchOptions` of the data's type.
@@ -72,7 +79,7 @@ interface $$Server {
   readonly ctx: $$ResolvedContext;
   readonly t: typeof $$t;
   fail(errors: Readonly<Record<string, string>>): $$Failure;
-  dispatch(event: string, detail?: unknown): void;
+  dispatch<K extends string>(event: K, ...detail: K extends keyof $$Events ? [detail: $$Events[K]] : [detail?: unknown]): void;
   redirect(url: string): never;
 }
 declare function $$server(): $$Server;
@@ -132,7 +139,8 @@ export function shadow(file: File, source: string, options: ShadowOptions): Shad
   if (file.route !== null) emit(e, ROUTE_PRELUDE);
   if (usesMotion(file.body)) emit(e, TRANSITION_PRELUDE);
   emit(e, "type $$Props = ");
-  emitPropsType(e, props);
+  emitPropsType(e, props, file.props?.events ?? []);
+  emitEvents(e, file);
   // A live component is marked, so a live component that renders it fails `$$notLive` (WHIP5004).
   const type = e.live ? "$$Component<$$Props> & { readonly live: object }" : "$$Component<$$Props>";
   emit(e, `;\ndeclare const $$default: ${type};\nexport default $$default;\n`);
@@ -145,7 +153,7 @@ export function shadow(file: File, source: string, options: ShadowOptions): Shad
 
   emitRoute(e, file);
   emit(e, "export async function $$render($$input: $$Props): Promise<void> {\n");
-  emitPropsDestructure(e, props);
+  emitPropsDestructure(e, props, bindableProps(file).size > 0);
   emitRouteData(e, file);
   emitServer(e, file);
   emitClient(e, file);

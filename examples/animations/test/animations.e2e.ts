@@ -272,7 +272,9 @@ describe("dialogs", () => {
     expect(await page.locator("#editor").evaluate((dialog) => (dialog as HTMLDialogElement).open)).toBe(true);
     expect((await playedFor("editor")).at(-1)?.direction).toBe("reverse");
     await poll(() => page.locator("#editor").evaluate((dialog) => (dialog as HTMLDialogElement).open)).toBe(false);
-    await poll(() => hidden("#editor")).toBe(true);
+    // A closed modal is hidden by the browser, not with `hidden` (decisions 0671 and 0683).
+    await poll(() => page.locator("#editor").isVisible()).toBe(false);
+    expect(await hidden("#editor")).toBe(false);
     // Focus goes back to the button that opened it.
     await poll(() => page.evaluate(() => document.activeElement?.id)).toBe("edit");
     await settled();

@@ -1,0 +1,11 @@
+@import { cn } from "whippet-lang/ui"
+
+// RadioGroup (decision 0657), shadcn/ui's radio group: a `radiogroup` around RadioGroupItem calls, which are native
+// radio buttons, so arrow keys move between them and the choice submits with the form. Name the group with
+// `aria-label` or `aria-labelledby`.
+@props
+  class: string = ""
+  ...attrs
+
+div(role="radiogroup" class={cn("grid gap-3", className)} data-slot="radio-group" {...attrs})
+  @children

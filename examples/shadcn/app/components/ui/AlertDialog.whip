@@ -1,0 +1,34 @@
+@import { cn } from "whippet-lang/ui"
+
+// AlertDialog (decision 0656), shadcn/ui's alert dialog: a modal `<dialog>` with `role="alertdialog"` that asks a
+// question. Unlike Dialog it does not close on a click outside; Escape still cancels. Put AlertDialogHeader (with
+// AlertDialogTitle and AlertDialogDescription, `for` set to this id) and AlertDialogFooter in it. `size="sm"` is
+// the narrow version with side-by-side buttons.
+// `open` is bindable (decision 0671): `bind:open={x}` opens and closes it from the caller's state, and the caller
+// hears `openchange` when the visitor opens or closes it.
+@props
+  id: string
+  open: boolean = false
+  size: "default" | "sm" = "default"
+  class: string = ""
+  on:openchange: boolean
+  ...attrs
+
+@client
+
+dialog(
+  id={id}
+  role="alertdialog"
+  class={cn("group/alert-dialog-content fixed inset-0 m-auto h-fit w-full max-w-[calc(100%-2rem)] scale-95 gap-4 rounded-lg border bg-background p-6 text-foreground shadow-lg open:grid open:scale-100 starting:open:scale-95 data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-lg opacity-0 transition-[opacity,scale,translate,display,overlay] transition-discrete duration-200 open:opacity-100 starting:open:opacity-0 motion-reduce:transition-none backdrop:bg-black/50", className)}
+  data-slot="alert-dialog-content"
+  data-size={size}
+  modal
+  show={open}
+  on:toggle={open = $event.newState === "open"; dispatch("openchange", open)}
+  closedby="closerequest"
+  aria-modal="true"
+  aria-labelledby="{id}-title"
+  aria-describedby="{id}-description"
+  {...attrs}
+)
+  @children

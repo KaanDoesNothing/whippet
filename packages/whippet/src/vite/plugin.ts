@@ -61,7 +61,6 @@ const WHIPPET_ENTRIES = Object.keys(manifest.exports).map((key) =>
 );
 const BROWSER_RUNTIME = fileURLToPath(new URL("../client/index.ts", import.meta.url));
 const ANIMATOR = fileURLToPath(new URL("../client/animate/index.ts", import.meta.url));
-const TEMPLATE_HELPERS = fileURLToPath(new URL("../client/template.ts", import.meta.url));
 const FETCH = fileURLToPath(new URL("../client/fetch.ts", import.meta.url));
 
 const posix = (path: string): string => path.split(sep).join("/");
@@ -133,12 +132,15 @@ export function whippetPlugin(options: WhippetViteOptions = {}): Plugin {
     },
     resolveId: {
       filter: {
-        id: /^(?:virtual:whippet\/client|whippet:(?:animate|template|fetch)|whippet-lang(?:\/[a-z]+)?)$|\.(?:css|scss|sass|less)$/i,
+        id: /^(?:virtual:whippet\/client|whippet:(?:animate|template(?:-tag|-spread)?|fetch)|whippet-lang(?:\/[a-z]+)?)$|\.(?:css|scss|sass|less)$/i,
       },
       async handler(source, importer) {
         if (source === CLIENT_MODULE) return CLIENT_ID;
         if (source === "whippet:animate") return ANIMATOR;
-        if (source === "whippet:template") return TEMPLATE_HELPERS;
+        // The block helpers and their pieces (decision 0682): `whippet:template-tag` is `client/template-tag.ts`.
+        if (source.startsWith("whippet:template")) {
+          return fileURLToPath(new URL(`../client/${source.slice("whippet:".length)}.ts`, import.meta.url));
+        }
         if (source === "whippet:fetch") return FETCH;
         if (WHIPPET_ENTRIES.includes(source)) {
           // The server bundle of `vite build --ssr` imports Whippet at runtime too, as in development.

@@ -37,6 +37,26 @@
       "name": "meta.section.props.whip",
       "patterns": [
         { "include": "source.ts#comment" },
+        {
+          "comment": "`...attrs`: the attributes of a call that are not props (decision 0652).",
+          "match": "^\\s+(\\.\\.\\.)([A-Za-z_$][\\w$]*)\\s*$",
+          "captures": {
+            "1": { "name": "keyword.operator.spread.ts" },
+            "2": { "name": "variable.parameter.prop.whip" }
+          }
+        },
+        {
+          "comment": "`on:valuechange: string`: an event the component sends, with its detail type (decision 0671).",
+          "begin": "^\\s+(on)(:)([a-z][\\w-]*)\\s*(:)",
+          "beginCaptures": {
+            "1": { "name": "entity.other.attribute-name.namespace.whip" },
+            "2": { "name": "punctuation.separator.namespace.whip" },
+            "3": { "name": "entity.other.attribute-name.event.whip" },
+            "4": { "name": "keyword.operator.type.annotation.ts" }
+          },
+          "end": "$",
+          "patterns": [{ "include": "source.ts#type" }]
+        },
         { "include": "#prop" },
         {
           "comment": "A line without a type (an error) still shows its name.",
@@ -304,6 +324,7 @@
         { "include": "#text-line" },
         { "include": "#text-block" },
         { "include": "#component-call" },
+        { "include": "#dynamic-element" },
         { "include": "#element" }
       ]
     },
@@ -400,6 +421,27 @@
       "end": "$",
       "name": "meta.component.whip",
       "patterns": [{ "include": "#attributes" }, { "include": "#inline-text" }]
+    },
+    "dynamic-element": {
+      "comment": "`{as}(attrs)`: an element whose tag is the value of an expression (decision 0673).",
+      "begin": "^\\s*(\\{)",
+      "beginCaptures": { "1": { "name": "punctuation.section.embedded.begin.whip" } },
+      "end": "$",
+      "name": "meta.tag.whip",
+      "patterns": [
+        {
+          "begin": "\\G",
+          "end": "(\\})((?:[.#][\\w-]+)*)",
+          "endCaptures": {
+            "1": { "name": "punctuation.section.embedded.end.whip" },
+            "2": { "patterns": [{ "include": "#shorthand" }] }
+          },
+          "contentName": "meta.embedded.expression.ts",
+          "patterns": [{ "include": "source.ts#expression" }]
+        },
+        { "include": "#attributes" },
+        { "include": "#inline-text" }
+      ]
     },
     "element": {
       "begin": "^\\s*(?=[a-z]|[.#][\\w-])([a-z][A-Za-z0-9-]*)?((?:[.#][\\w-]+)*)",

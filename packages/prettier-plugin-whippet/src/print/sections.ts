@@ -18,10 +18,21 @@ export function printSections(ctx: PrintContext, file: ast.File, out: Entry[]): 
   for (const node of file.imports) out.push(entry(node.span.start.offset, 0, `@${blockCode(ctx, node.statement)}`));
   if (file.props !== null) {
     out.push(entry(file.props.span.start.offset, 0, "@props"));
+    const lines: Entry[] = [];
     for (const prop of file.props.props) {
+      // A rest prop (decision 0652) is a name alone.
+      if (prop.rest === true) {
+        lines.push(entry(prop.span.start.offset, 1, `...${prop.name}`));
+        continue;
+      }
       const fallback = prop.defaultValue === null ? "" : ` = ${inlineCode(ctx, prop.defaultValue)}`;
-      out.push(entry(prop.span.start.offset, 1, `${prop.name}: ${verbatim(ctx.source, prop.type)}${fallback}`));
+      lines.push(entry(prop.span.start.offset, 1, `${prop.name}: ${verbatim(ctx.source, prop.type)}${fallback}`));
     }
+    // Declared events (decision 0671) keep their place among the props.
+    for (const event of file.props.events) {
+      lines.push(entry(event.span.start.offset, 1, `on:${event.name}: ${verbatim(ctx.source, event.type)}`));
+    }
+    out.push(...lines.sort((a, b) => a.start - b.start));
   }
   if (file.route !== null) {
     const { route } = file;

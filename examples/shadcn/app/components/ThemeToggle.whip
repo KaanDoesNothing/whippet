@@ -1,0 +1,13 @@
+@import { colorMode } from "whippet-lang/client"
+@import { buttonVariants } from "./ui/button-variants"
+
+// Switches between light and dark (decision 0465); the shadcn/ui theme follows the `dark` class it sets.
+@client
+  store colorMode
+
+button#theme-toggle(
+  type="button"
+  class={buttonVariants({ variant: "outline", size: "sm" })}
+  aria-pressed={colorMode.value === "dark"}
+  on:click={colorMode.preference = colorMode.value === "dark" ? "light" : "dark"}
+) Dark mode

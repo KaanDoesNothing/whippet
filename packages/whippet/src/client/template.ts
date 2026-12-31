@@ -14,7 +14,9 @@ import type { BlockHost } from "./client";
 import type { MorphHooks } from "./morph";
 
 export { escape, toText as str } from "../server/escape";
-export { attr, attrs, classAttr, lit, spread, styleAttr, text } from "../server/attributes";
+// Dynamic tags and the joining of runtime attributes are pieces of their own, `whippet:template-tag` and
+// `whippet:template-spread`, imported only by modules whose blocks need them (decision 0682).
+export { attr, spreadAttrs as attrs, classAttr, lit, spread, styleAttr, text } from "../server/attributes";
 export { json } from "../server/json";
 export { selected } from "../server/select";
 

@@ -45,14 +45,15 @@ const $live: $w.LiveDefinition = ((t: typeof $t): $w.LiveDefinition => ({
     const { ctx, fail, dispatch, redirect, errors } = $env;
     const { stats, revenue, activity } = $env.loads;
     const $ctx: $w.RenderContext = { children: null, slots: {}, context: $env.ctx };
+    const $$d = 1, $$p = 1;
     let $o = "";
     $o += "<div class=\\"toolbar\\"><button type=\\"button\\"" + $w.attr("disabled", (false)) + $w.attr("data-w-on", ($w.json([{ event: "click", modifiers: [], action: "refresh", args: [] }]))) + " data-w-pending=\\"disabled:refresh\\">Refresh</button></div><section class=\\"tiles\\" aria-label=\\"Key figures\\">";
-    $o += await $w.renderComponent(StatTile, { label: "Revenue, all time", value: (moneyCompact(stats.revenueCents)) }, { children: null, slots: {}, context: $ctx.context }, "StatTile");
-    $o += await $w.renderComponent(StatTile, { label: "Orders", value: (stats.orders.toLocaleString("en-US")), href: "/admin/orders" }, { children: null, slots: {}, context: $ctx.context }, "StatTile");
-    $o += await $w.renderComponent(StatTile, { label: "Waiting for payment", value: (stats.pending.toLocaleString("en-US")) }, { children: null, slots: {}, context: $ctx.context }, "StatTile");
-    $o += await $w.renderComponent(StatTile, { label: "Users", value: (stats.users.toLocaleString("en-US")) }, { children: null, slots: {}, context: $ctx.context }, "StatTile");
+    $o += await $w.renderComponent(StatTile, { label: "Revenue, all time", value: (moneyCompact(stats.revenueCents)) }, { children: null, slots: {}, context: $ctx.context, depth: $$p }, "StatTile");
+    $o += await $w.renderComponent(StatTile, { label: "Orders", value: (stats.orders.toLocaleString("en-US")), href: "/admin/orders" }, { children: null, slots: {}, context: $ctx.context, depth: $$p }, "StatTile");
+    $o += await $w.renderComponent(StatTile, { label: "Waiting for payment", value: (stats.pending.toLocaleString("en-US")) }, { children: null, slots: {}, context: $ctx.context, depth: $$p }, "StatTile");
+    $o += await $w.renderComponent(StatTile, { label: "Users", value: (stats.users.toLocaleString("en-US")) }, { children: null, slots: {}, context: $ctx.context, depth: $$p }, "StatTile");
     $o += "</section><section class=\\"panel\\">";
-    $o += await $w.renderComponent(ColumnChart, { title: "Revenue by month, last 12 months", points: (revenue) }, { children: null, slots: {}, context: $ctx.context }, "ColumnChart");
+    $o += await $w.renderComponent(ColumnChart, { title: "Revenue by month, last 12 months", points: (revenue) }, { children: null, slots: {}, context: $ctx.context, depth: $$p }, "ColumnChart");
     $o += "</section><section class=\\"panel\\"><h2>Recent activity</h2>";
     if (activity.length === 0) {
       $o += "<p class=\\"empty\\">No changes yet.</p>";
@@ -146,6 +147,7 @@ const $live: $w.LiveDefinition = ((t: typeof $t): $w.LiveDefinition => ({
     const { status, page } = $env.state;
     const { orders } = $env.loads;
     const $ctx: $w.RenderContext = { children: null, slots: {}, context: $env.ctx };
+    const $$d = 1, $$p = 1;
     let $o = "";
     $o += "<div class=\\"toolbar\\"><label>Status<select" + $w.attr("data-w-on", ($w.json([{ event: "change", modifiers: [], action: "filter", args: [] }]))) + " data-w-bind=\\"value:status\\"><option value=\\"all\\"" + $w.attr("selected", ($w.selected((status), "all"))) + ">All orders</option><option value=\\"pending\\"" + $w.attr("selected", ($w.selected((status), "pending"))) + ">Pending</option><option value=\\"paid\\"" + $w.attr("selected", ($w.selected((status), "paid"))) + ">Paid</option><option value=\\"shipped\\"" + $w.attr("selected", ($w.selected((status), "shipped"))) + ">Shipped</option><option value=\\"refunded\\"" + $w.attr("selected", ($w.selected((status), "refunded"))) + ">Refunded</option></select></label></div>";
     if (errors.list) {
@@ -157,7 +159,7 @@ const $live: $w.LiveDefinition = ((t: typeof $t): $w.LiveDefinition => ({
       for (const order of (orders.rows)) {
         $i1++;
         $o += "<tr" + $w.attr("data-w-key", (order.id)) + "><td>" + $w.escape((order.id)) + "</td><td>" + $w.escape((order.customer)) + "</td><td>" + $w.escape((date(order.createdAt))) + "</td><td class=\\"number\\">" + $w.escape((money(order.totalCents))) + "</td><td>";
-        $o += await $w.renderComponent(StatusBadge, { status: (order.status) }, { children: null, slots: {}, context: $ctx.context }, "StatusBadge");
+        $o += await $w.renderComponent(StatusBadge, { status: (order.status) }, { children: null, slots: {}, context: $ctx.context, depth: $$p }, "StatusBadge");
         $o += "</td><td class=\\"actions\\">";
         for (const next of (nextStatuses(order.status))) {
           $o += "<button type=\\"button\\"" + $w.attr("disabled", (false)) + $w.attr("data-w-key", (next)) + $w.attr("data-w-on", ($w.json([{ event: "click", modifiers: [], action: "move", args: [(order.id), (order.status), (next)] }]))) + " data-w-pending=\\"disabled:move\\">Mark " + $w.escape((next)) + "</button>";
@@ -236,6 +238,7 @@ const $live: $w.LiveDefinition = ((t: typeof $t): $w.LiveDefinition => ({
     const { ctx, fail, dispatch, redirect, errors } = $env;
     const { form } = $env.state;
     const $ctx: $w.RenderContext = { children: null, slots: {}, context: $env.ctx };
+    const $$d = 1, $$p = 1;
     let $o = "";
     $o += "<form class=\\"panel\\"" + $w.attr("data-w-on", ($w.json([{ event: "submit", modifiers: ["prevent"], action: "save", args: [] }]))) + "><label>Store name<input" + $w.attr("value", (form.storeName)) + $w.attr("aria-invalid", (!!errors.storeName)) + " aria-describedby=\\"store-error\\" data-w-bind=\\"value:form.storeName\\"></label><p class=\\"error\\" id=\\"store-error\\">" + $w.escape((errors.storeName)) + "</p><label>Support email<input type=\\"email\\"" + $w.attr("value", (form.supportEmail)) + $w.attr("aria-invalid", (!!errors.supportEmail)) + " aria-describedby=\\"email-error\\" data-w-bind=\\"value:form.supportEmail\\"></label><p class=\\"error\\" id=\\"email-error\\">" + $w.escape((errors.supportEmail)) + "</p><label class=\\"check\\"><input type=\\"checkbox\\"" + $w.attr("checked", (form.maintenance)) + " data-w-bind=\\"checked:form.maintenance\\">Maintenance mode</label><button class=\\"primary\\" type=\\"submit\\"" + $w.attr("disabled", (false)) + " data-w-pending=\\"disabled:save\\">Save settings</button></form>";
     return $o;
@@ -388,6 +391,7 @@ const $live: $w.LiveDefinition = ((t: typeof $t): $w.LiveDefinition => ({
     const { users } = $env.loads;
     const confirming: number | null = (null);
     const $ctx: $w.RenderContext = { children: null, slots: {}, context: $env.ctx };
+    const $$d = 1, $$p = 1;
     let $o = "";
     $o += "<div data-w-wrap=\\"true\\" data-w-client=\\"examples/admin/views/Users\\"" + $w.attr("data-w-state", ($w.json({ confirming }))) + ">";
     const columns = ([
@@ -468,6 +472,8 @@ export default $w.component<$Props>({
   id: "examples/admin/views/AdminLayout",
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { title, user } = $props;
+    const $$d = ($ctx.depth ?? 0) + 1;
+    const $$p = $$d;
     const menuOpen = (false);
     const toast = ("");
     let $o = "";
@@ -484,7 +490,7 @@ export default $w.component<$Props>({
       }
     }
     $o += "</nav><main id=\\"main\\"><h1>" + $w.escape((title)) + "</h1>";
-    $o += await $w.children($ctx);
+    $o += await $w.children($ctx, $$p);
     $o += "</main></div><div class=\\"toast\\" role=\\"status\\"" + $w.attr("hidden", (!(toast !== ""))) + " data-w-show=\\"4\\"><span data-w-text=\\"5\\">" + $w.escape((toast)) + "</span><button type=\\"button\\"" + $w.attr("data-w-on", ($w.json([{ event: "click", modifiers: [], fn: 6 }]))) + ">Dismiss</button></div></body></html>";
     return $o;
   },

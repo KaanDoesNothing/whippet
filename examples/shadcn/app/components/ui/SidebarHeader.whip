@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// SidebarHeader (decision 0677), from shadcn/ui (MIT): the top of a Sidebar, for a logo or a switcher.
+@props
+  class: string = ""
+  ...attrs
+
+div(class={cn("flex flex-col gap-2 p-2", className)} data-slot="sidebar-header" {...attrs})
+  @children

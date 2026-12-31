@@ -1,0 +1,15 @@
+@import Dialog from "whippet-lang/ui/shadcn/Dialog.whip"
+@import DialogClose from "whippet-lang/ui/shadcn/DialogClose.whip"
+@import DialogFooter from "whippet-lang/ui/shadcn/DialogFooter.whip"
+@import DialogTrigger from "whippet-lang/ui/shadcn/DialogTrigger.whip"
+@import Input from "whippet-lang/ui/shadcn/Input.whip"
+@import Label from "whippet-lang/ui/shadcn/Label.whip"
+
+DialogTrigger(for="sample-edit" variant="outline") Edit profile
+Dialog(id="sample-edit" title="Edit profile" description="Make changes to your profile here.")
+  div(class="grid gap-3")
+    Label(for="sample-name") Name
+    Input(id="sample-name" name="name" value="Pedro Duarte")
+  DialogFooter
+    DialogClose(for="sample-edit") Cancel
+    DialogClose(for="sample-edit" variant="default") Save changes

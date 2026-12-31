@@ -1,0 +1,68 @@
+@import { cn } from "whippet-lang/ui"
+@import MenuPanel from "./MenuPanel.whip"
+@import type { MenuEntry } from "./menu-types"
+
+// ContextMenu (decision 0675), shadcn/ui's context menu: a right click (or a long press) on the area opens the
+// menu where the pointer is. The area takes focus, so the keyboard opens it too, with Shift+F10 or the Menu key.
+// `items`, the keys inside the menu and the events are DropdownMenu's (see MenuPanel); `label` names the menu.
+@props
+  id: string
+  label: string
+  items: readonly MenuEntry[]
+  class: string = ""
+  on:menuselect: string
+  on:checkedchange: { value: string, checked: boolean }
+  on:radiochange: { group: string, value: string }
+  ...attrs
+
+@client
+  state open = false
+
+div(
+  class={cn("relative", className)}
+  data-slot="context-menu"
+  on:focusout={
+    const root = $event.target instanceof Element ? $event.target.closest("[data-slot=context-menu]") : null;
+    if (root instanceof Node && !($event.relatedTarget instanceof Node && root.contains($event.relatedTarget)))
+      open = false;
+  }
+  on:keydown={
+    // Escape closes the menu even while focus is still on the area, as after a right click.
+    if ($event.key !== "Escape" || !open) return;
+    open = false;
+    document.getElementById(`${id}-area`)?.focus();
+  }
+  {...attrs}
+)
+  div(
+    id="{id}-area"
+    tabindex="0"
+    role="group"
+    aria-label={label}
+    aria-keyshortcuts="Shift+F10"
+    class="rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    data-slot="context-menu-trigger"
+    on:contextmenu={
+      $event.preventDefault();
+      const area = document.getElementById(`${id}-area`);
+      const menu = document.getElementById(`${id}-menu`);
+      if (area === null || menu === null) return;
+      const box = area.getBoundingClientRect();
+      menu.style.setProperty("left", `${String(Math.round($event.clientX - box.left))}px`);
+      menu.style.setProperty("top", `${String(Math.round($event.clientY - box.top))}px`);
+      open = true;
+      setTimeout(() => menu.querySelector<HTMLElement>("[role^=menuitem]")?.focus(), 0);
+    }
+    on:keydown={
+      if (!($event.key === "ContextMenu" || ($event.key === "F10" && $event.shiftKey))) return;
+      $event.preventDefault();
+      const menu = document.getElementById(`${id}-menu`);
+      if (menu === null) return;
+      menu.style.setProperty("left", "0px");
+      menu.style.setProperty("top", "0px");
+      open = true;
+      setTimeout(() => menu.querySelector<HTMLElement>("[role^=menuitem]")?.focus(), 0);
+    }
+  )
+    @children
+  MenuPanel(id="{id}-menu" labelledby="{id}-area" items={items} bind:open={open} class="absolute")

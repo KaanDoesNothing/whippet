@@ -1,0 +1,20 @@
+@import Pagination from "whippet-lang/ui/shadcn/Pagination.whip"
+@import PaginationContent from "whippet-lang/ui/shadcn/PaginationContent.whip"
+@import PaginationEllipsis from "whippet-lang/ui/shadcn/PaginationEllipsis.whip"
+@import PaginationItem from "whippet-lang/ui/shadcn/PaginationItem.whip"
+@import PaginationLink from "whippet-lang/ui/shadcn/PaginationLink.whip"
+@import PaginationNext from "whippet-lang/ui/shadcn/PaginationNext.whip"
+@import PaginationPrevious from "whippet-lang/ui/shadcn/PaginationPrevious.whip"
+
+Pagination
+  PaginationContent
+    PaginationItem
+      PaginationPrevious(href="?page=1")
+    PaginationItem
+      PaginationLink(href="?page=1") 1
+    PaginationItem
+      PaginationLink(href="?page=2" isActive={true}) 2
+    PaginationItem
+      PaginationEllipsis
+    PaginationItem
+      PaginationNext(href="?page=3")

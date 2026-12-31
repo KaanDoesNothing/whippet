@@ -1,48 +1,53 @@
-/* Skeleton (decision 0525). Each rule is wrapped in :where(), so app classes win. */
-:where(.ui-skeleton-group) {
-  display: grid;
-  gap: 0.5rem;
-}
+/* Skeleton (decision 0525). Each rule is wrapped in :where() and sits in the `components` cascade layer (decision 0670), so app classes and Tailwind utilities win. */
 
-:where(.ui-skeleton) {
-  display: block;
-  background: linear-gradient(90deg, var(--ui-skeleton) 40%, var(--ui-skeleton-shine) 50%, var(--ui-skeleton) 60%);
-  background-size: 300% 100%;
-  border-radius: calc(var(--ui-radius) / 2);
-  animation: ui-skeleton-shine 1.6s linear infinite;
-}
+@layer theme, base, components, utilities;
 
-:where(.ui-skeleton-text) {
-  height: 0.875rem;
-}
-
-/* The last line of a paragraph is shorter, as real text usually is. */
-:where(.ui-skeleton-text:last-child:not(:nth-child(2))) {
-  width: 60%;
-}
-
-:where(.ui-skeleton-circle) {
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 50%;
-}
-
-:where(.ui-skeleton-rect) {
-  height: 8rem;
-}
-
-@keyframes ui-skeleton-shine {
-  from {
-    background-position: 100% 0;
+@layer components {
+  :where(.ui-skeleton-group) {
+    display: grid;
+    gap: 0.5rem;
   }
 
-  to {
-    background-position: 0 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
   :where(.ui-skeleton) {
-    animation: none;
+    display: block;
+    background: linear-gradient(90deg, var(--ui-skeleton) 40%, var(--ui-skeleton-shine) 50%, var(--ui-skeleton) 60%);
+    background-size: 300% 100%;
+    border-radius: calc(var(--ui-radius) / 2);
+    animation: ui-skeleton-shine 1.6s linear infinite;
+  }
+
+  :where(.ui-skeleton-text) {
+    height: 0.875rem;
+  }
+
+  /* The last line of a paragraph is shorter, as real text usually is. */
+  :where(.ui-skeleton-text:last-child:not(:nth-child(2))) {
+    width: 60%;
+  }
+
+  :where(.ui-skeleton-circle) {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+  }
+
+  :where(.ui-skeleton-rect) {
+    height: 8rem;
+  }
+
+  @keyframes ui-skeleton-shine {
+    from {
+      background-position: 100% 0;
+    }
+
+    to {
+      background-position: 0 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(.ui-skeleton) {
+      animation: none;
+    }
   }
 }

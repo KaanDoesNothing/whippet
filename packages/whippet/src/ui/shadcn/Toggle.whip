@@ -1,0 +1,29 @@
+@import { toggleVariants, type ToggleSize, type ToggleVariant } from "./toggle-variants"
+
+// Toggle (decision 0674), shadcn/ui's toggle: a button that stays pressed, with `aria-pressed` as the WAI-ARIA button
+// pattern says. `pressed` is bindable (decision 0671): `bind:pressed={bold}`, or `on:pressedchange`. Name it with its
+// text or `aria-label`.
+@props
+  pressed: boolean = false
+  variant: ToggleVariant = "default"
+  size: ToggleSize = "default"
+  disabled: boolean = false
+  class: string = ""
+  on:pressedchange: boolean
+  ...attrs
+
+@client
+
+button(
+  type="button"
+  class={toggleVariants({ variant, size, class: className })}
+  aria-pressed={pressed}
+  disabled={disabled}
+  data-slot="toggle"
+  on:click={
+    pressed = !pressed;
+    dispatch("pressedchange", pressed);
+  }
+  {...attrs}
+)
+  @children

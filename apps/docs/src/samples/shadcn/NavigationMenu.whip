@@ -1,0 +1,10 @@
+@import NavigationMenu from "whippet-lang/ui/shadcn/NavigationMenu.whip"
+
+NavigationMenu(
+  id="sample-nav"
+  label="Product"
+  items={[
+    { label: "Getting started", links: [{ title: "Introduction", href: "/getting-started", description: "What Whippet is." }] },
+    { label: "Docs", href: "/guides/components" },
+  ]}
+)

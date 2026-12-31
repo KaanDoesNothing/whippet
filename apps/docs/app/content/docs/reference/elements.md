@@ -17,6 +17,21 @@ A line starts with a tag name, optionally followed by text: `h2 Hello`. Lines in
 
 `.card` adds a class and `#main` an id. Without a tag name the element is a `div`. A name starting with a capital letter is a component, as described in [composition](/reference/composition).
 
+## Tags chosen when rendering
+
+::Sample(name="reference/Action")
+
+::Sample(name="reference/dynamic-tag")
+
+::Output(name="reference/dynamic-tag")
+
+An expression in braces in place of the tag name, `{tag}(...)`, chooses the element when the server renders, so one component can be a button, a link or anything else, as shadcn/ui's `asChild` allows ([decision 0673](/contributing/decisions)).
+
+- The value must be an element name: [whippet check](/tooling/check) types it as one of the DOM's tags.
+- Elements whose content is not text (`script`, `style`, `iframe`, `textarea`, `title` and the like) and names that are not elements throw when the page renders.
+- A void tag such as `hr` or `img` gets no content and no closing tag.
+- The tag is chosen by the server; client state cannot change it ([WHIP3015](/errors/whip3015)).
+
 ## Attributes
 
 Attributes go in parentheses, separated by spaces, with no commas. The opening parenthesis must touch the name: `p(note)` has an attribute, while `p (note)` is a paragraph with the text (note).

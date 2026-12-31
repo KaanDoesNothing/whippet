@@ -301,7 +301,8 @@ describe("more forms", () => {
         ].join("\n"),
       ).client,
     );
-    expect(client).toContain('$w.spread(({ id: "x" }))');
+    // The second argument names the root that owns forwarded handlers (decision 0672).
+    expect(client).toContain('$w.spread(({ id: "x" }), $$p)');
     expect(client).toContain("item.color");
     expect(client).toContain('$w.text(["Item ", ""], [(item.id)])');
     expect(client).toContain("data-w-flip");

@@ -1,0 +1,11 @@
+@import Drawer from "whippet-lang/ui/shadcn/Drawer.whip"
+@import DrawerClose from "whippet-lang/ui/shadcn/DrawerClose.whip"
+@import DrawerFooter from "whippet-lang/ui/shadcn/DrawerFooter.whip"
+@import DrawerTrigger from "whippet-lang/ui/shadcn/DrawerTrigger.whip"
+
+DrawerTrigger(for="sample-drawer") Open drawer
+Drawer(id="sample-drawer" title="Move goal" description="Set your daily activity goal.")
+  p(class="px-4 text-center text-4xl font-bold") 350
+  DrawerFooter
+    DrawerClose(for="sample-drawer" variant="default") Submit
+    DrawerClose(for="sample-drawer") Cancel

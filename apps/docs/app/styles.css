@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* The shadcn/ui port's theme mapping (decision 0653); its colors apply only in the /shadcn pages' live examples. */
+@import "whippet-lang/ui/shadcn/theme.css";
+@import "./shadcn-demo.css";
 
 /* Templates and the site script are the only places class names come from. */
 @source "./";

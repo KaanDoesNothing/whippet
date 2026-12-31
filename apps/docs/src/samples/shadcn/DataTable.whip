@@ -1,0 +1,10 @@
+@import DataTable from "whippet-lang/ui/shadcn/DataTable.whip"
+
+DataTable(
+  id="sample-payments"
+  caption="Payments"
+  columns={[{ key: "email", label: "Email", sortable: true }, { key: "status", label: "Status" }, { key: "amount", label: "Amount", sortable: true, numeric: true }]}
+  rows={[{ id: 1, email: "ken99@example.com", status: "success", amount: 316 }, { id: 2, email: "abe45@example.com", status: "success", amount: 242 }, { id: 3, email: "monserrat44@example.com", status: "processing", amount: 837 }]}
+  selectable={true}
+  pageSize={5}
+)

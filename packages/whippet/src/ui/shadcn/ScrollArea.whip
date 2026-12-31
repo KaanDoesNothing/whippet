@@ -1,0 +1,27 @@
+@import { cn } from "whippet-lang/ui"
+
+// ScrollArea (decision 0674), shadcn/ui's scroll area: a region that scrolls on its own, with thin scrollbars in the
+// theme's colors. It is the browser's own scrolling, so touch, wheel and keyboard all work; it takes focus so arrow
+// keys scroll it, and `label` names it for assistive technology.
+@props
+  label: string
+  orientation: "vertical" | "horizontal" | "both" = "vertical"
+  class: string = ""
+  ...attrs
+
+@let axis = {
+  vertical: "overflow-y-auto overflow-x-hidden",
+  horizontal: "overflow-x-auto overflow-y-hidden",
+  both: "overflow-auto",
+}
+
+div(
+  class={cn("relative rounded-[inherit] outline-none [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin] focus-visible:ring-[3px] focus-visible:ring-ring/50", axis[orientation], className)}
+  role="region"
+  aria-label={label}
+  tabindex="0"
+  data-slot="scroll-area"
+  data-orientation={orientation}
+  {...attrs}
+)
+  @children

@@ -1,0 +1,18 @@
+@import { cn } from "whippet-lang/ui"
+
+// Progress (decision 0657), shadcn/ui's progress bar on the native `<progress>`, styled through its parts, so it
+// needs no `style` attribute and works under a strict Content Security Policy. `value` is out of `max`; `null`
+// shows a busy bar. Name it with `aria-label` or a Label.
+@props
+  value: number | null = null
+  max: number = 100
+  class: string = ""
+  ...attrs
+
+progress(
+  value={value}
+  max={max}
+  class={cn("relative block h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-primary/20 text-primary [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary [&::-webkit-progress-value]:transition-all", className)}
+  data-slot="progress"
+  {...attrs}
+)

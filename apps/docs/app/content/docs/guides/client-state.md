@@ -16,7 +16,7 @@ Some state only matters in the browser: whether a panel is open, which tab is se
 ### Declare client state
 
 - The initial expression runs once on the server and is sent to the browser as JSON, so it must be JSON data.
-- A handler (`on:click={...}`) always runs in the browser. Several statements are separated by `;`, and `$event` is the DOM event. `$event.currentTarget` is the element the `on:` attribute is written on, as with a listener of its own, even though Whippet listens once on the component; `$event.target` is the element the event started on, which may be inside it. Read `currentTarget` before any `await`: once the handler has returned it is the browser's value again. To reach an element around the one the event started on, use `$event.target.closest(".item")`.
+- A handler (`on:click={...}`) always runs in the browser. Several statements are separated by `;`, and `$event` is the DOM event. `$event.currentTarget` is the element the `on:` attribute is written on, as with a listener of its own, even though Whippet listens once on the component; `$event.target` is the element the event started on, which may be inside it. Read `currentTarget` before any `await`: once the handler has returned it is the browser's value again. To reach an element around the one the event started on, use `$event.target.closest(".item")`. `dispatch("name", detail)` sends an event from the component's root to handlers on its call ([events and bindings](/reference/composition#events-and-bindings-on-calls)).
 - An attribute or text that mentions client state runs in the browser too. Everything else still runs on the server.
 - Each component has its own client state. Names never leak between nested components.
 
@@ -32,7 +32,7 @@ A server value used in browser code is **captured** while the page renders, as J
 
 ### Modal dialogs
 
-`dialog(modal ...)` opens with the browser's own `showModal()` when it is inserted or shown, so focus moves into it, the rest of the page is inert, and Escape closes it. When it closes or is removed, focus goes back to the element that opened it.
+`dialog(modal ...)` opens with the browser's own `showModal()` when it is inserted or shown, so focus moves into it, the rest of the page is inert, and Escape closes it. When it closes or is removed, focus goes back to the element that opened it. `show` on a modal dialog opens and closes it instead of writing `hidden`, since the browser already hides a closed dialog.
 
 ::Sample(name="reference/dialog")
 

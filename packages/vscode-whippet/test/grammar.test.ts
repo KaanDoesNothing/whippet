@@ -47,6 +47,27 @@ describe("sections", () => {
     expectScope(lines, 3, "0", "constant.numeric");
   });
 
+  test("a rest prop is `...` and a name (decision 0652)", () => {
+    const lines = tokenize('@props\n  class: string = ""\n  ...attrs');
+    expectScope(lines, 1, "class", "variable.parameter.prop");
+    expectScope(lines, 2, "...", "keyword.operator.spread.ts");
+    expectScope(lines, 2, "attrs", "variable.parameter.prop");
+  });
+
+  test("an event line is `on:`, a name and a detail type (decision 0671)", () => {
+    const lines = tokenize("@props\n  open: boolean = false\n  on:openchange: boolean");
+    expectScope(lines, 2, "on", "entity.other.attribute-name.namespace");
+    expectScope(lines, 2, "openchange", "entity.other.attribute-name.event");
+    expectScope(lines, 2, "boolean", "support.type.primitive.ts");
+  });
+
+  test("a dynamic tag is an expression in braces (decision 0673)", () => {
+    const lines = tokenize('{as}.btn(class="x") Go');
+    expectScope(lines, 0, "as", "variable.other.readwrite.ts");
+    expectScope(lines, 0, "btn", "entity.other.attribute-name.class");
+    expectScope(lines, 0, "class", "entity.other.attribute-name");
+  });
+
   test("@server declarations: guard, state with a schema or a type, load and action", () => {
     const lines = tokenize(
       [

@@ -1,0 +1,8 @@
+@import Accordion from "whippet-lang/ui/shadcn/Accordion.whip"
+@import AccordionItem from "whippet-lang/ui/shadcn/AccordionItem.whip"
+
+Accordion(id="sample-faq" type="single" class="max-w-md")
+  AccordionItem(value="sample-faq-1" title="Is it accessible?" open={true})
+    p Yes. It follows the WAI-ARIA accordion pattern.
+  AccordionItem(value="sample-faq-2" title="Is it styled?")
+    p Yes. It takes the theme of the rest of the port.

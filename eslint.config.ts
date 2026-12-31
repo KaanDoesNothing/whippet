@@ -41,20 +41,25 @@ export default defineConfig([
   },
   {
     // The UI kit's handlers move focus and read the DOM in the browser (decision 0521); these are the globals they use.
-    files: ["packages/whippet/src/ui/**/*.whip"],
+    // The shadcn/ui port's copies in examples/shadcn are the same code (decision 0650).
+    files: ["packages/whippet/src/ui/**/*.whip", "examples/shadcn/app/components/ui/**/*.whip"],
     languageOptions: {
       globals: Object.fromEntries(
         [
           "CustomEvent",
           "Element",
+          "HTMLAnchorElement",
           "HTMLButtonElement",
+          "HTMLDetailsElement",
           "HTMLDialogElement",
           "HTMLElement",
+          "HTMLImageElement",
           "HTMLInputElement",
           "Node",
           "document",
           "fetch",
           "getComputedStyle",
+          "matchMedia",
           "setTimeout",
           "window",
         ].map((name) => [name, "readonly"]),

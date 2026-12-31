@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// SidebarFooter (decision 0677), from shadcn/ui (MIT): the bottom of a Sidebar, for the user's menu.
+@props
+  class: string = ""
+  ...attrs
+
+div(class={cn("flex flex-col gap-2 p-2", className)} data-slot="sidebar-footer" {...attrs})
+  @children

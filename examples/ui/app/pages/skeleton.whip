@@ -5,6 +5,7 @@
 
 @client
   state loading = true
+  state wrapper: "aside" | "section" = "aside"
 
 h1 Skeleton
 button#toggle(type="button" aria-pressed={loading} on:click={loading = !loading}) Loading
@@ -13,3 +14,5 @@ div#placeholder(show={loading})
   Skeleton(shape="circle")
 article#content(show={!loading})
   p The article.
+@if !loading
+  {wrapper}(id="loaded" aria-label="Loaded") Rendered in the browser.

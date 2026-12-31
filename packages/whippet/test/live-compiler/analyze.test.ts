@@ -79,9 +79,8 @@ describe("handlers", () => {
     expect(
       problems(`${SERVER}\nbutton(on:click={next(); edit(1)}) a\nbutton(on:click={edit($event.detail)}) b\n`),
     ).toEqual([]);
-    expect(problems(`${SERVER}\nButton(on:click={next()})\nbutton(on:click={alert("hi")}) b\n`)).toEqual([
-      "WHIP2004 18:8 Event handlers apply only to elements.",
-    ]);
+    // A handler on a call is forwarded to the component (decision 0671).
+    expect(problems(`${SERVER}\nButton(on:click={next()})\nbutton(on:click={alert("hi")}) b\n`)).toEqual([]);
     expect(problems("button(on:click={go()}) a\n")).toEqual([]);
   });
 
@@ -117,12 +116,16 @@ describe("bindings", () => {
     ]);
   });
 
-  test("outside live components only client state binds, and never on components", () => {
+  test("outside live components only client state binds; a call binds any prop (decision 0671)", () => {
     expect(problems("input(bind:value={q})\n")).toEqual([
       "WHIP3011 1:19 `q` is not declared: `bind:` needs client state, a store, or server state with a `t` schema.",
     ]);
     expect(problems('@client\n  state q = ""\n\ninput(bind:value={q})\n')).toEqual([]);
-    expect(problems(`${SERVER}\nField(bind:value={q})\n`)).toEqual(["WHIP2004 18:7 Bindings apply only to elements."]);
+    expect(problems(`${SERVER}\nField(bind:value={q})\n`)).toEqual([]);
+    expect(problems("@client\n  state open = false\n\nDialog(bind:open={open})\n")).toEqual([]);
+    expect(problems("Dialog(bind:open={open})\n")).toEqual([
+      "WHIP3011 1:19 `open` is not declared: `bind:` needs client state, a store, or server state with a `t` schema.",
+    ]);
   });
 });
 

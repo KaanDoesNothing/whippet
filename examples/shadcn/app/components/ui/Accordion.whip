@@ -1,0 +1,15 @@
+@import { cn } from "whippet-lang/ui"
+@import KitAccordion from "whippet-lang/ui/Accordion.whip"
+
+// Accordion (decision 0658), shadcn/ui's accordion on the UI kit's Accordion (WAI-ARIA accordion). With
+// `type="single"` opening one item closes the others; `multiple` lets several stay open. Items are AccordionItem
+// calls.
+@props
+  id: string
+  type: "single" | "multiple" = "single"
+  class: string = ""
+  ...attrs
+
+div(class={cn("w-full", className)} data-slot="accordion" {...attrs})
+  KitAccordion(id={id} single={type === "single"})
+    @children

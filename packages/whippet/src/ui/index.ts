@@ -11,6 +11,21 @@
 import { join } from "node:path";
 import { defineModule, type WhippetModule } from "../modules/define";
 
+// Class helpers for components styled with Tailwind, as the shadcn/ui port is (decision 0654). Server code: templates
+// call them in class values computed from props.
+export { cn, type ClassValue } from "./cn";
+export { variants, type VariantConfig, type VariantProps, type VariantSelection } from "./variants";
+
+/**
+ * An element name, for an `as` prop that a component renders with `{as}(...)` (decision 0673).
+ *
+ * @example
+ * ```ts
+ * const tag: ElementTag = "label";
+ * ```
+ */
+export type ElementTag = keyof HTMLElementTagNameMap;
+
 /** The folder of the public components; their internal parts live next to it and are not auto-imported. */
 const COMPONENTS = join(import.meta.dir, "components");
 

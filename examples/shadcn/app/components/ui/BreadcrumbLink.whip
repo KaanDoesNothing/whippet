@@ -1,0 +1,10 @@
+@import { cn } from "whippet-lang/ui"
+
+// BreadcrumbLink (decision 0655), from shadcn/ui (MIT): a link to a page above this one.
+@props
+  href: string
+  class: string = ""
+  ...attrs
+
+a(href={href} class={cn("transition-colors hover:text-foreground", className)} data-slot="breadcrumb-link" {...attrs})
+  @children

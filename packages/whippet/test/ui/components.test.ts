@@ -295,7 +295,8 @@ describe("CommandPalette and Skeleton", () => {
     expect(view.attr(".ui-palette", "data-shortcut")).toBe("Search");
     expect(view.attr(".ui-palette-button", "aria-haspopup")).toBe("dialog");
     expect(view.attr("dialog", "data-w-modal")).toBe("true");
-    expect(view.attr("dialog", "hidden")).not.toBeNull();
+    // A closed modal dialog is hidden by the browser, not by `hidden` (decision 0671).
+    expect(view.attr("dialog", "hidden")).toBeNull();
     expect(view.attr("input", "role")).toBe("combobox");
     expect(view.attr("input", "aria-controls")).toBe("p-list");
     expect(view.find("[role=option]").map((option) => option.text)).toEqual(["Home", "New file Actions"]);

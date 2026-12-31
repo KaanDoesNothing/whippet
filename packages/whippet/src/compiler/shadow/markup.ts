@@ -5,8 +5,10 @@
  */
 import type {
   AttributeNode,
+  Binding,
   Code,
   ComponentCall,
+  EventHandler,
   For,
   Let,
   LocalComponent,
@@ -185,6 +187,48 @@ function emitPropValue(e: Emitter, value: Template | Code | null, attributeStart
   emit(e, ")");
 }
 
+/** Attributes of a call that become keys of its props object. */
+const PROP_KINDS: ReadonlySet<AttributeNode["kind"]> = new Set(["Attribute", "Spread", "EventHandler", "Binding"]);
+
+/**
+ * `on:name={...}` on a call (decision 0671): the key `"on:name"`, so a component that neither declares the event nor
+ * takes other attributes reports it at the attribute; `$event` is the declared `CustomEvent` or the DOM's event.
+ */
+function emitCallHandler(e: Emitter, call: ComponentCall, handler: EventHandler): void {
+  const role = { kind: "props", component: call.name } as const;
+  emit(e, "\n");
+  emitPropKey(e, `on:${handler.event}`, handler.span.start.offset, role);
+  emit(e, ": $$onCall(");
+  emitSource(e, call.nameSpan.start.offset, call.nameSpan.end.offset);
+  emit(e, `, ${JSON.stringify(handler.event)}, async ($event) => {\n`);
+  emitCode(e, handler.handler);
+  emit(e, "\n}),");
+}
+
+/**
+ * `bind:prop={target}` on a call (decision 0671): the prop gets the target's value.
+ */
+function emitCallBinding(e: Emitter, call: ComponentCall, binding: Binding): void {
+  const role = { kind: "props", component: call.name } as const;
+  emit(e, "\n");
+  emitPropKey(e, binding.property, binding.span.start.offset + "bind:".length, role);
+  emit(e, ": ");
+  emitExpression(e, binding.target);
+  emit(e, ",");
+}
+
+/**
+ * The other half of `bind:prop` on a call: the `propchange` event's detail must fit the target. A statement of its
+ * own, so the call may also listen to `on:propchange`.
+ */
+function emitBindingEvent(e: Emitter, call: ComponentCall, binding: Binding): void {
+  emit(e, "$$bindCall(");
+  emitSource(e, call.nameSpan.start.offset, call.nameSpan.end.offset);
+  emit(e, `, ${JSON.stringify(`${binding.property}change`)}, ($value) => $$assign(`);
+  emitExpression(e, binding.target);
+  emit(e, ", $value));\n");
+}
+
 /**
  * `Name(a="x" b={y})` becomes `$$props(Name, { a: "x", b: (y) });`. The braces map to the component name, so
  * a missing prop is reported there, and each key maps to its attribute name, so an unknown prop is reported
@@ -214,6 +258,10 @@ function emitComponentCall(e: Emitter, call: ComponentCall): void {
       emit(e, "\n...");
       emitExpression(e, attribute.expression);
       emit(e, ",");
+    } else if (attribute.kind === "EventHandler") {
+      emitCallHandler(e, call, attribute);
+    } else if (attribute.kind === "Binding") {
+      emitCallBinding(e, call, attribute);
     }
   }
   emit(e, "\n");
@@ -221,7 +269,8 @@ function emitComponentCall(e: Emitter, call: ComponentCall): void {
   emit(e, ");\n");
   // Analysis reports conditional classes and the like on components; their expressions are still checked.
   for (const attribute of call.attributes) {
-    if (attribute.kind !== "Attribute" && attribute.kind !== "Spread") emitElementAttribute(e, attribute);
+    if (attribute.kind === "Binding") emitBindingEvent(e, call, attribute);
+    else if (!PROP_KINDS.has(attribute.kind)) emitElementAttribute(e, attribute);
   }
   if (call.children.length > 0) emitBlock(e, call.children);
   for (const slot of call.slots) emitBlock(e, slot.children);
@@ -294,6 +343,12 @@ function emitLet(e: Emitter, node: Let): void {
 function emitNode(e: Emitter, node: MarkupNode): void {
   switch (node.kind) {
     case "Element":
+      // `{expr}(...)` names an element of the DOM (decision 0673).
+      if (node.tag !== undefined) {
+        emit(e, "$$tag(");
+        emitExpression(e, node.tag);
+        emit(e, ");\n");
+      }
       for (const attribute of node.attributes) emitElementAttribute(e, attribute);
       // Like the compiled module, element content shares the enclosing scope.
       emitNodes(e, node.children);

@@ -1,0 +1,6 @@
+@import Checkbox from "whippet-lang/ui/shadcn/Checkbox.whip"
+@import Label from "whippet-lang/ui/shadcn/Label.whip"
+
+div(class="flex items-center gap-2")
+  Checkbox(id="sample-terms" name="terms")
+  Label(for="sample-terms") Accept terms and conditions

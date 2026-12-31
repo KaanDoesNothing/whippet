@@ -92,10 +92,40 @@ const ENTRY = "whippet:client-entry";
 /** The animator, which client modules of components with a transition import (decision 0352). */
 const ANIMATOR = join(import.meta.dir, "animate", "index.ts");
 /** Helpers of client-rendered blocks and `fetch` lines, which their modules import (decision 0505). */
-const TEMPLATE = join(import.meta.dir, "template.ts");
 const FETCH = join(import.meta.dir, "fetch.ts");
+/** The block helpers and their pieces (decision 0682): `whippet:template`, `whippet:template-tag`, ... */
+const TEMPLATE = /^whippet:(template(?:-tag|-spread)?)$/;
+/** The URL checks, without extension. */
+const URL_CHECKS = join(import.meta.dir, "..", "server", "url");
 const RUNTIME = "whippet:runtime";
 const MODULE = "whippet-client";
+const CORE = "whippet-core";
+
+/**
+ * Resolves what compiled client modules import: the runtime by URL (`runtimeImport`, kept external), the animator,
+ * the block helpers and their pieces, and the `fetch` helpers. The URL checks, which the block helpers use, come
+ * from the runtime too: it holds them and exports every one, so a page never downloads them twice (decision 0682).
+ *
+ * @example
+ * ```ts
+ * await Bun.build({ entrypoints, plugins: [{ name: "pages", setup: (build) => resolvePageModules(build, url) }] });
+ * ```
+ */
+export function resolvePageModules(build: Bun.PluginBuilder, runtimeImport: string): void {
+  build.onResolve({ filter: /^whippet:runtime$/ }, () => ({ path: runtimeImport, external: true }));
+  build.onResolve({ filter: /^whippet:animate$/ }, () => ({ path: ANIMATOR }));
+  build.onResolve({ filter: TEMPLATE }, (args) => ({
+    path: join(import.meta.dir, `${args.path.slice("whippet:".length)}.ts`),
+  }));
+  build.onResolve({ filter: /^whippet:fetch$/ }, () => ({ path: FETCH }));
+  build.onResolve({ filter: /(?:^|\/)url$/ }, (args) =>
+    resolve(dirname(args.importer), args.path) === URL_CHECKS ? { path: "url", namespace: CORE } : undefined,
+  );
+  build.onLoad({ filter: /.*/, namespace: CORE }, async () => {
+    const names = Object.keys(await import("../server/url"));
+    return { contents: `export { ${names.join(", ")} } from ${JSON.stringify(RUNTIME)};`, loader: "js" };
+  });
+}
 
 /**
  * Bundles client modules into one minified browser script that registers them with the runtime, imported from
@@ -123,10 +153,7 @@ export async function bundleClient(sources: readonly ClientSource[], runtimeImpo
         name: "whippet-client",
         setup(build) {
           build.onResolve({ filter: /^whippet:client-entry$/ }, () => ({ path: "entry", namespace: MODULE }));
-          build.onResolve({ filter: /^whippet:runtime$/ }, () => ({ path: runtimeImport, external: true }));
-          build.onResolve({ filter: /^whippet:animate$/ }, () => ({ path: ANIMATOR }));
-          build.onResolve({ filter: /^whippet:template$/ }, () => ({ path: TEMPLATE }));
-          build.onResolve({ filter: /^whippet:fetch$/ }, () => ({ path: FETCH }));
+          resolvePageModules(build, runtimeImport);
           build.onResolve({ filter: /^whippet-client:\d+$/ }, (args) => ({
             path: args.path.slice(MODULE.length + 1),
             namespace: MODULE,

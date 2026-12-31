@@ -1,0 +1,19 @@
+@import { buttonVariants, type ButtonSize } from "./button-variants"
+
+// PaginationLink (decision 0655), from shadcn/ui (MIT): a page link; `isActive` marks the current page.
+@props
+  href: string
+  isActive: boolean = false
+  size: ButtonSize = "icon"
+  class: string = ""
+  ...attrs
+
+a(
+  href={href}
+  class={buttonVariants({ variant: isActive ? "outline" : "ghost", size, class: className })}
+  aria-current={isActive ? "page" : null}
+  data-slot="pagination-link"
+  data-active={isActive ? "true" : null}
+  {...attrs}
+)
+  @children

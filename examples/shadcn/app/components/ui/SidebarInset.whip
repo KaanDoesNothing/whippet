@@ -1,0 +1,13 @@
+@import { cn } from "whippet-lang/ui"
+
+// SidebarInset (decision 0677), from shadcn/ui (MIT): the page's main content beside a Sidebar, as its `<main>`.
+@props
+  class: string = ""
+  ...attrs
+
+main(
+  class={cn("relative flex w-full min-w-0 flex-1 flex-col bg-background", className)}
+  data-slot="sidebar-inset"
+  {...attrs}
+)
+  @children

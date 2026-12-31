@@ -417,7 +417,7 @@ describe("the plan reaches every kind of markup", () => {
     );
     expect(ok.diagnostics).toEqual([]);
     expect(ok.code).toContain('$w.json({ "label": (label) })');
-    expect(ok.code).toContain('$w.attrs([$w.spread(({ id: "x" })), ["hidden", (!(open))]');
+    expect(ok.code).toContain('$w.attrs([$w.spread(({ id: "x" }), $$p), ["hidden", (!(open))]');
     expect(ok.code.match(/data-w-show/g)?.length).toBe(4);
     expect(client).toBeUndefined();
   });

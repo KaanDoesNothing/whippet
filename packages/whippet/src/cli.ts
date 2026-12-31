@@ -37,6 +37,7 @@ Commands:
   db migrate|rollback|status|fresh|seed|new <name>  Run, undo, list or create migrations; seed (app/db.ts)
   make:migration [name]               Write the next migration from the models of app/db.ts (defineData)
   make <kind> <name> [--force]        Write a page, component, model, job, policy, test... (make list shows all)
+  ui init | add <names...> | list     Set up the shadcn/ui port and copy its components into the project
   console [--env <name>] [--force]    A REPL with the app loaded: config, storage, models, jobs
   down [--secret <s>] [--retry <n>]   Answer every route with 503 for maintenance; up brings the app back
 
@@ -183,6 +184,10 @@ export async function main(args: readonly string[], io: CliIo): Promise<number> 
   if (command === "make" || command.startsWith("make:")) {
     const { runMakeCommand } = await import("./cli/generate/run");
     return runMakeCommand(command === "make" ? undefined : command.slice("make:".length), rest, io);
+  }
+  if (command === "ui") {
+    const { runUiCommand } = await import("./cli/ui/run");
+    return runUiCommand(rest, io);
   }
   if (command === "console") {
     const { runConsole } = await import("./cli/console");

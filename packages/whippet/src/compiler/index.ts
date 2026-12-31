@@ -7,6 +7,7 @@
 import { analyzeFile } from "./analyze";
 import { clientModule } from "./client/module";
 import { browserTemplate, generate } from "./codegen";
+import type { TemplatePiece } from "./codegen/writer";
 import type { Diagnostic } from "./diagnostics";
 import { parse } from "./parser";
 import { compileStyle } from "./style/index";
@@ -18,6 +19,7 @@ import { withParseCache } from "./ts";
 export type { Diagnostic, DiagnosticCode, Position, Span } from "./diagnostics";
 // The formatter (prettier-plugin-whippet) prints from the syntax tree, so it needs the parser and node types.
 export { parse, type ParseResult } from "./parser";
+export { propLocal } from "./props";
 export type * as ast from "./ast";
 export {
   compileMarkdown,
@@ -147,12 +149,13 @@ function compileFile(source: string, options: CompileOptions): CompileResult {
     ...(markdown === null ? {} : { markdown: markdown.blocks }),
   });
   // Each client-rendered block's render function, written by the same code generation as the server's (0501).
+  const pieces = new Set<TemplatePiece>();
   for (const block of plan.blocks.values()) {
-    plan.fns[block.fn] = browserTemplate(block.browser, style?.attribute ?? null);
+    plan.fns[block.fn] = browserTemplate(block.browser, style?.attribute ?? null, pieces);
   }
   const client =
     plan.browser || plan.animate
-      ? { client: clientModule(parsed.file, plan, analysis.names.stores, options.filename) }
+      ? { client: clientModule(parsed.file, plan, analysis.names.stores, options.filename, pieces) }
       : {};
   return style === null || style.css === null
     ? { code, diagnostics, ...client }

@@ -1,0 +1,6 @@
+@import HoverCard from "whippet-lang/ui/shadcn/HoverCard.whip"
+
+p(class="text-sm")
+  | Made by
+  HoverCard(href="/getting-started" label="the Whippet team")
+    | An experiment to see what AI can do.

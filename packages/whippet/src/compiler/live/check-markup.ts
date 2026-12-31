@@ -20,6 +20,7 @@ import type {
   AttributeNode,
   Binding,
   Code,
+  ComponentCall,
   Element,
   EventHandler,
   File,
@@ -39,6 +40,7 @@ import { parseCode, type AstNode } from "../ts";
 import { changeMessage, referenceSpan, report, type LiveCheck } from "./check-server";
 import { actionCall, bindingPath, pendingCall } from "./markup";
 import { planBlock } from "./check-block";
+import { callElement, hasForwarded, isCallElement } from "./call";
 import { checkFetchOptions } from "../client/fetch";
 import { freeReferences, patternNames, type Reference } from "./scope";
 
@@ -340,9 +342,12 @@ const KIND_NAMES: Readonly<Record<Kind, string>> = {
   builtin: "a built-in",
 };
 
-/** Returns true for a binding to client state or a store, which the browser keeps (decision 0270). */
-function checkBinding(c: LiveCheck, binding: Binding, place: Place): boolean {
-  if (binding.property !== "value" && binding.property !== "checked") {
+/**
+ * Returns true for a binding to client state or a store, which the browser keeps (decision 0270). On a component
+ * call (`anyProp`) a binding may name any prop (decision 0671).
+ */
+function checkBinding(c: LiveCheck, binding: Binding, place: Place, anyProp = false): boolean {
+  if (!anyProp && binding.property !== "value" && binding.property !== "checked") {
     report(
       c,
       "WHIP2004",
@@ -545,7 +550,7 @@ function checkElementAttributes(w: Walk, element: Element, place: Place): void {
         break;
       }
       case "Binding":
-        if (checkBinding(w.c, attribute, place)) {
+        if (checkBinding(w.c, attribute, place, isCallElement(element))) {
           elementPlan(w.plan, element);
           w.runtime = true;
         }
@@ -565,8 +570,10 @@ const PROPS: ServerPlace = {
   instead: "Share the value with a store (`store name` in both components), or keep the state in the child.",
 };
 
-function checkComponentAttributes(w: Walk, attributes: readonly AttributeNode[], place: Place): void {
-  for (const attribute of attributes) {
+function checkComponentAttributes(w: Walk, call: ComponentCall, place: Place): void {
+  // Handlers and bindings are planned on a stand-in element and passed to the callee (decision 0671).
+  if (hasForwarded(call)) checkElementAttributes(w, callElement(call), place);
+  for (const attribute of call.attributes) {
     switch (attribute.kind) {
       case "Attribute":
         checkServerValue(w, attribute.value, place, PROPS);
@@ -580,13 +587,6 @@ function checkComponentAttributes(w: Walk, attributes: readonly AttributeNode[],
         break;
       case "EventHandler":
       case "Binding":
-        report(
-          w.c,
-          "WHIP2004",
-          `${attribute.kind === "EventHandler" ? "Event handlers" : "Bindings"} apply only to elements.`,
-          attribute.span,
-          "Put it on an element inside the component, or pass a prop.",
-        );
         break;
       case "Transition":
       case "Animate":
@@ -694,7 +694,14 @@ const RANGE_HOLDERS: ReadonlySet<string> = new Set([
   "datalist",
 ]);
 
+/** `{expr}(...)`: the tag is chosen once, by the server (decision 0673). */
+const TAG: ServerPlace = {
+  what: "an element's tag is chosen by the server",
+  instead: "Render each element in its own branch of `@if`, or pass the tag as a prop.",
+};
+
 function checkElement(w: Walk, node: Element, place: Place): void {
+  if (node.tag !== undefined) checkServerCode(w, node.tag, place, TAG);
   checkElementAttributes(w, node, place);
   const texts = node.children.filter((child): child is Text => child.kind === "Text");
   if (texts.length > 0 && texts.length === node.children.length) {
@@ -823,7 +830,7 @@ function checkNode(
       checkElement(w, node, place);
       return;
     case "ComponentCall":
-      checkComponentAttributes(w, node.attributes, place);
+      checkComponentAttributes(w, node, place);
       checkNodes(w, node.children, nested(place));
       for (const slot of node.slots) checkNodes(w, slot.children, nested(place));
       return;

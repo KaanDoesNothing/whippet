@@ -16,6 +16,7 @@ import { createEmitter, emit, emitCode, emitMapped, emitted, type Emitter } from
 import type { Segment } from "./mapping";
 import type * as N from "./nodes";
 import type { AttributeNode, Code, File, MarkupNode, Span, Template } from "./whip-ast";
+import { propLocal } from "whippet-lang/compiler";
 
 /** What the builder closures need from the parsed module. Implemented in `parse.ts`. */
 export interface Resolver {
@@ -169,7 +170,11 @@ function declaration(
 
 function props(c: Context, section: NonNullable<File["props"]>): Build<N.WhipProps> {
   const list = section.props.map((prop) => {
-    const name = { text: prop.name, at: prop.span.start.offset };
+    // `class` is read as `className` (decision 0651); a rest prop's name follows its `...` (0652).
+    const name = {
+      text: propLocal(prop.name),
+      at: prop.rest === true ? prop.type.span.start.offset : prop.span.start.offset,
+    };
     const declared = declaration(
       c,
       prop.defaultValue === null ? "declare const" : "const",
@@ -464,6 +469,7 @@ function markup(c: Context, node: MarkupNode): Build<N.WhipMarkupNode> {
   const span = range(node.span);
   switch (node.kind) {
     case "Element": {
+      const tag = node.tag === undefined ? null : expression(c, node.tag);
       const attributes = node.attributes.map((a) => attribute(c, a));
       const content = block(c, node.children);
       const head = headEnd(c.source, node.nameSpan.end.offset);
@@ -477,6 +483,7 @@ function markup(c: Context, node: MarkupNode): Build<N.WhipMarkupNode> {
             headEnd: head,
             classes: [...node.classes],
             elementId: node.id,
+            tag: tag === null ? null : tag(r),
             attributes: attributes.map((a) => a(r)),
             children: nodes,
           },

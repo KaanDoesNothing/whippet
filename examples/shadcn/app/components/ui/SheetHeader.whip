@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// SheetHeader (decision 0656), from shadcn/ui (MIT). The title and description.
+@props
+  class: string = ""
+  ...attrs
+
+div(class={cn("flex flex-col gap-1.5 p-4", className)} data-slot="sheet-header" {...attrs})
+  @children

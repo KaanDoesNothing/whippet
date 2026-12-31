@@ -1,0 +1,6 @@
+@import Toaster from "whippet-lang/ui/shadcn/Toaster.whip"
+@import { buttonVariants } from "whippet-lang/ui/shadcn/button-variants"
+@import { toast } from "whippet-lang/client"
+
+button(type="button" class={buttonVariants({ variant: "outline" })} on:click={toast("Event has been created", { tone: "success" })}) Show toast
+Toaster(position="bottom-right" richColors={true})

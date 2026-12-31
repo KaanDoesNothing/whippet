@@ -1,0 +1,10 @@
+@import Separator from "whippet-lang/ui/shadcn/Separator.whip"
+
+div(class="max-w-sm text-sm")
+  p(class="font-medium") Whippet
+  p(class="text-muted-foreground") Lean templates. Live by default.
+  Separator(class="my-4")
+  div(class="flex h-5 items-center gap-4")
+    span Docs
+    Separator(orientation="vertical")
+    span Source

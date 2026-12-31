@@ -1,0 +1,15 @@
+@import { cn } from "whippet-lang/ui"
+
+// Skeleton (decision 0655), shadcn/ui's skeleton: one pulsing shape, sized by its classes and hidden from
+// assistive technology. Say what is loading once, nearby, for example in a `role="status"` text. The pulse stops
+// under reduced motion.
+@props
+  class: string = ""
+  ...attrs
+
+div(
+  class={cn("animate-pulse rounded-md bg-accent motion-reduce:animate-none", className)}
+  data-slot="skeleton"
+  aria-hidden="true"
+  {...attrs}
+)

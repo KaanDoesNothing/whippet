@@ -193,6 +193,8 @@ function emitRender(w: Writer, input: LiveInput): void {
     for (const statement of input.client) line(w, statement);
     // Nested components get the request context; a live component has no default content or slots (0180).
     line(w, "const $ctx: $w.RenderContext = { children: null, slots: {}, context: $env.ctx };");
+    // The live root counts as one browser root around its markup (decision 0672).
+    line(w, "const $$d = 1, $$p = 1;");
     line(w, `let $o = "";`);
     input.markup(w);
     line(w, "return $o;");

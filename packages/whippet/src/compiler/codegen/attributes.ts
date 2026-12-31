@@ -145,7 +145,7 @@ function spreadEntry(attribute: AttributeNode): string | null {
       return `[${JSON.stringify(name)}, ${operand}]`;
     }
     case "Spread":
-      return `$w.spread(${js(attribute.expression)})`;
+      return `$w.spread(${js(attribute.expression)}, $$p)`;
     case "ClassToggle":
       return `["class", ${toggle(attribute.className, attribute.expression)}]`;
     case "StyleProperty": {
@@ -182,7 +182,13 @@ export function emitAttributes(w: Writer, element: Element): void {
     const entry = spreadEntry(attribute);
     if (entry !== null) entries.push(entry);
   }
-  expr(w, `$w.attrs([${entries.join(", ")}])`);
+  if (w.pieces === null) {
+    expr(w, `$w.attrs([${entries.join(", ")}])`);
+    return;
+  }
+  // A client block joins runtime attributes with a piece of its own, `$wj` (decision 0682).
+  w.pieces.add("spread");
+  expr(w, `$w.attrs([${entries.join(", ")}], $wj)`);
 }
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;

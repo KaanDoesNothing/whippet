@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// SheetFooter (decision 0656), from shadcn/ui (MIT). The sheet's buttons, at its end.
+@props
+  class: string = ""
+  ...attrs
+
+div(class={cn("mt-auto flex flex-col gap-2 p-4", className)} data-slot="sheet-footer" {...attrs})
+  @children

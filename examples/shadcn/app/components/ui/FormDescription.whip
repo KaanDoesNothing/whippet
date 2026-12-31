@@ -1,0 +1,16 @@
+@import { cn } from "whippet-lang/ui"
+
+// FormDescription (decision 0660), from shadcn/ui (MIT): help under the control. Its id is `<for>-description`; list
+// it in the control's `aria-describedby`.
+@props
+  for: string
+  class: string = ""
+  ...attrs
+
+p(
+  id="{htmlFor}-description"
+  class={cn("text-sm text-muted-foreground", className)}
+  data-slot="form-description"
+  {...attrs}
+)
+  @children
