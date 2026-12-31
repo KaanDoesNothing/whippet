@@ -133,6 +133,22 @@ docker build -f apps/docs/Dockerfile --build-arg WHIPPET_DOCS_URL=http://localho
 docker run --rm -p 8080:80 whippet-docs
 ```
 
+## Deploying the docs (Vercel)
+
+The docs are a static site, so Vercel serves them as plain files. `apps/docs/vercel.json` holds the settings:
+pinned Bun 1.5.0, the build command, the output folder, clean URLs and the security and cache headers.
+
+1. In Vercel, **Add New → Project** and import this repository.
+2. Set **Root Directory** to `apps/docs`. Leave the framework preset, build and install settings alone;
+   `vercel.json` sets them.
+3. Optional: add `WHIPPET_DOCS_URL` with your custom domain (for example `https://whippet.example.com`).
+   Without it, canonical links and the sitemap use the project's production domain.
+4. Deploy. Every push to `main` then deploys to production, and pull requests get preview links. A push that
+   changes nothing the docs use is skipped.
+
+To deploy from GitHub Actions instead of connecting the repository, add the `VERCEL_TOKEN`, `VERCEL_ORG_ID` and
+`VERCEL_PROJECT_ID` secrets and run the **Deploy docs to Vercel** workflow by hand. It never runs on its own.
+
 ## Repository layout
 
 ```text

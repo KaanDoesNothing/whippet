@@ -1,0 +1,43 @@
+name: Deploy docs to Vercel
+
+# Run by hand only: it deploys the docs site to the Vercel project named by the repository secrets (decision 0491).
+# Most setups don't need it: connecting the repository in Vercel deploys on every push instead. Use this to deploy
+# from CI without connecting the repository. Secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Deploy a preview or to production
+        type: choice
+        options: [preview, production]
+        default: preview
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-vercel
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      ENVIRONMENT: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      # Pulls the project's settings (Root Directory apps/docs) and environment variables, builds with the commands
+      # in apps/docs/vercel.json, and uploads the result as it is.
+      - name: Build and deploy
+        run: |
+          prod=""
+          if [ "$ENVIRONMENT" = "production" ]; then prod="--prod"; fi
+          bunx vercel@69.2.0 pull --yes --environment="$ENVIRONMENT" --token="$VERCEL_TOKEN"
+          bunx vercel@69.2.0 build $prod --token="$VERCEL_TOKEN"
+          bunx vercel@69.2.0 deploy --prebuilt $prod --token="$VERCEL_TOKEN"

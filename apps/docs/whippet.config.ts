@@ -17,8 +17,15 @@ export default defineConfig({
   tailwind: { input: "app/styles.css" },
   // Light and dark without a flash (decision 0464): a `dark` class on <html>, under the key the site always used.
   colorMode: { storageKey: "whippet-docs-theme" },
-  // The site has no public address yet; canonical links, Open Graph URLs and sitemap.xml use this one.
-  site: { url: Bun.env.WHIPPET_DOCS_URL ?? "http://localhost:4321" },
+  // Canonical links, Open Graph URLs and sitemap.xml use the public address: WHIPPET_DOCS_URL when set, else the
+  // production domain Vercel gives every build, previews included, so they never point at a preview (decision 0491).
+  site: {
+    url:
+      Bun.env.WHIPPET_DOCS_URL ??
+      (Bun.env.VERCEL_PROJECT_PRODUCTION_URL === undefined
+        ? "http://localhost:4321"
+        : `https://${Bun.env.VERCEL_PROJECT_PRODUCTION_URL}`),
+  },
   prerender: {
     // Every page is linked from the sidebar, so crawling finds them all; listing them as well makes a page that
     // fails to render an error rather than a warning.
