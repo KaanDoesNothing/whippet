@@ -3,7 +3,6 @@
  * resized copy of an image as `<stem>.<hash>.<width>w.<ext>`. The server only looks up names that match
  * {@link parseAssetName}, which never contain a separator or a dot segment.
  */
-import { basename } from "node:path";
 
 /** The folder of assets inside a build output, and the URL folder under the plugin's `path`. */
 export const ASSETS_DIR = "_whippet/assets";
@@ -74,7 +73,8 @@ export function contentHashOf(bytes: Uint8Array): string {
  */
 export function assetFileName(path: string, bytes: Uint8Array): string {
   const extension = extensionOf(path);
-  const name = basename(path);
+  // Both separators, whatever the OS: `node:path` on Linux would keep `C:\app\` as part of a Windows path's name.
+  const name = path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
   const stem =
     name
       .slice(0, name.length - extension.length - (extension === "" ? 0 : 1))

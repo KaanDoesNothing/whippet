@@ -10,7 +10,7 @@
  */
 import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { whippetPlugin, type StyleGraph } from "../bun";
 import { ASSETS_DIR } from "../assets/names";
@@ -229,6 +229,46 @@ async function writePlaceholders(root: string, outdir: string, files: readonly s
   }
 }
 
+/** A source map path as seen from the project; outside it, from `node_modules`/`packages` on, else the file name. */
+function projectSource(source: string, mapDir: string, root: string): string {
+  // Virtual modules are written `namespace:path`; only the path part can name a folder.
+  // A Windows drive (`C:\` or `C:/`) is not a namespace.
+  const colon = /^[\w.-]+:(?![\\/])/.exec(source)?.[0] ?? "";
+  const path = source.slice(colon.length);
+  const absolute = resolve(mapDir, path);
+  const fromRoot = posix(relative(root, absolute));
+  if (!fromRoot.startsWith("../") && !isAbsolute(fromRoot)) return colon + fromRoot;
+  const normalized = posix(absolute);
+  const anchor = Math.max(normalized.lastIndexOf("/node_modules/"), normalized.indexOf("/packages/"));
+  return colon + (anchor === -1 ? normalized.slice(normalized.lastIndexOf("/") + 1) : normalized.slice(anchor + 1));
+}
+
+/**
+ * Rewrites the source map's paths relative to the project, so a deployed map never shows the build machine's
+ * folders (decision 0645). Bun writes them relative to the map file, which can climb out of the project when the
+ * build runs from elsewhere; files outside the project keep only the path from their `node_modules` or `packages`
+ * folder on.
+ *
+ * @example
+ * ```ts
+ * await relativizeSourceMap("dist/server.js.map", "dist", process.cwd());
+ * ```
+ */
+export async function relativizeSourceMap(mapPath: string, mapDir: string, root: string): Promise<void> {
+  const file = Bun.file(mapPath);
+  if (!(await file.exists())) return;
+  const map: unknown = await file.json();
+  if (typeof map !== "object" || map === null || !("sources" in map) || !Array.isArray(map.sources)) return;
+  const sources: unknown[] = map.sources;
+  const rewritten = sources.map((source) =>
+    typeof source === "string" ? projectSource(source, mapDir, root) : source,
+  );
+  // Source text is left out: generated modules (compiled templates, asset modules, the entry) import framework
+  // files by absolute path. Line mappings stay, and the sources are on the developer's machine.
+  // Nulls rather than no field at all: Bun's own source map reader expects one entry per source.
+  await Bun.write(mapPath, JSON.stringify({ ...map, sources: rewritten, sourcesContent: rewritten.map(() => null) }));
+}
+
 /**
  * Builds the project at `options.root` into `dist/` and returns the exit code: 0 on success, 1 when a file
  * does not compile or bundle (the errors are reported through `options.error`).
@@ -267,6 +307,10 @@ export async function runBuild(options: BuildOptions): Promise<number> {
     target: "bun",
     format: "esm",
     naming: "server.js",
+    // Bun writes each module's path as a comment, relative to wherever the build ran; minifying whitespace drops
+    // those comments so a bundle never shows the build machine's folders. Names stay readable for stack traces,
+    // and the linked source map still points errors at the source (decision 0645).
+    minify: { whitespace: true, syntax: true, identifiers: false },
     sourcemap: "linked",
     plugins: [externalsPlugin(root, EXTERNAL), whippetPlugin({ root, dev: false, styles, settings, clients, assets })],
     external: EXTERNAL,
@@ -279,6 +323,7 @@ export async function runBuild(options: BuildOptions): Promise<number> {
     return 1;
   }
   for (const log of result.logs) options.log(log.message);
+  await relativizeSourceMap(join(stage, "server.js.map"), stage, root);
 
   if (existsSync(join(root, "public"))) await cp(join(root, "public"), join(stage, "public"), { recursive: true });
   // Layers' and modules' public folders and the manifests the built app reads (decision 0437).
