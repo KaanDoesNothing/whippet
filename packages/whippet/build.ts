@@ -7,6 +7,7 @@
  */
 import { rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import pkg from "./package.json" with { type: "json" };
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
@@ -46,9 +47,15 @@ const result = await Bun.build({
   format: "esm",
   splitting: true,
   sourcemap: "linked",
-  // Peer and native dependencies stay imports, so the app's own copies are used.
-  // TypeScript is an optional peer, loaded only by `whippet check`; the formatter loads Prettier the same way.
-  external: ["elysia", "oxc-parser", "typescript", "prettier", "prettier-plugin-whippet"],
+  // Peer and native dependencies stay imports, so the app's own copies are used. Every peer in package.json is
+  // listed (optional ones are loaded only by the feature that needs them), plus the dev tools loaded on demand.
+  external: [
+    ...Object.keys(pkg.peerDependencies),
+    ...Object.keys(pkg.dependencies),
+    "prettier",
+    "prettier-plugin-whippet",
+    "@iconify-json/*",
+  ],
 });
 
 for (const log of result.logs) console.error(log);
