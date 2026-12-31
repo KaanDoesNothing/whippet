@@ -16,7 +16,7 @@ import type { Component, Context } from "../packages/whippet/src/index";
 import { whippetPlugin } from "../packages/whippet/src/bun";
 import { compile } from "../packages/whippet/src/compiler/index";
 import { bundleRuntimeFiles } from "../packages/whippet/src/client/asset";
-import { bundleNavigation } from "../packages/whippet/src/client/navigate/server";
+import { bundleNavigationFiles } from "../packages/whippet/src/client/navigate/server";
 import { bundlePush } from "../packages/whippet/src/realtime/push-asset";
 import { bundleHelper } from "../packages/whippet/src/client/ui/asset";
 import { parse } from "../packages/whippet/src/compiler/parser";
@@ -207,13 +207,22 @@ async function sizes(): Promise<Record<string, SizeResult>> {
       { unit: "bytes", value: Bun.gzipSync(chunk.code).length },
     ]),
   );
+  const navigation = await bundleNavigationFiles();
+  // Each lazy chunk of the navigation script (decision 0647), loaded only by pages that use it.
+  const navigationChunks = Object.fromEntries(
+    navigation.chunks.map((chunk): [string, SizeResult] => [
+      `navigation chunk ${chunk.name} (gzip)`,
+      { unit: "bytes", value: Bun.gzipSync(chunk.code).length },
+    ]),
+  );
   return {
     // What a page with a live component downloads (decision 0193): the minified runtime's core (decision 0613),
     // gzipped as servers send it.
     "browser runtime (gzip)": { unit: "bytes", value: Bun.gzipSync(runtime.code).length },
     ...chunks,
     // What every page downloads when `navigation` is on (decision 0311), live component or not.
-    "navigation script (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundleNavigation()).length },
+    "navigation script (gzip)": { unit: "bytes", value: Bun.gzipSync(navigation.code).length },
+    ...navigationChunks,
     // What a page with a listening live component downloads on top of the runtime (decision 0424).
     "push script (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundlePush()).length },
     // What every page downloads with `toasts: true`, and pages that list a `data-shortcut` (decision 0517).

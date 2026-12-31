@@ -33,7 +33,7 @@ export interface PageStylesOptions {
   /** The script with the page's client modules (decision 0271). */
   readonly client?: (roots: readonly unknown[]) => Promise<string>;
   /** The navigation settings and script for every page, when `navigation` is on (decision 0311). */
-  readonly navigation?: () => Promise<string>;
+  readonly navigation?: (html: string) => Promise<string>;
   /** The push script, for pages with a listening live component (decision 0424). */
   readonly push?: () => Promise<string>;
   /** The helper scripts a rendered page needs: toasts and keyboard shortcuts (decision 0517). */

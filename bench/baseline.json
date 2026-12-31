@@ -239,6 +239,22 @@
     "runtime chunk clock (gzip)": {
       "unit": "bytes",
       "value": 188
+    },
+    "navigation chunk spa (gzip)": {
+      "unit": "bytes",
+      "value": 658
+    },
+    "navigation chunk transition (gzip)": {
+      "unit": "bytes",
+      "value": 391
+    },
+    "navigation chunk colorMode (gzip)": {
+      "unit": "bytes",
+      "value": 483
+    },
+    "navigation chunk progress (gzip)": {
+      "unit": "bytes",
+      "value": 423
     }
   }
 }

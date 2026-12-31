@@ -6,7 +6,7 @@
  * The body is replaced rather than morphed (decision 0311): every component of the new page then starts exactly as
  * on a full load, and nothing of the old page lingers in a reused element.
  */
-import { reapplyColorMode } from "../color-mode";
+import { chunks } from "./chunks";
 import { describeItem, planHead, type HeadItem } from "./head";
 
 /** How long a new stylesheet may take before the swap goes ahead without it. */
@@ -84,9 +84,22 @@ export function prepareHead(next: Document): { before: () => Promise<void>; afte
       const element = from[index];
       return element === undefined ? [] : [element];
     });
+  let reapply: (() => void) | undefined;
   return {
     async before() {
       const waits: Promise<void>[] = [];
+      // The color mode code is a chunk (decision 0647), loaded before the swap so `after` can apply it at once.
+      // Without it (offline) the page keeps the server's class, as without JavaScript.
+      if (next.querySelector("script[data-w-color-mode]") !== null) {
+        waits.push(
+          chunks.colorMode().then(
+            (module) => {
+              reapply = module.reapplyColorMode;
+            },
+            () => undefined,
+          ),
+        );
+      }
       for (const element of pick(plan.addBeforeSwap, nextElements)) {
         const copy = document.importNode(element, true);
         if (copy instanceof HTMLLinkElement) waits.push(loaded(copy));
@@ -110,7 +123,7 @@ export function prepareHead(next: Document): { before: () => Promise<void>; afte
         else html.setAttribute(name, value);
       }
       // The server rendered the class without the color mode, which only the browser knows (decision 0464).
-      reapplyColorMode();
+      reapply?.();
     },
   };
 }

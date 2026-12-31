@@ -39,7 +39,9 @@ export interface ExtrasOptions {
  */
 export interface Extras {
   /** Joins the extras' head tags with `other` (the navigation slot), or `undefined` when neither has any. */
-  readonly head: (other: (() => Promise<string>) | undefined) => (() => Promise<string>) | undefined;
+  readonly head: (
+    other: ((html: string) => Promise<string>) | undefined,
+  ) => ((html: string) => Promise<string>) | undefined;
   /** Answers the color mode script, the font stylesheet and Open Graph images, or returns `null`. */
   readonly serve: (request: Request) => Promise<Response | null>;
   /** `robots.txt`, or `null` without `site.robots`. */
@@ -71,7 +73,7 @@ export function createExtras(
   return {
     head(other) {
       if (colorMode === null && fonts === null) return other;
-      return async () => (await own()) + (other === undefined ? "" : await other());
+      return async (html) => (await own()) + (other === undefined ? "" : await other(html));
     },
     async serve(request) {
       return colorMode?.serve(request) ?? (await fonts?.serve(request)) ?? (await serveOgImage(request));

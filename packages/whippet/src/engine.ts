@@ -111,7 +111,9 @@ export interface Engine {
    * The `navigation` head option of the page styles, with the public config tag in front: the one head slot
    * filled on every page. Empty when there is neither.
    */
-  headOptions(other: (() => Promise<string>) | undefined): { readonly navigation?: () => Promise<string> };
+  headOptions(other: ((html: string) => Promise<string>) | undefined): {
+    readonly navigation?: (html: string) => Promise<string>;
+  };
   start(): void;
   stop(): Promise<void>;
 }
@@ -227,7 +229,7 @@ export function createEngine(
     },
     headOptions(other) {
       if (tag === "") return other === undefined ? {} : { navigation: other };
-      return { navigation: async () => tag + (other === undefined ? "" : await other()) };
+      return { navigation: async (html) => tag + (other === undefined ? "" : await other(html)) };
     },
     start() {
       if (scheduler === null && plan.length > 0) scheduler = startScheduler(plan);

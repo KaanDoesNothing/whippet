@@ -113,8 +113,11 @@ export interface PageStyles {
    * (decision 0271). Asked for on pages that rendered a client component or a live one.
    */
   readonly client?: (roots: readonly unknown[]) => Promise<string>;
-  /** The navigation settings and script, added to every page when `navigation` is on (decision 0311). */
-  readonly navigation?: () => Promise<string>;
+  /**
+   * The navigation settings and script, added to every page when `navigation` is on (decision 0311), with
+   * preloads of the chunks the page's `html` needs (decision 0647).
+   */
+  readonly navigation?: (html: string) => Promise<string>;
   /** The push script, added after the runtime on pages with a listening live component (decision 0424). */
   readonly push?: () => Promise<string>;
   /** The toasts and shortcuts scripts the page's HTML needs, after the runtime (decision 0517). */
@@ -191,7 +194,7 @@ export async function renderWithHead(
       ? await styles.client(reachable)
       : "";
   const runtime = (state.live || client !== "") && styles?.live !== undefined ? await styles.live(html) : "";
-  const navigation = styles?.navigation === undefined ? "" : await styles.navigation();
+  const navigation = styles?.navigation === undefined ? "" : await styles.navigation(html);
   // Only a live root writes `data-w-listen="`; escaped text cannot hold the quote (decision 0424).
   const push =
     runtime !== "" && html.includes(' data-w-listen="') && styles?.push !== undefined ? await styles.push() : "";

@@ -5,7 +5,7 @@
  */
 import { bundleClient, type ClientSource } from "./bundle";
 import { bundleRuntime, bundleRuntimeFiles, type RuntimeFiles } from "./asset";
-import { bundleNavigation } from "./navigate/server";
+import { bundleNavigation, bundleNavigationFiles } from "./navigate/server";
 import { bundlePush } from "../realtime/push-asset";
 
 /**
@@ -26,6 +26,8 @@ export interface BrowserScripts {
   readonly push: () => Promise<string>;
   /** The navigation script (decision 0311). */
   readonly navigation: () => Promise<string>;
+  /** The navigation script and its lazy chunks (decision 0647), when these scripts split it. */
+  readonly navigationFiles?: () => Promise<RuntimeFiles>;
   /** One page's client bundle, importing the runtime from `runtimeImport` (decision 0271). */
   readonly client: (sources: readonly ClientSource[], runtimeImport: string) => Promise<string>;
 }
@@ -43,5 +45,6 @@ export const bunScripts: BrowserScripts = {
   runtimeFiles: bundleRuntimeFiles,
   push: bundlePush,
   navigation: bundleNavigation,
+  navigationFiles: bundleNavigationFiles,
   client: bundleClient,
 };

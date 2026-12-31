@@ -3,6 +3,8 @@
  * `200.html` (or `404.html`), which carries the table of page patterns and their shells. Navigation then loads the
  * shell of the matching pattern instead, keeps the visitor's URL, and writes the URL's parameters into the shell's
  * captured values (`params.id` in `data-w-cap`), where the page's browser code, such as a `fetch` URL, reads them.
+ *
+ * A chunk of the navigation script (decision 0647), loaded only by pages that carry the table.
  */
 
 /** A page pattern (`/posts/:id`) and the URL of its shell (`/posts/[id]`). */

@@ -701,6 +701,12 @@ export function whippet(options: WhippetOptions) {
           path: options.path ?? DEFAULT_PATH,
           config: navigationOptions,
           buildId: () => live.buildId,
+          // Chunks every page uses when the config says so (decision 0647): each swap reapplies the color mode, and
+          // an SPA build's shells may lead to a deep link that needs the shell loader.
+          preload: [
+            ...(options.colorMode === undefined || options.colorMode === false ? [] : ["colorMode"]),
+            ...(Bun.env[SPA_ENV] === "1" ? ["spa"] : []),
+          ],
         });
   // Fonts, color mode, Open Graph images and robots.txt (decisions 0460 to 0468); bad options stop startup here.
   const extras = createExtras(options, { root, production, path: options.path ?? DEFAULT_PATH });

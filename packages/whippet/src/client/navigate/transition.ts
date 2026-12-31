@@ -5,6 +5,9 @@
  *
  * The names are set through the CSSOM (`view-transition-name`), which a strict `style-src` allows, and removed
  * when the transition ends, so no page copy kept for back and forward carries them.
+ *
+ * A chunk of the navigation script (decision 0647), loaded only when the page on screen or the next one names
+ * elements; without names the script calls `startViewTransition` itself for the plain cross-fade.
  */
 
 const NAMED = "[data-transition-name]";

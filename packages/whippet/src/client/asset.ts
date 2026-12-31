@@ -11,7 +11,7 @@
  * its own and served next to the core as `<path>/runtime/<hash>.js`. A page whose HTML shows it needs a chunk gets
  * a `modulepreload` link for it, so its first use does not wait for the network.
  */
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 /** The runtime's file inside a build output, written by `whippet build`. */
 export const RUNTIME_FILE = "_whippet/runtime.js";
@@ -114,24 +114,23 @@ async function bundleBrowser(
 }
 
 /**
- * Bundles the browser runtime (decision 0360): the core, one minified ES module with no dependencies, and each
- * lazy chunk of `./chunks.ts` on its own (decision 0612). The core loads a chunk from `./<hash>.js` beside its
- * own URL. A chunk that bundles a source file the core holds too would give the page two copies of its state, so
- * that fails the build.
+ * Bundles `entry` as a core and the lazy chunks its `loader` lists, each on its own (decisions 0612 and 0647).
+ * The core loads a chunk from `./<hash>.js` beside its own URL. A chunk that bundles a source file the core holds
+ * too would give the page two copies of its state, so that fails the build. `what` names the core in errors.
  *
  * @example
  * ```ts
- * const { code, chunks } = await bundleRuntimeFiles();
+ * const { code, chunks } = await bundleWithChunks(entry, join(dir, "chunks.ts"), "the navigation script");
  * ```
  */
-export async function bundleRuntimeFiles(): Promise<RuntimeFiles> {
-  const loader = await Bun.file(LOADER).text();
+export async function bundleWithChunks(entry: string, loaderFile: string, what: string): Promise<RuntimeFiles> {
+  const loader = await Bun.file(loaderFile).text();
   const lines = [...loader.matchAll(CHUNK_LINE)];
   // A reformatted loader would quietly put every chunk back into the core.
-  if (lines.length === 0) throw new Error(`whippet: no chunk lines found in ${LOADER}; keep one chunk per line.`);
+  if (lines.length === 0) throw new Error(`whippet: no chunk lines found in ${loaderFile}; keep one chunk per line.`);
   const chunks = await Promise.all(
     lines.map(async ([line, name = "", module = ""]) => {
-      const built = await bundleBrowser(join(import.meta.dir, `${module}.ts`), `the runtime chunk ${name}`);
+      const built = await bundleBrowser(join(dirname(loaderFile), `${module}.ts`), `${what}'s chunk ${name}`);
       return { name, line, module, file: `${contentHash(built.code)}.js`, ...built };
     }),
   );
@@ -141,13 +140,13 @@ export async function bundleRuntimeFiles(): Promise<RuntimeFiles> {
     const line = chunk.line.replace(`import("./${chunk.module}")`, `import("./${chunk.file}")`);
     rewritten = rewritten.replace(chunk.line, () => line);
   }
-  const core = await bundleBrowser(ENTRY, "the browser runtime", [
+  const core = await bundleBrowser(entry, what, [
     {
       name: "whippet-runtime-chunks",
       setup(build) {
         build.onResolve({ filter: /^\.\/[a-f0-9]{16}\.js$/ }, (args) => ({ path: args.path, external: true }));
         build.onLoad({ filter: /[\\/]chunks\.ts$/ }, (args) =>
-          resolve(args.path) === resolve(LOADER) ? { contents: rewritten, loader: "ts" } : undefined,
+          resolve(args.path) === resolve(loaderFile) ? { contents: rewritten, loader: "ts" } : undefined,
         );
       },
     },
@@ -157,12 +156,25 @@ export async function bundleRuntimeFiles(): Promise<RuntimeFiles> {
     const shared = chunk.inputs.find((input) => inCore.has(input));
     if (shared !== undefined) {
       throw new Error(
-        `whippet: the runtime chunk ${chunk.name} bundles ${shared}, which the core holds too. Pass what it needs in ` +
-          "from the core instead of importing it (decision 0612).",
+        `whippet: ${what}'s chunk ${chunk.name} bundles ${shared}, which the core holds too. Pass what it needs ` +
+          "in from the core instead of importing it (decision 0612).",
       );
     }
   }
   return { code: core.code, chunks: chunks.map(({ name, file, code }) => ({ name, file, code })) };
+}
+
+/**
+ * Bundles the browser runtime (decision 0360): the core, one minified ES module with no dependencies, and each
+ * lazy chunk of `./chunks.ts` on its own (decision 0612).
+ *
+ * @example
+ * ```ts
+ * const { code, chunks } = await bundleRuntimeFiles();
+ * ```
+ */
+export function bundleRuntimeFiles(): Promise<RuntimeFiles> {
+  return bundleWithChunks(ENTRY, LOADER, "the browser runtime");
 }
 
 /**
@@ -198,7 +210,7 @@ export function preloadLinks(chunks: readonly RuntimeChunk[], html: string, pref
 const CHUNK_FILE = /^[a-f0-9]{16}\.js$/;
 
 /**
- * The lazy chunks a build wrote under `root` ({@link RUNTIME_CHUNKS_FILE}), or none when the file is missing or not
+ * The lazy chunks a build wrote under `root` (`list`, by default {@link RUNTIME_CHUNKS_FILE}), or none when the file is missing or not
  * what `whippet build` writes.
  *
  * @example
@@ -206,8 +218,11 @@ const CHUNK_FILE = /^[a-f0-9]{16}\.js$/;
  * for (const chunk of await readRuntimeChunks(stage)) await Bun.write(join(out, chunk.file), chunk.code);
  * ```
  */
-export async function readRuntimeChunks(root: string): Promise<readonly RuntimeChunk[]> {
-  const file = Bun.file(join(root, RUNTIME_CHUNKS_FILE));
+export async function readRuntimeChunks(
+  root: string,
+  list: string = RUNTIME_CHUNKS_FILE,
+): Promise<readonly RuntimeChunk[]> {
+  const file = Bun.file(join(root, list));
   if (!(await file.exists())) return [];
   const data: unknown = await file.json();
   if (!Array.isArray(data)) return [];

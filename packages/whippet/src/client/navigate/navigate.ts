@@ -7,14 +7,13 @@ import { PageCache } from "./cache";
 import { formTarget, linkTarget, samePage } from "./eligible";
 import { NAVIGATE, NAVIGATED, type NavigationDetail } from "./events";
 import { fetchPage, type Fetched } from "./fetch";
-import { fillParams, matchShell, spaRoutes } from "./spa";
 import { announce, focusTarget, moveFocus } from "./focus";
 import { clickFacts, formFacts, linkFacts, linkOf } from "./links";
 import { startPrefetch } from "./prefetch";
-import { startProgress } from "./progress";
+import { startProgress } from "./busy";
 import { parseSettings, SETTINGS_META, type NavigationSettings } from "./settings";
+import { chunks } from "./chunks";
 import { prepareHead, snapshotPage, swapBody } from "./swap";
-import { withViewTransition } from "./transition";
 
 /** How long a prefetched page may wait for its click. */
 const PREFETCH_MAX_AGE_MS = 30_000;
@@ -35,6 +34,10 @@ interface EntryState extends Position {
 }
 
 const STATE_KEY = "whippet";
+/** The id of an SPA fallback's shell table; `ID` in `./spa.ts`, repeated so pages without it never load that chunk. */
+const SPA_TABLE = "whippet-spa";
+/** Elements that pair across a view transition (decision 0355). */
+const NAMED = "[data-transition-name]";
 
 function entryOf(state: unknown): EntryState | null {
   if (typeof state !== "object" || state === null) return null;
@@ -125,6 +128,9 @@ export function startNavigation(settings: NavigationSettings): void {
    * that shell with the URL's parameters filled in (decision 0508). `null` when the shell cannot be shown.
    */
   const asShell = async (next: Document, url: URL, signal: AbortSignal): Promise<Document | null> => {
+    // Only a fallback carries the table, so other pages never load the shell code (decision 0647).
+    if (next.getElementById(SPA_TABLE) === null) return next;
+    const { fillParams, matchShell, spaRoutes } = await chunks.spa();
     const found = matchShell(spaRoutes(next), url.pathname);
     if (found === null) return next;
     const outcome = await fetchPage(new URL(found.shell, url).href, signal);
@@ -139,10 +145,19 @@ export function startNavigation(settings: NavigationSettings): void {
    */
   const show = async (next: Document, url: URL, scroll: Position | null, owner: AbortController) => {
     const head = prepareHead(next);
-    await head.before();
+    const animate =
+      typeof document.startViewTransition === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Pairing named elements is a chunk (decision 0647); without names, or if it cannot load, the browser's own
+    // cross-fade runs, which needs no code.
+    const [, named] = await Promise.all([
+      head.before(),
+      animate && (document.querySelector(NAMED) ?? next.querySelector(NAMED)) !== null
+        ? chunks.transition().catch(() => null)
+        : null,
+    ]);
     if (controller !== owner) return;
     // Scroll and focus belong to the new page's picture, so they are placed inside the transition (decision 0355).
-    await withViewTransition(() => {
+    const update = () => {
       swapBody(next);
       head.after();
       shown = url;
@@ -151,7 +166,10 @@ export function startNavigation(settings: NavigationSettings): void {
       else if (url.hash.length > 1 && target !== document.body) target.scrollIntoView();
       else scrollTo(0, 0);
       moveFocus(target);
-    });
+    };
+    if (named) await named.withViewTransition(update);
+    else if (animate) await document.startViewTransition(update).updateCallbackDone;
+    else update();
     announce(document.title);
     prefetch.refresh();
     document.dispatchEvent(new CustomEvent<NavigationDetail>(NAVIGATED, { detail: { url: url.href } }));
@@ -292,7 +310,7 @@ export function startNavigation(settings: NavigationSettings): void {
 
   // Loaded as an SPA build's fallback for a deep link: show the shell of its pattern, keeping the URL (0508).
   // A failure leaves the fallback on screen; reloading would only load the fallback again.
-  if (matchShell(spaRoutes(document), location.pathname) !== null) {
+  if (document.getElementById(SPA_TABLE) !== null) {
     const owner = begin();
     const here = new URL(location.href);
     void asShell(document, here, owner.signal)

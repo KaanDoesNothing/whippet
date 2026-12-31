@@ -24,7 +24,7 @@ import { bundleHelpers, HELPERS_FILE, sourceUsesHelpers } from "../client/helper
 import { bundleHelper, sourceUsesShortcuts, UI_FILES, type HelperScript } from "../client/ui/asset";
 import { browserScripts, configVite } from "./browser-scripts";
 import { extractClient, type ClientSources } from "../client/bundle";
-import { NAVIGATION_FILE, configUsesNavigation } from "../client/navigate/server";
+import { NAVIGATION_CHUNKS_FILE, NAVIGATION_FILE, configUsesNavigation } from "../client/navigate/server";
 import { CONFIG_FILES } from "../config";
 import { routeModuleFiles } from "../router/api-scan";
 import { localeFiles } from "../i18n/messages";
@@ -393,10 +393,19 @@ export async function runBuild(options: BuildOptions): Promise<number> {
       const pluginRoot = resolve(root, styleConfig.root ?? ".");
       await Bun.write(join(stage, relative(root, pluginRoot), UI_FILES[name]), await bundleHelper(name));
     }
-    // The navigation script, where the built server's plugin looks for it (decision 0311).
+    // The navigation script, where the built server's plugin looks for it (decision 0311), with its lazy chunks
+    // when the scripts make them (decision 0647); `vite build` keeps them in the script.
     if (await configUsesNavigation(root)) {
       const pluginRoot = resolve(root, styleConfig.root ?? ".");
-      await Bun.write(join(stage, relative(root, pluginRoot), NAVIGATION_FILE), await scripts.navigation());
+      const navigation = scripts.navigationFiles === undefined ? null : await scripts.navigationFiles();
+      await Bun.write(
+        join(stage, relative(root, pluginRoot), NAVIGATION_FILE),
+        navigation === null ? await scripts.navigation() : navigation.code,
+      );
+      if (navigation !== null) {
+        const list = join(stage, relative(root, pluginRoot), NAVIGATION_CHUNKS_FILE);
+        await Bun.write(list, JSON.stringify(navigation.chunks));
+      }
     }
   } catch (error) {
     options.error(`whippet build: ${error instanceof Error ? error.message : String(error)}`);

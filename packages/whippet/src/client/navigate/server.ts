@@ -6,6 +6,14 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SPA_ENV } from "../../fetch-config";
+import {
+  asset,
+  bundleWithChunks,
+  contentHash,
+  readRuntimeChunks,
+  type RuntimeChunk,
+  type RuntimeFiles,
+} from "../asset";
 import { MAX_CACHE, settingsTag, type PrefetchMode } from "./settings";
 
 /**
@@ -38,7 +46,19 @@ export interface NavigationConfig {
 /** The navigation script's file inside a build output, written by `whippet build`. */
 export const NAVIGATION_FILE = "_whippet/navigate.js";
 
+/** The navigation script's lazy chunks inside a build output (decision 0647), as the runtime's (0612). */
+export const NAVIGATION_CHUNKS_FILE = "_whippet/navigate-chunks.json";
+
 const ENTRY = join(import.meta.dir, "entry.ts");
+const LOADER = join(import.meta.dir, "chunks.ts");
+
+/**
+ * Chunks a page loads as soon as it shows when its HTML has the marker (decision 0647). Escaped text cannot hold
+ * the quote, so only a real attribute matches. The color mode and SPA chunks are preloaded from the config instead.
+ */
+const PRELOAD: Readonly<Record<string, string>> = {
+  transition: ' data-transition-name="',
+};
 const PREFETCH_MODES: readonly unknown[] = ["hover", "viewport", false];
 
 /**
@@ -69,7 +89,8 @@ export function navigationConfig(option: NavigationOption | undefined): Navigati
 }
 
 /**
- * Bundles the navigation script: one minified ES module for browsers, without the live runtime.
+ * Bundles the navigation script: one minified ES module for browsers, without the live runtime;
+ * {@link bundleNavigationFiles} gives its lazy chunks too.
  *
  * @example
  * ```ts
@@ -77,19 +98,19 @@ export function navigationConfig(option: NavigationOption | undefined): Navigati
  * ```
  */
 export async function bundleNavigation(): Promise<string> {
-  const result = await Bun.build({
-    entrypoints: [ENTRY],
-    target: "browser",
-    format: "esm",
-    minify: true,
-    throw: false,
-  });
-  const output = result.outputs.find((item) => item.kind === "entry-point");
-  if (!result.success || output === undefined) {
-    const reasons = result.logs.map((log) => log.message).join("\n");
-    throw new Error(`whippet: could not bundle the navigation script.\n${reasons}`);
-  }
-  return output.text();
+  return (await bundleNavigationFiles()).code;
+}
+
+/**
+ * Bundles the navigation script and its lazy chunks, each on its own (decision 0647), as the runtime's (0612).
+ *
+ * @example
+ * ```ts
+ * const { code, chunks } = await bundleNavigationFiles();
+ * ```
+ */
+export function bundleNavigationFiles(): Promise<RuntimeFiles> {
+  return bundleWithChunks(ENTRY, LOADER, "the navigation script");
 }
 
 /**
@@ -110,13 +131,18 @@ export interface NavigationAssetOptions {
   readonly config: NavigationConfig;
   /** The build id, read per page: a built server sets it after the plugin was created (decision 0181). */
   readonly buildId: () => string;
+  /** Chunks every page preloads, because the config says pages use them: `colorMode`, `spa` (decision 0647). */
+  readonly preload?: readonly string[];
 }
 
 /** The navigation script of one plugin: the head tags that load it and the handler that serves it. */
 export interface NavigationAsset {
-  /** The settings meta tag and `<script type="module">`, for the head of every page. */
-  readonly head: () => Promise<string>;
-  /** Answers `GET <path>/navigate/<hash>.js`, or returns `null` for any other request. */
+  /**
+   * The settings meta tag and `<script type="module">`, for the head of every page, with `modulepreload` links
+   * for the chunks the page's `html` or the config show it needs (decision 0647).
+   */
+  readonly head: (html?: string) => Promise<string>;
+  /** Answers `GET <path>/navigate/<hash>.js` (the script or a chunk), or returns `null` for any other request. */
   readonly serve: (request: Request) => Promise<Response | null>;
 }
 
@@ -131,14 +157,20 @@ export interface NavigationAsset {
  */
 export function createNavigationAsset(options: NavigationAssetOptions): NavigationAsset {
   const prefix = `${options.path}/navigate/`;
-  let loading: Promise<{ readonly code: string; readonly url: string }> | null = null;
+  let loading: Promise<{
+    readonly code: string;
+    readonly url: string;
+    readonly chunks: readonly RuntimeChunk[];
+  }> | null = null;
   const load = () => {
     if (loading === null) {
       loading = (async () => {
         const built = Bun.file(join(options.root, NAVIGATION_FILE));
-        const code = options.production && (await built.exists()) ? await built.text() : await bundleNavigation();
-        const hash = new Bun.CryptoHasher("sha256").update(code).digest("hex").slice(0, 16);
-        return { code, url: `${prefix}${hash}.js` };
+        const files =
+          options.production && (await built.exists())
+            ? { code: await built.text(), chunks: await readRuntimeChunks(options.root, NAVIGATION_CHUNKS_FILE) }
+            : await bundleNavigationFiles();
+        return { ...files, url: `${prefix}${contentHash(files.code)}.js` };
       })();
       // A failed bundle is tried again on the next page, after the error reached the developer.
       loading.catch(() => {
@@ -148,26 +180,29 @@ export function createNavigationAsset(options: NavigationAssetOptions): Navigati
     return loading;
   };
   return {
-    async head() {
-      const { url } = await load();
+    async head(html = "") {
+      const { url, chunks } = await load();
       const meta = settingsTag({ build: options.buildId(), ...options.config });
+      const preloads = chunks
+        .filter((chunk) => {
+          const marker = PRELOAD[chunk.name];
+          return options.preload?.includes(chunk.name) === true || (marker !== undefined && html.includes(marker));
+        })
+        .map((chunk) => `<link rel="modulepreload" href="${prefix}${chunk.file}">`)
+        .join("");
       // The URL is the plugin path (checked at startup to be `[\w\-./]`) and hex, so it needs no escaping.
-      return `${meta}<script type="module" src="${url}"></script>`;
+      return `${meta}<script type="module" src="${url}"></script>${preloads}`;
     },
     async serve(request) {
       if (request.method !== "GET" && request.method !== "HEAD") return null;
       const { pathname } = new URL(request.url);
       if (!pathname.startsWith(prefix)) return null;
       const script = await load();
-      if (pathname !== script.url) return null;
-      return new Response(request.method === "HEAD" ? null : script.code, {
-        headers: {
-          "content-type": "text/javascript; charset=utf-8",
-          // The name is a hash of the content, so it never changes.
-          "cache-control": "public, max-age=31536000, immutable",
-          "x-content-type-options": "nosniff",
-        },
-      });
+      const code =
+        pathname === script.url
+          ? script.code
+          : script.chunks.find((chunk) => pathname === `${prefix}${chunk.file}`)?.code;
+      return code === undefined ? null : asset(request, code, "text/javascript; charset=utf-8");
     },
   };
 }

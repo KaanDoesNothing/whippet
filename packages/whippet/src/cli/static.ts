@@ -20,7 +20,7 @@ import { contentHash, readRuntimeChunks, RUNTIME_CSS, RUNTIME_FILE } from "../cl
 import { HELPERS_FILE } from "../client/helpers/asset";
 import { UI_FILES } from "../client/ui/asset";
 import { CLIENT_DIR } from "../client/bundle";
-import { NAVIGATION_FILE } from "../client/navigate/server";
+import { NAVIGATION_CHUNKS_FILE, NAVIGATION_FILE } from "../client/navigate/server";
 import { bundledFiles, runBuild, type BuildOptions } from "./build";
 import { builtSource } from "../modules/build";
 import { builtLayers } from "../modules/layers";
@@ -161,6 +161,10 @@ export async function copyBrowserAssets(stage: string, publicDir: string, path: 
   if (await navigation.exists()) {
     const code = await navigation.text();
     await write(["navigate", `${contentHash(code)}.js`], code);
+    // Its lazy chunks sit next to it, which imports them by their file names (decision 0647).
+    for (const chunk of await readRuntimeChunks(stage, NAVIGATION_CHUNKS_FILE)) {
+      await write(["navigate", chunk.file], chunk.code);
+    }
   }
   // The app helpers script and the toasts and shortcuts scripts, when the build wrote them (decision 0594).
   const helpers: [file: string, folder: string][] = [[HELPERS_FILE, "helpers"]];

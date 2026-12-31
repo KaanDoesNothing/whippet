@@ -7,25 +7,7 @@
  * chunk on its own, names it by a hash of its content and rewrites the imports below to `./<hash>.js` next to
  * the runtime's own file, so the loader needs no configuration and a strict `script-src 'self'` allows it.
  */
-
-/**
- * Wraps a dynamic import so it runs once: every caller gets the same promise, in the order they asked. A load
- * that failed (offline) is tried again on the next call.
- *
- * @example
- * ```ts
- * const notice = lazy(() => import("./notice"));
- * void notice().then((module) => module.hideNotice());
- * ```
- */
-function lazy<T>(load: () => Promise<T>): () => Promise<T> {
-  let loading: Promise<T> | undefined;
-  return () =>
-    (loading ??= load().catch((error: unknown) => {
-      loading = undefined;
-      throw error;
-    }));
-}
+import { lazy } from "./lazy";
 
 /**
  * The chunks by name. Keep one `name: lazy(() => import("./file"))` per line: the runtime build reads them here.
