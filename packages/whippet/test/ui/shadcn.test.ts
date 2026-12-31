@@ -101,6 +101,20 @@ describe("Button and Badge", () => {
     expect(link.find("button")).toHaveLength(0);
   });
 
+  test("as renders another element, in place of asChild (decision 0673)", async () => {
+    const label = await renderComponent(
+      Button,
+      { as: "label", variant: "outline", disabled: true },
+      { children: "Upload" },
+    );
+    expect(label.find("label")).toHaveLength(1);
+    expect(label.attr("label", "type")).toBeNull();
+    expect(label.attr("label", "aria-disabled")).toBe("true");
+    expect(classes(label, "label")).toContain("border");
+    const badge = await renderComponent(Badge, { as: "li" }, { children: "New" });
+    expect(badge.find("li")).toHaveLength(1);
+  });
+
   test("badges are spans or links", async () => {
     const span = await renderComponent(Badge, { variant: "secondary" }, { children: "New" });
     expect(classes(span, "span")).toContain("bg-secondary");

@@ -7,7 +7,7 @@ imports:
   Example: ../../../../src/samples/shadcn/Badge.whip
 ---
 
-`Badge` is a small label, such as a status or a count. With `href` it is a link.
+`Badge` is a small label, such as a status or a count. With `href` it is a link, and `as` makes it any other element ([decision 0673](/contributing/decisions)).
 
 ::Sample(name="shadcn/Badge")
 
@@ -26,5 +26,6 @@ Add it to your app with `whippet ui add badge`, or import it from `whippet-lang/
 | ---- | ---- | ------- | ------- |
 | `variant` | see above | `"default"` | `variant="outline"` |
 | `href` | `string \| null` | `null` | `href="/inbox"` |
+| `as` | `ElementTag \| null` | `null`: `span`, or `a` with `href` | `as="li"` |
 | `class` | `string` | `""` | `class="w-full"` |
 | other attributes | any | none | `aria-label="Save"` |

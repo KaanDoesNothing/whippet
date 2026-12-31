@@ -17,6 +17,7 @@ export { escape, toText as str } from "../server/escape";
 export { attr, attrs, classAttr, lit, spread, styleAttr, text } from "../server/attributes";
 export { json } from "../server/json";
 export { selected } from "../server/select";
+export { isVoid, tag } from "../server/tag";
 
 /** The HTML each block rendered last, by holder and render function, so unchanged HTML is not morphed again. */
 const rendered = new WeakMap<Element, Map<string, string>>();

@@ -2,7 +2,9 @@
  * Elements and component calls: `tag.class#id(attrs) text`, `Name(attrs)`, and `tag.` text blocks.
  * The opening parenthesis must touch the name: `p (note)` is a paragraph with text.
  */
-import type { AttributeNode, ComponentCall, Element, MarkupNode, Slot, Text } from "../ast";
+import type { AttributeNode, Code, ComponentCall, Element, MarkupNode, Slot, Text } from "../ast";
+import { codeAt } from "./code";
+import { matchBracket } from "./scan";
 import { parseAttributes } from "./attributes";
 import { eachLine, parseBlock, parseNode, trimEnd } from "./block";
 import { consumeThrough, consumedEnd, lineAt, lineEndAt, readIdentifier, report, span, type Context } from "./context";
@@ -17,13 +19,15 @@ interface Head {
   readonly nameStart: number;
   readonly nameEnd: number;
   readonly component: boolean;
+  /** `{expr}`: a tag chosen when the server renders (decision 0673). */
+  readonly tag?: Code;
 }
 
 /** Parses an element or component call starting on line `index`, with its children. */
 export function parseElement(ctx: Context, index: number, level: number): MarkupNode | null {
   const { source } = ctx;
   const line = lineAt(ctx, index);
-  const head = readHead(ctx, line.contentStart);
+  const head = readHead(ctx, line.contentStart, line.end);
   if (head === null) {
     const c = source[line.contentStart] ?? "";
     report(
@@ -32,7 +36,7 @@ export function parseElement(ctx: Context, index: number, level: number): Markup
       line.contentStart,
       line.end,
       `A line cannot start with \`${c}\`.`,
-      c === "<" || c === "{"
+      c === "<"
         ? `Write text and literal HTML after a pipe: \`| ${source.slice(line.contentStart, line.end)}\`.`
         : "Start the line with an element name, `.class`, `#id`, a component name, `|` for text, or a directive.",
     );
@@ -140,12 +144,14 @@ export function parseElement(ctx: Context, index: number, level: number): Markup
     attributes,
     children,
     span: span(ctx, line.contentStart, consumedEnd(ctx)),
+    ...(head.tag === undefined ? {} : { tag: head.tag }),
   } satisfies Element;
 }
 
-function readHead(ctx: Context, start: number): Head | null {
+function readHead(ctx: Context, start: number, lineEnd: number): Head | null {
   const { source } = ctx;
   const c = source[start] ?? "";
+  if (c === "{") return dynamicHead(ctx, start, lineEnd);
   if (c === "." || c === "#") return { name: "div", nameStart: start, nameEnd: start, component: false };
   if (/[a-z]/.test(c)) {
     let end = start + 1;
@@ -157,6 +163,17 @@ function readHead(ctx: Context, start: number): Head | null {
     return { name: source.slice(start, end), nameStart: start, nameEnd: end, component: true };
   }
   return null;
+}
+
+/**
+ * `{expr}` at the start of a line: an element whose tag is the value of `expr` (decision 0673), as in
+ * `{as}(class="btn")`. A brace that is never closed, or holds nothing, is not an element.
+ */
+function dynamicHead(ctx: Context, start: number, lineEnd: number): Head | null {
+  const match = matchBracket(ctx.source, start, lineEnd);
+  if (!match.closed || ctx.source.slice(start + 1, match.end - 1).trim() === "") return null;
+  const tag = codeAt(ctx, start + 1, match.end - 1, "expression");
+  return { name: "div", nameStart: start, nameEnd: match.end, component: false, tag };
 }
 
 function isLineRest(source: string, from: number, end: number): boolean {

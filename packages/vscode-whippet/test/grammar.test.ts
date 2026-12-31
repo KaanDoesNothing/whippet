@@ -61,6 +61,13 @@ describe("sections", () => {
     expectScope(lines, 2, "boolean", "support.type.primitive.ts");
   });
 
+  test("a dynamic tag is an expression in braces (decision 0673)", () => {
+    const lines = tokenize('{as}.btn(class="x") Go');
+    expectScope(lines, 0, "as", "variable.other.readwrite.ts");
+    expectScope(lines, 0, "btn", "entity.other.attribute-name.class");
+    expectScope(lines, 0, "class", "entity.other.attribute-name");
+  });
+
   test("@server declarations: guard, state with a schema or a type, load and action", () => {
     const lines = tokenize(
       [

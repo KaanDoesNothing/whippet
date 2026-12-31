@@ -1,17 +1,22 @@
+@import type { ElementTag } from "whippet-lang/ui"
 @import { badgeVariants } from "./badge-variants"
 
-// Badge (decision 0655), shadcn/ui's badge: a span, or a link with `href`.
+// Badge (decision 0655), shadcn/ui's badge: a span, a link with `href`, or any element with `as` (decision 0673),
+// which replaces shadcn/ui's `asChild`.
 @props
   variant: "default" | "secondary" | "destructive" | "outline" | "ghost" | "link" = "default"
   href: string | null = null
+  as: ElementTag | null = null
   class: string = ""
   ...attrs
 
-@let classes = badgeVariants({ variant, class: className })
+@let tag = as ?? (href === null ? "span" : "a")
 
-@if href !== null
-  a(href={href} class={classes} data-slot="badge" data-variant={variant} {...attrs})
-    @children
-@else
-  span(class={classes} data-slot="badge" data-variant={variant} {...attrs})
-    @children
+{tag}(
+  href={href}
+  class={badgeVariants({ variant, class: className })}
+  data-slot="badge"
+  data-variant={variant}
+  {...attrs}
+)
+  @children

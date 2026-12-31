@@ -162,6 +162,10 @@ describe("sections", () => {
     );
   });
 
+  test("a dynamic tag keeps its braces (decision 0673)", async () => {
+    await formatsTo('{as}.btn( class="x"   href={h} ) Go\n', '{as}.btn(class="x" href={h}) Go\n');
+  });
+
   test("types are kept as written", async () => {
     const text = "@props\n  points: { month: string, cents: number }[]\n\np {points.length}\n";
     await formatsTo(text, text);

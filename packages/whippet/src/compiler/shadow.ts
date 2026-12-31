@@ -59,6 +59,7 @@ type $$Detail<P, K extends string> = \`on:\${K}\` extends keyof P ? (NonNullable
 declare function $$onCall<P, K extends string>(component: $$Component<P>, event: K, handler: ($event: $$Detail<P, K>) => unknown): never;
 declare function $$bindCall<P, K extends string>(component: $$Component<P>, event: K, set: ($value: $$Detail<P, K> extends CustomEvent<infer D> ? D : any) => void): never;
 declare function $$assign<T>(target: T, value: NoInfer<T>): void;
+declare function $$tag(name: keyof HTMLElementTagNameMap): void;
 `;
 
 // `fetch` lines (decision 0500): the URL is text or a URL, the options are `FetchOptions` of the data's type.

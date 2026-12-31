@@ -9,6 +9,7 @@ export { AttrText, Spread, attr, attrs, classAttr, lit, spread, styleAttr, text 
 export type { AttrEntry } from "./attributes";
 export { json } from "./json";
 export { forward, up } from "./forward";
+export { isVoid, tag } from "./tag";
 export { selected } from "./select";
 export { BLOCKED_URL, isSafeUrl } from "./url";
 export { children, component, isComponent, renderComponent, slot } from "./component";

@@ -343,6 +343,12 @@ function emitLet(e: Emitter, node: Let): void {
 function emitNode(e: Emitter, node: MarkupNode): void {
   switch (node.kind) {
     case "Element":
+      // `{expr}(...)` names an element of the DOM (decision 0673).
+      if (node.tag !== undefined) {
+        emit(e, "$$tag(");
+        emitExpression(e, node.tag);
+        emit(e, ");\n");
+      }
       for (const attribute of node.attributes) emitElementAttribute(e, attribute);
       // Like the compiled module, element content shares the enclosing scope.
       emitNodes(e, node.children);

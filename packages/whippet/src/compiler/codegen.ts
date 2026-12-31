@@ -180,6 +180,10 @@ function emitMatch(w: Writer, node: Match, options: GenerateOptions): void {
 function emitNode(w: Writer, node: MarkupNode, options: GenerateOptions): void {
   switch (node.kind) {
     case "Element": {
+      if (node.tag !== undefined) {
+        emitDynamicElement(w, node, node.tag, options);
+        return;
+      }
       const tag = tagName(node.name);
       const lower = tag.toLowerCase();
       html(w, `<${tag}`);
@@ -253,6 +257,28 @@ function emitNode(w: Writer, node: MarkupNode, options: GenerateOptions): void {
       // Local components are hoisted to module scope.
       return;
   }
+}
+
+/**
+ * `{expr}(attrs)` (decision 0673): the tag is checked when the server renders (`$w.tag` refuses names that are not
+ * elements, and elements whose content is not text), and a void tag gets no content or closing tag.
+ */
+function emitDynamicElement(w: Writer, node: Element, tag: Code, options: GenerateOptions): void {
+  const name = fresh(w, "$t");
+  line(w, `const ${name} = $w.tag(${js(tag)});`);
+  html(w, "<");
+  expr(w, name);
+  const attribute = options.style?.attribute ?? null;
+  if (attribute !== null) html(w, ` ${attribute}`);
+  const rewritten = options.live === true && needsRewrite(node) ? liveElement(node, null) : node;
+  emitAttributes(w, w.closure ? withOwner(rewritten) : rewritten);
+  html(w, ">");
+  block(w, `if (!$w.isVoid(${name}))`, () => {
+    emitNodes(w, node.children, options);
+    html(w, "</");
+    expr(w, name);
+    html(w, ">");
+  });
 }
 
 /**

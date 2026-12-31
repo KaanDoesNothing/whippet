@@ -264,6 +264,11 @@ export interface Element {
   readonly attributes: readonly AttributeNode[];
   readonly children: readonly MarkupNode[];
   readonly span: Span;
+  /**
+   * `{expr}(attrs)`: the tag is the value of `expr`, chosen when the server renders (decision 0673). `name` is then
+   * `div`, which the checks that look at the tag name treat as any element.
+   */
+  readonly tag?: Code;
 }
 
 /** `Name(attrs)` with optional default content and `@slot` blocks. */

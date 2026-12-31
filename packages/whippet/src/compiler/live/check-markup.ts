@@ -694,7 +694,14 @@ const RANGE_HOLDERS: ReadonlySet<string> = new Set([
   "datalist",
 ]);
 
+/** `{expr}(...)`: the tag is chosen once, by the server (decision 0673). */
+const TAG: ServerPlace = {
+  what: "an element's tag is chosen by the server",
+  instead: "Render each element in its own branch of `@if`, or pass the tag as a prop.",
+};
+
 function checkElement(w: Walk, node: Element, place: Place): void {
+  if (node.tag !== undefined) checkServerCode(w, node.tag, place, TAG);
   checkElementAttributes(w, node, place);
   const texts = node.children.filter((child): child is Text => child.kind === "Text");
   if (texts.length > 0 && texts.length === node.children.length) {

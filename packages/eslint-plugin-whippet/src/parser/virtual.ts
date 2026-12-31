@@ -469,6 +469,7 @@ function markup(c: Context, node: MarkupNode): Build<N.WhipMarkupNode> {
   const span = range(node.span);
   switch (node.kind) {
     case "Element": {
+      const tag = node.tag === undefined ? null : expression(c, node.tag);
       const attributes = node.attributes.map((a) => attribute(c, a));
       const content = block(c, node.children);
       const head = headEnd(c.source, node.nameSpan.end.offset);
@@ -482,6 +483,7 @@ function markup(c: Context, node: MarkupNode): Build<N.WhipMarkupNode> {
             headEnd: head,
             classes: [...node.classes],
             elementId: node.id,
+            tag: tag === null ? null : tag(r),
             attributes: attributes.map((a) => a(r)),
             children: nodes,
           },

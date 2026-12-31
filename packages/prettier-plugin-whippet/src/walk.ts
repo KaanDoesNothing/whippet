@@ -80,6 +80,8 @@ function markupCodes(node: ast.MarkupNode, visit: (code: ast.Code, role: Role) =
   switch (node.kind) {
     case "Element":
     case "ComponentCall":
+      // A dynamic tag (decision 0673) is printed as written, with its head.
+      if (node.kind === "Element" && node.tag !== undefined) visit(node.tag, "verbatim");
       for (const attribute of node.attributes) attributeCodes(attribute, visit);
       return;
     case "Text":
