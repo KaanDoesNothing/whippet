@@ -12,11 +12,9 @@ import { jobsNow } from "../jobs/enqueue";
 import { jobsState } from "../jobs/state";
 import { startWorkers } from "../jobs/worker";
 import { parseServeArgs } from "./commands";
+import { COMMAND_USAGE } from "./usage";
 
-const USAGE =
-  "Usage: whippet jobs work [--workers <n>] [--queue <a,b>] [--root <dir>]\n" +
-  "       whippet jobs list|failed [--root <dir>]\n" +
-  "       whippet jobs retry|flush <id>|--all [--root <dir>]";
+const USAGE = COMMAND_USAGE.jobs;
 
 function usage(io: CliIo, message: string): number {
   io.stderr(`whippet jobs: ${message}\n\n${USAGE}`);

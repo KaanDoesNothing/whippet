@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import type { CliIo } from "../cli";
 import { COMPILE_TARGETS, isCompileTarget } from "./compile-targets";
 import { parseWorkers, type WorkersOption } from "./supervisor";
+import { COMMAND_USAGE } from "./usage";
 
 /**
  * Options shared by the three commands.
@@ -175,13 +176,9 @@ export function parseDeployArgs(args: readonly string[]): DeployArgs | string {
 }
 
 function usage(command: "dev" | "build" | "start", message: string, io: CliIo): number {
-  const options =
-    command === "build"
-      ? "[--prerender] [--compile [--target <t>] | --static [--spa] | --preset vercel] "
-      : command === "start"
-        ? "[--port <n>] [--workers <n|auto>] "
-        : "[--port <n>] ";
-  io.stderr(`whippet ${command}: ${message}\n\nUsage: whippet ${command} ${options}[--root <dir>]`);
+  io.stderr(`whippet ${command}: ${message}
+
+${COMMAND_USAGE[command]}`);
   return 2;
 }
 
@@ -272,7 +269,7 @@ export async function runInitCommand(args: readonly string[], io: CliIo): Promis
   );
   if (what !== "docker" || typeof parsed === "string") {
     const message = typeof parsed === "string" ? parsed : `Unknown init target ${what ?? "(none)"}.`;
-    io.stderr(`whippet init: ${message}\n\nUsage: whippet init docker [--force] [--root <dir>]`);
+    io.stderr(`whippet init: ${message}\n\n${COMMAND_USAGE.init}`);
     return 2;
   }
   const { runInitDocker } = await import("./docker");

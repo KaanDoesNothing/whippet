@@ -1,11 +1,11 @@
 ---
 title: The whippet command
-description: "whippet dev, build, start, check, types, fmt, make, ui, console, down, up and bench: options, exit codes and environment variables."
+description: "whippet dev, build, start, init, check, types, fmt, db, make, ui, console, task, jobs, flags, down, up and bench: options, exit codes and environment variables."
 imports:
   Snippet: ../../../components/Snippet.whip
 ---
 
-The `whippet` command comes with `whippet-lang`. Run it from a project folder, or point it at one with `--root`.
+The `whippet` command comes with `whippet-lang`. Run it from a project folder, or point it at one with `--root`. `whippet --help` lists the commands, and `whippet <command> --help` (or `-h`) prints that command's usage and exits with 0.
 
 ::Snippet(file="framework/cli.sh")
 
@@ -58,13 +58,13 @@ Runs `dist/server.js` with `NODE_ENV=production`. It listens on `PORT` (default 
 
 ## whippet check
 
-`whippet check [-p <tsconfig.json>] [paths...]`
+`whippet check [-p, --project <tsconfig.json>] [paths...]`
 
 Compiles and type-checks every .whip file and the TypeScript around it, using the nearest `tsconfig.json` (or the one given with `-p`). Exits with 1 when there is an error; warnings alone exit with 0. When the project's `rootDirs` include `.whippet/types`, it also writes typed declarations. See [whippet check](/tooling/check). Needs `typescript`.
 
 ## whippet types
 
-`whippet types [-p <tsconfig.json>] [paths...]`
+`whippet types [-p, --project <tsconfig.json>] [paths...]`
 
 Writes a `.d.whip.ts` declaration for every .whip file into `.whippet/types`, so TypeScript files that import templates get their exact props. Run it before `tsc` when you run `tsc` on its own. Needs `typescript`.
 
@@ -74,11 +74,29 @@ Writes a `.d.whip.ts` declaration for every .whip file into `.whippet/types`, so
 
 Formats .whip files in place, or with `--check` only reports the ones that are not formatted. Without paths it formats the current folder. Needs `prettier`. See [formatting](/tooling/format).
 
+## whippet db
+
+`whippet db migrate|rollback|status|fresh|seed|new <name> [--root <dir>]`
+
+Runs the migrations in `app/db/migrations` against the database that `app/db.ts` exports. See [database](/guides/database) and [migrations](/guides/migrations).
+
+- `migrate` applies the pending migrations; `status` lists each one as applied, pending, changed or missing, and exits with 1 when an applied one was changed or deleted.
+- `rollback` undoes the last migration with its down part; `--steps <n>` undoes more.
+- `fresh` drops every table and migrates again. It refuses when `NODE_ENV` is `production` unless `--force` is given.
+- `seed` runs `app/db/seed.ts`; it needs `app/db.ts` to export `defineData`. See [seeders and factories](/guides/seeders-and-factories).
+- `new <name>` writes the next, empty migration file; `--ts` makes it TypeScript instead of SQL.
+
+## whippet make:migration
+
+`whippet make:migration [name] [--root <dir>]`
+
+Compares the models of `app/db.ts` (`export default defineData({ ... })`) with `app/db/migrations/.snapshot.json` and writes the next migration, with a down part, for you to read before `whippet db migrate`. Without a name, the file is named from the changes. See [migrations](/guides/migrations).
+
 ## whippet make
 
 `whippet make <kind> <name> [--force] [--root <dir>]`, or `whippet make:<kind> <name>`
 
-Writes a page, layout, component, live component, server route, middleware, model, migration, factory, seeder, job, event, listener, notification, email, policy, task, module or test from checked templates. An existing file is never replaced without `--force`: the command exits with 1 and writes nothing. `whippet make list` shows every kind, including those modules add. See [generators](/guides/generators).
+Writes a page, layout, component, live component, server route, middleware, model, migration, factory, seeder, job, event, listener, notification, email, policy, task, module or test from checked templates. A listener names its event with `--event <name>`. An existing file is never replaced without `--force`: the command exits with 1 and writes nothing. `whippet make list` shows every kind, including those modules add. See [generators](/guides/generators).
 
 ## whippet ui
 
@@ -92,9 +110,27 @@ Sets a project up for the [shadcn/ui port](/shadcn/overview) and copies its comp
 
 Opens a REPL with the app loaded: config, storage, the logger, `db`, the models and jobs, `enqueue`, `emit` and `runTask`. History is kept in `.whippet/console_history`. `--env production` needs `--force`. See [console](/guides/console).
 
+## whippet task
+
+`whippet task run <name> [--payload <json>] [--root <dir>]` and `whippet task list [--root <dir>]`
+
+`run` runs a task from `app/tasks` in this process, with the project's storage and runtime config, without starting the server; `--payload` passes it a JSON value. It exits with 0 when the task finished and 1 when it failed. `list` shows every task. See [scheduled tasks](/guides/scheduled-tasks).
+
+## whippet jobs
+
+`whippet jobs work [--workers <n>] [--queue <a,b>] [--root <dir>]`, `whippet jobs list|failed [--root <dir>]` and `whippet jobs retry|flush <id>|--all [--root <dir>]`
+
+`work` runs job workers in their own process until Ctrl+C: `--workers` is how many jobs run at once (1 to 99, default 2) and `--queue mail,default` limits them to those queues. `list` shows the running, waiting and failed jobs and `failed` only the failed ones; `retry` queues a failed job again and `flush` deletes it, one by id or every one with `--all`. The queue must be one that processes share (SQLite or Redis). See [queues and jobs](/guides/queues-and-jobs).
+
+## whippet flags
+
+`whippet flags list [--root <dir>]` and `whippet flags set <name> on|off|clear [--for <identity>] [--root <dir>]`
+
+`list` shows every feature flag of `whippet.config.ts` and its override: `on`, `off`, or `rules` when none is set. `set` overrides a flag for everyone, or for one identity with `--for`; `clear` removes the override. It refuses to write to memory storage, which the running server would never see. See [feature flags](/guides/feature-flags).
+
 ## whippet down and whippet up
 
-`whippet down [--secret <s>] [--retry <seconds>] [--message <text>] [--root <dir>]` and `whippet up [--root <dir>]`
+`whippet down [--secret <bypass>] [--retry <seconds>] [--message <text>] [--root <dir>]` and `whippet up [--root <dir>]`
 
 Take every server process of the app down for maintenance, answering 503 with `Retry-After`, and bring it back. Health checks, static and prerendered files keep working; `/<secret>` sets a cookie that lets you through. See [maintenance mode](/guides/maintenance-mode).
 
@@ -109,7 +145,7 @@ Sends HTTP load to a running app and prints requests per second, latency (min, a
 - `--rate <n>` sends n requests per second in total, whatever the responses do: `500`, `500/s` or `30/m`, up to 100,000 per second. Latency then runs from when each request was due, which corrects for coordinated omission, and a `Service` row shows the time from the actual send. `--concurrency` becomes the most requests in flight: a request due while all are busy waits and is counted late, and one still waiting when `--duration` ends is counted as `not sent`, a failure. The `Rate` row shows the target, the rate achieved, and both counts.
 - With several distinct URLs (`--path`, `--paths-file`) a table under the main one gives each its requests, errors, p50 and p99, for up to 100 URLs. Thresholds apply to the whole run.
 - `--warmup <time>` sends load first without counting it (default `1s`, `0` for none).
-- `--method <name>`, `--header "Name: value"` (repeatable), `--body <text>` or `--body-file <path>` shape the request.
+- `--method <name>` (default GET), `--header "Name: value"` (repeatable), `--body <text>` or `--body-file <path>` shape the request.
 - `--path <path>` (repeatable) or `--paths-file <path>` (one path or URL per line) rotate through several URLs, resolved against `<url>`.
 - `--follow-redirects` follows redirects; by default a 3xx is the response. `--timeout <time>` limits one request, body included (default `10s`).
 - `--json` prints the report as JSON, with `rate`, `serviceTime` and `paths` (each `null` when it does not apply) and `coordinatedOmissionCorrected` (`true` with `--rate`). `--max-p50`, `--max-p90`, `--max-p99`, `--max-avg` (a time with a unit, such as `200ms`), `--max-errors <n>` and `--min-rps <n>` exit with 1 when the run misses them; with `--rate` the latency limits apply to the corrected latency. An error is a request without a response, a request not sent, or a 4xx or 5xx status.

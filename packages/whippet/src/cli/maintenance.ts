@@ -9,10 +9,9 @@ import { createEngine } from "../engine";
 import { goDown, goUp, maintenanceStorage, readMaintenance } from "../maintenance/state";
 import { parseDuration } from "../session/duration";
 import { parseServeArgs } from "./commands";
+import { COMMAND_USAGE } from "./usage";
 
-const USAGE =
-  "Usage: whippet down [--secret <bypass>] [--retry <seconds>] [--message <text>] [--root <dir>]\n" +
-  "       whippet up [--root <dir>]";
+const USAGE = COMMAND_USAGE.down;
 
 function usage(io: CliIo, command: string, message: string): number {
   io.stderr(`whippet ${command}: ${message}\n\n${USAGE}`);
