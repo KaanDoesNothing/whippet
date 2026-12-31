@@ -439,6 +439,18 @@ export const errorDocs: readonly ErrorDoc[] = [
     unchecked: null,
   },
   {
+    code: "WHIP3032",
+    summary: "A live component uses @await.",
+    reason: [
+      "@await shows a value that is still loading and lets a streamed page send it later. A live component renders again after every action and sends the whole result at once, so nothing in it can arrive later.",
+      "Its @server loads already finish before it renders, so there is nothing to wait for in its template.",
+    ],
+    fix: [
+      "Use the loaded value directly: a load in @server is awaited before the component renders. To stream a slow part of the page, put the @await in the page around the live component and pass the value in as a prop.",
+    ],
+    unchecked: null,
+  },
+  {
     code: "WHIP4001",
     summary: "An expression is used inside a script element, a style element or an on* attribute.",
     reason: [

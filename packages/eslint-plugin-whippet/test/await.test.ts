@@ -54,7 +54,7 @@ describe("@await", () => {
         }
       }
     };
-    visit(ast as unknown as Record<string, unknown>);
+    visit(ast);
     expect(found).toHaveLength(2);
     const [first, second] = found;
     expect((first?.name as { name: string } | null)?.name).toBe("posts");

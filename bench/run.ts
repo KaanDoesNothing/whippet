@@ -170,6 +170,19 @@ async function httpEntries(): Promise<TimedEntry[]> {
       op: async () => (await app.handle(request())).arrayBuffer(),
     });
   }
+  // Time to first byte of a page whose 50 ms load is deferred: the shell, not the load (decision 0741).
+  const stream = () => new Request("http://localhost/stream", { headers: variants.br });
+  const probe = await app.handle(new Request("http://localhost/stream"));
+  if (!(await probe.text()).includes("data-w-chunk")) throw new Error("GET /stream did not stream");
+  entries.push({
+    name: "http GET /stream first bytes (50 ms load deferred, br)",
+    unit: "ms",
+    op: async () => {
+      const reader = (await app.handle(stream())).body?.getReader();
+      await reader?.read();
+      await reader?.cancel();
+    },
+  });
   return entries;
 }
 

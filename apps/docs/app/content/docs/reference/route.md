@@ -18,7 +18,7 @@ imports:
 - `query: schema`, at most once, for the query string.
 - `load name = expression` lines. They run in order, each is awaited, and each sees the ones above it.
 
-In a route, `ctx`, `t`, `params`, `query`, `redirect(url)` and `notFound()` are available. `redirect` and `notFound` throw, so `find(...) ?? notFound()` never leaves `undefined` in the load.
+In a route, `ctx`, `t`, `params`, `query`, `redirect(url)`, `notFound()` and `defer(value)` are available. `redirect` and `notFound` throw, so `find(...) ?? notFound()` never leaves `undefined` in the load. `defer` starts a slow load without waiting for it; the template shows it with `@await`, and the page [streams](/guides/streaming). A load may not take the name of one of these.
 
 ## Behavior
 

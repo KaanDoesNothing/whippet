@@ -1,0 +1,11 @@
+@server
+  load months = Promise.resolve(["March", "April"])
+  action refresh()
+
+@await months
+  ul
+    @for month in months key month
+      li {month}
+@pending
+  p Loading…
+button(type="button" on:click={refresh()}) Refresh

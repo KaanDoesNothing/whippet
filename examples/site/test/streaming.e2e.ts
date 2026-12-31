@@ -76,7 +76,8 @@ describe("the status page", () => {
     const page = await context.newPage();
     const violations: string[] = [];
     page.on("console", (message) => {
-      if (message.type() === "error" && /Content Security Policy/i.test(message.text())) violations.push(message.text());
+      if (message.type() === "error" && /Content Security Policy/i.test(message.text()))
+        violations.push(message.text());
     });
     const loaded = page.goto(`${base}/status`, { waitUntil: "commit" });
     await page.waitForSelector("#checking", { state: "visible" });
@@ -87,7 +88,9 @@ describe("the status page", () => {
     expect(await page.locator("template[data-w-chunk]").count()).toBe(0);
     expect(await page.locator("main > #services li").allTextContents()).toEqual(["Database", "Email", "Search"]);
     // In the order the template wrote it: the heading and intro, then the result.
-    const order = await page.locator("main > *").evaluateAll((nodes) => nodes.map((node) => node.tagName.toLowerCase()));
+    const order = await page
+      .locator("main > *")
+      .evaluateAll((nodes) => nodes.map((node) => node.tagName.toLowerCase()));
     expect(order).toEqual(["h1", "p", "section"]);
     expect(violations).toEqual([]);
     await context.close();
@@ -102,7 +105,9 @@ describe("the status page", () => {
     // The late content is in an inert template: it takes no space and shows nothing.
     expect(await page.locator("#services").count()).toBe(0);
     expect(await page.locator("template[data-w-chunk]").count()).toBe(1);
-    const order = await page.locator("main > *").evaluateAll((nodes) => nodes.map((node) => node.tagName.toLowerCase()));
+    const order = await page
+      .locator("main > *")
+      .evaluateAll((nodes) => nodes.map((node) => node.tagName.toLowerCase()));
     expect(order).toEqual(["h1", "p", "p"]);
     const bodyText = await page.locator("body").innerText();
     expect(bodyText).not.toContain("services are healthy");

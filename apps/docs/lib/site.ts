@@ -171,6 +171,7 @@ const NAV: readonly { title: string; header?: string; part?: string; paths: read
       "/guides/layouts",
       "/guides/components",
       "/guides/state-and-loads",
+      "/guides/streaming",
       "/guides/forms",
       "/guides/file-uploads",
       "/guides/server-routes",
@@ -227,6 +228,7 @@ const NAV: readonly { title: string; header?: string; part?: string; paths: read
       "/guides/blueprint-apis",
       "/guides/storage",
       "/guides/caching-and-route-rules",
+      "/guides/cdn-caching",
     ],
   },
   {
