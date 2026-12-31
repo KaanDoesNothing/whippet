@@ -297,7 +297,13 @@ function parseAwait(ctx: Context, head: DirectiveHead, level: number): Await {
   const { end } = codeLineEnd(ctx, head.argStart);
   consumeThrough(ctx, end);
   const stop = trimRange(source, head.argStart, end)[1];
-  const asAt = findTopLevel(source, head.argStart, stop, (i) => isSpacedWord(source, i, "as"));
+  // A word at the very end counts too, so `@await a as` is reported as missing its name.
+  const asAt = findTopLevel(
+    source,
+    head.argStart,
+    stop,
+    (i) => isSpacedWord(source, i, "as") || (i + 2 === stop && isSpacedWord(`${source.slice(0, stop)} `, i, "as")),
+  );
   const [valueStart, valueStop] = trimRange(source, head.argStart, asAt === -1 ? stop : asAt);
   let name = "";
   let nameStart = valueStart;

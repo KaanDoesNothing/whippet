@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import type { RuntimeConfig } from "./index";
 import { compileRouteRules, type RouteRules, type RouteRuleTable } from "./rules/config";
 import { answerCached, matchRule, rulesHook } from "./rules/handle";
+import { cdnConfig, configureCdn, withCacheTags, type CdnOptions } from "./server/cache-tags";
 import {
   configureRuntimeConfig,
   publicConfigTag,
@@ -49,6 +50,12 @@ export interface EngineOptions {
    * `prerender`, such as `{ "/blog/**": { swr: 600 }, "/old": { redirect: "/new" } }`.
    */
   readonly routeRules?: RouteRules;
+  /**
+   * Cache tags for a CDN (decisions 0743 and 0744): `true` sends `Surrogate-Key` and `Cache-Tag` with the route
+   * rule's `tags` and the models a request read; `purge` is called with the tags `invalidate()` and model writes
+   * purge. Off by default.
+   */
+  readonly cdn?: boolean | CdnOptions;
   /**
    * Runtime config (decision 0415): defaults that `WHIPPET_*` environment variables override at startup, as
    * `ctx.config`; the `public` part also reaches the browser.
@@ -155,6 +162,8 @@ export function createEngine(
   },
 ): Engine {
   const rules = compileRouteRules(options.routeRules);
+  // Cache tag headers and CDN purging for the whole process, like the storage registry (decision 0743).
+  configureCdn(cdnConfig(options.cdn));
   const config = resolveRuntimeConfig(options.runtimeConfig, context.env ?? Bun.env);
   const tasks =
     // With the tasks of the layers the project extends (decision 0484).
@@ -236,9 +245,10 @@ export function createEngine(
     ready: () => flagState.ready(),
     onRequest: (request, headers) => (rules.empty ? null : rulesHook(rules, request, headers, pathOf)),
     answer(request, wroteCookie, compute) {
-      if (rules.empty) return compute();
+      // Tagged with the rule's tags and the models it reads, for the CDN and the page cache index (decision 0743).
+      if (rules.empty) return withCacheTags([], compute);
       const rule = matchRule(rules, new URL(request.url).pathname, pathOf);
-      return answerCached(rule.cache, request, compute, {
+      return answerCached(rule.cache, request, () => withCacheTags(rule.tags ?? [], compute), {
         store: store.at("cache"),
         buildId: context.buildId(),
         wroteCookie,
@@ -246,8 +256,9 @@ export function createEngine(
     },
     caches(request) {
       if (rules.empty) return false;
-      const cache = matchRule(rules, new URL(request.url).pathname, pathOf).cache;
-      return cache !== null && cache !== undefined;
+      const rule = matchRule(rules, new URL(request.url).pathname, pathOf);
+      // A page with tags is meant for a CDN cache, so it is sent whole, with every model it read in its tags.
+      return (rule.cache !== null && rule.cache !== undefined) || (rule.tags?.length ?? 0) > 0;
     },
     headOptions(other) {
       if (tag === "") return other === undefined ? {} : { navigation: other };

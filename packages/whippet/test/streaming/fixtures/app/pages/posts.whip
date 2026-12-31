@@ -1,0 +1,7 @@
+@import { db } from "../db"
+
+@route
+  load count = db.posts.count()
+  load stamp = Date.now()
+
+p {count} posts at {stamp}

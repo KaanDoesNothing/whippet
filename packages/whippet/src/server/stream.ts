@@ -136,8 +136,9 @@ export function streamBody(
         sent.push(next.value);
         controller.enqueue(encoder.encode(chunkHtml(next.value)));
       },
-      async cancel() {
-        await chunks.return(undefined);
+      cancel() {
+        // Ends the generator once its pending chunk settles; nothing waits for that, the visitor is gone.
+        void chunks.return(undefined);
       },
     }),
   );
@@ -191,7 +192,7 @@ function linkOf(tag: string, source: string): string | null {
     const as = attributes.get("as");
     if (as === undefined || !/^(?:style|script|font|image|fetch)$/.test(as)) return null;
     // Fonts are always fetched in CORS mode, so their preload must say so or the browser fetches them twice.
-    const cors = as === "font" || attributes.has("crossorigin") ? "; crossorigin" : "";
+    const cors = as === "font" || /\scrossorigin\b/i.test(source) ? "; crossorigin" : "";
     return `<${url}>; rel=preload; as=${as}${cors}`;
   }
   return null;

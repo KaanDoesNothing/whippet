@@ -7,6 +7,7 @@ import { fromDatabase, toDatabase, type Column } from "./columns";
 import type { Driver, RawRow } from "./driver";
 import type { ModelChange, ModelEvent } from "./events";
 import type { AnyModel } from "./model";
+import { noteTag } from "../server/cache-tags";
 import { ident, isFragment, join, param, raw, render, sql, type Fragment } from "./sql";
 
 /**
@@ -225,6 +226,8 @@ async function rows(context: QueryContext, query: Fragment): Promise<RawRow[]> {
  * ```
  */
 export async function selectRows(context: QueryContext, state: QueryState): Promise<RawRow[]> {
+  // The response is tagged with the models it read, for CDN purging (decision 0743).
+  noteTag(state.model.name);
   const order = state.order.map(([name, direction]) => sql`${ident(name)} ${raw(direction.toUpperCase())}`);
   const orderBy = order.length === 0 ? raw("") : sql` ORDER BY ${join(order, ", ")}`;
   let page = raw("");
@@ -252,6 +255,7 @@ export async function selectRows(context: QueryContext, state: QueryState): Prom
  * ```
  */
 export async function countRows(context: QueryContext, state: QueryState): Promise<number> {
+  noteTag(state.model.name);
   const [row] = await rows(
     context,
     sql`SELECT COUNT(*) AS ${ident("count")} FROM ${ident(state.model.name)}${whereClause(state)}`,
