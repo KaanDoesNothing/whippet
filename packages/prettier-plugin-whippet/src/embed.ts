@@ -21,6 +21,22 @@ function render(doc: Doc, printWidth: number): string {
   return printer.printDocToString(doc, { printWidth, tabWidth: 2, useTabs: false }).formatted;
 }
 
+/**
+ * Whether Prettier prints its own output of code with comments unchanged. Around comments it does not always
+ * settle on its first pass (`x = (// note\na + 1) % n` moves the comment, and only the next pass joins
+ * `(a + 1) % n`), and `whippet fmt` must give the same text when run again, so such code stays as written
+ * (decision 0790).
+ */
+async function settles(
+  code: string,
+  output: string,
+  textToDoc: TextToDoc,
+  options: Options,
+  print: (doc: Doc) => string,
+): Promise<boolean> {
+  return !hasComment(code) || print(await textToDoc(output, options)) === output;
+}
+
 async function formatOne(code: ast.Code, role: Role, textToDoc: TextToDoc, printWidth: number): Promise<string | null> {
   const text = code.code;
   switch (role) {
@@ -43,11 +59,13 @@ async function formatOne(code: ast.Code, role: Role, textToDoc: TextToDoc, print
     }
     case "body": {
       // `semi: false` matches how actions are written; Prettier guards lines that need a leading `;`.
-      const doc = await textToDoc(text, { parser: "typescript", semi: false });
+      const options: Options = { parser: "typescript", semi: false };
       const pad = " ".repeat(BODY_INDENT);
       // `align` indents every line Prettier breaks, but not lines inside template literals, which are content.
-      const output = render([pad, builders.align(BODY_INDENT, doc)], printWidth).trimEnd();
-      return output.trim() === "" ? null : output;
+      const print = (doc: Doc): string => render([pad, builders.align(BODY_INDENT, doc)], printWidth).trimEnd();
+      const output = print(await textToDoc(text, options));
+      if (output.trim() === "") return null;
+      return (await settles(text, output, textToDoc, options, print)) ? output : null;
     }
     // Handlers keep their document too, so `formatCode` formats them itself.
     case "handler":
@@ -92,7 +110,11 @@ export async function formatCode(file: ast.File, textToDoc: TextToDoc, printWidt
       if (role === "handler") {
         // One document serves both layouts: joined on the attribute's line, or a block under it. Comments are
         // safe in a block, where Prettier keeps them on their own lines.
-        const doc = await textToDoc(code.code, { parser: "typescript", semi: true });
+        const options: Options = { parser: "typescript", semi: true };
+        const doc = await textToDoc(code.code, options);
+        // The block is laid out later, one level under its attribute; the check uses the full width.
+        const print = (printed: Doc): string => render(printed, printWidth);
+        if (!(await settles(code.code, print(doc), textToDoc, options, print))) continue;
         statements.set(code, doc);
         if (hasComment(code.code)) continue;
         const joined = joinStatements(render(doc, UNLIMITED), code.code.includes("`"));
