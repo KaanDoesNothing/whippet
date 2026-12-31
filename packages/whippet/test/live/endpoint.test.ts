@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { Elysia, status } from "elysia";
+import type { WhippetOptions } from "../../src/elysia";
+import { redirect, type Context, type ResolvedContext } from "../../src/index";
+import { liveConfig } from "../../src/live/config";
+import { handleAction } from "../../src/live/endpoint";
 import { encodeSnapshot } from "../../src/live/snapshot";
+import { Forbidden } from "../../src/server/forbidden";
 import { hmacKeys } from "../../src/server/keys";
 import { calls, firstSnapshot, liveApp, OLD_SECRET, post, readSnapshot, SECRET } from "./fixtures";
 
@@ -604,5 +610,146 @@ describe("the rate-limit hook", () => {
     const app = liveApp({ live: { rateLimit: () => Promise.resolve(false) } });
     const snapshot = await firstSnapshot(app);
     expect((await post(app, { snapshot, bindings: { draft: "x" }, action: "add" })).status).toBe(429);
+  });
+});
+
+// Every error raised while an action request is handled answers in the endpoint's JSON, never an HTML page
+// (decision 0850): the browser runtime reads the message, and a redirect must be an instruction, not a 3xx.
+describe("errors around the endpoint answer in its JSON", () => {
+  const type = (response: Response): string => response.headers.get("content-type") ?? "";
+  const production = (logged: [unknown, string][]): Partial<WhippetOptions> => ({
+    production: true,
+    onError: (error, id) => logged.push([error, id]),
+  });
+  async function generic(response: Response, logged: [unknown, string][], status = 500): Promise<void> {
+    expect(response.status).toBe(status);
+    expect(type(response)).toContain("application/json");
+    const text = await response.text();
+    expect(text).not.toContain("hunter2");
+    // Response text of the endpoint is always this JSON shape.
+    const result = JSON.parse(text) as ActionResponse;
+    expect(result.error).toBe(status === 500 ? "Something went wrong." : "Forbidden.");
+    expect(logged).toHaveLength(1);
+    expect(logged[0]?.[1]).toBe(result.id ?? "");
+    expect(String(logged[0]?.[0])).toContain("hunter2");
+  }
+  const failing = (request: Request): Context => {
+    const fail = request.headers.get("x-fail");
+    if (fail === "error") throw new Error("context store hunter2 is down");
+    if (fail === "redirect") throw redirect("/login");
+    if (fail === "forbidden") throw new Forbidden("hunter2 may not");
+    // Context may have required fields in this program (examples/admin); the endpoint reads none of them.
+    return Object.create(null) as Context;
+  };
+
+  test("a throwing rate limit hook: the message in development, generic with an id in production", async () => {
+    const rateLimit = (): boolean => {
+      throw new Error("limiter hunter2 is down");
+    };
+    const dev = liveApp({ live: { rateLimit } });
+    const devResponse = await post(dev, { snapshot: await firstSnapshot(dev), action: "add", args: [] });
+    expect(devResponse.status).toBe(500);
+    expect(type(devResponse)).toContain("application/json");
+    expect((await body(devResponse)).error).toBe("limiter hunter2 is down");
+    const logged: [unknown, string][] = [];
+    const app = liveApp({ ...production(logged), live: { rateLimit } });
+    await generic(await post(app, { snapshot: await firstSnapshot(app), action: "add", args: [] }), logged);
+  });
+
+  test("a throwing identity hook", async () => {
+    const logged: [unknown, string][] = [];
+    const app = liveApp({
+      ...production(logged),
+      identity: (ctx) => {
+        const who = String(Reflect.get(ctx, "who") ?? "guest");
+        if (who === "boom") throw new Error("identity store hunter2 is down");
+        return who;
+      },
+    });
+    const snapshot = await firstSnapshot(app);
+    await generic(await post(app, { snapshot, action: "add", args: [] }, { headers: { "x-user": "boom" } }), logged);
+    expect(calls.actions).toEqual([]);
+  });
+
+  test("an error reading the snapshot keys", async () => {
+    const logged: [unknown, string][] = [];
+    const keys = Promise.reject(new Error("key store hunter2 is down"));
+    keys.catch(() => undefined);
+    const config = liveConfig(
+      {},
+      { keys, identity: () => "guest", production: true, log: (error, id) => logged.push([error, id]) },
+    );
+    const request = new Request("http://localhost/_whippet", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ snapshot: "a.b", action: "add" }),
+    });
+    // The endpoint reads nothing of the context before the snapshot; an empty one stands in for the plugin's.
+    const ctx = Object.create(null) as ResolvedContext;
+    await generic(await handleAction(request, ctx, config, () => undefined), logged);
+  });
+
+  test("a request body that fails while it is read", async () => {
+    const logged: [unknown, string][] = [];
+    const app = liveApp(production(logged));
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new Error("socket hunter2 reset"));
+      },
+    });
+    const response = await app.handle(
+      new Request("http://localhost/_whippet", {
+        method: "POST",
+        headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" },
+        body: stream,
+      }),
+    );
+    await generic(response, logged);
+  });
+
+  test("the app's context throwing: a server error, a redirect instruction, Forbidden as a JSON 403", async () => {
+    const logged: [unknown, string][] = [];
+    const app = liveApp({ ...production(logged), context: ({ request }) => failing(request) });
+    const snapshot = await firstSnapshot(app);
+    await generic(await post(app, { snapshot, action: "add" }, { headers: { "x-fail": "error" } }), logged);
+    const moved = await post(app, { snapshot, action: "add" }, { headers: { "x-fail": "redirect" } });
+    expect(moved.status).toBe(200);
+    expect((await body(moved)).redirect).toBe("/login");
+    logged.length = 0;
+    await generic(await post(app, { snapshot, action: "add" }, { headers: { "x-fail": "forbidden" } }), logged, 403);
+  });
+
+  test("a global hook of the app's own that throws; a thrown status(...) is still the app's answer", async () => {
+    const logged: [unknown, string][] = [];
+    const app = new Elysia()
+      .onBeforeHandle({ as: "global" }, ({ request }) => {
+        if (request.headers.get("x-fail") === "error") throw new Error("audit log hunter2 is full");
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- Elysia's own way to stop with a status.
+        if (request.headers.get("x-fail") === "status") throw status(418, "Teapot.");
+      })
+      .use(liveApp(production(logged)));
+    const snapshot = await firstSnapshot(app);
+    await generic(await post(app, { snapshot, action: "add" }, { headers: { "x-fail": "error" } }), logged);
+    const teapot = await post(app, { snapshot, action: "add" }, { headers: { "x-fail": "status" } });
+    expect(teapot.status).toBe(418);
+    expect(await teapot.text()).toBe("Teapot.");
+  });
+
+  test("the plugin's own cross-site check refuses an action in the endpoint's JSON", async () => {
+    const logged: [unknown, string][] = [];
+    const app = liveApp(production(logged));
+    const snapshot = await firstSnapshot(app);
+    const refused = await post(app, { snapshot, action: "add" }, { headers: { "sec-fetch-site": "cross-site" } });
+    expect(refused.status).toBe(403);
+    expect(type(refused)).toContain("application/json");
+    const result = await body(refused);
+    expect(result.error).toBe("Forbidden.");
+    expect(logged.map(([, id]) => id)).toEqual([result.id ?? ""]);
+    // Other unsafe requests keep the plain refusal.
+    const other = await app.handle(
+      new Request("http://localhost/", { method: "POST", headers: { "sec-fetch-site": "cross-site" } }),
+    );
+    expect(other.status).toBe(403);
+    expect(await other.text()).toBe("Cross-site request refused.");
   });
 });
