@@ -87,7 +87,47 @@ whippet bench: 5,252 requests per second, p99 7.53 ms, 0 errors.
 - `--path` (repeatable) or `--paths-file` rotate through several pages. `--json` prints the report for CI, and each limit that was missed is one line on stderr with exit code 1. Every flag is in the [CLI reference](/reference/cli#whippet-bench).
 - It refuses anything but `http://` and `https://`, and a server that is not on this machine needs `--yes`: load only servers you run or are allowed to test.
 
-The latencies are not corrected for coordinated omission: when the server stalls, the requests a connection would have sent meanwhile are never sent, so under overload the percentiles look better than what users see. Compare runs at the same concurrency, and treat a falling requests per second as the sign of overload.
+#### Open and closed loops
+
+By default the load is a closed loop: each connection waits for its response before sending the next request, so the server sets the pace. That finds the most requests per second the app serves, but it hides stalls. When the server pauses for 200 ms, the requests the connections would have sent meanwhile are never sent, so the pause shows up as a few slow requests instead of the many that real users, who do not wait for each other, would have met. This is coordinated omission, and under overload it makes the percentiles look better than what users see.
+
+`--rate` makes it an open loop, as wrk2 does: requests go out on a fixed schedule, `--rate 500/s` meaning one every 2 ms in total, whatever the responses do, and each latency runs from when the request was due. A request that had to wait, because the server stalled or all `--concurrency` connections were busy, counts that wait.
+
+```sh
+whippet bench http://localhost:3000/ --rate 3000/s --duration 10s --concurrency 50 --max-p99 50ms
+```
+
+```text
+whippet bench: GET http://localhost:4391/, 10.00 s at 3,000 requests per second, at most 50 in flight after 1.00 s of warm-up.
+            min      avg      p50      p90      p99      max
+Latency     225 µs   322 µs   263 µs   402 µs   1.33 ms  4.88 ms
+Service     224 µs   314 µs   262 µs   387 µs   1.33 ms  4.88 ms
+Requests    30,000 in 10.00 s, 3,000/s
+Rate        target 3,000/s, sent 3,000/s, 0 late, 0 not sent
+Transfer    76.8 MB, 7.68 MB/s
+Status      200: 30,000
+Failures    none
+whippet bench: 3,000 requests per second (target 3,000/s), p99 1.33 ms, 0 errors.
+```
+
+- `Latency` runs from when each request was due, and the `--max-*` limits apply to it. `Service` runs from the actual send, as the closed loop measures. Close together, the server kept up; far apart, requests queued.
+- `--concurrency` is the most requests in flight. A request due while all are busy waits for one and is counted late; a request still waiting when `--duration` ends is not sent and counts as a failure (`not sent`) and an error, so nothing is skipped silently. Its time is in neither latency row.
+- The `Rate` row compares the target with the rate achieved. At 8,000 per second with 20 connections, more than `examples/site` serves on this machine, it read `target 8,000/s, sent 6,165/s, 61,599 late, 18,336 not sent` with a p99 of 2.27 s, while `Service` stayed at a p99 of 5.51 ms.
+
+Use the closed loop to find the most an app serves, and to compare two builds at the same concurrency. Use `--rate` to check latency at the traffic you expect, a little below the closed-loop maximum, and in CI with `--max-p99`: a stall then fails the run instead of hiding.
+
+#### Several pages
+
+With several distinct URLs, from `--path` or `--paths-file`, a table under the main one gives each page its own numbers:
+
+```text
+Path      Requests  Errors  p50     p99
+/         6,667     0       289 µs  2.31 ms
+/about    6,667     0       415 µs  2.94 ms
+/contact  6,666     0       444 µs  3.65 ms
+```
+
+Paths on the URL's origin are written short. The `--json` report has the same rows in `paths`. Thresholds apply to the whole run.
 
 ## Options
 
@@ -107,6 +147,7 @@ Both are set with `http` in `whippet.config.ts` or in the plugin's options.
 ## Limits
 
 - The numbers come from one desktop machine, not from production traffic.
-- `whippet bench` runs in one process. Above 64 connections Bun reopens some connections, and one client may saturate before a server with several workers does: run several `whippet bench` processes and add the numbers. There is no fixed-rate mode yet.
+- `whippet bench` runs in one process. Above 64 connections Bun reopens some connections, and one client may saturate before a server with several workers does: run several `whippet bench` processes and add the numbers. With `--rate`, the schedule is kept to about a tenth of a millisecond, and a client that cannot send fast enough shows as a rate achieved below the target.
+- Per-page numbers stop at 100 distinct URLs, and the latency limits cannot be set per page.
 - Responses that are small, binary, already encoded, partial (`Range`), event streams, or marked `Cache-Control: no-transform` are not compressed.
 - Files from `public/` keep their names when their content changes, so they are not cached for long by default.
