@@ -125,10 +125,12 @@ export async function runBenchCommand(
     const first = options.targets[0]?.href ?? "";
     const where = options.targets.length === 1 ? first : `${String(options.targets.length)} URLs from ${first}`;
     const warmup = options.warmup === 0 ? "no warm-up" : `${formatMs(options.warmup)} of warm-up`;
-    io.stdout(
-      `whippet bench: ${options.method} ${where}, ${length} with ${String(options.concurrency)} connections ` +
-        `after ${warmup}.`,
-    );
+    const load =
+      options.rate === undefined
+        ? `with ${String(options.concurrency)} connections`
+        : `at ${options.rate.toLocaleString("en-US")} requests per second, at most ` +
+          `${String(options.concurrency)} in flight`;
+    io.stdout(`whippet bench: ${options.method} ${where}, ${length} ${load} after ${warmup}.`);
   }
   const result = await runLoad(
     options,
@@ -140,12 +142,13 @@ export async function runBenchCommand(
   );
   progress?.("");
   const report = benchReport(options, result);
-  const { table, summary, problems } = formatReport(report);
+  const { table, summary, problems, notes } = formatReport(report);
   if (options.json) io.stdout(JSON.stringify(report, null, 2));
   else {
     io.stdout(table);
     io.stdout(summary);
   }
-  for (const problem of problems) io.stderr(problem);
+  // Notes say how well the schedule of --rate was kept; they do not fail the run.
+  for (const line of [...notes, ...problems]) io.stderr(line);
   return report.passed ? 0 : 1;
 }

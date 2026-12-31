@@ -32,7 +32,13 @@ export interface BenchOptions {
   readonly duration: number;
   /** A fixed number of measured requests instead of a duration. */
   readonly requests?: number;
+  /**
+   * Connections. In the closed loop each waits for its response before the next request; with `rate` it is the most
+   * requests in flight at once.
+   */
   readonly concurrency: number;
+  /** Requests per second for an open loop (decision 0805); without it the loop is closed. */
+  readonly rate?: number;
   /** Milliseconds of load before measuring; 0 for none. */
   readonly warmup: number;
   /** Milliseconds one request (headers and body) may take. */
@@ -45,6 +51,9 @@ export interface BenchOptions {
 
 /** Most connections: a guard against typos, far above what one Bun process drives well. */
 export const MAX_CONCURRENCY = 1000;
+
+/** The highest `--rate`, per second: a guard against typos, above what one Bun process sends. */
+export const MAX_RATE = 100_000;
 
 /**
  * The usage text of `whippet bench`.
@@ -59,6 +68,8 @@ export const BENCH_USAGE = `Usage: whippet bench <url> [options]
   --duration <time>        How long to measure, such as 30s or 2m (default 10s)
   --requests <n>           Measure exactly n requests instead of a duration
   --concurrency <n>        Connections, each sending its next request after the last response (default 10)
+  --rate <n>[/s|/m]        Send at a fixed rate instead, such as 500/s, and measure from when each request was due;
+                           --concurrency is then the most requests in flight
   --warmup <time>          Load before measuring, not counted (default 1s; 0 for none)
   --method <name>          HTTP method (default GET)
   --header "Name: value"   A request header; repeat for more
@@ -125,6 +136,25 @@ function notHttp(value: string): string {
   return `${JSON.stringify(value)} is not an http:// or https:// URL, such as http://localhost:3000/.`;
 }
 
+const RATE_UNITS: Readonly<Record<string, number>> = { s: 1, m: 60 };
+
+/**
+ * Reads a rate such as `500`, `500/s` or `30/m` into requests per second. Returns `null` for anything else, for 0
+ * and above {@link MAX_RATE}.
+ *
+ * @example
+ * ```ts
+ * parseRate("500/s"); // 500
+ * parseRate("30/m"); // 0.5
+ * ```
+ */
+export function parseRate(value: string): number | null {
+  const match = /^(\d+(?:\.\d+)?)(?:\/(s|m))?$/.exec(value);
+  if (match === null) return null;
+  const rate = Number(match[1]) / (RATE_UNITS[match[2] ?? "s"] ?? 1);
+  return rate > 0 && rate <= MAX_RATE ? rate : null;
+}
+
 /**
  * Reads the arguments of `whippet bench` (after the command name) relative to `cwd`. Returns the options, or a
  * message for a usage error.
@@ -142,6 +172,7 @@ export function parseBenchArgs(args: readonly string[], cwd: string): BenchOptio
   let body: string | Uint8Array<ArrayBuffer> | undefined;
   let duration: number | undefined;
   let requests: number | undefined;
+  let rate: number | undefined;
   let concurrency = 10;
   let warmup = 1000;
   let timeout = 10_000;
@@ -184,6 +215,12 @@ export function parseBenchArgs(args: readonly string[], cwd: string): BenchOptio
       } else if (arg === "--requests") {
         if (!/^[1-9]\d{0,9}$/.test(value)) return "--requests needs a whole number above 0.";
         requests = Number(value);
+      } else if (arg === "--rate") {
+        const parsed = parseRate(value);
+        if (parsed === null) {
+          return `--rate needs requests per second from above 0 to ${MAX_RATE.toLocaleString("en-US")}, such as 500/s or 30/m.`;
+        }
+        rate = parsed;
       } else if (arg === "--concurrency") {
         concurrency = Number(value);
         if (!/^\d+$/.test(value) || concurrency < 1 || concurrency > MAX_CONCURRENCY) {
@@ -244,6 +281,7 @@ export function parseBenchArgs(args: readonly string[], cwd: string): BenchOptio
     duration: duration ?? 10_000,
     ...(requests === undefined ? {} : { requests }),
     concurrency,
+    ...(rate === undefined ? {} : { rate }),
     warmup,
     timeout,
     followRedirects,

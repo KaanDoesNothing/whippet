@@ -5,15 +5,17 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import type { CliIo } from "../../src/cli";
 import { main } from "../../src/cli";
-import { isLocalHost, parseBenchArgs, parseTime, type BenchOptions } from "../../src/cli/bench/args";
+import { isLocalHost, parseBenchArgs, parseRate, parseTime, type BenchOptions } from "../../src/cli/bench/args";
 import { LatencyHistogram } from "../../src/cli/bench/histogram";
-import { errorKind, runLoad } from "../../src/cli/bench/load";
+import { errorKind, MAX_PATHS, runLoad } from "../../src/cli/bench/load";
 import { benchReport, formatBytes, formatMs, formatReport, type BenchReport } from "../../src/cli/bench/report";
 import { processTerminal, runBenchCommand, type BenchTerminal } from "../../src/cli/bench/run";
 
 let inFlight = 0;
 let maxInFlight = 0;
 let total = 0;
+let stallArmed = false;
+let stallUntil = 0;
 const seen: { method: string; header: string | null; body: string }[] = [];
 
 const server = Bun.serve({
@@ -25,6 +27,16 @@ const server = Bun.serve({
     maxInFlight = Math.max(maxInFlight, inFlight);
     try {
       if (url.pathname === "/slow") await Bun.sleep(Number(url.searchParams.get("ms") ?? "20"));
+      if (url.pathname === "/gate") {
+        // The first request after arming stalls the whole server for 200 ms, as a pause would: every request that
+        // arrives meanwhile waits until it ends.
+        if (stallArmed) {
+          stallArmed = false;
+          stallUntil = performance.now() + 200;
+        }
+        const wait = stallUntil - performance.now();
+        if (wait > 0) await Bun.sleep(wait);
+      }
       if (url.pathname === "/missing") return new Response("no", { status: 404 });
       if (url.pathname === "/boom") return new Response("boom", { status: 500 });
       if (url.pathname === "/moved") return Response.redirect("/", 302);
@@ -340,6 +352,7 @@ describe("report", () => {
       latency: new LatencyHistogram(),
       statuses: new Map(),
       errors: new Map(),
+      paths: null,
     });
     expect(report.requestsPerSecond).toBe(0);
     expect(report.bytesPerSecond).toBe(0);
@@ -411,6 +424,7 @@ describe("whippet bench", () => {
       "url",
       "method",
       "concurrency",
+      "rate",
       "warmup",
       "elapsed",
       "requests",
@@ -420,8 +434,10 @@ describe("whippet bench", () => {
       "bytes",
       "bytesPerSecond",
       "latency",
+      "serviceTime",
       "status",
       "failures",
+      "paths",
       "coordinatedOmissionCorrected",
       "thresholds",
       "passed",
@@ -438,6 +454,12 @@ describe("whippet bench", () => {
       { name: "p99", flag: "--max-p99", limit: 10_000, actual: report.latency.p99, passed: true },
     ]);
     expect(report.coordinatedOmissionCorrected).toBe(false);
+    expect(report.rate).toBeNull();
+    expect(report.serviceTime).toBeNull();
+    expect(report.paths?.map((path) => [new URL(path.url).pathname, path.requests, path.errors])).toEqual([
+      ["/", 6, 0],
+      ["/missing", 6, 6],
+    ]);
     expect(report.passed).toBe(true);
   });
 
@@ -554,5 +576,239 @@ describe("whippet bench", () => {
     const piped = processTerminal({ stdin: new PassThrough(), stdout, stderr: new PassThrough() });
     expect(piped.interactive).toBe(false);
     expect(piped.progress).toBeNull();
+  });
+});
+
+describe("--rate", () => {
+  test("parses rates per second and per minute", () => {
+    expect(parseRate("500")).toBe(500);
+    expect(parseRate("500/s")).toBe(500);
+    expect(parseRate("2.5/s")).toBe(2.5);
+    expect(parseRate("30/m")).toBe(0.5);
+    for (const bad of ["0", "0/s", "-1", "5/h", "fast", "100001", "1e3"]) expect(parseRate(bad)).toBeNull();
+    expect(options(["--rate", "250/s"]).rate).toBe(250);
+    expect(options([]).rate).toBeUndefined();
+    expect(parseBenchArgs([base, "--rate", "lots"], folder)).toBe(
+      "--rate needs requests per second from above 0 to 100,000, such as 500/s or 30/m.",
+    );
+  });
+
+  test("sends at the rate asked for", async () => {
+    const result = await runLoad(options(["--rate", "200/s", "--duration", "1s"]));
+    expect(result.responses).toBe(200);
+    expect(result.rate?.notSent).toBe(0);
+    expect(result.rate?.late).toBe(0);
+    expect(Math.abs((result.rate?.achieved ?? 0) - 200)).toBeLessThan(20);
+    // The last request is due at 995 ms; the run ends with its response.
+    expect(result.elapsed).toBeGreaterThan(990);
+    expect(result.elapsed).toBeLessThan(1200);
+    expect(result.rate?.serviceTime.count).toBe(200);
+  });
+
+  test("a stall counts for every request due during it, unlike the closed loop", async () => {
+    stallArmed = true;
+    const closed = await runLoad(options(["--requests", "100", "--concurrency", "1", "--path", "/gate"]));
+    // One request took the 200 ms stall; the others never waited for it.
+    expect(closed.latency.max).toBeGreaterThan(190);
+    expect(closed.latency.percentile(90)).toBeLessThan(50);
+
+    stallArmed = true;
+    const open = await runLoad(
+      options(["--rate", "200/s", "--requests", "100", "--concurrency", "1", "--path", "/gate"]),
+    );
+    expect(open.responses).toBe(100);
+    // About 40 requests were due during the stall; each waited for the one connection and counts the wait.
+    expect(open.rate?.late).toBeGreaterThan(30);
+    expect(open.latency.percentile(90)).toBeGreaterThan(100);
+    expect(open.latency.max).toBeGreaterThan(190);
+    // Service time starts at the send, so only the request that met the stall is slow.
+    expect(open.rate?.serviceTime.percentile(90)).toBeLessThan(50);
+    expect(open.rate?.serviceTime.max).toBeGreaterThan(190);
+
+    stallArmed = true;
+    const wide = await runLoad(
+      options(["--rate", "200/s", "--requests", "100", "--concurrency", "100", "--path", "/gate"]),
+    );
+    // With connections to spare every request goes out on time and meets the stall at the server.
+    expect(wide.rate?.late).toBe(0);
+    expect(wide.latency.percentile(90)).toBeGreaterThan(100);
+    expect(wide.rate?.serviceTime.percentile(90)).toBeGreaterThan(100);
+  });
+
+  test("counts requests not sent before the end as failures", async () => {
+    const result = await runLoad(
+      options(["--rate", "100/s", "--duration", "500ms", "--concurrency", "1", "--path", "/slow?ms=300"]),
+    );
+    // 50 were due: the first at 0 ms, the second sent late at about 300 ms, the rest still waiting at 500 ms.
+    expect(result.responses).toBe(2);
+    expect(result.rate?.notSent).toBe(48);
+    expect(result.rate?.late).toBe(1);
+    expect(result.failures).toBe(48);
+    expect([...result.errors]).toEqual([["not sent", 48]]);
+    expect(result.rate?.achieved).toBeLessThan(10);
+  });
+
+  test("warms up on the same schedule without counting it", async () => {
+    const before = total;
+    const result = await runLoad({ ...options(["--rate", "100/s", "--requests", "10"]), warmup: 100 });
+    expect(result.responses).toBe(10);
+    expect(total - before).toBe(20);
+  });
+
+  test("thresholds use the corrected latency, and the table shows both", async () => {
+    stallArmed = true;
+    const { io, out, err } = capture();
+    const code = await runBenchCommand(
+      [
+        base,
+        "--rate",
+        "200/s",
+        "--requests",
+        "100",
+        "--concurrency",
+        "1",
+        "--warmup",
+        "0",
+        "--path",
+        "/gate",
+        "--max-p90",
+        "100ms",
+      ],
+      io,
+      quiet,
+    );
+    expect(code).toBe(1);
+    expect(out[0]).toBe(
+      `whippet bench: GET ${base}gate, 100 requests at 200 requests per second, at most 1 in flight after no warm-up.`,
+    );
+    expect(out[1]).toMatch(/^Latency +\d/m);
+    expect(out[1]).toMatch(/^Service +\d/m);
+    expect(out[1]).toMatch(/^Rate {8}target 200\/s, sent [\d.,]+\/s, \d+ late, 0 not sent$/m);
+    expect(out[2]).toMatch(/^whippet bench: [\d,]+ requests per second \(target 200\/s\), p99 .+, 0 errors\.$/);
+    expect(err[0]).toMatch(
+      /^whippet bench: \d+ requests waited for a free connection with 1 in flight, and their latency counts the wait: raise --concurrency to hold the rate\.$/,
+    );
+    expect(err[1]).toMatch(/^whippet bench: p90 .+ is above --max-p90 100.0 ms\.$/);
+  });
+
+  test("prints the schedule in JSON", async () => {
+    const { io, out, err } = capture();
+    const code = await runBenchCommand(
+      [
+        base,
+        "--rate",
+        "100/s",
+        "--duration",
+        "300ms",
+        "--concurrency",
+        "1",
+        "--warmup",
+        "0",
+        "--path",
+        "/slow?ms=200",
+        "--path",
+        "/",
+        "--json",
+      ],
+      io,
+      quiet,
+    );
+    expect(code).toBe(0);
+    const report = JSON.parse(out[0] ?? "") as BenchReport;
+    expect(report.coordinatedOmissionCorrected).toBe(true);
+    expect(report.rate).toMatchObject({ target: 100, late: 2, notSent: 27 });
+    expect(Object.keys(report.rate ?? {})).toEqual(["target", "achieved", "late", "notSent"]);
+    expect(Object.keys(report.serviceTime ?? {})).toEqual(["min", "avg", "p50", "p90", "p99", "max"]);
+    expect(report.requests).toBe(30);
+    expect(report.errors).toBe(27);
+    expect(report.failures).toEqual({ "not sent": 27 });
+    expect(report.paths?.map((path) => [path.url, path.requests, path.errors])).toEqual([
+      [`${base}slow?ms=200`, 15, 13],
+      [base, 15, 14],
+    ]);
+    expect(Object.keys(report.paths?.[0] ?? {})).toEqual(["url", "requests", "errors", "p50", "p99"]);
+    expect(err).toEqual([
+      "whippet bench: 2 requests waited for a free connection with 1 in flight, and their latency counts the wait: raise --concurrency to hold the rate.",
+      "whippet bench: 27 requests were due but not sent before the end, and count as errors.",
+    ]);
+  });
+});
+
+describe("per-path results", () => {
+  test("splits requests, errors and latency by URL", async () => {
+    const result = await runLoad(
+      options(["--requests", "30", "--concurrency", "1", "--path", "/slow?ms=30", "--path", "/missing", "--path", "/"]),
+    );
+    const rows = [...(result.paths ?? [])].map(([href, path]) => [new URL(href).pathname, path.requests, path.errors]);
+    expect(rows).toEqual([
+      ["/slow", 10, 0],
+      ["/missing", 10, 10],
+      ["/", 10, 0],
+    ]);
+    const slow = result.paths?.get(`${base}slow?ms=30`)?.latency.percentile(50) ?? 0;
+    const fast = result.paths?.get(base)?.latency.percentile(50) ?? 0;
+    expect(slow).toBeGreaterThan(25);
+    expect(fast).toBeLessThan(25);
+  });
+
+  test("one URL, the same URL twice or too many URLs have no breakdown", async () => {
+    expect((await runLoad(options(["--requests", "2"]))).paths).toBeNull();
+    expect((await runLoad(options(["--requests", "2", "--path", "/", "--path", "/"]))).paths).toBeNull();
+    const many = Array.from({ length: MAX_PATHS + 1 }, (_, i) => ["--path", `/?page=${String(i)}`]).flat();
+    expect((await runLoad(options(["--requests", "2", ...many]))).paths).toBeNull();
+  });
+
+  test("a table under the main one, paths on the same origin written short", async () => {
+    const other = Bun.serve({ port: 0, fetch: () => new Response("other") });
+    try {
+      const { io, out } = capture();
+      const code = await runBenchCommand(
+        [
+          base,
+          "--requests",
+          "6",
+          "--concurrency",
+          "1",
+          "--warmup",
+          "0",
+          "--path",
+          "/",
+          "--path",
+          "/missing?x=1",
+          "--path",
+          other.url.href,
+        ],
+        io,
+        quiet,
+      );
+      expect(code).toBe(0);
+      const lines = (out[1] ?? "").split("\n");
+      const start = lines.indexOf("");
+      expect(lines[start + 1]).toMatch(/^Path +Requests +Errors +p50 +p99$/);
+      expect(lines[start + 2]).toMatch(/^\/ +2 +0 +\S+ \S+ +\S+ \S+$/);
+      expect(lines[start + 3]).toMatch(/^\/missing\?x=1 +2 +2 +\S+ \S+ +\S+ \S+$/);
+      expect(lines[start + 4]).toStartWith(`${other.url.href} `);
+    } finally {
+      await other.stop(true);
+    }
+  });
+
+  test("a URL that never answered shows no latency", () => {
+    const latency = new LatencyHistogram();
+    latency.record(2);
+    const report = benchReport(options(["--requests", "1", "--path", "/a", "--path", "/b"]), {
+      responses: 1,
+      failures: 1,
+      elapsed: 10,
+      bytes: 0,
+      latency,
+      statuses: new Map([[200, 1]]),
+      errors: new Map([["timeout", 1]]),
+      paths: new Map([
+        [`${base}a`, { requests: 1, errors: 0, latency }],
+        [`${base}b`, { requests: 1, errors: 1, latency: new LatencyHistogram() }],
+      ]),
+    });
+    expect(formatReport(report).table).toMatch(/^\/b +1 +1 +- +-$/m);
   });
 });

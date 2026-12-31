@@ -102,15 +102,17 @@ Take every server process of the app down for maintenance, answering 503 with `R
 
 `whippet bench <url> [options]`
 
-Sends HTTP load to a running app and prints requests per second, latency (min, avg, p50, p90, p99, max), status codes, failures and bytes per second. Each connection sends its next request once the last response has been read. See [load testing](/guides/performance#load-testing).
+Sends HTTP load to a running app and prints requests per second, latency (min, avg, p50, p90, p99, max), status codes, failures and bytes per second. By default each connection sends its next request once the last response has been read (a closed loop); `--rate` sends on a fixed schedule instead (an open loop). See [load testing](/guides/performance#load-testing).
 
 - `--duration <time>` measures for that long (default `10s`); `--requests <n>` measures exactly n requests instead.
 - `--concurrency <n>` is the number of connections, 1 to 1000 (default 10). Above 64, Bun reopens some connections.
+- `--rate <n>` sends n requests per second in total, whatever the responses do: `500`, `500/s` or `30/m`, up to 100,000 per second. Latency then runs from when each request was due, which corrects for coordinated omission, and a `Service` row shows the time from the actual send. `--concurrency` becomes the most requests in flight: a request due while all are busy waits and is counted late, and one still waiting when `--duration` ends is counted as `not sent`, a failure. The `Rate` row shows the target, the rate achieved, and both counts.
+- With several distinct URLs (`--path`, `--paths-file`) a table under the main one gives each its requests, errors, p50 and p99, for up to 100 URLs. Thresholds apply to the whole run.
 - `--warmup <time>` sends load first without counting it (default `1s`, `0` for none).
 - `--method <name>`, `--header "Name: value"` (repeatable), `--body <text>` or `--body-file <path>` shape the request.
 - `--path <path>` (repeatable) or `--paths-file <path>` (one path or URL per line) rotate through several URLs, resolved against `<url>`.
 - `--follow-redirects` follows redirects; by default a 3xx is the response. `--timeout <time>` limits one request, body included (default `10s`).
-- `--json` prints the report as JSON. `--max-p50`, `--max-p90`, `--max-p99`, `--max-avg` (a time with a unit, such as `200ms`), `--max-errors <n>` and `--min-rps <n>` exit with 1 when the run misses them. An error is a request without a response or a 4xx or 5xx status.
+- `--json` prints the report as JSON, with `rate`, `serviceTime` and `paths` (each `null` when it does not apply) and `coordinatedOmissionCorrected` (`true` with `--rate`). `--max-p50`, `--max-p90`, `--max-p99`, `--max-avg` (a time with a unit, such as `200ms`), `--max-errors <n>` and `--min-rps <n>` exit with 1 when the run misses them; with `--rate` the latency limits apply to the corrected latency. An error is a request without a response, a request not sent, or a 4xx or 5xx status.
 - Only `http://` and `https://` URLs are accepted. A server that is not on this machine needs `--yes`, or an answer when run in a terminal: the command exits with 2 in a script without it. Nothing is retried.
 
 ## Environment variables

@@ -17,9 +17,11 @@ requests per second for `/` with 20 connections, p99 7.5 ms.
 
 ## Gaps
 
-- No open-loop mode (`--rate <n>/s`) and so no correction for coordinated omission; see 0771.
+- No open-loop mode (`--rate <n>/s`) and so no correction for coordinated omission; see 0771. Closed by
+  [0805](0805-bench-rate.md).
 - One process: above 64 connections Bun's fetch reopens some connections, and one client process may saturate
   before a multi-worker server does. Run several `whippet bench` processes and add the numbers.
 - HTTP/1.1 only in practice; Bun's HTTP/2 client is experimental and not offered.
-- No per-path breakdown when several paths rotate: the numbers are for all of them together.
+- No per-path breakdown when several paths rotate: the numbers are for all of them together. Closed by
+  [0806](0806-bench-per-path.md).
 - No WebSocket or Server-Sent Events load.
