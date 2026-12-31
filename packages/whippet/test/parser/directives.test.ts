@@ -129,7 +129,8 @@ describe("composition and simple directives", () => {
   });
 
   test("errors", () => {
-    expect(errors("@children foo")).toEqual(["WHIP2011 1:11"]);
+    expect(errors("@children foo bar")).toEqual(["WHIP2005 1:15"]);
+    expect(errors("@children foo\n  p")).toEqual(["WHIP1003 2:1"]);
     expect(errors("@doctype\n  p")).toEqual(["WHIP1003 2:1"]);
     expect(errors("@render")).toEqual(["WHIP2010 1:1"]);
     expect(errors("@render a b")).toEqual(["WHIP2011 1:11"]);

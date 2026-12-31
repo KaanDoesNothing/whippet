@@ -8,7 +8,7 @@
  */
 import type { File } from "./ast";
 import { bindableProps } from "./props";
-import { createEmitter, emit, type MappingRole, type ShadowMapping } from "./shadow/emitter";
+import { createEmitter, emit, emitSource, type MappingRole, type ShadowMapping } from "./shadow/emitter";
 import { mapShadowOffset, mapShadowRange, type MappedRange } from "./shadow/map";
 import { emitNodes, localComponents, usesMotion } from "./shadow/markup";
 import {
@@ -44,7 +44,10 @@ export interface ShadowResult {
 // Declared helpers. Their names start with `$$`, which user code never uses, so they cannot clash with
 // imports or template names. `$event` has the DOM's type for the event's name (the window's events with `.window`);
 // any other name is a custom event, such as one sent with `dispatch()`, whose detail is unknown (decision 0262).
-const PRELUDE = `import type { Component as $$Component, ResolvedContext as $$ResolvedContext } from "whippet-lang";
+const PRELUDE = `import type { Component as $$Component, Content as $$Content, PartOf as $$PartOf, ResolvedContext as $$ResolvedContext } from "whippet-lang";
+declare function $$content(value: $$Content | null | undefined): void;
+type $$IsPart<C, P> = C extends { readonly parts?: () => infer M } ? (unknown extends M ? unknown : P extends M[keyof M] ? unknown : never) : unknown;
+declare function $$part<C, P>(parent: C, part: P & $$IsPart<C, P>): void;
 declare function $$props<P>(component: $$Component<P>, props: NoInfer<P>): void;
 declare function $$local<P>(render: (props: P) => Promise<void>): $$Component<P>;
 declare function $$never(value: never): void;
@@ -141,8 +144,20 @@ export function shadow(file: File, source: string, options: ShadowOptions): Shad
   emit(e, "type $$Props = ");
   emitPropsType(e, props, file.props?.events ?? []);
   emitEvents(e, file);
+  // The components of a `children:` line (decision 0690), so a caller's content is checked against them.
+  const parts = file.props?.parts;
+  if (parts !== undefined) {
+    emit(e, ";\ntype $$Parts = {\n");
+    for (const part of parts.components) {
+      emit(e, `readonly ${part.name}: typeof `);
+      emitSource(e, part.span.start.offset, part.span.end.offset);
+      emit(e, ";\n");
+    }
+    emit(e, "}");
+  }
   // A live component is marked, so a live component that renders it fails `$$notLive` (WHIP5004).
-  const type = e.live ? "$$Component<$$Props> & { readonly live: object }" : "$$Component<$$Props>";
+  const component = parts === undefined ? "$$Component<$$Props>" : "$$Component<$$Props, $$Parts>";
+  const type = e.live ? `${component} & { readonly live: object }` : component;
   emit(e, `;\ndeclare const $$default: ${type};\nexport default $$default;\n`);
 
   for (const node of localComponents(file.body)) {
@@ -154,6 +169,7 @@ export function shadow(file: File, source: string, options: ShadowOptions): Shad
   emitRoute(e, file);
   emit(e, "export async function $$render($$input: $$Props): Promise<void> {\n");
   emitPropsDestructure(e, props, bindableProps(file).size > 0);
+  if (parts !== undefined) emit(e, "const children: readonly $$PartOf<$$Parts>[] = [];\n");
   emitRouteData(e, file);
   emitServer(e, file);
   emitClient(e, file);

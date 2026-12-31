@@ -32,6 +32,13 @@ export function printSections(ctx: PrintContext, file: ast.File, out: Entry[]): 
     for (const event of file.props.events) {
       lines.push(entry(event.span.start.offset, 1, `on:${event.name}: ${verbatim(ctx.source, event.type)}`));
     }
+    // The `children:` line (decision 0690) lists component names.
+    const { parts } = file.props;
+    if (parts !== undefined) {
+      lines.push(
+        entry(parts.span.start.offset, 1, `children: ${parts.components.map((part) => part.name).join(" | ")}`),
+      );
+    }
     out.push(...lines.sort((a, b) => a.start - b.start));
   }
   if (file.route !== null) {

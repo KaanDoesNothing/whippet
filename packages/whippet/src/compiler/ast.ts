@@ -74,6 +74,19 @@ export interface PropsSection {
   readonly props: readonly Prop[];
   /** `on:name: Type` lines: the events the component sends (decision 0671). */
   readonly events: readonly EventDeclaration[];
+  /** The `children: A | B` line: the components the content is made of (decision 0690). */
+  readonly parts?: PartsDeclaration;
+  readonly span: Span;
+}
+
+/**
+ * `children: A | B` inside `@props` (decision 0690): the content is made of calls of these components, which the
+ * component receives as `children`, a list of parts, instead of rendering the content as written.
+ */
+export interface PartsDeclaration {
+  readonly kind: "Parts";
+  /** Each listed component, by its import name, in source order. */
+  readonly components: readonly { readonly name: string; readonly span: Span }[];
   readonly span: Span;
 }
 
@@ -371,8 +384,10 @@ export interface Let {
   readonly span: Span;
 }
 
+/** `@children`, or `@children expr` for content held in a value, such as a part's (decision 0690). */
 export interface Children {
   readonly kind: "Children";
+  readonly expression?: Code;
   readonly span: Span;
 }
 

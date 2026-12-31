@@ -61,6 +61,15 @@ describe("sections", () => {
     expectScope(lines, 2, "boolean", "support.type.primitive.ts");
   });
 
+  test("a `children:` line lists components, and `@children` takes an expression (decision 0690)", () => {
+    const lines = tokenize("@props\n  children: MenuItem | MenuSeparator\n\nul\n  @children part.content");
+    expectScope(lines, 1, "children", "variable.language.children");
+    expectScope(lines, 1, "MenuItem", "entity.name.type.component");
+    expectScope(lines, 1, "MenuSeparator", "entity.name.type.component");
+    expectScope(lines, 4, "@children", "keyword.control.directive");
+    expectScope(lines, 4, "content", "variable.other.property.ts");
+  });
+
   test("a dynamic tag is an expression in braces (decision 0673)", () => {
     const lines = tokenize('{as}.btn(class="x") Go');
     expectScope(lines, 0, "as", "variable.other.readwrite.ts");

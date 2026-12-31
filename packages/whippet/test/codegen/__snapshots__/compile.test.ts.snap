@@ -9,6 +9,10 @@ type $Props = { readonly error: string | null };
 export default $w.component<$Props>({
   name: "Login",
   id: "test/fixtures/Login",
+  resolve($props: $Props) {
+    const { error, ...$$rest } = $props;
+    return { props: { error }, attrs: $$rest };
+  },
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { error } = $props;
     let $o = "";
@@ -32,6 +36,10 @@ type $Props = { readonly label: string; readonly value: string; readonly href?: 
 export default $w.component<$Props>({
   name: "StatTile",
   id: "test/fixtures/StatTile",
+  resolve($props: $Props) {
+    const { label, value, href = (null), ...$$rest } = $props;
+    return { props: { label, value, href }, attrs: $$rest };
+  },
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { label, value, href = (null) } = $props;
     let $o = "";
@@ -56,6 +64,10 @@ type $Props = { readonly status: OrderStatus };
 export default $w.component<$Props>({
   name: "StatusBadge",
   id: "test/fixtures/StatusBadge",
+  resolve($props: $Props) {
+    const { status, ...$$rest } = $props;
+    return { props: { status }, attrs: $$rest };
+  },
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { status } = $props;
     let $o = "";
@@ -113,6 +125,10 @@ export default $w.component<$Props>({
   name: "Page",
   id: "test/fixtures/Page",
   styles: { css: null, uses: () => [$u0.default, $u1.default] },
+  resolve($props: $Props) {
+    const { title, items = ([]), extra = ({}), width = (50), ...$$rest } = $props;
+    return { props: { title, items, extra, width }, attrs: $$rest };
+  },
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { title, items = ([]), extra = ({}), width = (50) } = $props;
     const $$d = ($ctx.depth ?? 0) + 0;
@@ -121,7 +137,7 @@ export default $w.component<$Props>({
     const count = (items.length);
     $o += "<main" + $w.attrs([["id", $w.lit("top")], $w.spread((extra), $$p), ["style:width", $w.text(["", "%"], [(width)])], ["class", (count === 0) ? "empty" : null]]) + "><h1>" + $w.escape((title)) + "</h1><p>" + $w.escape((count)) + " items, shown below.</p>";
     $o += await $w.renderComponent(StatTile, { label: "Items", value: (String(count)), href: "/items" }, { children: null, slots: {}, context: $ctx.context, depth: $$p }, "StatTile");
-    $o += await $w.renderComponent(Card, { heading: "List" }, { children: async ($$p = $$d) => {
+    $o += await $w.renderComponent(Card, { heading: "List" }, { children: async ($$p = $$d, $$c?: $w.Collector) => {
       let $o = "";
       $o += "<ul>";
       {
@@ -129,7 +145,7 @@ export default $w.component<$Props>({
         for (const item of (items)) {
           const i = $i1++;
           $o += "<li" + $w.attr("data-index", (i)) + $w.attr("aria-current", (i === 0)) + ">" + $w.escape((item.name));
-          $o += await $w.renderComponent(StatusBadge, { status: (item.status) }, { children: null, slots: {}, context: $ctx.context, depth: $$p }, "StatusBadge");
+          $o += await $w.renderComponent(StatusBadge, { status: (item.status) }, { children: null, slots: {}, context: $ctx.context, depth: $$p }, "StatusBadge", $$c);
           $o += "</li>";
         }
         if ($i1 === 0) {

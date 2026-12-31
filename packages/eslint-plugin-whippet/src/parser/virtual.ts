@@ -15,7 +15,7 @@ import { child, children, optionalChild, type EsNode } from "./es-node";
 import { createEmitter, emit, emitCode, emitMapped, emitted, type Emitter } from "./emitter";
 import type { Segment } from "./mapping";
 import type * as N from "./nodes";
-import type { AttributeNode, Code, File, MarkupNode, Span, Template } from "./whip-ast";
+import type { AttributeNode, Code, File, MarkupNode, Prop, Span, Template } from "./whip-ast";
 import { propLocal } from "whippet-lang/compiler";
 
 /** What the builder closures need from the parsed module. Implemented in `parse.ts`. */
@@ -168,8 +168,30 @@ function declaration(
   };
 }
 
+/**
+ * The `children: A | B` line (decision 0690) as a declared prop typed `A | B`: the template reads `children`, and
+ * the listed imports count as used.
+ */
+function partsProp(parts: NonNullable<NonNullable<File["props"]>["parts"]>, source: string): Prop {
+  const first = parts.components[0];
+  const last = parts.components.at(-1);
+  if (first === undefined || last === undefined)
+    throw new Error("whippet eslint parser: a children: line without parts.");
+  const span = { start: first.span.start, end: last.span.end };
+  const code = source.slice(span.start.offset, span.end.offset);
+  return {
+    kind: "Prop",
+    name: "children",
+    type: { kind: "Code", code, span, lineStarts: [span.start.offset] },
+    defaultValue: null,
+    span: parts.span,
+  };
+}
+
 function props(c: Context, section: NonNullable<File["props"]>): Build<N.WhipProps> {
-  const list = section.props.map((prop) => {
+  const declared = section.parts === undefined ? section.props : [...section.props, partsProp(section.parts, c.source)];
+  const ordered = [...declared].sort((a, b) => a.span.start.offset - b.span.start.offset);
+  const list = ordered.map((prop) => {
     // `class` is read as `className` (decision 0651); a rest prop's name follows its `...` (0652).
     const name = {
       text: propLocal(prop.name),
@@ -524,8 +546,14 @@ function markup(c: Context, node: MarkupNode): Build<N.WhipMarkupNode> {
     }
     case "LocalComponent":
       return localComponent(c, node);
-    case "Children":
-      return (r) => r.make<N.WhipChildren>({ type: "WhipChildren" }, ...span);
+    case "Children": {
+      // `@children part.content` (decision 0690).
+      if (node.expression === undefined) {
+        return (r) => r.make<N.WhipChildren>({ type: "WhipChildren", expression: null }, ...span);
+      }
+      const e = expression(c, node.expression);
+      return (r) => r.make<N.WhipChildren>({ type: "WhipChildren", expression: e(r) }, ...span);
+    }
     case "Render":
       return (r) => r.make<N.WhipRender>({ type: "WhipRender", name: node.name }, ...span);
     case "Doctype":

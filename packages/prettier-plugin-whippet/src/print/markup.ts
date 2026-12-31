@@ -77,7 +77,14 @@ function printNode(ctx: PrintContext, node: ast.MarkupNode, level: number, out: 
       out.push(entry(start(node), level, `@let ${node.name} = ${inlineCode(ctx, node.value)}`));
       return;
     case "Children":
-      out.push(entry(start(node), level, "@children"));
+      // `@children part.content` (decision 0690).
+      out.push(
+        entry(
+          start(node),
+          level,
+          node.expression === undefined ? "@children" : `@children ${inlineCode(ctx, node.expression)}`,
+        ),
+      );
       return;
     case "Render":
       out.push(entry(start(node), level, `@render ${node.name}`));

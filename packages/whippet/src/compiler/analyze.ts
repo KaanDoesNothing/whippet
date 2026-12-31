@@ -280,6 +280,46 @@ function checkRoute(a: Analysis, file: File, filename: string): void {
   }
 }
 
+const DEFAULT_IMPORT = /^import\s+([A-Za-z_$][\w$]*)\s*(?:,|from\b)/;
+
+/**
+ * The `children:` line (decision 0690): each part is a component imported from a `.whip` file, and a live
+ * component has none, because an action re-renders it without its caller's content.
+ */
+function checkParts(a: Analysis, file: File): void {
+  const parts = file.props?.parts;
+  if (parts === undefined) return;
+  if (file.server !== null) {
+    report(
+      a,
+      "WHIP3032",
+      "A live component cannot have a `children:` line: an action re-renders it without its caller's content.",
+      parts.span,
+      "Pass the parts' data as a prop, or put the parts in a component without `@server`.",
+    );
+    return;
+  }
+  const components = new Set(
+    file.imports.flatMap((node) => {
+      const name =
+        node.typeOnly || !node.source.endsWith(".whip")
+          ? undefined
+          : DEFAULT_IMPORT.exec(node.statement.code.trim())?.[1];
+      return name === undefined ? [] : [name];
+    }),
+  );
+  for (const part of parts.components) {
+    if (components.has(part.name)) continue;
+    report(
+      a,
+      "WHIP3032",
+      `\`${part.name}\` is not a component imported from a .whip file, so it cannot be a part.`,
+      part.span,
+      `Import it: \`@import ${part.name} from "./${part.name}.whip"\`.`,
+    );
+  }
+}
+
 /**
  * Analyzes a parsed file and returns its diagnostics in source order. `filename` decides whether `@route` is
  * allowed (only under `pages/`).
@@ -310,6 +350,7 @@ export function analyzeFile(
 ): { diagnostics: Diagnostic[]; plan: ClientPlan; names: FileNames } {
   const a: Analysis = { source, diagnostics: [] };
   checkRoute(a, file, filename);
+  checkParts(a, file);
   if (file.style !== null) checkStyle(a, file.style);
   const names = fileNames(file);
   const live: LiveCheck = { source, names, diagnostics: a.diagnostics };

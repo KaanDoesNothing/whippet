@@ -21,6 +21,7 @@ export type MappingRole =
   | { readonly kind: "live"; readonly component: string }
   | { readonly kind: "store"; readonly name: string }
   | { readonly kind: "transition"; readonly name: string }
+  | { readonly kind: "part"; readonly component: string; readonly parent: string }
   | { readonly kind: "options" }
   | { readonly kind: "match" }
   | { readonly kind: "code" };

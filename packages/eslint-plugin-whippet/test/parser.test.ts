@@ -195,6 +195,8 @@ describe("constructs", () => {
     "@if a\n  @let x = 1\n  p {x}\n@else if b\n  p b\n@else\n  p c",
     "Card\n  @slot head\n    @let s = 1\n    p {s}",
     "@style scss\n  .a { // not a comment for eslint\n  }\np Hi",
+    // A `children:` line (decision 0690) uses its imports and declares `children`; `@children expr` reads its value.
+    '@import A from "./A.whip"\n@import B from "./B.whip"\n@props\n  children: A | B\n\n@for part in children\n  @children part.content',
   ];
   for (const code of cases) {
     test(JSON.stringify(code), () => {

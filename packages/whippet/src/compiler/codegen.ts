@@ -35,7 +35,7 @@ import { liveElement, needsRewrite } from "./live/element";
 import { fileNames } from "./live/names";
 import type { MarkdownBlockParts } from "./markdown/template-block";
 import { splitParams, type Param } from "./codegen/scan";
-import { propPattern } from "./props";
+import { propLocal, propPattern } from "./props";
 import {
   block,
   createWriter,
@@ -73,6 +73,8 @@ export interface GenerateOptions {
   readonly selectValue?: string | null;
   /** The component is a browser root of its own: a client component (decision 0672 counts roots). */
   readonly root?: boolean;
+  /** The object of its `children:` line's components, as code (`{ A, B }`), for the file's own render (0690). */
+  readonly parts?: string;
 }
 
 /**
@@ -117,7 +119,10 @@ function contentClosure(w: Writer, nodes: readonly MarkupNode[], options: Genera
   line(inner, `let $o = "";`);
   emitNodes(inner, nodes, options);
   line(inner, "return $o;");
-  return `async ($$p = $$d) => {\n${inner.lines.join("\n")}\n${"  ".repeat(w.indent)}}`;
+  // `$$c` is set while a compound component reads its parts from this content (decision 0690).
+  const collects = inner.lines.some((text) => text.includes("$w.renderComponent("));
+  const params = collects ? "$$p = $$d, $$c?: $w.Collector" : "$$p = $$d";
+  return `async (${params}) => {\n${inner.lines.join("\n")}\n${"  ".repeat(w.indent)}}`;
 }
 
 function emitComponentCall(w: Writer, source: ComponentCall, options: GenerateOptions): void {
@@ -133,7 +138,9 @@ function emitComponentCall(w: Writer, source: ComponentCall, options: GenerateOp
   line(
     w,
     `$o += await $w.renderComponent(${call.name}, ${componentProps(call.attributes)}, ` +
-      `{ children: ${children}, slots: ${slotObject}, context: $ctx.context, depth: $$p }, ${JSON.stringify(call.name)});`,
+      `{ children: ${children}, slots: ${slotObject}, context: $ctx.context, depth: $$p }, ${JSON.stringify(call.name)}` +
+      // A call in passed content may be a part its receiver collects (decision 0690).
+      `${w.closure ? ", $$c" : ""});`,
   );
 }
 
@@ -253,7 +260,10 @@ function emitNode(w: Writer, node: MarkupNode, options: GenerateOptions): void {
       line(w, `const ${node.name} = ${js(node.value)};`);
       return;
     case "Children":
-      line(w, "$o += await $w.children($ctx, $$p);");
+      // Content held in a value, or, in a compound component, the content that is not a part (decision 0690).
+      if (node.expression !== undefined) line(w, `$o += await $w.content(${js(node.expression)}, $$p);`);
+      else if (options.parts !== undefined) line(w, `$o += await $w.rest($ctx, ${options.parts}, $$p);`);
+      else line(w, "$o += await $w.children($ctx, $$p);");
       return;
     case "Render":
       line(w, `$o += await $w.slot($ctx, ${JSON.stringify(node.name)}, $$p);`);
@@ -354,6 +364,28 @@ function propsCode(params: readonly Param[]): { type: string; destructure: strin
   return { type: `{ ${fields.join("; ")} }`, destructure: `${pattern} = $props;`, pattern };
 }
 
+/**
+ * `resolve`, for a parent that collects this component as a part (decision 0690): the declared props with their
+ * defaults, and every other attribute. Defaults may read earlier props, so it destructures as `render` does.
+ */
+function resolveMethod(params: readonly Param[]): string[] {
+  const declared = params.filter((param) => param.rest !== true);
+  if (declared.length === 0) return [];
+  const names = declared.map((param) =>
+    param.defaultValue === null ? propPattern(param) : `${propPattern(param)} = (${endable(param.defaultValue)})`,
+  );
+  const fields = declared.map((param) => {
+    const local = propLocal(param.name);
+    return local === param.name ? param.name : `${propKey(param.name)}: ${local}`;
+  });
+  return [
+    "  resolve($props: $Props) {",
+    `    const { ${names.join(", ")}, ...$$rest } = $props;`,
+    `    return { props: { ${fields.join(", ")} }, attrs: $$rest };`,
+    "  },",
+  ];
+}
+
 function fileParams(props: PropsSection | null): Param[] {
   return (props?.props ?? []).map((prop) => ({
     name: prop.name,
@@ -407,6 +439,8 @@ function renderMethod(
   const depthAt = w.lines.length;
   line(w, `const $$d = ($ctx.depth ?? 0) + ${options.root === true ? "1" : "0"};`);
   line(w, "const $$p = $$d;");
+  // A compound component reads its parts before anything else, so client state may start from them (0690).
+  if (options.parts !== undefined) line(w, `const children = await $w.parts($ctx, ${options.parts}, $$p);`);
   if (route !== null) {
     line(
       w,
@@ -480,8 +514,11 @@ export function generate(source: File, options: GenerateOptions): string {
   const scoped: GenerateOptions = live
     ? { ...options, live, bound: new Set(boundPaths(source)) }
     : { ...options, live };
-  // Local components render where they are called; only the file's own render is a root.
-  const own: GenerateOptions = { ...scoped, root: plan.browser };
+  // Local components render where they are called; only the file's own render is a root and has parts.
+  const partNames = file.props?.parts?.components.map((part) => part.name) ?? [];
+  const partMap = partNames.length === 0 ? null : `{ ${partNames.join(", ")} }`;
+  const own: GenerateOptions =
+    partMap === null ? { ...scoped, root: plan.browser } : { ...scoped, root: plan.browser, parts: partMap };
 
   const out = [
     `// Generated by Whippet from ${options.filename}. Do not edit.`,
@@ -500,6 +537,8 @@ export function generate(source: File, options: GenerateOptions): string {
     `  name: ${JSON.stringify(options.name)},`,
     `  id: ${JSON.stringify(options.id)},`,
     ...styles,
+    ...(partMap === null ? [] : [`  parts: () => (${partMap}),`]),
+    ...resolveMethod(params),
     ...(live ? LIVE_RENDER : renderMethod(params, "$Props", file.body, own, counter, file.route, client)),
     "});",
     "",
