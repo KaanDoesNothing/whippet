@@ -26,7 +26,9 @@ import { calibrate, measure, type Measurement, type Op } from "./measure";
 import { clearlySlower, medianHalfWidth, type Summary } from "./stats";
 
 const root = join(import.meta.dir, "..");
-const baselineFile = join(import.meta.dir, "baseline.json");
+// One baseline per kind of machine: relative speeds differ between CPUs even after calibration (decision 0342), so
+// CI compares with a baseline recorded on its own runner type (decision 0646).
+const baselineFile = Bun.env.WHIPPET_BENCH_BASELINE ?? join(import.meta.dir, "baseline.json");
 /** A result this much slower than the baseline (and clearly so) fails `--check`. Do not raise it to pass a check. */
 const tolerance = Number(Bun.env.WHIPPET_BENCH_TOLERANCE ?? 0.25);
 /** Growth of the browser runtime that fails `--check`. Sizes are exact, so the margin is smaller. */
