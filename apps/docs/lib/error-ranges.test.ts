@@ -5,9 +5,9 @@ import { errorDocs } from "./errors";
 
 describe("error pages", () => {
   test("every diagnostic code has exactly one page, and every page a code", () => {
-    const documented = errorDocs.map((doc) => doc.code);
+    const documented: string[] = errorDocs.map((doc) => doc.code);
     expect(new Set(documented).size).toBe(documented.length);
-    expect([...documented].sort()).toEqual(Object.keys(DIAGNOSTIC_CODES).sort());
+    expect(documented.sort()).toEqual(Object.keys(DIAGNOSTIC_CODES).sort());
   });
 
   test("numberingGaps lists the numbers a range skips", () => {
