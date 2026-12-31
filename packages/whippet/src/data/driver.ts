@@ -8,6 +8,7 @@ import type { SQLQueryBindings } from "bun:sqlite";
 import type { AppDatabase } from "../db/index";
 import type { Dialect } from "./sql";
 import { traceQuery } from "../telemetry/instrument";
+import type { PoolSettings } from "./pool";
 
 /**
  * One row as the database returned it.
@@ -131,6 +132,35 @@ export function sqliteDriver(database: AppDatabase): Driver {
 type Client = SQL | TransactionSQL;
 
 /**
+ * Options of {@link postgresDriver}.
+ *
+ * @example
+ * ```ts
+ * const options: PostgresDriverOptions = { pool: { max: 5, idleTimeout: 60, maxLifetime: 1800, connectionTimeout: 10 }, node: "primary" };
+ * ```
+ */
+export interface PostgresDriverOptions {
+  /** Pool settings for `Bun.SQL` (decision 0752); Bun's own defaults without them. */
+  readonly pool?: PoolSettings;
+  /** Which server this is, `primary` or `replica 1`, recorded on each query's span (decision 0753). */
+  readonly node?: string;
+}
+
+/** The span attributes naming a server: its role, host and port; never the user or password. */
+function nodeAttributes(url: string, node: string | undefined): Record<string, string | number> {
+  if (node === undefined) return {};
+  const attributes: Record<string, string | number> = { "whippet.db.node": node };
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname !== "") attributes["server.address"] = parsed.hostname;
+    if (parsed.port !== "") attributes["server.port"] = Number(parsed.port);
+  } catch {
+    // Bun.SQL reports a URL it cannot read when it connects; the span just has no address.
+  }
+  return attributes;
+}
+
+/**
  * A driver over `Bun.SQL` for Postgres. The pool hands each transaction its own connection.
  *
  * @example
@@ -138,13 +168,14 @@ type Client = SQL | TransactionSQL;
  * const driver = postgresDriver("postgres://app:secret@localhost:5432/app");
  * ```
  */
-export function postgresDriver(url: string): Driver {
-  const root = new SQL(url);
+export function postgresDriver(url: string, options: PostgresDriverOptions = {}): Driver {
+  const root = new SQL({ url, ...options.pool });
+  const node = nodeAttributes(url, options.node);
   let savepoints = 0;
   const wrap = (client: Client, inside: TransactionSQL | null): Driver => ({
     dialect: "postgres",
     async all(text, params) {
-      const rows: unknown = await traceQuery("postgres", text, () => client.unsafe(text, [...params]));
+      const rows: unknown = await traceQuery("postgres", text, () => client.unsafe(text, [...params]), node);
       // `unsafe` resolves to the rows, an array of plain objects, with the result's metadata on it.
       return Array.isArray(rows) ? [...(rows as RawRow[])] : [];
     },

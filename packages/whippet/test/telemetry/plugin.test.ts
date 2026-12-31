@@ -113,7 +113,7 @@ const records: LogRecord[] = [];
 let app: Elysia;
 
 beforeAll(() => {
-  process.env.WHIPPET_TEST_ECHO = `${collector.url.origin}/echo?token=abc`;
+  process.env.WHIPPET_TEST_ECHO = `${collector.url.origin}/echo?token=query-secret`;
   resetMetrics();
   app = new Elysia().use(
     whippet({
@@ -179,7 +179,7 @@ const attr = (span: OtlpSpan | undefined, key: string): unknown => {
 describe("request spans", () => {
   test("a page: named by its route, child of the incoming traceparent, with middleware, load and render", async () => {
     const parent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
-    const response = await request("/users/7?token=abc&page=2", {
+    const response = await request("/users/7?token=query-secret&page=2", {
       traceparent: parent,
       tracestate: "vendor=1",
       cookie: "session=cookie-secret",
@@ -200,7 +200,7 @@ describe("request spans", () => {
     const text = JSON.stringify(all);
     expect(text).not.toContain("cookie-secret");
     expect(text).not.toContain("header-secret");
-    expect(text).not.toContain("abc");
+    expect(text).not.toContain("query-secret");
   });
 
   test("without a parent the trace id is the request id; ctx.log records carry it", async () => {
