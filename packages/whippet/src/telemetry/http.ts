@@ -9,7 +9,17 @@ import { requestId } from "../log/index";
 import { extractContext, traceIdOf } from "./context";
 import { DURATION_BUCKETS, histogram, metricsGeneration, metricsOn, upDownCounter } from "./metrics";
 import { knownMethod } from "./outgoing";
-import { SpanKind, enterSpan, now, redactedQuery, startSpan, tracingOn, type Attributes, type Span } from "./tracer";
+import {
+  CANCELLED,
+  SpanKind,
+  enterSpan,
+  now,
+  redactedQuery,
+  startSpan,
+  tracingOn,
+  type Attributes,
+  type Span,
+} from "./tracer";
 
 interface Open {
   readonly span: Span | undefined;
@@ -234,6 +244,8 @@ export function requestFinished(context: {
     span.updateName(spanName(found.method, route));
     span.setAttribute("http.response.status_code", status);
     if (route !== null) span.setAttribute("http.route", route);
+    // The client left before the answer was ready (decision 0825); read only for a recorded span.
+    if (context.request.signal.aborted) span.setAttribute(CANCELLED, true);
     if (status >= 500) {
       span.setAttribute("error.type", String(status));
       span.setStatus(2);

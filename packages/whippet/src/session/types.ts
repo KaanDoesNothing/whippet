@@ -117,4 +117,10 @@ export type ResolvedContext = Context & {
   readonly email: Mailer;
   /** The app's logger with the request id on every record (decision 0584); a context field named `log` wins. */
   readonly log: Logger;
+  /**
+   * Aborts when the client goes away, and on a streamed page when it stops reading or the page is complete while
+   * loads still run; its `reason` is an `AbortError` saying which (decision 0825). Pass it to `fetch`, queries
+   * (`db.withSignal(ctx.signal)`) and other slow calls so they stop for nobody. A context field named `signal` wins.
+   */
+  readonly signal: AbortSignal;
 };

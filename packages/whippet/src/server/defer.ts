@@ -6,7 +6,8 @@
  */
 import { logger } from "../log/index";
 import { latePayload } from "./fetch";
-import { streamRegistry } from "./head";
+import { isCancellation } from "./cancel";
+import { pageCancelled, streamRegistry } from "./head";
 
 const DEFERRED: unique symbol = Symbol.for("whippet-lang.deferred");
 
@@ -61,8 +62,12 @@ export const DEFER_ERROR = '<p role="alert" data-w-defer-error>This part of the 
 /** A branch of an `@await` block, as compiled code passes it. */
 type Branch<A extends unknown[]> = (...args: A) => Promise<string>;
 
-/** Logs a failed deferred load or a failed render of its content. Never throws. */
-function report(error: unknown): void {
+/**
+ * Logs a failed deferred load or a failed render of its content. Never throws. A load stopped through `ctx.signal`
+ * because the visitor left is not a failure, so it is not logged (decision 0825).
+ */
+function report(error: unknown, cancelled: () => boolean): void {
+  if (isCancellation(error) && cancelled()) return;
   logger().error("deferred content failed", { error });
 }
 
@@ -72,13 +77,14 @@ async function settled(
   then: Branch<[unknown]>,
   caught: Branch<[unknown]> | null,
   streaming: boolean,
+  cancelled: () => boolean,
 ): Promise<string> {
   let resolved: unknown;
   try {
     resolved = await settle(value);
   } catch (error) {
     if (caught !== null) return caught(error);
-    report(error);
+    report(error, cancelled);
     return DEFER_ERROR;
   }
   if (!streaming) return then(resolved);
@@ -86,7 +92,7 @@ async function settled(
   try {
     return await then(resolved);
   } catch (error) {
-    report(error);
+    report(error, cancelled);
     return DEFER_ERROR;
   }
 }
@@ -109,11 +115,12 @@ export async function awaitBlock(
   caught: Branch<[unknown]> | null,
 ): Promise<string> {
   const registry = streamRegistry();
+  const cancelled = pageCancelled();
   if (registry === null || !(isDeferred(value) || value instanceof Promise)) {
-    return settled(value, then, caught, false);
+    return settled(value, then, caught, false, cancelled);
   }
   // `fetch` lines inside the content add to the page's payload after its tag was written; the chunk carries them.
-  const id = registry.add(settled(value, then, caught, true), latePayload);
+  const id = registry.add(settled(value, then, caught, true, cancelled), latePayload);
   const fallback = pending === null ? "" : await pending();
   return `<!--w:d:${id}-->${fallback}<!--/w:d:${id}-->`;
 }

@@ -15,6 +15,7 @@
 import { keepDataScope } from "../data/scope";
 import { DEFAULT_FETCH_MAX_SIZE, DEFAULT_FETCH_TIMEOUT } from "../fetch-config";
 import { formatSize } from "./size";
+import { within } from "./cancel";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
   PAYLOAD_ID,
@@ -70,6 +71,11 @@ export interface FetchScope {
   readonly timeout?: number;
   /** Bytes a line may read. Default 5 MiB (decision 0816). */
   readonly maxSize?: number;
+  /**
+   * The page request's `ctx.signal`, read when a line runs: a line stops when the visitor leaves (decision 0825).
+   * A function, so a page without `fetch` lines never makes the signal.
+   */
+  readonly signal?: () => AbortSignal;
 }
 
 interface Running extends FetchScope {
@@ -182,24 +188,6 @@ async function fetchListed(
   }
 }
 
-/** Settles with `work`, or rejects with the signal's reason once it aborts, whichever comes first. */
-async function within<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
-  signal.throwIfAborted();
-  let stop = (): void => undefined;
-  const aborted = new Promise<never>((_, reject) => {
-    stop = () => {
-      const reason: unknown = signal.reason;
-      reject(reason instanceof Error ? reason : new Error(String(reason)));
-    };
-    signal.addEventListener("abort", stop, { once: true });
-  });
-  try {
-    return await Promise.race([work, aborted]);
-  } finally {
-    signal.removeEventListener("abort", stop);
-  }
-}
-
 /** Thrown when an answer is over the size limit; its message goes into the line's `error`. */
 class TooLarge extends Error {}
 
@@ -274,8 +262,10 @@ async function request(running: Running, url: string, options: ReturnType<typeof
     const cookie = running.request.headers.get("cookie");
     if (options.credentials === "include" && cookie !== null) headers.set("cookie", cookie);
   }
-  // One limit for the whole line: the answer, its redirects and its body (decision 0816).
-  const signal = AbortSignal.timeout(timeout);
+  // One limit for the whole line: the answer, its redirects and its body (decision 0816). The request's signal stops
+  // it too when the visitor leaves (decision 0825).
+  const timer = AbortSignal.timeout(timeout);
+  const signal = running.signal === undefined ? timer : AbortSignal.any([timer, running.signal()]);
   try {
     // The in-process dispatch gets its own client span and traceparent; other origins go through the traced
     // global fetch (decision 0723).
@@ -306,7 +296,12 @@ async function request(running: Running, url: string, options: ReturnType<typeof
     }
     return { data: pick(await readJson(response, running.maxSize ?? DEFAULT_FETCH_MAX_SIZE, signal), options.pick) };
   } catch (error) {
-    if (signal.aborted && !(error instanceof TooLarge)) {
+    if (signal.aborted && !timer.aborted) {
+      // The visitor left: nobody reads this line's result, which says why it stopped.
+      const reason: unknown = signal.reason;
+      return { error: { status: 0, message: reason instanceof Error ? reason.message : String(reason) } };
+    }
+    if (timer.aborted && !(error instanceof TooLarge)) {
       const seconds = String(timeout / 1000);
       return { error: { status: 0, message: `No answer from ${target.origin} within ${seconds} s (fetch.timeout).` } };
     }

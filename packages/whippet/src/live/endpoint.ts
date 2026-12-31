@@ -9,6 +9,7 @@
 import { isNotFound, isRedirect } from "../index";
 import { listenToken } from "../realtime/listen";
 import { isForbidden } from "../server/forbidden";
+import { cancelledResponse, isCancellation, isCancelled } from "../server/cancel";
 import { publishedBy } from "../realtime/hub";
 import { traced } from "../telemetry/instrument";
 import { tracingOn } from "../telemetry/tracer";
@@ -166,6 +167,8 @@ export async function handleAction(
     if (isRedirect(error)) return json({ redirect: error.location });
     if (isForbidden(error)) return refuse(config, 403, error.message, error);
     if (isNotFound(error)) return refuse(config, 404, "Not found.", error);
+    // The visitor left while the action ran and it stopped through `ctx.signal`: no error to log (decision 0825).
+    if (isCancellation(error) && isCancelled(ctx)) return cancelledResponse();
     if (!config.production) return json({ error: error instanceof Error ? error.message : String(error) }, 500);
     const id = crypto.randomUUID();
     config.log(error, id);

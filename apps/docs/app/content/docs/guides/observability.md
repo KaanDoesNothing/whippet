@@ -30,6 +30,8 @@ Each routed request gets a server span named by its route, such as `GET /users/:
 - `email send` for each delivery, with the transport and the number of recipients;
 - `send <queue>` when a job is queued, and `process <queue>` when it runs.
 
+Work stopped by an abort, such as a load whose visitor left ([cancellation](/guides/streaming#cancellation)), is not a failure: its span gets `whippet.cancelled: true` and keeps an unset status, with no `exception` event. So does the request span of a client that disconnected before its answer was ready.
+
 A request that arrives with a [W3C `traceparent` header](https://www.w3.org/TR/trace-context/) continues that trace; `tracestate` is carried along. Every outgoing `fetch` gets `traceparent` (unless you set one), so the services you call join the trace. A trace that starts at Whippet has the request id as its trace id: the id an error page shows is the trace to look up. `ctx.log` records carry `traceId` and `spanId` too.
 
 A job runs in a trace of its own, linked to the span that queued it: the queue stores the `traceparent` with the job, so a backend shows the request that caused the job and the run as one story, however long the job waited. In the same way, the `live refresh` span of a component that listens to a topic links to the span that called `publish()`: an order saved by one visitor and the refreshes it caused on other visitors' pages show up together.

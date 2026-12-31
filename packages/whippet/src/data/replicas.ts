@@ -173,20 +173,21 @@ export function replicatedDriver(primary: Driver, replicas: readonly Driver[], o
 
   const self: Driver = {
     dialect: primary.dialect,
-    async all(text: string, params: readonly unknown[]): Promise<RawRow[]> {
+    async all(text: string, params: readonly unknown[], signal?: AbortSignal): Promise<RawRow[]> {
       const scope = currentDataScope();
       if (!isRead(text)) {
         scope?.wrote.add(self);
-        return primary.all(text, params);
+        return primary.all(text, params, signal);
       }
       const node = scope?.wrote.has(self) === true ? null : pick();
-      if (node === null) return primary.all(text, params);
+      if (node === null) return primary.all(text, params, signal);
       try {
-        return await node.driver.all(text, params);
+        return await node.driver.all(text, params, signal);
       } catch (error) {
-        if (!retryable(error)) throw error;
+        // A query stopped by its signal is not tried again on the primary (decision 0825).
+        if (signal?.aborted === true || !retryable(error)) throw error;
         if (unreachable(error)) down(node, error);
-        return primary.all(text, params);
+        return primary.all(text, params, signal);
       }
     },
     async exec(text) {

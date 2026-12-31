@@ -49,7 +49,29 @@ With [smooth navigation](/guides/navigation) on, moving to a page that streams w
 - **The visitor comes first.** Once they scroll, press a key, touch or click before the content arrives, neither the target nor the saved position moves the page.
 - **Scripts inside an `@await` block** run once, when the content is placed, on a full load and after a navigation alike. Under a Content Security Policy they are files (`script(src="/chart.js")`), like any other script.
 
-A visitor who leaves, or a prefetch nobody clicked, stops the response: the server writes nothing more. Loads that are still running finish, and their result is dropped.
+### Cancellation
+
+A visitor who leaves, or a prefetch nobody clicked, stops the response: the server writes nothing more. Loads that are still running are told through `ctx.signal`, an [`AbortSignal`](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal) per request. Pass it to the slow call, as the dashboard above does with `monthlyReport(ctx.signal)`, and the call stops instead of finishing for nobody. A load that ignores the signal runs to its end, and its result is dropped.
+
+The signal aborts when:
+
+| When | `ctx.signal.reason.message` |
+| --- | --- |
+| The client disconnects, before or during the response | `The client disconnected.` |
+| Whoever read a streamed page stopped reading it without disconnecting | `The client stopped reading the page.` |
+| A streamed page is complete while a deferred load that no `@await` shows still runs | `The page is complete.` |
+
+The reason is a `DOMException` named `AbortError`, which is what `fetch` and `signal.throwIfAborted()` throw. Such an error, while the request's signal is aborted, is not a server error: nothing is logged, a block shows no error message, no error page is rendered, and the trace's span gets `whippet.cancelled: true` instead of an error status. Everywhere else `ctx` exists, the signal is the same: in `@route` loads that are not deferred, live actions, server routes and middleware.
+
+What stops with it:
+
+- **`fetch` lines** combine it with their own time limit; a same-origin line's request, answered in process, gets an aborted `ctx.signal` of its own.
+- **Queries**, through `db.withSignal(ctx.signal)`: Postgres cancels a statement that is running; SQLite checks before each statement, since `bun:sqlite` cannot interrupt one.
+- **Your own calls** that take a signal, such as `fetch`, `setTimeout` from `node:timers/promises` and `once` from `node:events`. Combine it with a timeout of your own: `AbortSignal.any([ctx.signal, AbortSignal.timeout(5_000)])`.
+
+::Snippet(file="framework/cancellation.ts")
+
+Jobs, scheduled tasks and listeners have no visitor, so they are not tied to a request: a job `enqueue`d by a page runs to its end even if the visitor left. A job's own `ctx.signal` aborts when it runs past its timeout or the worker stops.
 
 ### When the page is sent whole
 
@@ -82,7 +104,8 @@ Once the first part is sent, the status code cannot change. A deferred load that
 - `@await` cannot be used in a live component (WHIP3032): it renders again after each action, all at once. Load its data in `@server` instead, or put the `@await` around it in the page.
 - `@await` cannot be used inside a block that renders in the browser (WHIP3026).
 - After a smooth navigation back or forward to a page that was left before its late content arrived, the page is loaded again, with the `@pending` content until the rest arrives.
-- A deferred load is not cancelled when the visitor leaves: it runs to its end on the server. Give slow calls a timeout of their own.
+- A deferred load stops when the visitor leaves only if it passes `ctx.signal` on; a promise cannot be stopped from outside. Stopping is cooperative on purpose: work that writes should finish or roll back as a whole, so pass the signal to reads, and to writes only inside a transaction.
+- A SQLite statement that has started runs to its end; the signal is checked before each statement.
 - On a full load, a `#hash` target that arrives after the visitor scrolled gets its `id` back only at the `load` event, so the browser does not jump to it; `:target` does not match it then.
 - Content placed late is not part of the response's cache tags, which is why pages with `tags` are sent whole.
 - `whippet:streamed` is dispatched on the document after each block is placed, with the block's id as `detail.id`.

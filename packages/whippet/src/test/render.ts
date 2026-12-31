@@ -15,6 +15,7 @@ import { hmacKeys } from "../server/keys";
 import { disabledSession } from "../session/handle";
 import type { ResolvedContext, SessionHandle } from "../session/types";
 import { queryHtml, type QueryableHtml } from "./query";
+import { attachSignal } from "../server/cancel";
 
 /**
  * The secret tests sign with when neither the options nor `WHIPPET_SECRET` give one.
@@ -97,6 +98,8 @@ export function testContext(options: RenderComponentOptions = {}): ResolvedConte
   if (!Object.hasOwn(context, "log")) {
     Object.defineProperty(context, "log", { value: logger().child({ requestId: "test" }), enumerable: false });
   }
+  // `ctx.signal` never aborts here; a test passes `context: { signal }` to stop it itself (decision 0825).
+  attachSignal(context, null);
   const secret = options.secret ?? Bun.env.WHIPPET_SECRET ?? TEST_SECRET;
   const live = liveConfig(
     {},

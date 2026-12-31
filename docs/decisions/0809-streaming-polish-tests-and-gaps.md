@@ -52,7 +52,7 @@ On the development machine (Ryzen 7 5800, Windows, Bun 1.5.0):
 - **`:target` after a skipped jump** does not match the late target on a full load (its id comes back at `load`,
   after the browser looked for it).
 - **Deferred loads are not cancelled** when the client leaves; they finish and their result is dropped
-  ([0802](0802-prefetched-streams-are-let-go.md)).
+  ([0802](0802-prefetched-streams-are-let-go.md)). _Closed by [0825](0825-request-cancellation.md): `ctx.signal`._
 - **The 3 second hold** is a fixed number, not an option. A slow reader's click after it fetches the page again.
 - **The `late` chunk** is still fetched after the headers on the first navigation from a page that does not stream,
   when no prefetch ran (`prefetch: false` without `data-prefetch`, or a click quicker than the press).

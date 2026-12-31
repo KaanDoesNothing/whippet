@@ -14,8 +14,10 @@ export function todayStats(): Promise<Stats> {
   return Promise.resolve({ orders: 42, revenue: 1_280 });
 }
 
-/** A report from another service: about a second. */
-export async function monthlyReport(): Promise<readonly Report[]> {
-  const response = await fetch("https://reports.example.com/monthly", { signal: AbortSignal.timeout(5_000) });
+/** A report from another service: about a second. Stops when the visitor leaves, or after 5 seconds. */
+export async function monthlyReport(signal: AbortSignal): Promise<readonly Report[]> {
+  const response = await fetch("https://reports.example.com/monthly", {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(5_000)]),
+  });
   return (await response.json()) as Report[];
 }

@@ -289,5 +289,6 @@ export async function renderEntryOutput(entry: PageEntry, request: PageRequest):
     () => traced("render", { "code.file.path": sourceFile(entry.file) }, () => traceRender(render)),
     headTags(page),
     request.stream === true,
+    request.context,
   );
 }
