@@ -17,6 +17,25 @@ import { createMessage, type EmailMessage, type MessageInput } from "./message";
 import { renderEmail } from "./render";
 import { smtpTransport } from "./smtp";
 import { isTransient, outboxTransport, withRetries, type Outbox, type Transport } from "./transport";
+import { traced } from "../telemetry/instrument";
+import { SpanKind } from "../telemetry/tracer";
+
+/** Each delivery in a client span with the transport and the number of recipients, never addresses (0728). */
+function tracedTransport(transport: Transport): Transport {
+  return {
+    name: transport.name,
+    send: (message) =>
+      traced(
+        "email send",
+        {
+          "whippet.email.transport": transport.name,
+          "whippet.email.recipients": message.to.length + message.cc.length + message.bcc.length,
+        },
+        () => transport.send(message),
+        SpanKind.client,
+      ),
+  };
+}
 
 /**
  * A transport as config gives it: a {@link Transport}, `"test"` for an in-memory outbox, a URL
@@ -256,6 +275,7 @@ export function defineMailer(
         "smtp://user:password@host:587 or resend://KEY) or the `transport` option.",
     );
   } else transport = resolveTransport(configured);
+  transport = tracedTransport(transport);
   const queueOption = options.queue === true ? {} : options.queue === false ? null : (options.queue ?? null);
   const interval = parseDuration(queueOption?.interval ?? 10, "email.queue.interval") * 1000;
   const queueRetries = count(queueOption?.retries, 7, "email.queue.retries");

@@ -3,6 +3,8 @@
  * `WHIPPET_WORKERS` for `bun dist/server.js` and the executable, and the worker side of the IPC protocol.
  */
 import type { AnyElysia } from "elysia";
+import { setMetricsRelay } from "../telemetry/endpoint";
+import { workerRelay } from "../telemetry/relay";
 import { stopGracefully } from "./shutdown";
 import { parseWorkers, supervise, workerCount, type SpawnWorker, type WorkersOption } from "./supervisor";
 
@@ -154,7 +156,14 @@ export function serveAsWorker(
         exit(1);
       },
     ));
+  // With several workers, a metrics scrape gathers every worker's metrics through the supervisor (decision 0727).
+  const relay =
+    Number(Bun.env.WHIPPET_WORKERS ?? "1") > 1 && host.send !== undefined
+      ? workerRelay({ send: (message) => host.send?.(message) })
+      : null;
+  setMetricsRelay(relay === null ? null : relay.ask);
   host.on("message", (message) => {
+    if (relay?.handle(message) === true) return;
     if (typeof message === "object" && message !== null && Reflect.get(message, "type") === "stop") void stop();
   });
   host.on("disconnect", () => void stop());

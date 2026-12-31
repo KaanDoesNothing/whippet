@@ -38,6 +38,7 @@
     "./email": "./src/email/index.ts",
     "./flags": "./src/flags/index.ts",
     "./log": "./src/log/index.ts",
+    "./telemetry": "./src/telemetry/index.ts",
     "./jobs": "./src/jobs/index.ts",
     "./events": "./src/events/index.ts",
     "./notifications": "./src/notifications/index.ts",

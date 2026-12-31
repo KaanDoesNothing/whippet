@@ -15,7 +15,7 @@ Start the dev server as usual (`whippet dev`), open a page and press the shortcu
 
 The panel has seven tabs. Arrow keys move between them, `Escape` closes the panel and returns focus to the button.
 
-- **Page:** the URL, the matched route pattern and file, its layouts, the params and query, and for each `@route` section what it loaded and how long it took, then the render time and the total.
+- **Page:** the URL, the matched route pattern and file, its layouts, the params and query, and for each `@route` section what it loaded and how long it took, then the render time and the total, and the request's trace as a waterfall: every span (middleware, loads, queries, `cached()` lookups, fetches, render) with its start and duration. See [Observability](/guides/observability).
 - **Components:** the components that rendered on the server, outermost layout first, with their render times. Live components are marked. Every file name is a button that opens the file in your editor.
 - **Live:** each live component on the page with its decoded snapshot: state, props, identity, when it was issued and when it expires. Below, the action log with each action's component, name, status and time. The state follows every action.
 - **Client:** each client component with the state the server rendered it with, and the stores saved in `localStorage` or `sessionStorage`.

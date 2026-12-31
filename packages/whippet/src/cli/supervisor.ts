@@ -7,6 +7,7 @@
  * The supervisor talks to its workers over Bun's IPC channel rather than signals: on Windows a signal terminates a
  * process without running its handlers (decision 0304), and IPC works the same everywhere.
  */
+import { supervisorRelay } from "../telemetry/relay";
 import { availableParallelism } from "node:os";
 
 /**
@@ -207,6 +208,10 @@ export function supervise(options: SuperviseOptions): Supervisor {
   // Read through a function: TypeScript would otherwise assume it cannot change across an `await`.
   const isStopping = (): boolean => stopping;
   let restarting: Promise<boolean> | null = null;
+  // A metrics scrape reaches one worker; it asks here for every worker's metrics (decision 0727).
+  const relay = supervisorRelay(() =>
+    slots.flatMap((slot, index) => (slot.current === null ? [] : [{ index, target: slot.current }])),
+  );
 
   const envFor = (index: number): Record<string, string> => {
     const env: Record<string, string> = {};
@@ -234,7 +239,7 @@ export function supervise(options: SuperviseOptions): Supervisor {
         done(value);
       };
       const child = spawn(envFor(index), (message) => {
-        if (typeof message !== "object" || message === null) return;
+        if (typeof message !== "object" || message === null || relay.handle(child, message)) return;
         const type: unknown = Reflect.get(message, "type");
         if (type === "ready") settle(child);
         if (type === "error") {

@@ -23,6 +23,8 @@ import { bundleHelper } from "../packages/whippet/src/client/ui/asset";
 import { parse } from "../packages/whippet/src/compiler/parser";
 import { whippet } from "../packages/whippet/src/elysia";
 import { escape } from "../packages/whippet/src/server/escape";
+import { telemetryConfig } from "../packages/whippet/src/telemetry/config";
+import { startTelemetry, stopTelemetry } from "../packages/whippet/src/telemetry/runtime";
 import { calibrate, measure, type Measurement, type Op } from "./measure";
 import { clearlySlower, medianHalfWidth, type Summary } from "./stats";
 
@@ -63,6 +65,10 @@ interface TimedEntry {
   readonly name: string;
   readonly unit: "ms" | "ops/s";
   readonly op: Op;
+  /** Runs before the entry is measured, such as turning telemetry on for it alone. */
+  readonly before?: () => void;
+  /** Runs after it was measured. */
+  readonly after?: () => Promise<void>;
 }
 
 /** A timed result as stored in the baseline. */
@@ -124,6 +130,29 @@ function largeTemplate(): string {
 /** Text that needs no escaping and text full of it, as values in a page. */
 const ESCAPE_INPUTS = { plain: "user42@example.com", special: `User <42> & "friends" 'quoted'` };
 
+/**
+ * The same page with telemetry (decision 0729): the hooks installed but telemetry stopped (the cost of "off"), and
+ * on, every request traced and exported over OTLP/HTTP JSON to a local sink, or traced but not sampled. Measured one
+ * at a time: telemetry is process-wide, so it is on only while its own entries run.
+ */
+async function telemetryEntries(): Promise<TimedEntry[]> {
+  const sink = Bun.serve({ port: 0, fetch: () => Response.json({}) });
+  const site = join(import.meta.dir, "fixtures/site");
+  const telemetry = { serviceName: "bench", endpoint: sink.url.origin, metrics: false } as const;
+  const app = whippet({ secret: "b".repeat(32), production: true, root: site, pages: "pages", telemetry });
+  await stopTelemetry();
+  const quiet = { warn: () => undefined, info: () => undefined };
+  const start = (sampleRate: number) => () => {
+    startTelemetry(telemetryConfig({ ...telemetry, sampleRate }, {}), quiet);
+  };
+  const op = async () => (await app.handle(new Request("http://localhost/blog"))).arrayBuffer();
+  return [
+    { name: "http GET /blog (telemetry off)", unit: "ops/s", op },
+    { name: "http GET /blog (traced, exported)", unit: "ops/s", op, before: start(1), after: stopTelemetry },
+    { name: "http GET /blog (traced, not sampled)", unit: "ops/s", op, before: start(0), after: stopTelemetry },
+  ];
+}
+
 /** A typical page with two layouts, through Elysia, as a browser asks for it: plain and with Brotli. */
 async function httpEntries(): Promise<TimedEntry[]> {
   const site = join(import.meta.dir, "fixtures/site");
@@ -182,6 +211,7 @@ async function timedEntries(): Promise<TimedEntry[]> {
     entries.push({ name: `render ${file}`, unit: "ops/s", op: () => component.render(props, { slots: {}, context }) });
   }
   entries.push(...(await httpEntries()));
+  entries.push(...(await telemetryEntries()));
   return entries;
 }
 
@@ -313,11 +343,13 @@ async function measureAll(
   const results: Record<string, Result> = {};
   const regressions: string[] = [];
   for (const entry of entries) {
+    entry.before?.();
     let result = timedResult(entry.unit, await measure(entry.op));
     const base = baseline?.results[entry.name];
     if (!base || base.unit === "bytes") {
       console.log(`${entry.name}: ${show(result)} (no baseline)`);
       results[entry.name] = result;
+      await entry.after?.();
       continue;
     }
     let verdict = judge(result, base);
@@ -331,6 +363,7 @@ async function measureAll(
       regressions.push(`${entry.name} is ${((verdict.factor - 1) * 100).toFixed(0)}% slower than the baseline`);
     }
     results[entry.name] = result;
+    await entry.after?.();
   }
   return { results, regressions };
 }

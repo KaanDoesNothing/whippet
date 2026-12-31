@@ -9,6 +9,8 @@ import { storage } from "../storage/registry";
 import type { JobRecord } from "./backend";
 import { JobFailure, type Job } from "./define";
 import { jobsNow } from "./enqueue";
+import { traceJob } from "../telemetry/instrument";
+import { activeSpan } from "../telemetry/tracer";
 import { jobsState } from "./state";
 
 /**
@@ -107,6 +109,12 @@ export async function processNext(options: ProcessOptions): Promise<JobOutcome |
   const queues = options.queues ?? [...state.queues];
   const record = await backend.reserve(queues, jobsNow(), leaseFor(jobs), options.worker);
   if (record === null) return null;
+  return traceJob(record, () => runReserved(record, options));
+}
+
+/** Runs a leased job: checks it, runs it with its timeout, and completes, releases or fails it. */
+async function runReserved(record: JobRecord, options: ProcessOptions): Promise<JobOutcome> {
+  const { backend, jobs } = jobsState();
   const job = jobs.get(record.name);
   const failNow = async (reason: string): Promise<JobOutcome> => {
     await backend.fail(record.id, options.worker, reason, jobsNow());
@@ -124,6 +132,7 @@ export async function processNext(options: ProcessOptions): Promise<JobOutcome |
   try {
     await runWithTimeout(job, record, options.signal);
   } catch (error) {
+    activeSpan()?.recordError(error);
     options.onError?.(error, record);
     if (error instanceof JobFailure || record.attempts >= record.maxAttempts) return failNow(message(error));
     await backend.release(record.id, options.worker, jobsNow() + job.delayAfter(record.attempts), message(error));

@@ -6,6 +6,8 @@
  */
 import { devtoolsSection, sectionsData } from "./sections";
 import { findTrace, tracedRoutes } from "./trace";
+import { recentSpans } from "../telemetry/runtime";
+import { waterfall } from "../telemetry/waterfall";
 
 /** The environment variable that carries the dev server's token to the app process. */
 export const DEVTOOLS_TOKEN_ENV = "WHIPPET_DEVTOOLS_TOKEN";
@@ -69,7 +71,10 @@ export function devtoolsData(request: Request, token: string): Response | Promis
   const view = url.searchParams.get("view");
   if (view !== null) return sectionView(view, url.searchParams);
   const id = url.searchParams.get("trace") ?? "";
-  return sectionsData().then((sections) =>
-    Response.json({ trace: id === "" ? null : findTrace(id), routes: tracedRoutes(), sections }, { headers: NO_STORE }),
-  );
+  return sectionsData().then((sections) => {
+    const trace = id === "" ? null : findTrace(id);
+    // The request's spans, recorded by the telemetry pipeline `whippet dev` runs (decision 0729).
+    const rows = trace?.otelTraceId === undefined ? [] : waterfall(recentSpans(trace.otelTraceId));
+    return Response.json({ trace, routes: tracedRoutes(), sections, waterfall: rows }, { headers: NO_STORE });
+  });
 }

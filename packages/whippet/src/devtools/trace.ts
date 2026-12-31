@@ -9,6 +9,7 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { relative, sep } from "node:path";
+import { activeSpan } from "../telemetry/tracer";
 
 /**
  * One component in the render tree of a request.
@@ -76,6 +77,8 @@ export interface Trace {
   readonly components: TraceComponent[];
   /** When the request arrived, in milliseconds since the epoch. */
   readonly at: number;
+  /** The OpenTelemetry trace id of the request, whose spans make the waterfall (decision 0729). */
+  readonly otelTraceId?: string;
 }
 
 /**
@@ -300,6 +303,7 @@ export async function traceRequest(
 ): Promise<Response> {
   if (root === null) return answer();
   const url = new URL(info.request.url);
+  const otelTraceId = activeSpan()?.context.traceId;
   const trace: Trace = {
     id: newId(),
     method: info.request.method,
@@ -314,6 +318,7 @@ export async function traceRequest(
     totalMs: 0,
     components: [],
     at: Date.now(),
+    ...(otelTraceId === undefined ? {} : { otelTraceId }),
   };
   const started = performance.now();
   const response = await scope.run({ trace, children: trace.components }, answer);

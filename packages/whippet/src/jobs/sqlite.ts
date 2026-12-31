@@ -37,6 +37,7 @@ interface Row {
   error: string | null;
   created_at: number;
   failed_at: number | null;
+  trace: string | null;
 }
 
 const SCHEMA = `CREATE TABLE IF NOT EXISTS whippet_jobs (
@@ -54,7 +55,8 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS whippet_jobs (
   key TEXT UNIQUE,
   error TEXT,
   created_at INTEGER NOT NULL,
-  failed_at INTEGER
+  failed_at INTEGER,
+  trace TEXT
 )`;
 const INDEX = "CREATE INDEX IF NOT EXISTS whippet_jobs_due ON whippet_jobs (state, queue, priority DESC, run_at)";
 
@@ -73,6 +75,7 @@ function record(row: Row): JobRecord {
     lockedBy: row.locked_by,
     key: row.key,
     error: row.error,
+    ...(row.trace === null ? {} : { trace: row.trace }),
     createdAt: row.created_at,
     failedAt: row.failed_at,
   };
@@ -102,11 +105,17 @@ export function sqliteBackend(options: SqliteBackendOptions): QueueBackend {
   };
   const db = typeof options.path === "string" ? open(options.path) : options.path;
   db.run(SCHEMA);
+  // Tables made before jobs carried their trace context get the column (decision 0728).
+  const columns = db.query<{ name: string }, []>("PRAGMA table_info(whippet_jobs)").all();
+  if (!columns.some((column) => column.name === "trace")) db.run("ALTER TABLE whippet_jobs ADD COLUMN trace TEXT");
   db.run(INDEX);
   const byKey = db.query<{ id: string }, [string]>("SELECT id FROM whippet_jobs WHERE key = ?");
-  const insert = db.query<null, [string, string, string, string, number, number, number, string | null, number]>(
-    "INSERT INTO whippet_jobs (id, name, queue, payload, priority, attempts, max_attempts, run_at, state, key, created_at) " +
-      "VALUES (?, ?, ?, ?, ?, 0, ?, ?, 'waiting', ?, ?)",
+  const insert = db.query<
+    null,
+    [string, string, string, string, number, number, number, string | null, number, string | null]
+  >(
+    "INSERT INTO whippet_jobs (id, name, queue, payload, priority, attempts, max_attempts, run_at, state, key, created_at, trace) " +
+      "VALUES (?, ?, ?, ?, ?, 0, ?, ?, 'waiting', ?, ?, ?)",
   );
   const expire = db.query<null, [number, string, number]>(
     "UPDATE whippet_jobs SET state = CASE WHEN attempts >= max_attempts THEN 'failed' ELSE 'waiting' END, " +
@@ -163,6 +172,7 @@ export function sqliteBackend(options: SqliteBackendOptions): QueueBackend {
       job.runAt,
       job.key,
       now,
+      job.trace ?? null,
     );
     return { id, created: true };
   });

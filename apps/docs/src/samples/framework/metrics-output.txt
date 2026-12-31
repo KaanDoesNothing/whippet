@@ -1,0 +1,11 @@
+$ curl -H "Authorization: Bearer $METRICS_TOKEN" http://localhost:3000/_whippet/metrics
+# HELP http_server_request_duration_seconds Duration of HTTP server requests.
+# TYPE http_server_request_duration_seconds histogram
+http_server_request_duration_seconds_bucket{http_request_method="GET",http_response_status_code="200",http_route="/users/:id",le="0.005"} 41
+http_server_request_duration_seconds_bucket{http_request_method="GET",http_response_status_code="200",http_route="/users/:id",le="0.01"} 57
+...
+http_server_request_duration_seconds_count{http_request_method="GET",http_response_status_code="200",http_route="/users/:id"} 60
+# HELP whippet_cache_lookups_total cached() and page cache lookups by result.
+# TYPE whippet_cache_lookups_total counter
+whippet_cache_lookups_total{whippet_cache_name="user",whippet_cache_result="hit"} 52
+whippet_cache_lookups_total{whippet_cache_name="user",whippet_cache_result="miss"} 8

@@ -58,6 +58,16 @@ With `health: true` in the config, `GET /_whippet/health` answers `200` with `{ 
 
 Two more endpoints are for orchestrators: `/_whippet/health/live` answers 200 while the process runs, and `/_whippet/health/ready` answers 503 while the server starts, drains or is at capacity. Point liveness probes at the first and readiness probes at the second; see [Scaling](/guides/scaling#overload-and-readiness).
 
+### Monitoring
+
+Three things tell you how a deployed site is doing:
+
+- **Health:** point the load balancer or orchestrator at `/_whippet/health/ready` and `/_whippet/health/live` (above).
+- **Logs:** in production the console channel writes one JSON object per line to stdout and stderr, which Docker, systemd and most platforms collect as they are. Every record of a request carries its `requestId`, the id the error page shows. See [Logging](/guides/logging).
+- **Traces and metrics:** set `telemetry` and run an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/) (or point `OTEL_EXPORTER_OTLP_ENDPOINT` at a hosted backend) to see where each request spends its time, down to the queries and outgoing calls. For Prometheus, turn on `telemetry.metrics.endpoint` with a `token` and scrape `/_whippet/metrics`; with several workers one scrape covers all of them. See [Observability](/guides/observability).
+
+A first alert worth having: the share of `5xx` answers in `http_server_request_duration_seconds_count`, and its 95th percentile by `http_route`. When a trace starts at Whippet its trace id is the request id, so the id a visitor reports finds the trace and the log records alike.
+
 ### Stopping gracefully
 
 On SIGTERM or SIGINT, `whippet start`, `bun dist/server.js` and the executable stop accepting connections, let the requests in flight finish, run the app's `onStop` hooks and exit. Requests still open after `WHIPPET_SHUTDOWN_TIMEOUT` milliseconds (8000 by default, under the 10 seconds `docker stop` waits) are closed. A second signal exits at once. Raise the timeout where the platform waits longer, such as the 30 seconds of Kubernetes.
