@@ -85,6 +85,23 @@ export function untilStopped(): Promise<void> {
   });
 }
 
+/** The values of `whippet build --preset`: hosts whose own output format the build writes (decision 0780). */
+export const PRESETS = ["vercel"] as const;
+
+/**
+ * A `--preset` value.
+ *
+ * @example
+ * ```ts
+ * const preset: Preset = "vercel";
+ * ```
+ */
+export type Preset = (typeof PRESETS)[number];
+
+function isPreset(value: string): value is Preset {
+  return PRESETS.some((preset) => preset === value);
+}
+
 /**
  * The deploy flags of `whippet build`, and the arguments left for {@link parseServeArgs}.
  *
@@ -99,12 +116,15 @@ export interface DeployArgs {
   /** `--spa` with `--static`: every page as a shell, with a `200.html` fallback (decision 0508). */
   readonly spa?: boolean;
   readonly target?: Bun.Build.CompileTarget;
+  /** `--preset vercel`: Vercel's Build Output API in `.vercel/output` (decision 0780). */
+  readonly preset?: Preset;
   readonly prerender: boolean;
   readonly rest: readonly string[];
 }
 
 /**
- * Reads `--prerender`, `--compile`, `--target <t>`, `--static` and `--spa` out of the arguments of `whippet build`.
+ * Reads `--prerender`, `--compile`, `--target <t>`, `--static`, `--spa` and `--preset <name>` out of the arguments of
+ * `whippet build`.
  * Returns a message for a combination that makes no sense.
  *
  * @example
@@ -120,6 +140,7 @@ export function parseDeployArgs(args: readonly string[]): DeployArgs | string {
   let isStatic = false;
   let spa = false;
   let target: string | undefined;
+  let preset: string | undefined;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i] ?? "";
     if (arg === "--prerender") prerender = true;
@@ -130,6 +151,10 @@ export function parseDeployArgs(args: readonly string[]): DeployArgs | string {
       target = args[i + 1];
       i += 1;
       if (target === undefined) return `--target needs one of: ${COMPILE_TARGETS.join(", ")}.`;
+    } else if (arg === "--preset") {
+      preset = args[i + 1];
+      i += 1;
+      if (preset === undefined) return `--preset needs one of: ${PRESETS.join(", ")}.`;
     } else rest.push(arg);
   }
   if (isStatic && compile) return "--static and --compile cannot be combined: a static site has no server to compile.";
@@ -138,15 +163,21 @@ export function parseDeployArgs(args: readonly string[]): DeployArgs | string {
   if (target !== undefined && !isCompileTarget(target)) {
     return `Unknown --target ${target}. Use one of: ${COMPILE_TARGETS.join(", ")}.`;
   }
+  if (preset !== undefined && !isPreset(preset))
+    return `Unknown --preset ${preset}. Use one of: ${PRESETS.join(", ")}.`;
+  if (preset !== undefined && (compile || isStatic)) {
+    return "--preset cannot be combined with --compile or --static: the preset writes its own output.";
+  }
   const mode: DeployArgs["mode"] = isStatic ? "static" : compile ? "compile" : "server";
   const flags = spa ? { mode, prerender, rest, spa } : { mode, prerender, rest };
-  return target === undefined ? flags : { ...flags, target };
+  const withPreset = preset === undefined ? flags : { ...flags, preset };
+  return target === undefined ? withPreset : { ...withPreset, target };
 }
 
 function usage(command: "dev" | "build" | "start", message: string, io: CliIo): number {
   const options =
     command === "build"
-      ? "[--prerender] [--compile [--target <t>] | --static [--spa]] "
+      ? "[--prerender] [--compile [--target <t>] | --static [--spa] | --preset vercel] "
       : command === "start"
         ? "[--port <n>] [--workers <n|auto>] "
         : "[--port <n>] ";
@@ -185,6 +216,10 @@ export async function runServeCommand(
     if (deploy.mode === "static") {
       const { runStaticBuild } = await import("./static");
       return runStaticBuild(deploy.spa === true ? { ...options, spa: true } : options);
+    }
+    if (deploy.preset === "vercel") {
+      const { runVercelBuild } = await import("./vercel/output");
+      return runVercelBuild(options);
     }
     const { runBuild } = await import("./build");
     const code = await runBuild(options);

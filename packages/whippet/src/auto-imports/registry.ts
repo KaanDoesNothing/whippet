@@ -87,7 +87,7 @@ export function registeredAutoImports(): {
 }
 
 const COMPONENT_FILE = /^[A-Z][A-Za-z0-9]*\.whip$/;
-const SKIPPED = new Set(["node_modules", ".git", ".whippet", "dist"]);
+const SKIPPED = new Set(["node_modules", ".git", ".whippet", ".vercel", "dist"]);
 
 function componentFiles(dir: string, found: string[]): void {
   let entries: string[];
