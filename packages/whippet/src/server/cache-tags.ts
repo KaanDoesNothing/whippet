@@ -9,7 +9,14 @@ import { logger } from "../log/index";
 import { storage as appStorage } from "../storage/registry";
 import { traced } from "../telemetry/instrument";
 
-/** A response header that carries cache tags. */
+/**
+ * A response header that carries cache tags.
+ *
+ * @example
+ * ```ts
+ * const header: CacheTagHeader = "cache-tag"; // the header Cloudflare reads
+ * ```
+ */
 export type CacheTagHeader = "surrogate-key" | "cache-tag" | "cdn-tag";
 
 /**

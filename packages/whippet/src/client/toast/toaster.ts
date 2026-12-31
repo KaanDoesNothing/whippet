@@ -7,7 +7,15 @@
 import { adoptStyles, h, motion, shared } from "../ui/dom";
 import { helperLabels } from "../ui/labels";
 
-/** How a toast looks; screen readers announce every tone the same polite way. */
+/**
+ * How a toast looks; screen readers announce every tone the same polite way.
+ *
+ * @example
+ * ```ts
+ * const tone: ToastTone = "success";
+ * toast("Saved", { tone });
+ * ```
+ */
 export type ToastTone = "info" | "success" | "warning" | "error";
 
 /**

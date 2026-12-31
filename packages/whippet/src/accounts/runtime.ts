@@ -75,7 +75,14 @@ export type Outcome =
   | { readonly kind: "retry"; readonly errors: FieldErrors }
   | { readonly kind: "limited"; readonly retryAfter: number };
 
-/** The one message every failed sign-in shows, whatever failed. */
+/**
+ * The one message every failed sign-in shows, whatever failed.
+ *
+ * @example
+ * ```ts
+ * expect(await response.text()).toContain(GENERIC_FAILURE); // "Wrong email or password."
+ * ```
+ */
 export const GENERIC_FAILURE = "Wrong email or password.";
 
 const REMEMBER_COOKIE = "whippet_remember";

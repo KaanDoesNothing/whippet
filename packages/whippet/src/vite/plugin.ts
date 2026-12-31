@@ -45,7 +45,15 @@ export interface WhippetViteOptions {
   readonly reload?: boolean;
 }
 
-/** The module id the browser entry imports to start Whippet's client code. */
+/**
+ * The module id the browser entry imports to start Whippet's client code.
+ *
+ * @example
+ * ```ts
+ * // app/client.ts, the browser entry
+ * import "virtual:whippet/client"; // CLIENT_MODULE
+ * ```
+ */
 export const CLIENT_MODULE = "virtual:whippet/client";
 const CLIENT_ID = "\0whippet-client.js";
 /** The query of a template's client module. */

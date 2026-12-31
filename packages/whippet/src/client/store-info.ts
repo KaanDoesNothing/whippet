@@ -4,7 +4,14 @@
  * only this file, so none of that reaches its bundle (decision 0611).
  */
 
-/** Where a store keeps its value between page loads: `sessionStorage` (this tab) or `localStorage`. */
+/**
+ * Where a store keeps its value between page loads: `sessionStorage` (this tab) or `localStorage`.
+ *
+ * @example
+ * ```ts
+ * const where: StorePersistence = "local"; // survives closing the tab
+ * ```
+ */
 export type StorePersistence = "session" | "local";
 
 /**

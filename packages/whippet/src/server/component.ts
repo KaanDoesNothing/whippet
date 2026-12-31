@@ -14,6 +14,11 @@ import type { LiveDefinition } from "../live/types";
  * Rendered content passed to a component: default content (`@children`) or a named slot (`@render`). `depth` is the
  * number of browser roots around the place it is rendered (decision 0672); `collect` is set while a compound
  * component reads the parts in it (decision 0690).
+ *
+ * @example
+ * ```ts
+ * const children: Content = () => Promise.resolve("<p>Inside</p>");
+ * ```
  */
 export type Content = (depth?: number, collect?: Collector) => Promise<string>;
 
@@ -31,7 +36,14 @@ export interface RenderContext {
   readonly depth?: number;
 }
 
-/** Options for {@link Component.render}. Everything is optional. */
+/**
+ * Options for {@link Component.render}. Everything is optional.
+ *
+ * @example
+ * ```ts
+ * const options: ComponentRenderOptions = { slots: { footer: () => Promise.resolve("<p>Bye</p>") } };
+ * ```
+ */
 export interface RenderOptions {
   readonly children?: Content | null;
   readonly slots?: Readonly<Record<string, Content>>;

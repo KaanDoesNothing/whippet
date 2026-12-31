@@ -5,10 +5,24 @@
 import type { MarkdownHeading } from "../compiler/markdown";
 import type { Component } from "../server/component";
 
-/** A Markdown page component. Markdown files take no props. */
+/**
+ * A Markdown page component. Markdown files take no props.
+ *
+ * @example
+ * ```ts
+ * const Page: MarkdownComponent = await entry.load();
+ * ```
+ */
 export type MarkdownComponent = Component<Record<string, never>>;
 
-/** One compiled file, before validation. */
+/**
+ * One compiled file, before validation.
+ *
+ * @example
+ * ```ts
+ * const source: ContentSource = { file: "hello.md", path: "hello.md", frontmatter: { title: "Hello" }, headings: [], words: 1, load };
+ * ```
+ */
 export interface ContentSource {
   /** Path of the file on disk, or any stable name for it; used in error messages. */
   readonly file: string;
@@ -21,7 +35,15 @@ export interface ContentSource {
   readonly load: () => Promise<MarkdownComponent>;
 }
 
-/** A validated entry of a collection. `Data` is the frontmatter's type, from the collection's schema. */
+/**
+ * A validated entry of a collection. `Data` is the frontmatter's type, from the collection's schema.
+ *
+ * @example
+ * ```ts
+ * const posts: readonly ContentEntry<Post>[] = await content("blog");
+ * posts.map((post) => `${post.slug}: ${post.data.title} (${String(post.readingTime)} min)`);
+ * ```
+ */
 export interface ContentEntry<Data> {
   /** URL-ready name from the path: `2026/hello.md` becomes `2026/hello`, `guide/index.md` becomes `guide`. */
   readonly slug: string;
@@ -37,7 +59,14 @@ export interface ContentEntry<Data> {
   readonly load: () => Promise<MarkdownComponent>;
 }
 
-/** Words per minute used for reading time unless a collection sets its own. */
+/**
+ * Words per minute used for reading time unless a collection sets its own.
+ *
+ * @example
+ * ```ts
+ * const minutes = Math.ceil(entry.words / WORDS_PER_MINUTE); // 200 words a minute
+ * ```
+ */
 export const WORDS_PER_MINUTE = 200;
 
 /**

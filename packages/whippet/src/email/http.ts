@@ -113,7 +113,14 @@ export interface ProviderOptions {
   readonly fetch?: (request: Request) => Promise<Response>;
 }
 
-/** The providers {@link providerTransport} knows. */
+/**
+ * The providers {@link providerTransport} knows.
+ *
+ * @example
+ * ```ts
+ * PROVIDERS.includes("resend"); // true
+ * ```
+ */
 export const PROVIDERS = ["resend", "postmark", "sendgrid", "mailgun"] as const;
 
 /**

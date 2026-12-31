@@ -8,12 +8,28 @@ import type { Static, TSchema } from "elysia";
 import { TypeCompiler } from "elysia/type-system";
 import { readingTime, slugFromPath, WORDS_PER_MINUTE, type ContentEntry, type ContentSource } from "./entry";
 
-/** The type of an entry's `data`: the schema's type, or plain frontmatter without a schema. */
+/**
+ * The type of an entry's `data`: the schema's type, or plain frontmatter without a schema.
+ *
+ * @example
+ * ```ts
+ * const schema = t.Object({ title: t.String() });
+ * type Post = EntryData<typeof schema>; // { title: string }
+ * ```
+ */
 export type EntryData<Schema extends TSchema | undefined> = Schema extends TSchema
   ? Static<Schema>
   : Readonly<Record<string, unknown>>;
 
-/** How a collection is validated and sorted. */
+/**
+ * How a collection is validated and sorted.
+ *
+ * @example
+ * ```ts
+ * const schema = t.Object({ title: t.String(), date: t.Date() });
+ * const options: CollectionOptions<typeof schema> = { schema, sort: "date", order: "desc" };
+ * ```
+ */
 export interface CollectionOptions<Schema extends TSchema | undefined = undefined> {
   /** Frontmatter schema, for example `t.Object({ title: t.String(), date: t.Date() })`. */
   readonly schema?: Schema;
@@ -28,7 +44,14 @@ export interface CollectionOptions<Schema extends TSchema | undefined = undefine
   readonly wordsPerMinute?: number;
 }
 
-/** One problem with one entry. */
+/**
+ * One problem with one entry.
+ *
+ * @example
+ * ```ts
+ * const issue: CollectionIssue = { file: "app/content/blog/hello.md", path: "/date", message: "Expected a date" };
+ * ```
+ */
 export interface CollectionIssue {
   readonly file: string;
   /** JSON pointer to the frontmatter value, such as `/date`, or `""` for the whole entry. */
@@ -36,7 +59,18 @@ export interface CollectionIssue {
   readonly message: string;
 }
 
-/** Thrown when entries do not compile or do not match the schema. Lists every problem, not just the first. */
+/**
+ * Thrown when entries do not compile or do not match the schema. Lists every problem, not just the first.
+ *
+ * @example
+ * ```ts
+ * try {
+ *   await loadCollection("app/content/blog", { schema });
+ * } catch (error) {
+ *   if (error instanceof CollectionError) for (const issue of error.issues) console.error(issue.file, issue.message);
+ * }
+ * ```
+ */
 export class CollectionError extends Error {
   readonly issues: readonly CollectionIssue[];
 

@@ -18,7 +18,14 @@ import {
 import type { ContentEntry, ContentSource, MarkdownComponent } from "./entry";
 import type { TSchema } from "elysia";
 
-/** Options for {@link loadCollection}: a collection's options plus how its files are compiled. */
+/**
+ * Options for {@link loadCollection}: a collection's options plus how its files are compiled.
+ *
+ * @example
+ * ```ts
+ * const posts = await loadCollection("app/content/blog", { pattern: "2026/*.md", sort: "date", order: "desc" });
+ * ```
+ */
 export interface LoadCollectionOptions<
   Schema extends TSchema | undefined = undefined,
 > extends CollectionOptions<Schema> {

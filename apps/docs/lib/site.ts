@@ -82,7 +82,8 @@ const WHIP_PAGES: readonly SitePage[] = [
   {
     path: "/reference/api",
     title: "API reference",
-    description: "Every public export of whippet-lang, generated from its types and TSDoc.",
+    description:
+      "Every public export of whippet-lang and its companion packages, generated from their types and TSDoc.",
     source: "apps/docs/app/pages/reference/api/index.whip",
   },
   {

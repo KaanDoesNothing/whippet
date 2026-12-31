@@ -62,7 +62,14 @@ export function defineConfig(config: WhippetConfig): WhippetConfig {
   return config;
 }
 
-/** Config file names, in the order they are looked for. */
+/**
+ * Config file names, in the order they are looked for.
+ *
+ * @example
+ * ```ts
+ * const found = CONFIG_FILES.find((name) => existsSync(join(root, name))); // "whippet.config.ts"
+ * ```
+ */
 export const CONFIG_FILES = ["whippet.config.ts", "whippet.config.js"] as const;
 
 /**

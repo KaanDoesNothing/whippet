@@ -82,7 +82,14 @@ export interface ModuleHooks {
   "make:generators": (make: { generators: MakeGenerator[] }) => void | Promise<void>;
 }
 
-/** The name of a hook. */
+/**
+ * The name of a hook.
+ *
+ * @example
+ * ```ts
+ * const hook: ModuleHookName = "build:done";
+ * ```
+ */
 export type ModuleHookName = keyof ModuleHooks;
 
 /**

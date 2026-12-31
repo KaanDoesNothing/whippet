@@ -6,7 +6,14 @@
  * differ. The module has no dependencies and is safe in browser code (decision 0511).
  */
 
-/** Options every function takes: a locale other than the page's. */
+/**
+ * Options every function takes: a locale other than the page's.
+ *
+ * @example
+ * ```ts
+ * formatNumber(1234.5, { locale: "de" } satisfies LocaleOptions); // "1.234,5"
+ * ```
+ */
 export interface LocaleOptions {
   /** A BCP 47 locale such as `"de"` or `"pt-BR"`. Default: the page's locale. */
   readonly locale?: string;
@@ -65,7 +72,15 @@ function split<T extends LocaleOptions>(options: T): { locale: string; rest: Omi
   return { locale: locale ?? formatLocale(), rest };
 }
 
-/** A date, a timestamp in milliseconds or an ISO string. */
+/**
+ * A date, a timestamp in milliseconds or an ISO string.
+ *
+ * @example
+ * ```ts
+ * const when: DateInput = "2026-01-31";
+ * formatDate(when); // "Jan 31, 2026" in English
+ * ```
+ */
 export type DateInput = Date | number | string;
 
 function time(value: DateInput): number {

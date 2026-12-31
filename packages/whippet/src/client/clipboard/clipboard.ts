@@ -103,7 +103,15 @@ export interface ShareOptions {
   readonly message?: string | false;
 }
 
-/** How {@link share} ended. */
+/**
+ * How {@link share} ended.
+ *
+ * @example
+ * ```ts
+ * const result: ShareResult = await share({ url: location.href });
+ * if (result === "copied") toast("Link copied");
+ * ```
+ */
 export type ShareResult = "shared" | "copied" | "cancelled" | "failed";
 
 /**

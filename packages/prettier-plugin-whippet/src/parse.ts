@@ -5,7 +5,15 @@
 import { parse, type Diagnostic, type ast } from "whippet-lang/compiler";
 import { indexLines, type Source } from "./source";
 
-/** The node Prettier sees: the whole file. Prettier never walks into it (see `getVisitorKeys`). */
+/**
+ * The node Prettier sees: the whole file. Prettier never walks into it (see `getVisitorKeys`).
+ *
+ * @example
+ * ```ts
+ * const root: WhippetRoot = await parsers.whippet.parse(text, options);
+ * root.file.body.length; // top-level nodes of the .whip file
+ * ```
+ */
 export interface WhippetRoot {
   readonly type: "WhippetRoot";
   readonly file: ast.File;
