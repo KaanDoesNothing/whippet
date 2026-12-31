@@ -44,8 +44,10 @@ export function parses(text: string): boolean {
  * also checked by comparing the compiled modules in {@link expectSameMeaning}.
  */
 function canonicalCode(code: string): string {
+  // Strings are matched first and kept, so a `//` in `"https://…"` or in a template literal's text is not read as
+  // a comment (decision 0790).
   return code
-    .replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "")
+    .replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\[\s\S])*`)|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "$1")
     .replace(/[\s;,()]/g, "")
     .replaceAll("'", '"');
 }
@@ -80,16 +82,24 @@ export async function expectSameMeaning(written: string, formatted: string, file
   const after = compile(formatted, options);
   expect(after.diagnostics.map(describe)).toEqual(before.diagnostics.map(describe));
   if (before.code === "") return;
-  const normalize = async (code: string): Promise<string> => {
+  const normalize = async (code: string, printWidth: number): Promise<string> => {
     try {
       // `collapse`: live action bodies are copied as written, and an object the formatter wrapped would otherwise
       // stay expanded only because of where its first line breaks (decision 0171).
-      return await prettier.format(code, { parser: "typescript", objectWrap: "collapse" });
+      return await prettier.format(code, { parser: "typescript", objectWrap: "collapse", printWidth });
     } catch {
       // Code generation can emit invalid TypeScript for odd input (a line comment ending a prop type); then
-      // compare the modules without whitespace.
-      return code.replace(/\s/g, "");
+      // compare the modules without whitespace or a trailing comma, which the formatter adds when it breaks an
+      // import over lines (decision 0790). A comma after a comma is kept: `[a,,]` has a hole.
+      return code.replace(/\s/g, "").replace(/(?<=[^,]),(?=[}\])])/g, "");
     }
   };
-  expect(await normalize(after.code)).toBe(await normalize(before.code));
+  const [formattedCode, writtenCode] = [await normalize(after.code, 80), await normalize(before.code, 80)];
+  if (formattedCode === writtenCode) return;
+  // Prettier breaks a `${…}` interpolation only when it was written over several lines, so a long expression the
+  // formatter joined compiles to a module Prettier lays out differently: the same code. Without a width limit
+  // Prettier breaks only where the code forces it (decision 0790). The diff is shown at the readable width.
+  const unlimited = Number.MAX_SAFE_INTEGER;
+  if ((await normalize(after.code, unlimited)) === (await normalize(before.code, unlimited))) return;
+  expect(formattedCode).toBe(writtenCode);
 }

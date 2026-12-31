@@ -56,6 +56,47 @@ function mutate(source: string, next: () => number): string {
   return text;
 }
 
+/** Minimized inputs from failed campaigns, kept so they stay fixed whatever the corpus becomes. */
+const FINDINGS: [decision: string, input: string][] = [
+  // An interpolation written over two lines, joined by the formatter: Prettier, which normalizes the compiled
+  // modules, keeps the written break but not a joined one.
+  [
+    "0790",
+    "@let key = `avatar-${hash(sourceTextThatIsLong, anotherArgumentThatIsLong, yetAnotherOne,\n7)}`\np {key}\n",
+  ],
+  // A `//` inside a string is no comment: the `})` after it on the same line is code.
+  ["0790", 'button(on:click={share({ title: "Whippet helpers",\n   url: "https://example.com/helpers" })}) Share\n'],
+  // Prettier moves the comment on its first pass and joins `(current + 1) % count` only on its second.
+  [
+    "0790",
+    "button(\n  on:click={\n    if (back) next = 0;\n    else if (forward) next = (// note\ncurrent + 1) % count;\n  }\n) Next\n",
+  ],
+  // A prop named `var` makes the compiled module invalid TypeScript, so the modules are compared without whitespace;
+  // the import broken at 40 columns gains a trailing comma.
+  [
+    "0790",
+    '@import type { ButtonSize, ButtonVariant } from "./button-variants"\n@props\n  var: ButtonVariant = "outline"\n  size: ButtonSize\n\np Hi\n',
+  ],
+  [
+    "0790",
+    "@server\n  action move()\n    if (back) next = 0\n    else if (forward) next = (// note\ncurrent + 1) % count\n\np Hi\n",
+  ],
+];
+
+describe("fuzz findings", () => {
+  for (const [decision, input] of FINDINGS) {
+    test(`decision ${decision}: ${JSON.stringify(input)}`, async () => {
+      expect(parses(input)).toBe(true);
+      for (const printWidth of [120, 40]) {
+        const once = await format(input, { printWidth });
+        expect(parses(once)).toBe(true);
+        expect(await format(once, { printWidth })).toBe(once);
+        await expectSameMeaning(input, once);
+      }
+    });
+  }
+});
+
 describe("fuzzed input that parses", () => {
   test(`${String(ITERATIONS)} mutations: valid output, same meaning, idempotent`, async () => {
     const next = random(SEED);
@@ -63,7 +104,9 @@ describe("fuzzed input that parses", () => {
     for (let i = 0; i < ITERATIONS; i++) {
       const base = corpus[Math.floor(next() * corpus.length)] ?? "";
       const input = mutate(base, next);
-      if (!parses(input)) continue;
+      // A lone `\r` is no line break to Whippet but is one to Prettier, which rewrites it before the plugin sees
+      // the text; `whippet fmt` refuses such a file (decision 0790).
+      if (!parses(input) || /\r(?!\n)/.test(input)) continue;
       checked++;
       const label = `iteration ${String(i)}: ${JSON.stringify(input)}`;
       const printWidth = next() < 0.5 ? 120 : 40;
