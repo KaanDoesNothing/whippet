@@ -15,7 +15,7 @@ imports:
 
 `@style [css|scss|sass|less] [global]`, followed by an indented stylesheet. It is the last section before the markup. `css` is the default language. `global` turns scoping off. `@style scoped` is an error whose suggestion is to remove it: scoping is the default.
 
-## Behavior
+## Behaviour
 
 Every element the component writes gets an attribute named after the component, and every selector requires it:
 

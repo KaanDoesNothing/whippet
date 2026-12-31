@@ -15,6 +15,11 @@ import type { Code } from "../ast";
  * the name of a `store` line, which must be a store (WHIP5005); `transition` marks the value of `transition:use`,
  * which must be a `defineTransition` result (WHIP5006); `options` marks a transition's options, whose unknown names
  * analysis already reports (WHIP3019).
+ *
+ * @example
+ * ```ts
+ * const role: MappingRole = { kind: "props", component: "Card" };
+ * ```
  */
 export type MappingRole =
   | { readonly kind: "props"; readonly component: string }
@@ -29,6 +34,11 @@ export type MappingRole =
 /**
  * One range of shadow text and the `.whip` range it stands for. When both lengths are equal the range maps
  * character by character; otherwise any position inside maps to the whole source range.
+ *
+ * @example
+ * ```ts
+ * const mapping: ShadowMapping = { shadowStart: 120, shadowEnd: 125, sourceStart: 30, sourceEnd: 35, role: { kind: "code" } };
+ * ```
  */
 export interface ShadowMapping {
   readonly shadowStart: number;

@@ -32,7 +32,15 @@ export interface ClientSource {
   readonly code: string;
 }
 
-/** Client modules by component id. */
+/**
+ * Client modules by component id.
+ *
+ * @example
+ * ```ts
+ * const sources: ClientSources = new Map();
+ * sources.size; // one entry per component with browser code
+ * ```
+ */
 export type ClientSources = Map<string, ClientSource>;
 
 const REGISTRY = Symbol.for("whippet.clientSources");

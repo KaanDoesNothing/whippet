@@ -2,7 +2,7 @@
  * The API reference, generated from the TypeScript types and TSDoc of `whippet-lang` (decision 0333), as the brief
  * asks ("API reference is generated from TSDoc"). The TypeScript compiler API reads each public entry point named in
  * the package's `exports`, so the reference lists exactly what an application can import, with the words written
- * next to the code. Nothing here is written by hand; a public export without TSDoc fails the build.
+ * next to the code. Nothing here is written by hand; a public export without TSDoc or an `@example` fails the build.
  */
 import ts from "typescript";
 import { join, relative } from "node:path";
@@ -107,7 +107,9 @@ function member(name: string, exported: ts.Symbol, checker: ts.TypeChecker): Api
   const kind = kindOf(declaration);
   if (kind === null) return null;
   const file = declaration.getSourceFile();
-  const { doc, examples } = docOf(symbol, checker);
+  // `export default plugin` documents the export, not the variable: prefer the export's own TSDoc when it has one.
+  const own = exported === symbol ? null : docOf(exported, checker);
+  const { doc, examples } = own !== null && own.doc !== "" ? own : docOf(symbol, checker);
   let signature = declarationText(declaration, file);
   if (kind === "const") signature += `: ${checker.typeToString(checker.getTypeOfSymbol(symbol))}`;
   if (kind === "function") {
@@ -125,8 +127,9 @@ function member(name: string, exported: ts.Symbol, checker: ts.TypeChecker): Api
 }
 
 /**
- * Every public entry point of `whippet-lang` and its exports, sorted by name. Throws, listing them, when an export
- * has no TSDoc: the brief requires it of every public export, and the reference would show an empty entry.
+ * Every public entry point of `whippet-lang` and the companion packages, and its exports, sorted by name. Throws,
+ * listing them, when an export has no TSDoc or no `@example`: CLAUDE.md requires both of every public export, and
+ * the reference would show an empty entry.
  *
  * @example
  * const modules = apiReference();
@@ -147,6 +150,8 @@ export function apiReference(): ApiModule[] {
         const found = member(exported.name, exported, checker);
         if (found === null) return [];
         if (found.doc === "") undocumented.push(`${specifier}: ${found.name} (${found.source})`);
+        else if (found.examples.length === 0)
+          undocumented.push(`${specifier}: ${found.name} has no @example (${found.source})`);
         return [found];
       })
       .sort((a, b) => a.name.localeCompare(b.name));

@@ -4,7 +4,15 @@
  */
 import type { DurationString } from "../session/duration";
 
-/** The options of a `fetch` line, as its options object evaluates (decision 0502). */
+/**
+ * The options of a `fetch` line, as its options object evaluates (decision 0502).
+ *
+ * @example
+ * ```ts
+ * // fetch posts: Post[] = "/api/posts", { lazy: true, default: [], timeout: "5s" }
+ * const options: FetchOptions<Post[]> = { lazy: true, default: [], timeout: "5s" };
+ * ```
+ */
 export interface FetchOptions<T = unknown> {
   /** `false`: the server renders `pending` and never runs this fetch; the browser runs it after load. */
   readonly server?: boolean;
@@ -32,7 +40,16 @@ export interface FetchOptions<T = unknown> {
   readonly timeout?: number | DurationString;
 }
 
-/** Why a fetch failed, as the payload and the template see it. Plain JSON, so it survives the payload. */
+/**
+ * Why a fetch failed, as the payload and the template see it. Plain JSON, so it survives the payload.
+ *
+ * @example
+ * ```ts
+ * // @if posts.error
+ * //   p Could not load posts ({posts.error.status}): {posts.error.message}
+ * const error: FetchError = { status: 404, message: "Not Found" };
+ * ```
+ */
 export interface FetchError {
   /** The HTTP status, or `0` when no answer came (network error, refused origin, not JSON). */
   readonly status: number;

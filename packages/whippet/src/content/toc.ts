@@ -3,7 +3,15 @@
  */
 import type { MarkdownHeading } from "../compiler/markdown";
 
-/** One table-of-contents entry with the headings nested below it. */
+/**
+ * One table-of-contents entry with the headings nested below it.
+ *
+ * @example
+ * ```ts
+ * const toc: TocItem[] = tableOfContents(entry.headings);
+ * toc[0]?.children.map((child) => child.text);
+ * ```
+ */
 export interface TocItem {
   readonly depth: number;
   readonly text: string;
@@ -18,7 +26,14 @@ interface MutableItem {
   readonly children: MutableItem[];
 }
 
-/** Which heading levels to include. */
+/**
+ * Which heading levels to include.
+ *
+ * @example
+ * ```ts
+ * const toc = tableOfContents(entry.headings, { minDepth: 2, maxDepth: 3 } satisfies TocOptions);
+ * ```
+ */
 export interface TocOptions {
   /** Defaults to 2, since the page title is usually the only `#` heading. */
   readonly minDepth?: number;

@@ -1,4 +1,4 @@
-@import { errorRanges } from "../../../lib/error-ranges"
+@import { errorRanges, numberingGaps } from "../../../lib/error-ranges"
 @import { errorDocs } from "../../../lib/errors"
 @import { appPages, docsChrome } from "../../../lib/site"
 @import { slug, slugToc } from "../../../lib/toc"
@@ -15,7 +15,10 @@ DocsPage(page={chrome})
   p Every compiler error has a stable code, the line and column where it happened, a code frame and, where possible, a suggestion. Codes are never reused.
   p Codes are grouped by their first digit, so the range says what kind of problem it is. Each code links to a page with a failing example, the reason and the fix. Type errors come from <a href="/tooling/check">whippet check</a>.
   @for range in ranges key range.label
+    @let gaps = numberingGaps(range.errors)
     h2(id={slug(range.label + ": " + range.title)}) {range.label}: {range.title}
+    @if gaps.length > 0
+      p(class="text-sm text-zinc-600 dark:text-zinc-400") Never assigned: {gaps.join(", ")}. These numbers were left free while features were built side by side.
     table
       thead
         tr

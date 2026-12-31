@@ -11,7 +11,7 @@ imports:
 
 `@markdown` writes Markdown inside a template. Every line indented below it belongs to the block.
 
-## Behavior
+## Behaviour
 
 The block is read like a `p.` text block: `{expression}` interpolates, `\{` writes a brace, and `//` is text. The Markdown is rendered once, when the template compiles. Values are filled in when the page renders, escaped, and never read as Markdown or HTML:
 

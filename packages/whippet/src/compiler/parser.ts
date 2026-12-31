@@ -10,7 +10,15 @@ import { createContext, span } from "./parse/context";
 
 export { sourceOffset } from "./parse/code";
 
-/** Result of {@link parse}. The tree is always complete enough to walk, even when there are errors. */
+/**
+ * Result of {@link parse}. The tree is always complete enough to walk, even when there are errors.
+ *
+ * @example
+ * ```ts
+ * const { file, diagnostics }: ParseResult = parse(source, "Card.whip");
+ * file.body.length; // walkable even when diagnostics is not empty
+ * ```
+ */
 export interface ParseResult {
   readonly file: File;
   readonly diagnostics: Diagnostic[];

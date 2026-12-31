@@ -4,7 +4,14 @@
  */
 import { redact, secretKeys } from "./redact";
 
-/** The levels, least severe first. */
+/**
+ * The levels, least severe first.
+ *
+ * @example
+ * ```ts
+ * LOG_LEVELS.indexOf("warn") > LOG_LEVELS.indexOf("info"); // true: warn is more severe
+ * ```
+ */
 export const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
 
 /**

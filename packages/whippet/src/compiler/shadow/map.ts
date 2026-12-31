@@ -3,7 +3,15 @@
  */
 import type { ShadowMapping } from "./emitter";
 
-/** A `.whip` range found for a shadow range, with the mapping it came from. */
+/**
+ * A `.whip` range found for a shadow range, with the mapping it came from.
+ *
+ * @example
+ * ```ts
+ * const range: MappedRange = { start: 30, end: 35, mapping };
+ * source.slice(range.start, range.end); // the .whip text a type error points at
+ * ```
+ */
 export interface MappedRange {
   readonly start: number;
   readonly end: number;

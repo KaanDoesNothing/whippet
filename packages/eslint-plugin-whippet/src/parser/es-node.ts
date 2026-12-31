@@ -3,19 +3,41 @@
  * nodes between trees and rewrites their positions, so it only needs their shape, not their full types.
  */
 
-/** A 1-based line and 0-based column, as ESLint expects. */
+/**
+ * A 1-based line and 0-based column, as ESLint expects.
+ *
+ * @example
+ * ```ts
+ * const start: Point = node.loc.start; // { line: 3, column: 2 }
+ * ```
+ */
 export interface Point {
   line: number;
   column: number;
 }
 
-/** ESLint's `SourceLocation`. */
+/**
+ * ESLint's `SourceLocation`.
+ *
+ * @example
+ * ```ts
+ * const { start, end }: Location = node.loc;
+ * console.log(`${start.line}:${start.column}-${end.line}:${end.column}`);
+ * ```
+ */
 export interface Location {
   start: Point;
   end: Point;
 }
 
-/** Any ESTree node, token or comment: a `type`, a `range` and a `loc`. */
+/**
+ * Any ESTree node, token or comment: a `type`, a `range` and a `loc`.
+ *
+ * @example
+ * ```ts
+ * const listener: WhipListener = { WhipLoad: (node) => console.log(node.expression.type) }; // "CallExpression"
+ * ```
+ */
 export interface EsNode {
   type: string;
   range: [number, number];

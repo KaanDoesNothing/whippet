@@ -69,8 +69,11 @@ export interface HeadScript {
  * ```
  */
 export interface HeadOptions {
+  /** `<meta>` tags with `name`, `property` and `content`, such as `{ name: "theme-color", content: "#111" }`. */
   readonly meta?: readonly HeadMeta[];
+  /** `<link>` tags, such as `{ rel: "icon", href: "/favicon.svg" }`. */
   readonly link?: readonly HeadLink[];
+  /** `<script src>` tags, such as `{ src: "/analytics.js", defer: true }`; inline scripts are refused. */
   readonly script?: readonly HeadScript[];
 }
 

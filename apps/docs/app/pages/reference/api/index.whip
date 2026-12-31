@@ -7,12 +7,12 @@
 // The API reference's index: every public entry point and its exports, generated from TSDoc (decision 0333).
 @route
   load title = "API reference"
-  load description = "Every public export of whippet-lang, generated from its types and TSDoc."
+  load description = "Every public export of whippet-lang and its companion packages, generated from their types and TSDoc."
   load entries = apiEntries()
   load chrome = docsChrome(await appPages(), "/reference/api", slugToc(2, entries.map((entry) => entry.specifier)))
 
 DocsPage(page={chrome})
-  p Everything an application can import from whippet-lang, one page per entry point. Each page is generated from the types and TSDoc comments in the source when this site is built, so it never drifts from the code. The plugin's options have their own page: <a href="/reference/options">options</a>.
+  p Everything an application can import from whippet-lang, one page per entry point, then the companion packages eslint-plugin-whippet, prettier-plugin-whippet and whippet-lang-oauth. Each page is generated from the types and TSDoc comments in the source when this site is built, so it never drifts from the code. The plugin's options have their own page: <a href="/reference/options">options</a>.
   @for entry in entries key entry.slug
     @let module = api.find((found) => found.specifier === entry.specifier)
     h2(id={slug(entry.specifier)})

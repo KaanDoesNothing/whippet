@@ -9,10 +9,9 @@ import { loadConfig } from "../config";
 import { createEngine } from "../engine";
 import { currentFlags, FLAGS_BASE } from "../flags/store";
 import { parseServeArgs } from "./commands";
+import { COMMAND_USAGE } from "./usage";
 
-const USAGE =
-  "Usage: whippet flags list [--root <dir>]\n" +
-  "       whippet flags set <name> on|off|clear [--for <identity>] [--root <dir>]";
+const USAGE = COMMAND_USAGE.flags;
 
 function usage(io: CliIo, message: string): number {
   io.stderr(`whippet flags: ${message}\n\n${USAGE}`);

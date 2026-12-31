@@ -8,7 +8,14 @@ import { dirname, relative, sep } from "node:path";
 import { parse } from "../compiler/index";
 import { compileStylesheet } from "./compile";
 
-/** One file of a style graph: its final CSS and the absolute paths of the files it imports that may carry styles. */
+/**
+ * One file of a style graph: its final CSS and the absolute paths of the files it imports that may carry styles.
+ *
+ * @example
+ * ```ts
+ * const record: StyleRecord = { css: ".card{padding:1rem}", uses: ["/app/styles/tokens.css"] };
+ * ```
+ */
 export interface StyleRecord {
   readonly css: string | null;
   readonly uses: readonly string[];

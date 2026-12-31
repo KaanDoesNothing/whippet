@@ -7,7 +7,14 @@
 import { findStop, matchBrace, skipTrivia, stripComments } from "./lex";
 import { scopeSelectorList, unwrapGlobalSelectors } from "./selector";
 
-/** A problem found in the stylesheet; `start` and `end` are offsets into the CSS text. */
+/**
+ * A problem found in the stylesheet; `start` and `end` are offsets into the CSS text.
+ *
+ * @example
+ * ```ts
+ * for (const problem of scopeCss(css, "data-w-c1").problems) console.warn(problem.message, problem.start);
+ * ```
+ */
 export interface CssProblem {
   readonly message: string;
   readonly start: number;
@@ -15,7 +22,15 @@ export interface CssProblem {
   readonly suggestion?: string;
 }
 
-/** Result of {@link scopeCss}. */
+/**
+ * Result of {@link scopeCss}.
+ *
+ * @example
+ * ```ts
+ * const scoped: ScopedCss = scopeCss(".card { padding: 1rem }", "data-w-c1");
+ * scoped.problems.length; // 0
+ * ```
+ */
 export interface ScopedCss {
   readonly css: string;
   readonly problems: readonly CssProblem[];

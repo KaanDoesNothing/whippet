@@ -10,6 +10,7 @@ import { ProjectError } from "./check/errors";
 import { prepareCheck } from "./modules/registry";
 import { projectAutoImports } from "./auto-imports/manifest";
 import { formatDiagnostic } from "./compiler/codeframe";
+import { asksForHelp, COMMAND_USAGE, hasUsage } from "./cli/usage";
 
 /** Where the command writes, so tests can capture output. */
 export interface CliIo {
@@ -24,7 +25,7 @@ Commands:
   dev [--port <n>] [--root <dir>]     Serve the project, rebuild on change and reload open pages
   build [--prerender] [--root <dir>]  Bundle the project into dist/; --prerender also writes static HTML
     --compile [--target <t>]          Also compile dist/server (server.exe), one executable with everything
-    --static                          Only dist/public: every page prerendered, for a static host
+    --static [--spa]                  Only dist/public: every page prerendered (--spa: app shells), for a static host
     --preset vercel                   Vercel's Build Output API in .vercel/output: static files and one Bun function
   start [--port <n>] [--root <dir>]   Serve the build in dist/ in production mode (PORT, HOST)
     --workers <n|auto>                Run n server processes sharing the port (Linux), restarted on crash
@@ -40,12 +41,14 @@ Commands:
   make <kind> <name> [--force]        Write a page, component, model, job, policy, test... (make list shows all)
   ui init | add <names...> | list     Set up the shadcn/ui port and copy its components into the project
   console [--env <name>] [--force]    A REPL with the app loaded: config, storage, models, jobs
-  down [--secret <s>] [--retry <n>]   Answer every route with 503 for maintenance; up brings the app back
+  down [--secret <s>] [--retry <seconds>]  Answer every route with 503 for maintenance; up brings the app back
   bench <url> [--duration <t>] [--concurrency <n>] [--max-p99 <t>]  Load-test a running app (bench --help)
 
 Options of check and types:
   -p, --project <tsconfig.json>       TypeScript config to use (default: nearest to the first path)
-  -h, --help                          Show this help
+
+Options of every command:
+  -h, --help                          Show the command's usage (whippet --help: this help)
 
 Whippet is an experiment: built out of curiosity to see what AI can do.`;
 
@@ -173,6 +176,11 @@ export async function main(args: readonly string[], io: CliIo): Promise<number> 
   if (command === undefined || command === "-h" || command === "--help" || command === "help") {
     io.stdout(USAGE);
     return command === undefined ? 2 : 0;
+  }
+  // `whippet <command> --help`: fmt, make, ui and bench print their own help; the others print their usage line.
+  if (hasUsage(command) && asksForHelp(rest)) {
+    io.stdout(COMMAND_USAGE[command]);
+    return 0;
   }
   if (command === "fmt") return runFmt(rest, io);
   if (command === "db") {

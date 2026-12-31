@@ -63,7 +63,7 @@ Besides the TypeScript, CSS and HTML scopes it borrows, the grammar uses these. 
 
 ## Limits
 
-- A TextMate grammar sees one line at a time. A text block whose element has an attribute list over several lines, such as `p(` on one line and `).` on another, is not recognized, so its text is colored as markup.
+- A TextMate grammar sees one line at a time. A text block whose element has an attribute list over several lines, such as `p(` on one line and `).` on another, is not recognised, so its text is coloured as markup.
 - The grammar knows the syntax, not the types. A prop and a local name look the same; hover tells them apart.
 - The language server reads .ts files from disk, so an unsaved change in a .ts file reaches your templates when you save it.
 - Errors in `@style` sections and `@markdown` blocks are reported when the file compiles, not yet in the editor.

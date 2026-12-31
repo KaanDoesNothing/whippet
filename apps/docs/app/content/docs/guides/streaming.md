@@ -16,9 +16,9 @@ A page with a slow load does not have to wait for it. Wrap the load in `defer()`
 
 ### `defer()` and `@await`
 
-`defer(value)` is a built-in of `@route`, like `redirect()` and `notFound()`. It starts the work and gives the template a `Deferred` value instead of the result. Loads after it run at once.
+`defer(value)` is a built-in of [`@route`](/reference/route), like `redirect()` and `notFound()`. It starts the work and gives the template a `Deferred` value instead of the result. Loads after it run at once.
 
-`@await name` renders its content when the value is ready, with the loaded value under the same name. Two branches may follow it, in this order:
+`@await name` ([control flow](/reference/control-flow)) renders its content when the value is ready, with the loaded value under the same name. Two branches may follow it, in this order:
 
 - `@pending` shows while the value loads.
 - `@catch` (or `@catch error`, to read the failure) shows when the load fails. Without `@catch`, a short message with `role="alert"` shows instead, and the error is logged.
@@ -66,7 +66,7 @@ Every `@await` then waits for its load, and the page arrives in one piece, with 
 | --- | --- | --- | --- |
 | `http.stream` | boolean | `true` | `http: { stream: false }` sends every page whole |
 
-Streaming needs nothing else: a page streams when it has an `@await` block whose value is still loading.
+Streaming needs nothing else: a page streams when it has an `@await` block whose value is still loading. Streamed pages work with [CDN cache tags](/guides/cdn-caching), and [performance](/guides/performance) shows how to measure them with `whippet bench`. Every key: [configuration reference](/reference/options#http-stream).
 
 ## Security
 

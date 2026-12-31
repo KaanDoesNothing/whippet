@@ -20,7 +20,14 @@ const SECRET_PARTS = [
   "otp",
 ] as const;
 
-/** What a redacted value is replaced with. */
+/**
+ * What a redacted value is replaced with.
+ *
+ * @example
+ * ```ts
+ * ctx.log.info("signed in", { password: "hunter2" }); // written as { password: "[redacted]" }
+ * ```
+ */
 export const REDACTED = "[redacted]";
 
 const DEPTH = 6;

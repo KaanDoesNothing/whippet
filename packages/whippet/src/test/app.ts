@@ -10,7 +10,15 @@ import type { Session } from "../index";
 import { queryHtml, type QueryableHtml } from "./query";
 import { TEST_SECRET } from "./render";
 
-/** The route a test app adds so {@link signIn} can write a real session cookie. Only test apps have it. */
+/**
+ * The route a test app adds so {@link signIn} can write a real session cookie. Only test apps have it.
+ *
+ * @example
+ * ```ts
+ * // signIn(app, user) posts to TEST_SESSION_PATH ("/__whippet/test/session") and keeps the cookie.
+ * const url = `http://localhost${TEST_SESSION_PATH}`;
+ * ```
+ */
 export const TEST_SESSION_PATH = "/__whippet/test/session";
 
 /**

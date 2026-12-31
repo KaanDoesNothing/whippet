@@ -69,7 +69,7 @@ The `flags` option is an object of flags by name. Names are letters, digits and 
 ## Security
 
 ::Callout(title="Flags stay on the server" tone="note")
-  `ctx.flags` is not copied when the context is spread or serialized, and `JSON.stringify(ctx.flags)` shows only flags marked `public`. A flag hides what the page renders; it is not access control. Check permissions in the route as well.
+  `ctx.flags` is not copied when the context is spread or serialised, and `JSON.stringify(ctx.flags)` shows only flags marked `public`. A flag hides what the page renders; it is not access control. Check permissions in the route as well.
 
 - `whippet flags` refuses to write to memory storage, where the running server would never see the change.
 - The DevTools buttons exist only under `whippet dev`.

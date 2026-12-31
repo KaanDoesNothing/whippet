@@ -41,5 +41,12 @@ export const rules = {
   "require-head": requireHead,
 } satisfies Record<string, WhipRuleModule>;
 
-/** A rule name. */
+/**
+ * A rule name.
+ *
+ * @example
+ * ```ts
+ * const name: RuleName = "no-raw-html";
+ * ```
+ */
 export type RuleName = keyof typeof rules;

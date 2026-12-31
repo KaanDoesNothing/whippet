@@ -51,7 +51,15 @@ export {
   type ShadowResult,
 } from "./shadow";
 
-/** Options for {@link compile}. */
+/**
+ * Options for {@link compile}.
+ *
+ * @example
+ * ```ts
+ * const options: CompileOptions = { filename: "views/Login.whip", id: "views/Login", dev: true };
+ * const { code } = compile(source, options);
+ * ```
+ */
 export interface CompileOptions {
   /** Path shown in diagnostics, for example `views/Login.whip`. */
   readonly filename: string;
@@ -71,6 +79,12 @@ export interface CompileOptions {
 /**
  * Result of {@link compile}. `code` is an ES module written in TypeScript (decision 0020): load it with
  * Bun's `ts` loader. It is empty when any error occurred.
+ *
+ * @example
+ * ```ts
+ * const result: CompileResult = compile(source, { filename: "Card.whip", id: "Card" });
+ * for (const diagnostic of result.diagnostics) console.error(diagnostic.code, diagnostic.message);
+ * ```
  */
 export interface CompileResult {
   readonly code: string;

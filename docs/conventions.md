@@ -71,6 +71,10 @@ lead reviews each change against them before merging. Where existing code differ
 - One term per concept (decision 0626): page, live component, action, load, server route, middleware. Not "API
   route", "server component" or "loader" (Bun's loader is the only loader).
 - Every code sample is checked by the build. Experiment notice stays on every page.
+- British spelling in prose (`behaviour`, `colour`, `initialise`, `defence`, `cancelled`); names keep the spelling
+  of the API, CSS or product they name (`colorMode`, "color mode", `text-center`) (decision 0835).
+- Every public export has TSDoc with an `@example`, and every CLI option its line on `/reference/cli`; tests fail
+  otherwise (decision 0835).
 
 ## Code
 

@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 import type { AppDatabase, MigrationStatus } from "../db/index";
 import { newMigration } from "../db/migrations";
 import { isData, type Data, type ModelMap } from "../data/data";
+import { COMMAND_USAGE } from "./usage";
 
 /** Where the command writes, as `CliIo` in cli.ts. */
 interface Io {
@@ -17,15 +18,7 @@ interface Io {
   readonly stderr: (text: string) => void;
 }
 
-export const DB_USAGE = `Usage: whippet db <command> [--root <dir>]
-
-Commands:
-  migrate          Apply pending migrations from app/db/migrations
-  rollback         Undo the last migration with its down part (--steps <n> for more)
-  status           List migrations and whether each is applied
-  fresh            Drop every table and migrate again (refused in production without --force)
-  seed             Run app/db/seed.ts (needs app/db.ts to export defineData)
-  new <name>       Create the next migration file (--ts for a TypeScript one)`;
+const DB_USAGE = COMMAND_USAGE.db;
 
 const COMMANDS = ["migrate", "rollback", "status", "fresh", "seed", "new"];
 
