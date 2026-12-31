@@ -51,7 +51,7 @@ export type Severity = "error" | "warning";
  * ```
  */
 export interface Diagnostic {
-  /** Stable code such as `WHIP1001`. Each code has its own page under `apps/docs/errors/`. */
+  /** Stable code such as `WHIP1001`. Each code has a docs page, `/errors/whip1001` (`apps/docs/lib/errors.ts`). */
   readonly code: DiagnosticCode;
   readonly severity: Severity;
   readonly message: string;
