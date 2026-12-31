@@ -69,7 +69,7 @@ const LAYOUT = "@doctype\nhtml\n  head\n    @whippetHead\n  body\n    @children\
 
 describe("mergeConfig", () => {
   test("merges plain objects and replaces everything else", () => {
-    const merged: object = mergeConfig<object>(
+    const merged = mergeConfig<object>(
       { session: { maxAge: "8h", cookie: { name: "a" } }, list: [1, 2], keep: 1 },
       { session: { cookie: { secure: true } }, list: [3], gone: undefined },
     );
