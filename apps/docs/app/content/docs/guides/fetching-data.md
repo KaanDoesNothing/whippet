@@ -38,6 +38,7 @@ An object literal after the URL, checked by the compiler (WHIP3025):
 | `dedupe` | `"cancel"` or `"defer"` | `"cancel"` | What `refresh()` does while a request runs: abort it and start again, or wait for it. A changed URL always aborts. |
 | `headers` | `Record<string, string>` | none | Extra request headers. `accept: application/json` is always sent. |
 | `credentials` | `"same-origin"`, `"include"` or `"omit"` | `"same-origin"` | Cookies. With `"include"` the server forwards the visitor's cookies to same-origin calls while rendering, and the browser sends cookies to listed origins. |
+| `timeout` | seconds or a duration such as `"30s"` | `fetch.timeout` | How long the server waits for the line while rendering, body included, before it becomes `error`. Requests the browser makes have no limit. |
 
 `fetch posts: Post[] = url` types `data` as `Post[] | null`; `whippet check` checks the URL, the options and every use of the result.
 
@@ -49,6 +50,12 @@ Relative URLs are joined to `runtimeConfig.public.apiBase` when it is set, so on
 
 The list is checked on the server and in the browser, and when the config has a Content Security Policy, its `connect-src` gets the listed origins (starting from `default-src` when it has no `connect-src` of its own).
 
+The page's own origin on the server is the origin of `site.url` when the config sets it, not the request's `Host` header, which the client writes. Relative URLs resolve against it and are answered in process. Outside production, the dev server's own address (`http://localhost:3000`) counts as the own origin too, so a line written against it keeps working.
+
+## Time and size limits
+
+On the server each line has `fetch.timeout` (default 10 seconds) to answer, body included, and may read at most `fetch.maxSize` (default `"5mb"`). A slower or larger answer is cancelled and becomes `error` with status `0`, and the page renders its error state instead of waiting. A line's own `timeout` option replaces the config's for that line.
+
 ## Security
 
 ::Callout(title="Everything in the payload is visible to users" tone="warning")
@@ -57,6 +64,8 @@ The list is checked on the server and in the browser, and when the config has a 
 - The payload is escaped like all JSON Whippet writes into a page: `<`, `>` and `&` become JSON Unicode escapes, so no value can close the tag or start markup.
 - The visitor's cookies reach an in-process call only with `credentials: "include"`. Without it, the API sees an anonymous request even while the server renders a signed-in page.
 - Browser code is compiled ahead of time, so a page with `fetch` lines still works under `script-src 'self'` without `'unsafe-eval'`.
+- A slow or huge answer from a listed origin cannot hold the render or the server's memory: the time and size limits above end it.
+- With the page cache on, set `site.url`: without it, the cache keys pages on the request's host as well, so a request with a forged `Host` header cannot fill the entry other visitors get.
 
 ## Limits
 
@@ -64,3 +73,4 @@ The list is checked on the server and in the browser, and when the config has a 
 - Smooth navigation loads the next page's HTML, which carries its payload, so moving between server-rendered or prerendered pages never calls the API from the browser.
 - Results are JSON data: dates arrive as strings, and Maps and class instances are not supported.
 - Only `GET` requests. Send changes with an action of a live component or a server route.
+- `fetch.timeout`, a line's `timeout` and `fetch.maxSize` limit the server only; a slow request in the browser keeps the line `pending`.

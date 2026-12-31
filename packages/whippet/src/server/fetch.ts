@@ -8,14 +8,20 @@
  * `credentials: "include"`. Outside a page request (a live action, a component rendered on its own), on pages
  * rendered for the browser only (`render: "client"`, decision 0506), and for `server: false`, `lazy: true` and
  * `immediate: false`, nothing is fetched here and the template renders `pending` (or the idle state).
+ *
+ * Each line has a time limit and a size limit (`fetch.timeout`, `fetch.maxSize`, decision 0816); the page's own
+ * origin is `site.url`'s when it is set, never the request's `Host` header alone (decision 0817).
  */
 import { keepDataScope } from "../data/scope";
+import { DEFAULT_FETCH_MAX_SIZE, DEFAULT_FETCH_TIMEOUT } from "../fetch-config";
+import { formatSize } from "./size";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
   PAYLOAD_ID,
   fetchOptions,
   payloadKey,
   pick,
+  timeoutMs,
   urlText,
   withBase,
   type FetchError,
@@ -50,6 +56,20 @@ export interface FetchScope {
   readonly apiBase: unknown;
   /** The page renders for the browser only: no fetch runs on the server (decision 0506). */
   readonly clientOnly: boolean;
+  /**
+   * The page's own origin, `site.url`'s (decision 0817): same-origin lines and relative URLs use it. Default: the
+   * request's origin, which comes from its `Host` header.
+   */
+  readonly origin?: string;
+  /**
+   * Whether the request's own origin also counts as the page's when `origin` is set: on in development, so a line
+   * written against `localhost` keeps working while `site.url` names the production host.
+   */
+  readonly requestOrigin?: boolean;
+  /** Milliseconds a line may take, body included, unless it sets `timeout`. Default 10 s (decision 0816). */
+  readonly timeout?: number;
+  /** Bytes a line may read. Default 5 MiB (decision 0816). */
+  readonly maxSize?: number;
 }
 
 interface Running extends FetchScope {
@@ -139,10 +159,15 @@ const MAX_REDIRECTS = 5;
  * included, and the answer would land in the page's payload (decision 0796). Credentials set by the line do not
  * follow a redirect to another origin, as in browsers.
  */
-async function fetchListed(target: URL, headers: Headers, allowed: (origin: string) => boolean): Promise<Response> {
+async function fetchListed(
+  target: URL,
+  headers: Headers,
+  allowed: (origin: string) => boolean,
+  signal: AbortSignal,
+): Promise<Response> {
   let url = target;
   for (let hop = 0; ; hop += 1) {
-    const response = await fetch(url, { headers, redirect: "manual" });
+    const response = await fetch(url, { headers, redirect: "manual", signal });
     const location = response.headers.get("location");
     if (response.status < 300 || response.status > 399 || location === null) return response;
     if (hop === MAX_REDIRECTS) throw new Error(`More than ${String(MAX_REDIRECTS)} redirects from ${target.href}.`);
@@ -157,19 +182,89 @@ async function fetchListed(target: URL, headers: Headers, allowed: (origin: stri
   }
 }
 
+/** Settles with `work`, or rejects with the signal's reason once it aborts, whichever comes first. */
+async function within<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
+  signal.throwIfAborted();
+  let stop = (): void => undefined;
+  const aborted = new Promise<never>((_, reject) => {
+    stop = () => {
+      const reason: unknown = signal.reason;
+      reject(reason instanceof Error ? reason : new Error(String(reason)));
+    };
+    signal.addEventListener("abort", stop, { once: true });
+  });
+  try {
+    return await Promise.race([work, aborted]);
+  } finally {
+    signal.removeEventListener("abort", stop);
+  }
+}
+
+/** Thrown when an answer is over the size limit; its message goes into the line's `error`. */
+class TooLarge extends Error {}
+
+/**
+ * Reads a JSON answer of at most `maxSize` bytes. The `Content-Length` is checked first, then the bytes as they
+ * arrive, since a chunked answer has none: a huge answer is cancelled, never buffered whole (decision 0816).
+ */
+async function readJson(response: Response, maxSize: number, signal: AbortSignal): Promise<unknown> {
+  const tooLarge = (): TooLarge => new TooLarge(`The answer is larger than ${formatSize(maxSize)} (fetch.maxSize).`);
+  const length = Number(response.headers.get("content-length") ?? "");
+  if (Number.isFinite(length) && length > maxSize) {
+    await response.body?.cancel().catch(() => undefined);
+    throw tooLarge();
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const reader = response.body?.getReader();
+  try {
+    for (;;) {
+      if (reader === undefined) break;
+      const { done, value } = await within(signal, reader.read());
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxSize) throw tooLarge();
+      chunks.push(value);
+    }
+  } catch (error) {
+    // The rest of the body is not wanted; a failure to cancel it changes nothing.
+    await reader?.cancel().catch(() => undefined);
+    throw error;
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+/** The line's own `timeout` in milliseconds, else the config's; `null` when the line's value is not a duration. */
+function timeoutOf(running: Running, options: ReturnType<typeof fetchOptions>): number | null {
+  const own = timeoutMs(options.timeout);
+  return own === undefined ? (running.timeout ?? DEFAULT_FETCH_TIMEOUT * 1000) : own;
+}
+
 async function request(running: Running, url: string, options: ReturnType<typeof fetchOptions>): Promise<PayloadEntry> {
+  const requested = new URL(running.request.url);
+  // `site.url`'s origin when the config has one: the `Host` header is the client's to write (decision 0817).
+  const own = running.origin ?? requested.origin;
   let target: URL;
   try {
-    target = new URL(withBase(url, running.apiBase), running.request.url);
+    target = new URL(withBase(url, running.apiBase), new URL(requested.pathname + requested.search, own));
   } catch {
     return { error: { status: 0, message: `Not a URL: ${url}` } };
   }
-  const own = new URL(running.request.url).origin;
   const base =
     typeof running.apiBase === "string" && running.apiBase !== "" ? new URL(running.apiBase, own).origin : own;
-  const same = target.origin === own;
+  const same = target.origin === own || (running.requestOrigin === true && target.origin === requested.origin);
   if (!same && target.origin !== base && !running.origins.includes(target.origin)) {
     return { error: { status: 0, message: `${target.origin} is not in the fetch origins of the config.` } };
+  }
+  const timeout = timeoutOf(running, options);
+  if (timeout === null) {
+    return { error: { status: 0, message: `${JSON.stringify(options.timeout)} is not a duration for \`timeout\`.` } };
   }
   const headers = new Headers(options.headers ?? {});
   headers.set("accept", "application/json");
@@ -179,21 +274,29 @@ async function request(running: Running, url: string, options: ReturnType<typeof
     const cookie = running.request.headers.get("cookie");
     if (options.credentials === "include" && cookie !== null) headers.set("cookie", cookie);
   }
+  // One limit for the whole line: the answer, its redirects and its body (decision 0816).
+  const signal = AbortSignal.timeout(timeout);
   try {
     // The in-process dispatch gets its own client span and traceparent; other origins go through the traced
     // global fetch (decision 0723).
     const response = same
-      ? await traceOutgoing("GET", target, headers, () =>
-          // The app's request enters its own data scope; the page keeps its own once it answered.
-          keepDataScope(() => running.dispatch(new Request(target, { headers }))),
+      ? await within(
+          signal,
+          traceOutgoing("GET", target, headers, () =>
+            // The app's request enters its own data scope; the page keeps its own once it answered.
+            keepDataScope(() => running.dispatch(new Request(target, { headers, signal }))),
+          ),
         )
-      : // The own origin comes from the request's `Host` header, so a redirect may not reach it over the network.
+      : // The request's origin comes from its `Host` header, so a redirect may not reach it over the network.
         await fetchListed(
           target,
           headers,
-          (origin) => origin !== own && (origin === base || running.origins.includes(origin)),
+          (origin) =>
+            origin !== own && origin !== requested.origin && (origin === base || running.origins.includes(origin)),
+          signal,
         );
     if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
       return {
         error: {
           status: response.status,
@@ -201,8 +304,12 @@ async function request(running: Running, url: string, options: ReturnType<typeof
         },
       };
     }
-    return { data: pick(await response.json(), options.pick) };
+    return { data: pick(await readJson(response, running.maxSize ?? DEFAULT_FETCH_MAX_SIZE, signal), options.pick) };
   } catch (error) {
+    if (signal.aborted && !(error instanceof TooLarge)) {
+      const seconds = String(timeout / 1000);
+      return { error: { status: 0, message: `No answer from ${target.origin} within ${seconds} s (fetch.timeout).` } };
+    }
     return { error: { status: 0, message: error instanceof Error ? error.message : String(error) } };
   }
 }

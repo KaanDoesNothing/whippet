@@ -28,6 +28,7 @@ redirects.
 ## Not changed
 
 Same-origin lines are dispatched in process and never follow redirects (a 3xx answer is an error, as before). No
-time or size limit was added to answers from listed origins; that is an availability trade-off recorded in 0795.
+time or size limit was added to answers from listed origins; that is an availability trade-off recorded in 0795,
+since settled by [0816](0816-fetch-line-limits.md).
 
 Test: `packages/whippet/test/security/audit.test.ts`, "server-side fetch lines and redirects (0796)".

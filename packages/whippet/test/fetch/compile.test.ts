@@ -94,6 +94,10 @@ describe("checks", () => {
     expect(found[1]).toContain('`dedupe` of a `fetch` line is "cancel" or "defer".');
   });
 
+  test("timeout is an option (decision 0816)", () => {
+    expect(problems('@client\n  fetch a = "/a", { timeout: "30s" }\n\np {a.data}\n')).toEqual([]);
+  });
+
   test("options with computed names are refused", () => {
     expect(problems('@client\n  fetch a = "/a", { ["lazy"]: true }\n\np {a.data}\n')[0]).toContain(
       "The options of a `fetch` line need plain names",

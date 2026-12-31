@@ -19,6 +19,8 @@ export default defineConfig({
         actions: ["list", "show", "create", "update", "delete"],
         filters: ["status", "authorId"],
         sort: ["createdAt", "title"],
+        // The columns answered: every column here, listed because nothing is answered by default (decision 0815).
+        fields: ["title", "body", "status", "authorId", "authorName", "createdAt", "updatedAt"],
         writable: ["title", "body", "status"],
         perPage: 20,
         maxPerPage: 100,

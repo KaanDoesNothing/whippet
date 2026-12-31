@@ -110,6 +110,18 @@ file(
   p.error {remote.error.message}
 `,
 );
+// The page's own origin, written out, as a line written against the dev server would (decision 0817).
+file(
+  "app/pages/absolute.whip",
+  `@client
+  fetch posts: { id: number }[] = "http://localhost/api/posts", { pick: ["id"] }
+
+@if posts.error
+  p.error {posts.error.message}
+@else
+  p.ok {posts.data?.length ?? 0} posts
+`,
+);
 file(
   "app/pages/shell/index.whip",
   `@client
@@ -283,5 +295,29 @@ describe("fetch lines on the server", () => {
     expect(JSON.parse(chunk.replaceAll("&quot;", '"'))).toEqual({ [key(2)]: { data: [{ id: 21 }] } });
     expect(counted()).toBe(2);
     expect(html).not.toContain("hunter2");
+  });
+});
+
+describe("the page's own origin is site.url's (0817)", () => {
+  const site = { url: "https://example.com", sitemap: false } as const;
+
+  test("in production, the Host header no longer names the own origin", async () => {
+    const production = app({ site, production: true });
+    // Relative lines still go to the app, in process, whatever the Host header says.
+    expect(await get("/", production)).toContain('<li data-w-key="11">Post &lt;1&gt;</li>');
+    expect(counted()).toBe(1);
+    // A line naming the request's host is another origin now, refused without a request.
+    const html = await get("/absolute", production);
+    expect(html).toContain("http://localhost is not in the fetch origins of the config.");
+    expect(counted()).toBe(0);
+  });
+
+  test("outside production the dev server's own address keeps working", async () => {
+    expect(await get("/absolute", app({ site }))).toContain('<p class="ok">1 posts</p>');
+    expect(counted()).toBe(1);
+  });
+
+  test("without site.url the request's origin is the own origin, as before", async () => {
+    expect(await get("/absolute", app({ production: true }))).toContain('<p class="ok">1 posts</p>');
   });
 });

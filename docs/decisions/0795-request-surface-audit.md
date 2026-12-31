@@ -13,11 +13,11 @@ without it, in `packages/whippet/test/security/audit.test.ts`; the attack reques
 
 ## Findings
 
-| #   | Severity | Where             | Problem                                                                                                                        | Outcome                                                                         |
-| --- | -------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| 1   | Medium   | `server/fetch.ts` | Server-side `fetch` lines followed redirects from a listed origin to any host (SSRF, answer reflected in the page payload).    | Fixed, [0796](0796-fetch-line-redirects.md).                                    |
-| 2   | Low      | `forms/flash.ts`  | A `;` in the path added attributes to the refused-post cookie's `Set-Cookie`; the clearing cookie used the request's own path. | Fixed, [0797](0797-form-cookie-path.md).                                        |
-| 3   | Medium   | blueprint guide   | The guide said answered fields are opt-in; without `fields` every column of the model is answered, a password hash included.   | Docs fixed; default kept and raised, [0798](0798-blueprint-answered-fields.md). |
+| #   | Severity | Where             | Problem                                                                                                                        | Outcome                                                                                                              |
+| --- | -------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 1   | Medium   | `server/fetch.ts` | Server-side `fetch` lines followed redirects from a listed origin to any host (SSRF, answer reflected in the page payload).    | Fixed, [0796](0796-fetch-line-redirects.md).                                                                         |
+| 2   | Low      | `forms/flash.ts`  | A `;` in the path added attributes to the refused-post cookie's `Set-Cookie`; the clearing cookie used the request's own path. | Fixed, [0797](0797-form-cookie-path.md).                                                                             |
+| 3   | Medium   | blueprint guide   | The guide said answered fields are opt-in; without `fields` every column of the model is answered, a password hash included.   | Docs fixed, [0798](0798-blueprint-answered-fields.md); `fields` required, [0815](0815-blueprint-fields-required.md). |
 
 ## Checked and found sound
 
@@ -62,6 +62,11 @@ same-site` and `cross-site`, `Origin: null`, other ports, subdomains, `localhost
   bearer token, or a loopback address without forwarding headers.
 
 ## Open trade-offs, flagged for review
+
+All four were settled on the safer side on 2026-12-31: [0816](0816-fetch-line-limits.md) (fetch limits),
+[0817](0817-fetch-own-origin-and-cache-host.md) (own origin and page cache key),
+[0818](0818-account-ids-never-reused.md) (account ids) and [0815](0815-blueprint-fields-required.md) (blueprint
+`fields`). The notes below are kept as they were written.
 
 - **No time or size limit on server-side `fetch` lines.** A slow or huge answer from a listed origin holds the
   render. Adding `AbortSignal.timeout` would change behaviour for slow APIs that work today; documented instead.

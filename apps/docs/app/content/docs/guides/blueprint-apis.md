@@ -5,7 +5,7 @@ imports:
   Snippet: ../../../components/Snippet.whip
 ---
 
-A blueprint turns a [model](/guides/models) into a JSON API without writing routes: list with filters, sorting and pages, show, create, update and delete under `/api/<model>`. Nothing is exposed until you list it: the actions, the filters, the sortable fields and the fields a client may write. Answered fields are the exception: without `fields`, every column of the model is answered, so list `fields` for any model with columns a client must not read. Every request is checked by the model's [policy](/guides/authorization).
+A blueprint turns a [model](/guides/models) into a JSON API without writing routes: list with filters, sorting and pages, show, create, update and delete under `/api/<model>`. Nothing is exposed until you list it: the actions, the filters, the sortable fields, the fields answered and the fields a client may write. Every request is checked by the model's [policy](/guides/authorization).
 
 The blog API example opts its posts model in, in `whippet.config.ts`:
 
@@ -39,7 +39,7 @@ curl -X DELETE localhost:3000/api/posts/7
 
 ## Options
 
-`defineBlueprints({ data, models })` from `whippet-lang/data` takes the app's `defineData` object and a blueprint per model key, and goes in the `blueprints` option. It is checked at startup: a name that is not a column, a writable key or timestamp, or a page size out of range stops the app with a `whippet: blueprints.models.<key>...` message.
+`defineBlueprints({ data, models })` from `whippet-lang/data` takes the app's `defineData` object and a blueprint per model key, and goes in the `blueprints` option. It is checked at startup: a name that is not a column, a writable key or timestamp, a page size out of range, or a missing `fields` or `writable` list stops the app with a `whippet: blueprints.models.<key>...` message.
 
 | Option       | Type                                                 | Default                             | Example                                         |
 | ------------ | ---------------------------------------------------- | ----------------------------------- | ----------------------------------------------- |
@@ -47,7 +47,7 @@ curl -X DELETE localhost:3000/api/posts/7
 | `policy`     | policy name                                          | the model key                       | `"articles"`                                    |
 | `filters`    | columns, not JSON ones                               | none                                | `["status", "authorId"]`                        |
 | `sort`       | columns                                              | none                                | `["createdAt"]`                                 |
-| `fields`     | columns answered and selectable                      | every column                        | `["title", "status"]`                           |
+| `fields`     | columns answered and selectable                      | required for list, show, create, update | `["title", "status"]`                       |
 | `writable`   | declared columns, not the key                        | none (needed for create and update) | `["title", "body"]`                             |
 | `perPage`    | 1 to 1000                                            | `20`                                | `50`                                            |
 | `maxPerPage` | 1 to 1000                                            | `100`                               | `200`                                           |
@@ -73,7 +73,7 @@ Every error is JSON, `{ "status", "error" }`, and no answer is cached (`cache-co
 - **Deny by default.** Without a policy of the blueprint's name every request is refused; a missing rule refuses its action; guests get `401`.
 - **Mass assignment.** Only `writable` fields are accepted. Any other field, including the key, timestamps and server-set columns, is a `422` rather than dropped silently. `assign` values win over the body.
 - **No arbitrary columns.** Filters, sorts and fields outside the lists are a `400`, so a client cannot probe hidden columns. Values become query parameters; nothing is spliced into SQL.
-- **Answered columns.** Without `fields`, a blueprint answers every column of its model, including any password hash, token or internal note stored in it. List `fields` whenever a model holds a column that the policy's users may not read; a column left out of `fields` cannot be selected with `?fields=` either.
+- **Answered columns.** A blueprint answers only the columns in `fields`, plus the key. `fields` is required whenever `list`, `show`, `create` or `update` is enabled, so a password hash, token or internal note added to a model later is never answered by accident; a column left out of `fields` cannot be selected with `?fields=` either. Without it, startup stops with `whippet: blueprints.models.posts.fields: list, show answer rows, so list the columns a client may read: fields: ["title", "body", "status"]. ...`.
 - **Rows per user.** Show, update and delete check the policy with the row, and `scope` narrows every query in SQL. A filter is added to the scope, never in place of it.
 - **Cross-site requests** are refused before the handler, as for every route, and writes need `application/json`, which a plain HTML form cannot send.
 

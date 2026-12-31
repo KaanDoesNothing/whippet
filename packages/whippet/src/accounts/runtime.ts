@@ -327,8 +327,14 @@ export function createAccounts(config: AccountsConfig, env: AccountsEnvironment)
 
   /** Signs `user` in on this request: always under a new session id (fixation protection). */
   const establish = async (ctx: ResolvedContext, user: AccountUser): Promise<void> => {
-    // `Session` is the app's own type; accounts always owns `userId` and `authVersion` in it (decision 0563).
-    const data = { ...config.session(user), userId: user.id, authVersion: user.authVersion } as unknown as Session;
+    // `Session` is the app's own type; accounts always owns `userId`, `authVersion` and `userCreatedAt` in it
+    // (decisions 0563 and 0818). The creation time tells a later account under a reused id from this one.
+    const data = {
+      ...config.session(user),
+      userId: user.id,
+      authVersion: user.authVersion,
+      userCreatedAt: user.createdAt,
+    } as unknown as Session;
     await ctx.session.set(data);
     const state = states.get(ctx);
     if (state !== undefined) {
@@ -523,12 +529,14 @@ export function createAccounts(config: AccountsConfig, env: AccountsEnvironment)
         const version: unknown = Reflect.get(data, "authVersion");
         if (typeof version !== "number" || typeof id !== "string") return; // a session the app wrote itself
         const user = await store.findUserById(id);
-        if (user?.authVersion === version) {
+        // A custom store that reuses the id of a deleted account would otherwise hand its leftover sessions to
+        // the next account with that id: that account was created later (decision 0818).
+        if (user?.authVersion === version && Reflect.get(data, "userCreatedAt") === user.createdAt) {
           state.user = user;
           state.via = "session";
           return;
         }
-        // Signed out everywhere, password changed, or deleted: this session ends now.
+        // Signed out everywhere, password changed, deleted, or another account under the same id: it ends now.
         await ctx.session.clear();
       }
       const remembered = config.rememberFor === null ? undefined : cookies.get(rememberName);

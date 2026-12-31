@@ -85,6 +85,7 @@ Emails go out after the response, so a test waits for them with `accountsSettled
 - **Rate limits:** per address and per client, before any handler runs. `max` can be lower, never off.
 - **Cross-site posts:** every accounts form refuses other sites, even with `crossSite: false`. Signing out is a post, so a link cannot sign anyone out.
 - **Links in emails** use `site.url`, never the request's `Host` header, in production.
+- **Custom stores** must never reuse an id: a session names its user by id. Use UUIDs, or integer keys that never go back (SQLite `AUTOINCREMENT`), and keep `createdAt` as it was set. Sessions also carry the account's `createdAt` and end when it differs, so a leftover session of a deleted account cannot open a later one under the same id.
 
 ::Callout(title="Memory store" tone="warning")
   `memoryAccountStore()` loses every account on restart and is not shared between processes. Use it for tests and examples; production refuses to start without a `store`.

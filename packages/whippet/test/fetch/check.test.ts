@@ -27,6 +27,14 @@ describe("fetch lines in whippet check", () => {
     expect(found[0]).toContain("Type 'string' is not assignable to type 'number'.");
   });
 
+  test("timeout is seconds or a duration string (decision 0816)", () => {
+    expect(typeProblems('@client\n  fetch a = "/a", { timeout: "30s" }\n\np {a.pending}\n')).toEqual([]);
+    const found = typeProblems('@client\n  fetch a = "/a", { timeout: "soon" }\n\np {a.pending}\n');
+    expect(found).toHaveLength(1);
+    expect(found[0]).toStartWith("WHIP5001 2:17");
+    expect(found[0]).toContain("The types of 'timeout' are incompatible");
+  });
+
   test("a well-typed line has no problems", () => {
     expect(
       typeProblems(
