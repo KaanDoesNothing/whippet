@@ -20,3 +20,5 @@ packages/whippet/src/emoji/data.ts
 
 # Written by `whippet make:migration`; compared byte for byte, so not reformatted.
 **/migrations/.snapshot.json
+# Written by bench/run.ts --update on CI (decision 0646).
+bench/baseline.ci.json
