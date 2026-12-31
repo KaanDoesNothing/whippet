@@ -1,0 +1,14 @@
+@import { cn } from "whippet-lang/ui"
+
+// FieldGroup (decision 0674), from shadcn/ui (MIT): fields stacked with even spacing. It is a container query
+// context, so a `responsive` Field lays out by the group's width, not the window's.
+@props
+  class: string = ""
+  ...attrs
+
+div(
+  class={cn("group/field-group @container/field-group flex w-full flex-col gap-7 data-[slot=checkbox-group]:gap-3 [&>[data-slot=field-group]]:gap-4", className)}
+  data-slot="field-group"
+  {...attrs}
+)
+  @children

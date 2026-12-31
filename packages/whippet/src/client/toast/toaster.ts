@@ -25,12 +25,19 @@ export interface ToastOptions {
   readonly duration?: number;
   /** The dismiss button's accessible name. Default: "Dismiss" in the page's language. */
   readonly dismissLabel?: string;
+  /** A second line under the message (decision 0678). */
+  readonly description?: string;
+  /**
+   * A button that sends `event` on `window` (with `detail`) and closes the toast, so a handler such as
+   * `on:undo.window={...}` runs it (decision 0678).
+   */
+  readonly action?: { readonly label: string; readonly event: string; readonly detail?: unknown };
 }
 
 const CSS = `[data-w-toasts]{position:fixed;inset:auto 1rem 1rem auto;z-index:2147483000;display:flex;flex-direction:column;gap:.5rem;max-width:min(24rem,calc(100vw - 2rem))}
 [data-w-toast]{display:flex;align-items:flex-start;gap:.75rem;padding:.75rem 1rem;border-radius:.5rem;border-left:4px solid #2563eb;background:#fff;color:#111827;box-shadow:0 4px 16px rgb(0 0 0/.15);font:inherit}
 [data-w-toast=success]{border-left-color:#15803d}[data-w-toast=warning]{border-left-color:#b45309}[data-w-toast=error]{border-left-color:#b91c1c}
-[data-w-toast] p{flex:1;margin:0}
+[data-w-toast] p{flex:1;margin:0}[data-w-toast-text]{flex:1;display:grid;gap:.125rem}[data-w-toast-text] p+p{opacity:.8;font-size:.875em}
 [data-w-toast] button{all:unset;cursor:pointer;padding:0 .25rem;border-radius:.25rem;font-size:1.25rem;line-height:1}
 [data-w-toast] button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media (prefers-color-scheme:dark){:root:not(.light) [data-w-toast]{background:#1f2937;color:#f9fafb}}
@@ -97,7 +104,20 @@ export function mountToasts(): Region {
 export function showToast(message: string, options: ToastOptions = {}): () => void {
   const region = mountToasts();
   const close = h("button", { type: "button", "aria-label": options.dismissLabel ?? helperLabels().dismiss }, ["×"]);
-  const item = h("div", { "data-w-toast": options.tone ?? "info" }, [h("p", {}, [message]), close]);
+  const tone = options.tone ?? "info";
+  const text = h("div", { "data-w-toast-text": "" }, [h("p", {}, [message])]);
+  if (options.description !== undefined) text.append(h("p", {}, [options.description]));
+  const item = h("div", { "data-w-toast": tone }, [text]);
+  const action = options.action;
+  if (action !== undefined) {
+    const run = h("button", { type: "button", "data-w-toast-action": "" }, [action.label]);
+    run.addEventListener("click", () => {
+      window.dispatchEvent(new CustomEvent(action.event, { detail: action.detail }));
+      dismiss();
+    });
+    item.append(run);
+  }
+  item.append(close);
   let left = options.duration ?? 5000;
   let started = 0;
   let handle: ReturnType<typeof setTimeout> | undefined;

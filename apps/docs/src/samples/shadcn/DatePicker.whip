@@ -1,0 +1,3 @@
+@import DatePicker from "whippet-lang/ui/shadcn/DatePicker.whip"
+
+DatePicker(id="sample-date" label="Due date" value="2026-12-24" name="due")

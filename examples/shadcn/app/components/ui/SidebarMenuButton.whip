@@ -1,0 +1,25 @@
+@import { cn, type ElementTag } from "whippet-lang/ui"
+
+// SidebarMenuButton (decision 0677), from shadcn/ui (MIT): the link (with `href`) or button of a SidebarMenuItem.
+// `active` marks the current page with `aria-current="page"`; `as` renders another element (decision 0673).
+@props
+  href: string | null = null
+  active: boolean = false
+  size: "default" | "sm" | "lg" = "default"
+  as: ElementTag | null = null
+  class: string = ""
+  ...attrs
+
+@let tag = as ?? (href === null ? "button" : "a")
+@let sizes = { default: "h-8 text-sm", sm: "h-7 text-xs", lg: "h-12 text-sm" }
+
+{tag}(
+  href={href}
+  type={tag === "button" ? "button" : null}
+  aria-current={active && href !== null ? "page" : null}
+  class={cn("flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-start outline-hidden ring-sidebar-ring transition-[width,height,padding] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium motion-reduce:transition-none [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0", sizes[size], className)}
+  data-active={active ? "true" : null}
+  data-slot="sidebar-menu-button"
+  {...attrs}
+)
+  @children

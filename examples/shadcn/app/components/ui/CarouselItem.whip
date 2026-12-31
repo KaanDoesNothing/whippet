@@ -1,0 +1,18 @@
+@import { cn } from "whippet-lang/ui"
+
+// CarouselItem (decision 0676), from shadcn/ui (MIT): one slide of a Carousel. It fills the view; `class="basis-1/3"`
+// shows three at once. `label` names it, such as "2 of 5".
+@props
+  label: string
+  class: string = ""
+  ...attrs
+
+div(
+  role="group"
+  aria-roledescription="slide"
+  aria-label={label}
+  class={cn("min-w-0 shrink-0 grow-0 basis-full snap-start", className)}
+  data-slot="carousel-item"
+  {...attrs}
+)
+  @children

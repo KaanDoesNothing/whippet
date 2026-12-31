@@ -1,0 +1,88 @@
+@import { cn } from "whippet-lang/ui"
+@import LucideIcon from "./LucideIcon.whip"
+
+// ResizableHandle (decision 0677), shadcn/ui's resize handle between two ResizablePanel calls: a focusable separator
+// (WAI-ARIA window splitter) that the pointer drags and the arrow keys move by 5% (10% with Shift); Home and End go
+// to `min` and `max`. `value` is the panel before it, in percent of the two panels, and bindable (decision 0671).
+// `label` names it; `withHandle` draws a grip.
+@props
+  label: string = "Resize"
+  value: number = 50
+  min: number = 10
+  max: number = 90
+  withHandle: boolean = false
+  class: string = ""
+  on:valuechange: number
+  ...attrs
+
+@client
+  state dragging = false
+
+div(
+  role="separator"
+  tabindex="0"
+  aria-label={label}
+  aria-valuenow={Math.round(value)}
+  aria-valuemin={min}
+  aria-valuemax={max}
+  class={cn("relative flex w-px shrink-0 touch-none items-center justify-center bg-border outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 in-data-[direction=vertical]:h-px in-data-[direction=vertical]:w-full in-data-[direction=vertical]:after:inset-x-0 in-data-[direction=vertical]:after:left-0 in-data-[direction=vertical]:after:h-2 in-data-[direction=vertical]:after:w-full in-data-[direction=vertical]:after:translate-x-0 in-data-[direction=vertical]:after:-translate-y-1/2 in-data-[direction=vertical]:cursor-row-resize cursor-col-resize", className)}
+  data-slot="resizable-handle"
+  on:keydown={
+    const handle = $event.currentTarget;
+    if (!(handle instanceof HTMLElement) || handle.parentElement === null) return;
+    const vertical = handle.parentElement.getAttribute("data-direction") === "vertical";
+    const rtl = getComputedStyle(handle).direction === "rtl";
+    const step = $event.shiftKey ? 10 : 5;
+    const less = vertical ? "ArrowUp" : rtl ? "ArrowRight" : "ArrowLeft";
+    const more = vertical ? "ArrowDown" : rtl ? "ArrowLeft" : "ArrowRight";
+    let next: number;
+    if ($event.key === less) next = value - step;
+    else if ($event.key === more) next = value + step;
+    else if ($event.key === "Home") next = min;
+    else if ($event.key === "End") next = max;
+    else return;
+    $event.preventDefault();
+    value = Math.min(max, Math.max(min, next));
+    const before = handle.previousElementSibling;
+    const after = handle.nextElementSibling;
+    if (!(before instanceof HTMLElement) || !(after instanceof HTMLElement)) return;
+    const size = (element: Element) =>
+      vertical ? element.getBoundingClientRect().height : element.getBoundingClientRect().width;
+    const pair = ((size(before) + size(after)) / size(handle.parentElement)) * 100;
+    before.style.setProperty("flex-basis", `${String((pair * value) / 100)}%`);
+    after.style.setProperty("flex-basis", `${String((pair * (100 - value)) / 100)}%`);
+    dispatch("valuechange", value);
+  }
+  on:pointerdown={
+    if (!($event.currentTarget instanceof HTMLElement)) return;
+    $event.currentTarget.setPointerCapture($event.pointerId);
+    dragging = true;
+  }
+  on:pointerup={dragging = false}
+  on:pointermove={
+    const handle = $event.currentTarget;
+    if (!dragging || !(handle instanceof HTMLElement) || handle.parentElement === null) return;
+    const before = handle.previousElementSibling;
+    const after = handle.nextElementSibling;
+    if (!(before instanceof HTMLElement) || !(after instanceof HTMLElement)) return;
+    const vertical = handle.parentElement.getAttribute("data-direction") === "vertical";
+    const rtl = getComputedStyle(handle).direction === "rtl";
+    const box = before.getBoundingClientRect();
+    const end = after.getBoundingClientRect();
+    const span = vertical ? end.bottom - box.top : rtl ? box.right - end.left : end.right - box.left;
+    const at = vertical ? $event.clientY - box.top : rtl ? box.right - $event.clientX : $event.clientX - box.left;
+    value = Math.min(max, Math.max(min, (at / span) * 100));
+    const size = (element: Element) =>
+      vertical ? element.getBoundingClientRect().height : element.getBoundingClientRect().width;
+    const pair = ((size(before) + size(after)) / size(handle.parentElement)) * 100;
+    before.style.setProperty("flex-basis", `${String((pair * value) / 100)}%`);
+    after.style.setProperty("flex-basis", `${String((pair * (100 - value)) / 100)}%`);
+    dispatch("valuechange", value);
+  }
+  {...attrs}
+)
+  @if withHandle
+    div(
+      class="z-10 flex h-4 w-3 items-center justify-center rounded-xs border bg-border in-data-[direction=vertical]:rotate-90"
+    )
+      LucideIcon(name="grip-vertical" class="size-2.5")

@@ -36,3 +36,6 @@
 - `bun run check` and the full e2e suite were not run for this change (machine memory). The docs site was built, and
   `docs:a11y`'s checks ran on the new and changed pages (42 pages, both themes, 360 px and keyboard); the unit tests
   and `examples/shadcn`'s e2e suite ran on their own.
+
+**Update (2026-12-31):** decisions 0670 to 0679 build what this record raised; [0680](0680-shadcn-port-remaining-gaps.md)
+lists what is still open.

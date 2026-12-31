@@ -27,5 +27,5 @@ needs one.
 
 ## Cost
 
-About 0.4 KB gzipped of runtime (`browser runtime (gzip)` 10,431 bytes against the 10,412 baseline), and two `const`
+About 0.4 KB gzipped of runtime with 0671 (`browser runtime (gzip)` 10,491 bytes with the rest of this branch, against the 10,412 baseline and its 10% budget), and two `const`
 lines per compiled render.

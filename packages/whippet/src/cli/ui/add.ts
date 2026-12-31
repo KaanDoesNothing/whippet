@@ -5,6 +5,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { mergeStylesheet } from "./css";
 import { BUILT_IN_DIR, resolveItems, targetProblem, type RegistryItem, type RegistrySource } from "./registry";
 
 /** One file `add` plans to write. */
@@ -55,12 +56,35 @@ export interface AddOptions {
   readonly overwrite: boolean;
   /** Write files from a remote registry; without it `add` only shows them. */
   readonly yes: boolean;
+  /** The app's stylesheet, where items' `cssVars` and `css` go (decision 0679). */
+  readonly css?: string;
 }
 
 /** Where `add` writes its messages. */
 interface AddIo {
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
+}
+
+/** Merges the items' `cssVars` and `css` into the app's stylesheet (decision 0679). */
+function mergeItemStyles(items: readonly RegistryItem[], options: AddOptions, io: AddIo): void {
+  const styled = items.filter((item) => item.cssVars !== undefined || item.css !== undefined);
+  if (styled.length === 0 || options.css === undefined) return;
+  const path = join(options.root, options.css);
+  if (!existsSync(path)) {
+    io.stderr(
+      `whippet ui: ${options.css} does not exist, so the CSS variables of ${styled.map((item) => item.name).join(", ")} were not added. Run whippet ui init.`,
+    );
+    return;
+  }
+  const before = readFileSync(path, "utf8");
+  let after = before;
+  for (const item of styled) after = mergeStylesheet(after, item.cssVars ?? {}, item.css ?? {});
+  if (after === before) return;
+  writeFileSync(path, after);
+  io.stdout(
+    `whippet ui: updated ${options.css} with the CSS variables of ${styled.map((item) => item.name).join(", ")}`,
+  );
 }
 
 /**
@@ -117,6 +141,7 @@ export async function addComponents(
       io.stdout(`whippet ui: created ${options.ui}/LICENSE.md (shadcn/ui and Lucide licence notices)`);
     }
   }
+  mergeItemStyles(items, options, io);
   const packages = [...new Set(items.flatMap((item) => item.dependencies))];
   if (packages.length > 0) io.stdout(`whippet ui: these components use npm packages: bun add ${packages.join(" ")}`);
   return 0;

@@ -28,6 +28,7 @@ whippet ui list
 - Writes them to `app/components/ui/` (`aliases.ui` in `whippet-ui.json`), with `LICENSE.md`, the shadcn/ui and Lucide licence notices.
 - A file that exists with the same content is left alone. One that you changed is a conflict: nothing is written unless you pass `--overwrite`.
 - `--all` adds every component.
+- An item's `cssVars` and `css` (shadcn/ui's registry fields) are merged into your stylesheet (`tailwind.css` in `whippet-ui.json`): variables it lacks go into its `:root`, `.dark` and `@theme inline` blocks, and the ones you set stay yours ([decision 0679](/contributing/decisions)).
 
 ### list
 

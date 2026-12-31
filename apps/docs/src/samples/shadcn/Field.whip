@@ -1,0 +1,16 @@
+@import Field from "whippet-lang/ui/shadcn/Field.whip"
+@import FieldDescription from "whippet-lang/ui/shadcn/FieldDescription.whip"
+@import FieldError from "whippet-lang/ui/shadcn/FieldError.whip"
+@import FieldGroup from "whippet-lang/ui/shadcn/FieldGroup.whip"
+@import FieldLabel from "whippet-lang/ui/shadcn/FieldLabel.whip"
+@import Input from "whippet-lang/ui/shadcn/Input.whip"
+
+FieldGroup(class="max-w-sm")
+  Field
+    FieldLabel(for="sample-username") Username
+    Input(id="sample-username" aria-describedby="sample-username-help")
+    FieldDescription(id="sample-username-help") Choose a unique username.
+  Field(invalid={true})
+    FieldLabel(for="sample-email") Email
+    Input(id="sample-email" type="email" aria-invalid="true" aria-describedby="sample-email-error")
+    FieldError(id="sample-email-error" errors={["Enter a valid email address."]})

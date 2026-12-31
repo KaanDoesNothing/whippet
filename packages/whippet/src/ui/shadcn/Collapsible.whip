@@ -1,0 +1,26 @@
+@import { cn } from "whippet-lang/ui"
+
+// Collapsible (decision 0674), shadcn/ui's collapsible on the browser's `<details>`: a CollapsibleTrigger (its
+// `<summary>`) shows and hides the CollapsibleContent with Enter or Space, and the page's search finds the content.
+// `open` is bindable (decision 0671): `bind:open={x}`, and `on:openchange` hears the visitor's toggles.
+@props
+  open: boolean = false
+  class: string = ""
+  on:openchange: boolean
+  ...attrs
+
+@client
+
+details(
+  class={cn("group/collapsible", className)}
+  open={open}
+  data-slot="collapsible"
+  on:toggle={
+    const details = $event.target;
+    if (!(details instanceof HTMLDetailsElement) || details.open === open) return;
+    open = details.open;
+    dispatch("openchange", open);
+  }
+  {...attrs}
+)
+  @children

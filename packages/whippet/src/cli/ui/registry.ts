@@ -6,6 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseCss, parseCssVars, type CssRules, type CssVars } from "./css";
 
 /**
  * One file of a registry item. `target` uses shadcn/ui's `@ui/` placeholder for the components folder.
@@ -38,6 +39,10 @@ export interface RegistryItem {
   readonly registryDependencies: readonly string[];
   readonly dependencies: readonly string[];
   readonly files: readonly RegistryFile[];
+  /** CSS variables the item needs in the app's stylesheet (decision 0679). */
+  readonly cssVars?: CssVars;
+  /** CSS rules the item needs in the app's stylesheet (decision 0679). */
+  readonly css?: CssRules;
 }
 
 /**
@@ -171,6 +176,10 @@ export function parseItem(value: unknown, expected: string): RegistryItem | stri
     return `"${expected}" depends on "${bad}", which is not an item name (other registries' URLs are not followed).`;
   }
   const title = text(Reflect.get(value, "title"));
+  const cssVars = parseCssVars(Reflect.get(value, "cssVars"));
+  if (typeof cssVars === "string") return `"${expected}": ${cssVars}`;
+  const css = parseCss(Reflect.get(value, "css"));
+  if (typeof css === "string") return `"${expected}": ${css}`;
   return {
     name: expected,
     type: text(Reflect.get(value, "type")) || "registry:ui",
@@ -179,6 +188,8 @@ export function parseItem(value: unknown, expected: string): RegistryItem | stri
     registryDependencies: dependencies,
     dependencies: strings(Reflect.get(value, "dependencies")),
     files,
+    ...(cssVars === null ? {} : { cssVars }),
+    ...(css === null ? {} : { css }),
   };
 }
 

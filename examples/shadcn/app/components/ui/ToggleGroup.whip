@@ -1,0 +1,65 @@
+@import { cn } from "whippet-lang/ui"
+@import { toggleVariants, type ToggleSize, type ToggleVariant } from "./toggle-variants"
+
+// ToggleGroup (decision 0674), shadcn/ui's toggle group: a toolbar of toggles. With `type="single"` at most one is
+// pressed; with `multiple`, any number. `value` lists the pressed items and is bindable (decision 0671). Arrow keys,
+// Home and End move between the items, and only one of them is in the tab order (WAI-ARIA toolbar pattern).
+@props
+  id: string
+  label: string
+  items: readonly { value: string, label: string, ariaLabel?: string, disabled?: boolean }[]
+  type: "single" | "multiple" = "single"
+  value: string[] = []
+  variant: ToggleVariant = "default"
+  size: ToggleSize = "default"
+  class: string = ""
+  on:valuechange: string[]
+  ...attrs
+
+@client
+  state focused = Math.max(0, items.findIndex((item) => value.includes(item.value)))
+
+div(
+  id={id}
+  role="toolbar"
+  aria-label={label}
+  class={cn("flex w-fit items-center rounded-md", variant === "outline" ? "shadow-xs" : "gap-1", className)}
+  data-slot="toggle-group"
+  data-variant={variant}
+  on:keydown={
+    const enabled = items.flatMap((item, index) => (item.disabled === true ? [] : [index]));
+    const at = Math.max(0, enabled.indexOf(focused));
+    const rtl = getComputedStyle(document.getElementById(id) ?? document.body).direction === "rtl";
+    const forward = rtl ? "ArrowLeft" : "ArrowRight";
+    const backward = rtl ? "ArrowRight" : "ArrowLeft";
+    let next: number | undefined;
+    if ($event.key === forward || $event.key === "ArrowDown") next = enabled[(at + 1) % enabled.length];
+    else if ($event.key === backward || $event.key === "ArrowUp")
+      next = enabled[(at - 1 + enabled.length) % enabled.length];
+    else if ($event.key === "Home") next = enabled[0];
+    else if ($event.key === "End") next = enabled.at(-1);
+    if (next === undefined) return;
+    $event.preventDefault();
+    focused = next;
+    document.getElementById(`${id}-${String(next)}`)?.focus();
+  }
+  {...attrs}
+)
+  @for item, index in items key item.value
+    button(
+      type="button"
+      id="{id}-{index}"
+      class={toggleVariants({ variant, size, class: variant === "outline" ? "rounded-none border-s-0 shadow-none first:rounded-s-md first:border-s last:rounded-e-md" : "" })}
+      aria-pressed={value.includes(item.value)}
+      aria-label={item.ariaLabel ?? null}
+      disabled={item.disabled === true}
+      tabindex={index === focused ? "0" : "-1"}
+      data-slot="toggle-group-item"
+      on:click={
+        const on = value.includes(item.value);
+        if (type === "single") value = on ? [] : [item.value];
+        else value = on ? value.filter((chosen) => chosen !== item.value) : [...value, item.value];
+        focused = index;
+        dispatch("valuechange", value);
+      }
+    ) {item.label}

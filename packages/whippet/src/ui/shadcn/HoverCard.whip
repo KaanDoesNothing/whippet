@@ -1,0 +1,34 @@
+@import { cn } from "whippet-lang/ui"
+
+// HoverCard (decision 0675), shadcn/ui's hover card: a preview of what a link leads to, shown while the pointer
+// rests on the link or keyboard focus is on it, after a short delay. The link works as any link; the card adds
+// nothing it does not (it is hidden from assistive technology, as a preview). Escape hides it until the pointer or
+// focus leaves (WCAG 1.4.13), and the pointer can move onto the card.
+@props
+  href: string
+  label: string
+  align: "start" | "center" | "end" = "center"
+  class: string = ""
+  ...attrs
+
+@client
+  state dismissed = false
+
+@let aligned = { start: "start-0", center: "start-1/2 -translate-x-1/2 rtl:translate-x-1/2", end: "end-0" }
+
+span(
+  class="group/hover-card relative inline-block"
+  data-slot="hover-card"
+  on:keydown={if ($event.key === "Escape") dismissed = true}
+  on:mouseleave={dismissed = false}
+  on:focusout={dismissed = false}
+)
+  a(href={href} class="font-medium underline underline-offset-4" data-slot="hover-card-trigger") {label}
+  span(
+    aria-hidden="true"
+    class={cn("invisible absolute top-full z-50 mt-2 block w-64 rounded-md border bg-popover p-4 text-sm text-popover-foreground opacity-0 shadow-md transition-[opacity,visibility] delay-0 duration-150 group-focus-within/hover-card:visible group-focus-within/hover-card:opacity-100 group-hover/hover-card:visible group-hover/hover-card:opacity-100 group-hover/hover-card:delay-500 motion-reduce:transition-none", aligned[align], className)}
+    .hidden={dismissed}
+    data-slot="hover-card-content"
+    {...attrs}
+  )
+    @children

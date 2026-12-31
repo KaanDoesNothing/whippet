@@ -40,4 +40,4 @@ Add it to your app with `whippet ui add dropdown-menu`, or import it from `whipp
 
 ## Limits
 
-- No sub-menus, checkbox items, labels or shortcuts yet: the UI kit's menu has plain items ([decision 0669](/contributing/decisions)).
+- One level of submenus. Items are given as data (`items`), not as nested calls, because the menu's keyboard needs them together ([decision 0675](/contributing/decisions)).

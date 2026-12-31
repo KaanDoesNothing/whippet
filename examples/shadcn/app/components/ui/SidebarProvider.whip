@@ -1,0 +1,48 @@
+@import { cn } from "whippet-lang/ui"
+
+// SidebarProvider (decision 0677), shadcn/ui's sidebar layout: put a Sidebar and a SidebarInset in it. A
+// SidebarTrigger anywhere inside, or Ctrl+B (Cmd+B on Apple platforms), shows and hides the sidebar: on wide screens
+// it slides away, on narrow ones it opens over the page with a backdrop that a click or Escape closes. `open` is the
+// wide-screen state and bindable (decision 0671).
+@props
+  open: boolean = true
+  class: string = ""
+  on:openchange: boolean
+  ...attrs
+
+@client
+  state mobile = false
+
+div(
+  class={cn("group/sidebar-wrapper flex min-h-svh w-full [--sidebar-width:16rem]", className)}
+  data-state={open ? "expanded" : "collapsed"}
+  data-mobile-open={mobile}
+  data-slot="sidebar-wrapper"
+  on:click={
+    const target = $event.target instanceof Element ? $event.target : null;
+    if (target?.closest("[data-sidebar=overlay]")) {
+      mobile = false;
+      return;
+    }
+    if (target?.closest("[data-sidebar=trigger]") === null || target === null) return;
+    if (matchMedia("(min-width: 768px)").matches) {
+      open = !open;
+      dispatch("openchange", open);
+    } else mobile = !mobile;
+  }
+  on:keydown.window.mod.b={
+    $event.preventDefault();
+    if (matchMedia("(min-width: 768px)").matches) {
+      open = !open;
+      dispatch("openchange", open);
+    } else mobile = !mobile;
+  }
+  on:keydown.escape={mobile = false}
+  {...attrs}
+)
+  div(
+    class="fixed inset-0 z-40 hidden bg-black/50 group-data-[mobile-open=true]/sidebar-wrapper:block md:group-data-[mobile-open=true]/sidebar-wrapper:hidden"
+    aria-hidden="true"
+    data-sidebar="overlay"
+  )
+  @children

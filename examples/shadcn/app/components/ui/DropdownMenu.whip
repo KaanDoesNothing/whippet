@@ -1,16 +1,85 @@
 @import { cn } from "whippet-lang/ui"
-@import KitDropdownMenu from "whippet-lang/ui/DropdownMenu.whip"
+@import { buttonVariants, type ButtonVariant } from "./button-variants"
+@import LucideIcon from "./LucideIcon.whip"
+@import MenuPanel from "./MenuPanel.whip"
+@import type { MenuEntry } from "./menu-types"
 
-// DropdownMenu (decision 0658), shadcn/ui's dropdown menu on the UI kit's DropdownMenu (WAI-ARIA menu button):
-// `label` is the trigger's text, `items` the entries. Links navigate; other items send a `menuselect` event whose
-// `detail` is the item's value, which `on:menuselect` on the call receives (decision 0671).
+// DropdownMenu (decisions 0658 and 0675), shadcn/ui's dropdown menu: a button that opens a menu (WAI-ARIA menu
+// button). `items` are its entries: plain items, links, checkbox and radio items, labels, separators, shortcuts and
+// submenus (see MenuPanel). Enter, Space and the arrow keys open it; `on:menuselect` on the call receives a plain
+// item's value, `on:checkedchange` and `on:radiochange` the others (decision 0671). `align="end"` lines it up with
+// the trigger's end. Inside a Menubar its trigger is a menu item (`trigger="menubar"`).
 @props
   id: string
   label: string
-  items: readonly { label: string, value?: string, href?: string, disabled?: boolean }[]
+  items: readonly MenuEntry[]
+  align: "start" | "end" = "start"
+  variant: ButtonVariant = "outline"
+  trigger: "button" | "menubar" = "button"
+  tabstop: boolean = true
   class: string = ""
   on:menuselect: string
+  on:checkedchange: { value: string, checked: boolean }
+  on:radiochange: { group: string, value: string }
   ...attrs
 
-div(class={cn("inline-block", className)} data-slot="dropdown-menu" {...attrs})
-  KitDropdownMenu(id={id} label={label} items={items})
+@client
+  state open = false
+
+div(
+  class={cn("relative inline-block", className)}
+  data-slot="dropdown-menu"
+  on:focusout={
+    const root = $event.target instanceof Element ? $event.target.closest("[data-slot=dropdown-menu]") : null;
+    if (root instanceof Node && !($event.relatedTarget instanceof Node && root.contains($event.relatedTarget)))
+      open = false;
+  }
+  on:keydown={
+    // Escape closes the menu even before focus has moved into it.
+    if ($event.key !== "Escape" || !open) return;
+    open = false;
+    document.getElementById(`${id}-button`)?.focus();
+  }
+  {...attrs}
+)
+  button(
+    type="button"
+    id="{id}-button"
+    role={trigger === "menubar" ? "menuitem" : null}
+    tabindex={trigger === "menubar" ? (tabstop ? "0" : "-1") : null}
+    class={trigger === "menubar" ? "flex items-center rounded-sm px-2 py-1 text-sm font-medium outline-hidden select-none hover:bg-accent focus:bg-accent focus:text-accent-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground" : buttonVariants({ variant })}
+    aria-haspopup="menu"
+    aria-expanded={open}
+    aria-controls="{id}-menu"
+    data-slot="dropdown-menu-trigger"
+    on:click={
+      open = !open;
+      if (open)
+        setTimeout(
+          () => document.getElementById(`${id}-menu`)?.querySelector<HTMLElement>("[role^=menuitem]")?.focus(),
+          0,
+        );
+    }
+    on:keydown={
+      if ($event.key !== "ArrowDown" && $event.key !== "ArrowUp") return;
+      $event.preventDefault();
+      open = true;
+      const last = $event.key === "ArrowUp";
+      setTimeout(() => {
+        const entries = document
+          .getElementById(`${id}-menu`)
+          ?.querySelectorAll<HTMLElement>(":scope > li > [role^=menuitem]");
+        entries?.[last ? entries.length - 1 : 0]?.focus();
+      }, 0);
+    }
+  )
+    | {label}
+    @if trigger === "button"
+      LucideIcon(name="chevron-down" class="size-4 opacity-50")
+  MenuPanel(
+    id="{id}-menu"
+    labelledby="{id}-button"
+    items={items}
+    bind:open={open}
+    class={align === "end" ? "absolute end-0 top-full mt-1" : "absolute start-0 top-full mt-1"}
+  )

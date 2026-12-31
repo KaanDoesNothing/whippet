@@ -40,4 +40,4 @@ Add it to your app with `whippet ui add command`, or import it from `whippet-lan
 
 ## Limits
 
-- Only the dialog form: shadcn/ui's inline `Command` list is not ported yet ([decision 0669](/contributing/decisions)).
+- `CommandDialog` is the command menu in a dialog; `Command` is the same list inline on the page, with `on:commandselect` ([decision 0675](/contributing/decisions)).

@@ -1,0 +1,19 @@
+@import { buttonVariants } from "./button-variants"
+@import LucideIcon from "./LucideIcon.whip"
+
+// SidebarTrigger (decision 0677), from shadcn/ui (MIT): the button that shows and hides the sidebar of the
+// SidebarProvider it is in. `label` is its accessible name.
+@props
+  label: string = "Toggle sidebar"
+  class: string = ""
+  ...attrs
+
+button(
+  type="button"
+  aria-label={label}
+  class={buttonVariants({ variant: "ghost", size: "icon-sm", class: className })}
+  data-sidebar="trigger"
+  data-slot="sidebar-trigger"
+  {...attrs}
+)
+  LucideIcon(name="panel-left" class="rtl:rotate-180")

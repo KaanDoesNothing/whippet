@@ -1,0 +1,10 @@
+@import Menubar from "whippet-lang/ui/shadcn/Menubar.whip"
+
+Menubar(
+  id="sample-menubar"
+  label="Application"
+  menus={[
+    { label: "File", items: [{ label: "New tab", value: "new-tab", shortcut: "Ctrl+T" }, { type: "separator" }, { label: "Print", value: "print" }] },
+    { label: "View", items: [{ type: "checkbox", label: "Show bookmarks", value: "bookmarks", checked: true }] },
+  ]}
+)

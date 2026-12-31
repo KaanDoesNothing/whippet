@@ -1,0 +1,22 @@
+@import { cn } from "whippet-lang/ui"
+
+// AspectRatio (decision 0674), shadcn/ui's aspect ratio: content in a box of a fixed ratio, with CSS `aspect-ratio`.
+// The ratios are classes, so no `style` attribute is written and a strict `style-src` holds.
+@props
+  ratio: "1/1" | "4/3" | "3/2" | "16/9" | "21/9" | "2/3" | "3/4" | "9/16" = "16/9"
+  class: string = ""
+  ...attrs
+
+@let ratios = {
+  "1/1": "aspect-square",
+  "4/3": "aspect-[4/3]",
+  "3/2": "aspect-[3/2]",
+  "16/9": "aspect-video",
+  "21/9": "aspect-[21/9]",
+  "2/3": "aspect-[2/3]",
+  "3/4": "aspect-[3/4]",
+  "9/16": "aspect-[9/16]",
+}
+
+div(class={cn("relative w-full overflow-hidden", ratios[ratio], className)} data-slot="aspect-ratio" {...attrs})
+  @children

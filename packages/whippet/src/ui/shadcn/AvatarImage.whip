@@ -1,16 +1,26 @@
 @import { cn } from "whippet-lang/ui"
 
-// AvatarImage (decision 0655), from shadcn/ui (MIT). `alt` is required: a name, or "" when the name is next to it.
+// AvatarImage (decisions 0655 and 0677), from shadcn/ui (MIT). `alt` is required: a name, or "" when the name is
+// next to it. An image that fails to load hides, so the AvatarFallback under it shows: when it fails after the page
+// starts, and when it had already failed before (checked once the page's script runs).
 @props
   src: string
   alt: string
   class: string = ""
   ...attrs
 
+@client
+  state broken = false
+
+@let key = typeof attrs.id === "string" ? attrs.id : `avatar-${Math.abs([...src].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) | 0, 7)).toString(36)}`
+
 img(
+  id={key}
   src={src}
   alt={alt}
   class={cn("absolute inset-0 z-10 aspect-square size-full object-cover", className)}
+  .invisible={broken || (typeof document !== "undefined" && ((image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth === 0)(document.getElementById(key)))}
   data-slot="avatar-image"
+  on:error={broken = true}
   {...attrs}
 )

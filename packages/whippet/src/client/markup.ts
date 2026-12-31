@@ -24,6 +24,8 @@ export interface FnHandler {
   readonly modifiers: readonly string[];
   /** Index into the module's `fns`. */
   readonly fn: number;
+  /** The server values a handler forwarded from a component call reads (decision 0671), by exact path. */
+  readonly cap?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -127,11 +129,11 @@ export function parseHandlers(json: string | null): Handler[] {
   const handlers: Handler[] = [];
   for (const entry of data) {
     if (!isRecord(entry)) continue;
-    const { event, modifiers, action, args, fn, bind, up } = entry;
+    const { event, modifiers, action, args, fn, bind, up, cap } = entry;
     if (typeof event !== "string" || !EVENT.test(event)) continue;
     const list = Array.isArray(modifiers) ? modifiers.filter((item) => typeof item === "string") : [];
     const skip = isIndex(up) && up > 0 ? { up } : {};
-    if (isIndex(fn)) handlers.push({ event, modifiers: list, fn, ...skip });
+    if (isIndex(fn)) handlers.push({ event, modifiers: list, fn, ...skip, ...(isRecord(cap) ? { cap } : {}) });
     else if (typeof action === "string" && NAME.test(action)) {
       handlers.push({ event, modifiers: list, action, args: Array.isArray(args) ? args : [], ...skip });
     } else if (typeof bind === "string" && PATH.test(bind)) handlers.push({ event, modifiers: list, bind, ...skip });

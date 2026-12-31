@@ -24,27 +24,57 @@ html:root:root [data-w-toast] {
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.1);
 }
 
-/* The tone as a dot before the text: the message itself stays in the theme's colors. */
+/* The tone as Sonner's icon before the text (decision 0678): a glyph in a ring, hidden from assistive technology
+   (the empty alternative text after the slash), so the message is read as it is. */
 html:root:root [data-w-toast]::before {
-  content: "";
+  content: "i" / "";
+  display: grid;
   flex: none;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-inline-end: 0.25rem;
-  background: var(--muted-foreground);
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--muted-foreground);
+  border: 1.5px solid currentColor;
   border-radius: 9999px;
 }
 
 html:root:root [data-w-toast="success"]::before {
-  background: oklch(0.6 0.17 150);
+  content: "\2713" / "";
+  color: oklch(0.6 0.17 150);
 }
 
 html:root:root [data-w-toast="warning"]::before {
-  background: oklch(0.75 0.17 70);
+  content: "!" / "";
+  color: oklch(0.75 0.17 70);
 }
 
 html:root:root [data-w-toast="error"]::before {
-  background: var(--destructive);
+  content: "\2715" / "";
+  color: var(--destructive);
+}
+
+html:root:root [data-w-toast-text] p + p {
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+
+/* The action, as Sonner's small primary button. */
+html:root:root [data-w-toast] [data-w-toast-action] {
+  height: 1.5rem;
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border-radius: calc(var(--radius) - 4px);
+}
+
+html:root:root [data-w-toast] [data-w-toast-action]:hover {
+  color: var(--primary-foreground);
+  opacity: 0.9;
 }
 
 html:root:root [data-w-toast] button {

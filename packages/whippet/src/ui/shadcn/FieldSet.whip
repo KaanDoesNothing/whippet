@@ -1,0 +1,13 @@
+@import { cn } from "whippet-lang/ui"
+
+// FieldSet (decision 0674), from shadcn/ui (MIT): a `<fieldset>` around related fields, named by its FieldLegend.
+@props
+  class: string = ""
+  ...attrs
+
+fieldset(
+  class={cn("flex flex-col gap-6 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3", className)}
+  data-slot="field-set"
+  {...attrs}
+)
+  @children

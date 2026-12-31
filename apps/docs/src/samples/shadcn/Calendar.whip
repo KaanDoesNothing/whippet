@@ -1,0 +1,7 @@
+@import Calendar from "whippet-lang/ui/shadcn/Calendar.whip"
+
+@client
+  state day = "2026-12-24"
+
+Calendar(id="sample-calendar" class="w-fit rounded-md border" bind:value={day})
+p(class="text-sm") Chosen: {day}

@@ -19,6 +19,7 @@ Add it to your app with `whippet ui add checkbox`, or import it from `whippet-la
 ## How it works
 
 - Attributes such as `id`, `name`, `value`, `required` and `aria-invalid` go on the input. `Checkbox(bind:checked={agreed})` binds the input ([decision 0671](/contributing/decisions)).
+- `indeterminate={true}` shows it half-checked, which assistive technology reads as "mixed", until it is clicked ([decision 0677](/contributing/decisions)).
 
 ## Options
 

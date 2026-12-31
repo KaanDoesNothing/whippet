@@ -30,4 +30,5 @@ Add it to your app with `whippet ui add sonner`, or import it from `whippet-lang
 
 ## Limits
 
-- No icons, actions or promise toasts: the built-in toasts have a message, a tone and a duration.
+- Each tone has its icon. A toast takes a `description` and an `action`, `{ label, event }`: its button sends the event on `window`, for `on:undo.window={...}`, and closes the toast ([decision 0678](/contributing/decisions)).
+- No promise toasts.

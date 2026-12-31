@@ -1,0 +1,140 @@
+@import AspectRatio from "../components/ui/AspectRatio.whip"
+@import Avatar from "../components/ui/Avatar.whip"
+@import AvatarFallback from "../components/ui/AvatarFallback.whip"
+@import AvatarImage from "../components/ui/AvatarImage.whip"
+@import Carousel from "../components/ui/Carousel.whip"
+@import CarouselItem from "../components/ui/CarouselItem.whip"
+@import Chart from "../components/ui/Chart.whip"
+@import Collapsible from "../components/ui/Collapsible.whip"
+@import CollapsibleContent from "../components/ui/CollapsibleContent.whip"
+@import CollapsibleTrigger from "../components/ui/CollapsibleTrigger.whip"
+@import Field from "../components/ui/Field.whip"
+@import FieldDescription from "../components/ui/FieldDescription.whip"
+@import FieldError from "../components/ui/FieldError.whip"
+@import FieldGroup from "../components/ui/FieldGroup.whip"
+@import FieldLabel from "../components/ui/FieldLabel.whip"
+@import FieldLegend from "../components/ui/FieldLegend.whip"
+@import FieldSet from "../components/ui/FieldSet.whip"
+@import HoverCard from "../components/ui/HoverCard.whip"
+@import Input from "../components/ui/Input.whip"
+@import NavigationMenu from "../components/ui/NavigationMenu.whip"
+@import ResizableHandle from "../components/ui/ResizableHandle.whip"
+@import ResizablePanel from "../components/ui/ResizablePanel.whip"
+@import ResizablePanelGroup from "../components/ui/ResizablePanelGroup.whip"
+@import ScrollArea from "../components/ui/ScrollArea.whip"
+@import Separator from "../components/ui/Separator.whip"
+@import Sidebar from "../components/ui/Sidebar.whip"
+@import SidebarContent from "../components/ui/SidebarContent.whip"
+@import SidebarGroup from "../components/ui/SidebarGroup.whip"
+@import SidebarInset from "../components/ui/SidebarInset.whip"
+@import SidebarMenu from "../components/ui/SidebarMenu.whip"
+@import SidebarMenuButton from "../components/ui/SidebarMenuButton.whip"
+@import SidebarMenuItem from "../components/ui/SidebarMenuItem.whip"
+@import SidebarProvider from "../components/ui/SidebarProvider.whip"
+@import SidebarTrigger from "../components/ui/SidebarTrigger.whip"
+@import MoreDemo from "../components/MoreDemo.whip"
+
+@route
+  load title = "More components"
+
+h1(class="mb-6 text-3xl font-semibold tracking-tight") More components
+
+NavigationMenu(
+  id="site-nav"
+  label="Product"
+  current="/more"
+  class="mb-8"
+  items={[
+    { label: "Getting started", links: [{ title: "Introduction", href: "/more", description: "Components you can copy and own." }, { title: "Settings", href: "/settings", description: "A form with live validation." }] },
+    { label: "Components", href: "/components" },
+  ]}
+)
+
+MoreDemo
+
+Separator(class="my-8")
+
+section(class="mb-8 grid gap-6" aria-labelledby="layout-title")
+  h2#layout-title(class="text-xl font-semibold") Layout
+  div(class="grid gap-6 md:grid-cols-2")
+    AspectRatio(ratio="16/9" class="rounded-md bg-muted")
+      div(class="flex h-full items-center justify-center text-sm") 16 by 9
+    ScrollArea(label="Tags" class="h-40 rounded-md border")
+      ul(class="m-0 list-none p-4 text-sm")
+        @for n in Array.from({ length: 30 }, (_, i) => i + 1) key n
+          li(class="border-b py-1") Tag {n}
+  Collapsible(class="grid max-w-md gap-2")
+    CollapsibleTrigger(class="text-sm font-semibold") 3 starred repositories
+    CollapsibleContent(class="grid gap-2 text-sm")
+      p(class="rounded-md border px-4 py-2 font-mono") @radix-ui/colors
+      p(class="rounded-md border px-4 py-2 font-mono") @stitches/react
+  div(class="h-48 max-w-md rounded-lg border")
+    ResizablePanelGroup(direction="horizontal")
+      ResizablePanel(defaultSize={50})
+        div(class="flex h-full items-center justify-center p-6 text-sm") One
+      ResizableHandle(label="Resize panels" value={50} withHandle={true})
+      ResizablePanel(defaultSize={50})
+        div(class="flex h-full items-center justify-center p-6 text-sm") Two
+  Carousel(id="numbers" label="Numbers" class="mx-12 max-w-xs")
+    @for n in [1, 2, 3, 4, 5] key n
+      CarouselItem(label="{n} of 5")
+        div(class="flex aspect-square items-center justify-center rounded-md border text-4xl font-semibold") {n}
+
+section(class="mb-8 grid gap-6" aria-labelledby="data-more-title")
+  h2#data-more-title(class="text-xl font-semibold") Data
+  Chart(
+    title="Visitors"
+    description="January to June"
+    type="bar"
+    index="month"
+    series={[{ key: "desktop", label: "Desktop" }, { key: "mobile", label: "Mobile" }]}
+    data={[
+      { month: "January", desktop: 186, mobile: 80 },
+      { month: "February", desktop: 305, mobile: 200 },
+      { month: "March", desktop: 237, mobile: 120 },
+      { month: "April", desktop: 73, mobile: 190 },
+      { month: "May", desktop: 209, mobile: 130 },
+      { month: "June", desktop: 214, mobile: 140 },
+    ]}
+    class="max-w-xl"
+  )
+  div(class="flex items-center gap-4")
+    Avatar
+      // A page is not an image: it loads but cannot be shown, as a broken avatar.
+      AvatarImage(id="broken-avatar" src="/more" alt="Broken image")
+      AvatarFallback CN
+    p(class="text-sm")
+      | Read about
+      HoverCard(href="/components" label="the components page")
+        | The components page shows every part of the port.
+
+section(class="mb-8 grid max-w-md gap-6" aria-labelledby="field-title")
+  h2#field-title(class="text-xl font-semibold") Field
+  FieldSet
+    FieldLegend Payment method
+    FieldGroup
+      Field(invalid={true})
+        FieldLabel(for="card-name") Name on card
+        Input(id="card-name" aria-invalid="true" aria-describedby="card-name-error")
+        FieldError(id="card-name-error" errors={["Enter the name on the card."]})
+      Field
+        FieldLabel(for="card-number") Card number
+        Input(id="card-number" inputmode="numeric" aria-describedby="card-number-help")
+        FieldDescription(id="card-number-help") Enter your 16-digit card number.
+
+section(class="grid gap-3" aria-labelledby="sidebar-title")
+  h2#sidebar-title(class="text-xl font-semibold") Sidebar
+  div(class="overflow-hidden rounded-lg border")
+    SidebarProvider(class="min-h-[18rem]")
+      Sidebar(label="Demo sidebar" class="md:static md:h-auto")
+        SidebarContent
+          SidebarGroup(id="demo-nav" label="Application")
+            SidebarMenu
+              SidebarMenuItem
+                SidebarMenuButton(href="/more" active={true}) Home
+              SidebarMenuItem
+                SidebarMenuButton(href="/settings") Settings
+      SidebarInset(class="p-4")
+        div(class="flex items-center gap-2")
+          SidebarTrigger
+          span(class="text-sm") Press Ctrl+B to hide the sidebar.

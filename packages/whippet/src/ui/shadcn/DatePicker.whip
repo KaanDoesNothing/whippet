@@ -1,0 +1,60 @@
+@import { date } from "whippet-lang/format"
+@import { cn } from "whippet-lang/ui"
+@import { buttonVariants } from "./button-variants"
+@import Calendar from "./Calendar.whip"
+@import LucideIcon from "./LucideIcon.whip"
+
+// DatePicker (decision 0676), shadcn/ui's date picker: a button showing the chosen day that opens a Calendar in a
+// popover (the browser's `popover`, so Escape and a click outside close it and focus returns). Choosing a day closes
+// it. `value` is an ISO day and bindable (decision 0671); with `name` it is submitted with the form.
+@props
+  id: string
+  label: string
+  value: string | null = null
+  placeholder: string = "Pick a date"
+  name: string | null = null
+  min: string | null = null
+  max: string | null = null
+  weekStartsOn: 0 | 1 | 2 | 3 | 4 | 5 | 6 = 0
+  locale: string | null = null
+  class: string = ""
+  on:valuechange: string
+  ...attrs
+
+@client
+
+@let lang = locale === null ? {} : { locale }
+
+div(class={cn("relative inline-block", className)} data-slot="date-picker" {...attrs})
+  button(
+    type="button"
+    id="{id}-button"
+    popovertarget="{id}-popover"
+    aria-label="{label}: {value === null ? placeholder : date(value, { dateStyle: 'long', ...lang })}"
+    class={buttonVariants({ variant: "outline", class: "w-[240px] justify-start text-start font-normal" })}
+    data-slot="date-picker-trigger"
+  )
+    LucideIcon(name="calendar" class="size-4 opacity-60")
+    span(.text-muted-foreground={value === null}) {value === null ? placeholder : date(value, { dateStyle: "long", ...lang })}
+  @if name
+    input(type="hidden" name={name} value={value ?? ""})
+  div(
+    id="{id}-popover"
+    popover
+    aria-label={label}
+    class="m-0 rounded-md border bg-popover p-0 text-popover-foreground shadow-md [position-area:bottom_span-right] [position-try-fallbacks:flip-block]"
+    data-slot="date-picker-content"
+  )
+    Calendar(
+      id="{id}-calendar"
+      bind:value={value}
+      min={min}
+      max={max}
+      weekStartsOn={weekStartsOn}
+      locale={locale}
+      on:valuechange={
+        dispatch("valuechange", $event.detail);
+        document.getElementById(`${id}-popover`)?.hidePopover();
+        document.getElementById(`${id}-button`)?.focus();
+      }
+    )

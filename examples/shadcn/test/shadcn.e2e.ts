@@ -17,7 +17,7 @@ setDefaultTimeout(30_000);
 const poll = <T>(fn: () => T | Promise<T>) => expect.poll(fn, { timeout: 5000 });
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const PAGES = ["", "settings", "components"];
+const PAGES = ["", "settings", "components", "more"];
 
 let browser: Browser;
 let server: DashboardServer;
@@ -182,7 +182,7 @@ describe("overlays", () => {
     await open("components");
     await page.focus("#account-menu-button");
     await page.keyboard.press("Enter");
-    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Profile");
+    await poll(() => page.evaluate(() => document.activeElement?.textContent.trim())).toBe("Profile");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await poll(() => page.textContent("#menu-chosen")).toBe("Chosen: billing");
@@ -327,5 +327,155 @@ describe("events and bindings on component calls", () => {
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await poll(() => page.textContent("#bound-framework-value")).toBe("Chosen: nuxt");
+  });
+});
+
+describe("more components (decisions 0674 to 0678)", () => {
+  const text = (selector: string) => page.textContent(selector);
+  const activeText = () => page.evaluate(() => document.activeElement?.textContent.trim());
+  const activeDay = () => page.evaluate(() => document.activeElement?.getAttribute("data-day"));
+
+  test("Toggle and ToggleGroup are pressed buttons; arrows move along the group", async () => {
+    await open("more");
+    await page.getByRole("button", { name: "Bold" }).click();
+    await poll(() => text("#bold-state")).toBe("Bold: on");
+    expect(await attr("[data-slot=toggle]", "aria-pressed")).toBe("true");
+    await page.focus("#align-0");
+    await page.keyboard.press("ArrowRight");
+    expect(await focusedId()).toBe("align-1");
+    await page.keyboard.press("Enter");
+    await poll(() => text("#align-state")).toBe("Aligned: center");
+    await page.keyboard.press("Enter");
+    await poll(() => text("#align-state")).toBe("Aligned: none");
+  });
+
+  test("the dropdown menu has checkbox and radio items and a submenu", async () => {
+    await open("more");
+    await page.focus("#view-menu-button");
+    await page.keyboard.press("Enter");
+    await poll(() => visible("#view-menu-menu")).toBe(true);
+    await poll(activeText).toBe("Status bar");
+    await page.keyboard.press("Enter");
+    await poll(() => text("#view-state")).toBe("View: status off");
+    expect(await attr("#view-menu-menu [data-value=status]", "aria-checked")).toBe("false");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press(" ");
+    await poll(() => text("#view-state")).toBe("View: panel bottom");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
+    await poll(() => visible("#view-menu-menu-sub-7")).toBe(true);
+    await poll(activeText).toBe("Email");
+    await page.keyboard.press("ArrowLeft");
+    await poll(() => visible("#view-menu-menu-sub-7")).toBe(false);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await poll(() => text("#view-state")).toBe("View: print");
+    expect(await focusedId()).toBe("view-menu-button");
+  });
+
+  test("the menubar moves between its menus with the arrow keys", async () => {
+    await open("more");
+    await page.focus("#app-menubar-0-button");
+    await page.keyboard.press("ArrowRight");
+    expect(await focusedId()).toBe("app-menubar-1-button");
+    await page.keyboard.press("Enter");
+    await poll(() => visible("#app-menubar-1-menu")).toBe(true);
+    await page.keyboard.press("ArrowRight");
+    await poll(() => visible("#app-menubar-2-menu")).toBe(true);
+    await poll(() => visible("#app-menubar-1-menu")).toBe(false);
+    await poll(activeText).toBe("Docs");
+    await page.keyboard.press("Enter");
+    await poll(() => text("#menubar-state")).toBe("Menubar: docs");
+  });
+
+  test("the context menu opens with Shift+F10 and with a right click", async () => {
+    await open("more");
+    await page.focus("#canvas-menu-area");
+    await page.keyboard.press("Shift+F10");
+    await poll(() => visible("#canvas-menu-menu")).toBe(true);
+    await poll(activeText).toBe("Back");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await poll(() => text("#context-state")).toBe("Context menu: reload");
+    await page.click("#canvas-menu-area", { button: "right" });
+    await poll(() => visible("#canvas-menu-menu")).toBe(true);
+    await page.keyboard.press("Escape");
+    await poll(() => visible("#canvas-menu-menu")).toBe(false);
+  });
+
+  test("the inline command filters as you type and Enter chooses", async () => {
+    await open("more");
+    await page.fill("#inline-command-input", "bill");
+    await page.keyboard.press("Enter");
+    await poll(() => text("#command-state")).toBe("Command: billing");
+    await page.fill("#inline-command-input", "smiley");
+    await poll(() => visible("#inline-command-item-1")).toBe(true);
+    expect(await visible("#inline-command-item-0")).toBe(false);
+  });
+
+  test("the calendar moves with the keyboard and chooses a day; the date picker closes on a choice", async () => {
+    await open("more");
+    await page.focus('#month [data-day="2026-12-15"]');
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowDown");
+    await poll(activeDay).toBe("2026-12-23");
+    await page.keyboard.press("PageDown");
+    await poll(activeDay).toBe("2027-01-23");
+    await page.keyboard.press("Enter");
+    await poll(() => text("#picked-state")).toBe("Picked: 2027-01-23");
+    await page.click("#due-button");
+    await poll(() => visible("#due-popover")).toBe(true);
+    await page.click('#due-calendar [data-day="2026-12-31"]');
+    await poll(() => text("#day-state")).toBe("Due: 2026-12-31");
+    await poll(() => visible("#due-popover")).toBe(false);
+    await poll(() => attr("input[name=due]", "value")).toBe("2026-12-31");
+  });
+
+  test("the code field fills its slots; the two-thumb slider and the half-checked box work", async () => {
+    await open("more");
+    await page.focus("#otp");
+    await page.keyboard.type("12a3456");
+    await poll(() => text("#otp-state")).toBe("Code: 123456, complete: 123456");
+    await page.focus('[aria-label="Lowest price"]');
+    await page.keyboard.press("ArrowRight");
+    await poll(() => text("#price-state")).toBe("Price: 21 to 80");
+    const mixed = () =>
+      page.locator("#select-all").evaluate((box) => box instanceof HTMLInputElement && box.indeterminate);
+    await poll(mixed).toBe(true);
+    await page.click("#select-all");
+    await poll(mixed).toBe(false);
+  });
+
+  test("navigation, collapsible, carousel, resizable and sidebar respond to the keyboard", async () => {
+    await open("more");
+    await page.click("#site-nav-0-trigger");
+    await poll(() => visible("#site-nav-0-panel")).toBe(true);
+    await page.keyboard.press("Escape");
+    await poll(() => visible("#site-nav-0-panel")).toBe(false);
+    expect(await focusedId()).toBe("site-nav-0-trigger");
+    await page.click("[data-slot=collapsible-trigger]");
+    await poll(() => attr("[data-slot=collapsible]", "open")).not.toBeNull();
+    await page.click("[data-slot=carousel-next]");
+    await poll(() => attr("[data-slot=carousel-previous]", "disabled")).toBeNull();
+    await page.focus("[data-slot=resizable-handle]");
+    await page.keyboard.press("ArrowRight");
+    await poll(() => attr("[data-slot=resizable-handle]", "aria-valuenow")).toBe("55");
+    expect(await visible("[data-slot=sidebar]")).toBe(true);
+    await page.keyboard.press("Control+b");
+    await poll(() => visible("[data-slot=sidebar]")).toBe(false);
+  });
+
+  test("a broken avatar image shows the fallback; the chart has a table; a toast action runs", async () => {
+    await open("more");
+    await poll(() => page.locator("#broken-avatar").evaluate((image) => getComputedStyle(image).visibility)).toBe(
+      "hidden",
+    );
+    expect(await page.locator("[data-slot=chart-table] tbody tr").count()).toBe(6);
+    await page.getByRole("button", { name: "Show toast" }).click();
+    await page.locator("[data-w-toast-action]").click();
+    await poll(() => text("#undo-state")).toBe("Undone: 1");
+    reports = reports.filter((line) => !line.includes("404"));
   });
 });

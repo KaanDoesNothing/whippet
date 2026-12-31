@@ -31,4 +31,4 @@ Add it to your app with `whippet ui add avatar`, or import it from `whippet-lang
 
 ## Limits
 
-- A broken image is not swapped for the fallback: that needs browser code per image ([decision 0669](/contributing/decisions)).
+- A broken image hides, so the fallback under it shows, also when it failed before the page's script ran ([decision 0677](/contributing/decisions)).

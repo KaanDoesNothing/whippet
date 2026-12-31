@@ -1,0 +1,145 @@
+@import { date } from "whippet-lang/format"
+@import { cn } from "whippet-lang/ui"
+@import { buttonVariants } from "./button-variants"
+@import LucideIcon from "./LucideIcon.whip"
+@import { monthDays, todayIso } from "./calendar"
+
+// Calendar (decision 0676), shadcn/ui's calendar: a month as a grid of days (WAI-ARIA date picker grid). Arrow keys
+// move by a day or a week, Home and End to the start and end of the week, Page Up and Page Down by a month (with
+// Shift, a year); Enter or Space chooses the day. Days are ISO strings (`2026-12-31`); `value` is bindable (decision
+// 0671), and `min` and `max` disable the days outside them. Month and day names come from whippet-lang/format, in
+// the page's locale (or `locale`).
+@props
+  id: string
+  value: string | null = null
+  min: string | null = null
+  max: string | null = null
+  weekStartsOn: 0 | 1 | 2 | 3 | 4 | 5 | 6 = 0
+  locale: string | null = null
+  class: string = ""
+  on:valuechange: string
+  ...attrs
+
+@client
+  state month = (value ?? todayIso()).slice(0, 7)
+  state days: string[] = monthDays((value ?? todayIso()).slice(0, 7), weekStartsOn)
+  state focused = value ?? todayIso()
+
+@let today = todayIso()
+@let lang = locale === null ? {} : { locale }
+
+div(
+  id={id}
+  class={cn("w-fit rounded-md bg-background p-3", className)}
+  data-slot="calendar"
+  on:click={
+    const button = $event.target instanceof Element ? $event.target.closest("button") : null;
+    if (button === null || button.hasAttribute("disabled")) return;
+    const build = (m: string) => {
+      const [y = 1970, n = 1] = m.split("-").map(Number);
+      const offset = (new Date(Date.UTC(y, n - 1, 1)).getUTCDay() - weekStartsOn + 7) % 7;
+      return Array.from({ length: 42 }, (_, i) =>
+        new Date(Date.UTC(y, n - 1, 1 - offset + i)).toISOString().slice(0, 10),
+      );
+    };
+    const action = button.getAttribute("data-action");
+    if (action !== null) {
+      const [y = 1970, n = 1] = month.split("-").map(Number);
+      month = new Date(Date.UTC(y, n - 1 + (action === "next" ? 1 : -1), 1)).toISOString().slice(0, 7);
+      days = build(month);
+      focused = `${month}-01`;
+      return;
+    }
+    const day = button.getAttribute("data-day");
+    if (day === null) return;
+    value = day;
+    focused = day;
+    if (!day.startsWith(month)) {
+      month = day.slice(0, 7);
+      days = build(month);
+    }
+    dispatch("valuechange", day);
+  }
+  on:keydown={
+    const button = $event.target instanceof Element ? $event.target.closest("[data-day]") : null;
+    if (button === null) return;
+    const build = (m: string) => {
+      const [y = 1970, n = 1] = m.split("-").map(Number);
+      const offset = (new Date(Date.UTC(y, n - 1, 1)).getUTCDay() - weekStartsOn + 7) % 7;
+      return Array.from({ length: 42 }, (_, i) =>
+        new Date(Date.UTC(y, n - 1, 1 - offset + i)).toISOString().slice(0, 10),
+      );
+    };
+    const add = (iso: string, by: number) => new Date(Date.parse(iso) + by * 86_400_000).toISOString().slice(0, 10);
+    const rtl = getComputedStyle(button).direction === "rtl";
+    const weekday = (new Date(Date.parse(focused)).getUTCDay() - weekStartsOn + 7) % 7;
+    let next: string | null = null;
+    if ($event.key === "ArrowLeft") next = add(focused, rtl ? 1 : -1);
+    else if ($event.key === "ArrowRight") next = add(focused, rtl ? -1 : 1);
+    else if ($event.key === "ArrowUp") next = add(focused, -7);
+    else if ($event.key === "ArrowDown") next = add(focused, 7);
+    else if ($event.key === "Home") next = add(focused, -weekday);
+    else if ($event.key === "End") next = add(focused, 6 - weekday);
+    else if ($event.key === "PageUp" || $event.key === "PageDown") {
+      const [y = 1970, n = 1, d = 1] = focused.split("-").map(Number);
+      const by = ($event.key === "PageUp" ? -1 : 1) * ($event.shiftKey ? 12 : 1);
+      const last = new Date(Date.UTC(y, n - 1 + by + 1, 0)).getUTCDate();
+      next = new Date(Date.UTC(y, n - 1 + by, Math.min(d, last))).toISOString().slice(0, 10);
+    }
+    if (next === null) return;
+    $event.preventDefault();
+    if (min !== null && next < min) next = min;
+    if (max !== null && next > max) next = max;
+    focused = next;
+    if (!next.startsWith(month)) {
+      month = next.slice(0, 7);
+      days = build(month);
+    }
+    const target = next;
+    setTimeout(() => document.getElementById(id)?.querySelector<HTMLElement>(`[data-day="${target}"]`)?.focus(), 0);
+  }
+  {...attrs}
+)
+  div(class="relative mb-2 flex h-8 items-center justify-center")
+    button(
+      type="button"
+      data-action="previous"
+      aria-label="Previous month"
+      class={buttonVariants({ variant: "ghost", size: "icon-sm", class: "absolute start-0" })}
+    )
+      LucideIcon(name="chevron-left" class="rtl:rotate-180")
+    h2(id="{id}-title" class="text-sm font-medium" aria-live="polite") {date(`${month}-01`, { month: "long", year: "numeric", ...lang })}
+    button(
+      type="button"
+      data-action="next"
+      aria-label="Next month"
+      class={buttonVariants({ variant: "ghost", size: "icon-sm", class: "absolute end-0" })}
+    )
+      LucideIcon(name="chevron-right" class="rtl:rotate-180")
+  table(role="grid" aria-labelledby="{id}-title" class="w-full border-collapse")
+    thead
+      tr
+        @for day in monthDays("2023-01", weekStartsOn).slice(0, 7) key day
+          th(
+            scope="col"
+            abbr={date(day, { weekday: "long", ...lang })}
+            class="w-8 pb-1 text-[0.8rem] font-normal text-muted-foreground"
+          )
+            | {date(day, { weekday: "short", ...lang })}
+    tbody
+      @for week in [0, 1, 2, 3, 4, 5] key week
+        tr
+          @for column in [0, 1, 2, 3, 4, 5, 6] key column
+            td(class="p-0 text-center")
+              button(
+                type="button"
+                tabindex={days[week * 7 + column] === focused ? "0" : "-1"}
+                data-day={days[week * 7 + column]}
+                aria-label={date(days[week * 7 + column] ?? today, { dateStyle: "full", ...lang })}
+                aria-pressed={days[week * 7 + column] === value}
+                aria-current={days[week * 7 + column] === today ? "date" : null}
+                disabled={(min !== null && (days[week * 7 + column] ?? "") < min) || (max !== null && (days[week * 7 + column] ?? "") > max)}
+                data-outside={!(days[week * 7 + column] ?? "").startsWith(month)}
+                class="inline-flex size-8 items-center justify-center rounded-md text-sm font-normal outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-[current=date]:bg-accent aria-[current=date]:text-accent-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground data-[outside=true]:text-muted-foreground aria-pressed:data-[outside=true]:text-primary-foreground"
+                data-slot="calendar-day"
+              ) {Number((days[week * 7 + column] ?? "").slice(8))}

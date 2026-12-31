@@ -1,0 +1,11 @@
+@import ResizableHandle from "whippet-lang/ui/shadcn/ResizableHandle.whip"
+@import ResizablePanel from "whippet-lang/ui/shadcn/ResizablePanel.whip"
+@import ResizablePanelGroup from "whippet-lang/ui/shadcn/ResizablePanelGroup.whip"
+
+div(class="h-40 max-w-md rounded-lg border")
+  ResizablePanelGroup
+    ResizablePanel(defaultSize={30})
+      div(class="flex h-full items-center justify-center text-sm") Sidebar
+    ResizableHandle(value={30} withHandle={true})
+    ResizablePanel(defaultSize={70})
+      div(class="flex h-full items-center justify-center text-sm") Content

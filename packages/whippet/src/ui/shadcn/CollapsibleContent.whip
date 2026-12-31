@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// CollapsibleContent (decision 0674), from shadcn/ui (MIT): what a Collapsible shows when it is open.
+@props
+  class: string = ""
+  ...attrs
+
+div(class={cn("overflow-hidden", className)} data-slot="collapsible-content" {...attrs})
+  @children

@@ -1,0 +1,39 @@
+@import { cn } from "whippet-lang/ui"
+
+// ResizablePanel (decision 0677), from shadcn/ui (MIT): one panel of a ResizablePanelGroup. `defaultSize` is its
+// share of the group in percent; the shares of a group add up to 100. The sizes are classes, so the server writes no
+// `style` attribute; the handles change them in the browser.
+@props
+  defaultSize: 10 | 15 | 20 | 25 | 30 | 33 | 35 | 40 | 45 | 50 | 55 | 60 | 65 | 67 | 70 | 75 | 80 | 85 | 90 | 100 = 50
+  class: string = ""
+  ...attrs
+
+@let sizes = {
+  10: "basis-[10%]",
+  15: "basis-[15%]",
+  20: "basis-[20%]",
+  25: "basis-[25%]",
+  30: "basis-[30%]",
+  33: "basis-[33.333%]",
+  35: "basis-[35%]",
+  40: "basis-[40%]",
+  45: "basis-[45%]",
+  50: "basis-[50%]",
+  55: "basis-[55%]",
+  60: "basis-[60%]",
+  65: "basis-[65%]",
+  67: "basis-[66.667%]",
+  70: "basis-[70%]",
+  75: "basis-[75%]",
+  80: "basis-[80%]",
+  85: "basis-[85%]",
+  90: "basis-[90%]",
+  100: "basis-full",
+}
+
+div(
+  class={cn("min-h-0 min-w-0 shrink-0 grow-0 overflow-hidden", sizes[defaultSize], className)}
+  data-slot="resizable-panel"
+  {...attrs}
+)
+  @children

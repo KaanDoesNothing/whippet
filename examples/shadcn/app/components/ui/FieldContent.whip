@@ -1,0 +1,14 @@
+@import { cn } from "whippet-lang/ui"
+
+// FieldContent (decision 0674), from shadcn/ui (MIT): the label and description of a horizontal Field, stacked
+// beside its control.
+@props
+  class: string = ""
+  ...attrs
+
+div(
+  class={cn("group/field-content flex flex-1 flex-col gap-1.5 leading-snug", className)}
+  data-slot="field-content"
+  {...attrs}
+)
+  @children

@@ -1,0 +1,4 @@
+@import AspectRatio from "whippet-lang/ui/shadcn/AspectRatio.whip"
+
+AspectRatio(ratio="16/9" class="max-w-sm rounded-md bg-muted")
+  div(class="flex h-full items-center justify-center text-sm") 16 by 9

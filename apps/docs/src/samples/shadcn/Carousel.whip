@@ -1,0 +1,7 @@
+@import Carousel from "whippet-lang/ui/shadcn/Carousel.whip"
+@import CarouselItem from "whippet-lang/ui/shadcn/CarouselItem.whip"
+
+Carousel(id="sample-carousel" label="Numbers" class="mx-12 max-w-xs")
+  @for n in [1, 2, 3] key n
+    CarouselItem(label="{n} of 3")
+      div(class="flex aspect-square items-center justify-center rounded-md border text-3xl font-semibold") {n}

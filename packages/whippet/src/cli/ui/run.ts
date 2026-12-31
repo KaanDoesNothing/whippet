@@ -126,7 +126,13 @@ export async function runUiCommand(
       return await addComponents(
         source,
         names,
-        { root, ui: config.ui, overwrite: parsed.flags.has("--overwrite"), yes: parsed.flags.has("--yes") },
+        {
+          root,
+          ui: config.ui,
+          css: config.css,
+          overwrite: parsed.flags.has("--overwrite"),
+          yes: parsed.flags.has("--yes"),
+        },
         io,
       );
     }

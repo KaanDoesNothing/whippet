@@ -1,0 +1,8 @@
+@import ContextMenu from "whippet-lang/ui/shadcn/ContextMenu.whip"
+
+ContextMenu(
+  id="sample-context"
+  label="Canvas"
+  items={[{ label: "Back", value: "back" }, { label: "Reload", value: "reload" }]}
+)
+  div(class="flex h-32 w-64 items-center justify-center rounded-md border border-dashed text-sm") Right click here

@@ -1,0 +1,83 @@
+@import { number } from "whippet-lang/format"
+@import { cn } from "whippet-lang/ui"
+@import { chartLayout, valueOf, type ChartRow, type ChartSeries } from "./chart"
+
+// Chart (decision 0676), shadcn/ui's chart as SVG the server draws: bars, lines or areas, in the theme's chart
+// colors (`--chart-1` to `--chart-5`), with a legend. No script and no chart library. The SVG is one image with a
+// name; the numbers are in a table under it for assistive technology (and for everyone with `showTable`).
+@props
+  title: string
+  description: string | null = null
+  type: "bar" | "line" | "area" = "bar"
+  data: readonly ChartRow[]
+  index: string
+  series: readonly ChartSeries[]
+  showTable: boolean = false
+  class: string = ""
+  ...attrs
+
+@let layout = chartLayout(data, index, series, type)
+@let fills = ["fill-chart-1", "fill-chart-2", "fill-chart-3", "fill-chart-4", "fill-chart-5"]
+@let strokes = ["stroke-chart-1", "stroke-chart-2", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]
+@let swatches = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5"]
+@let summary = `${title}: ${series.map((one) => one.label).join(", ")} by ${index}.`
+
+figure(class={cn("m-0 grid gap-3 text-xs", className)} data-slot="chart" {...attrs})
+  figcaption(class="grid gap-1")
+    span(class="text-sm font-medium") {title}
+    @if description
+      span(class="text-muted-foreground") {description}
+  svg(
+    viewBox="0 0 {layout.width} {layout.height}"
+    role="img"
+    aria-label={summary}
+    class="h-auto w-full overflow-visible"
+    data-slot="chart-svg"
+  )
+    @for tick in layout.ticks key tick.label
+      line(
+        x1={layout.left}
+        x2={layout.width}
+        y1={tick.y}
+        y2={tick.y}
+        class="stroke-border"
+        stroke-dasharray={tick.label === "0" ? null : "3 3"}
+      )
+      text(x={layout.left - 6} y={tick.y} text-anchor="end" dominant-baseline="middle" class="fill-muted-foreground") {number(Number(tick.label))}
+    @for category in layout.categories key category.label
+      text(x={category.x} y={layout.height - 6} text-anchor="middle" class="fill-muted-foreground") {category.label}
+    @for bar in layout.bars key `${String(bar.x)}:${String(bar.series)}`
+      rect(
+        x={bar.x}
+        y={bar.y}
+        width={bar.width}
+        height={bar.height}
+        rx="3"
+        class={fills[bar.series % 5] ?? "fill-chart-1"}
+      )
+    @for line in layout.lines key line.series
+      @if type === "area"
+        path(d={line.area} class="{fills[line.series % 5] ?? 'fill-chart-1'} opacity-40")
+      path(d={line.line} fill="none" stroke-width="2" class={strokes[line.series % 5] ?? "stroke-chart-1"})
+  ul(
+    class="m-0 flex list-none flex-wrap items-center justify-center gap-4 p-0"
+    aria-hidden="true"
+    data-slot="chart-legend"
+  )
+    @for one, at in series key one.key
+      li(class="flex items-center gap-1.5")
+        span(class="size-2 shrink-0 rounded-[2px] {swatches[at % 5] ?? 'bg-chart-1'}")
+        | {one.label}
+  table(class={showTable ? "w-full text-start" : "sr-only"} data-slot="chart-table")
+    caption(class="sr-only") {title}
+    thead
+      tr
+        th(scope="col" class="text-start font-medium") {index}
+        @for one in series key one.key
+          th(scope="col" class="text-end font-medium") {one.label}
+    tbody
+      @for row in data key String(row[index] ?? "")
+        tr
+          th(scope="row" class="text-start font-normal") {String(row[index] ?? "")}
+          @for one in series key one.key
+            td(class="text-end tabular-nums") {number(valueOf(row, one.key))}

@@ -199,6 +199,8 @@ function applyTo(el: Element, run: (index: number, el: Element) => unknown, conn
     else if (value !== undefined && el.getAttribute(name) !== value) el.setAttribute(name, value);
     // A clicked checkbox no longer follows its attribute; an optimistic `checked` must roll back too (0531).
     if (name === "checked" && el instanceof HTMLInputElement) el.checked = value !== null;
+    // `indeterminate` exists only as a property; the attribute drives it (decision 0677).
+    if (name === "indeterminate" && el instanceof HTMLInputElement) el.indeterminate = value !== null;
   }
   for (const [name, index] of parseIndexed(el.getAttribute("data-w-class"))) {
     el.classList.toggle(name, Boolean(run(index, el)));
@@ -234,15 +236,17 @@ const BOUND = "[data-w-show],[data-w-text],[data-w-attr],[data-w-class],[data-w-
  */
 function pushBound(el: Element, root: Element, connected: Connected): void {
   const callee = el.closest("[data-w-client]");
-  const other = callee === null || callee === root ? undefined : roots.get(callee);
-  if (other === undefined) return;
+  if (callee === null || callee === root) return;
   for (const handler of parseHandlers(el.getAttribute("data-w-on"))) {
     if (!("bind" in handler) || runsIn(el, handler) !== root) continue;
     const place = target(connected, handler.bind);
-    const prop = handler.event.slice(0, -"change".length);
-    if (place === null || !Object.hasOwn(other.state, prop)) continue;
+    if (place === null) continue;
+    // Read first, so the root's effect follows the value even while the callee is not connected yet.
     const value = place[0][place[1]];
-    if (other.state[prop] !== value) other.state[prop] = value;
+    const other = roots.get(callee);
+    const prop = handler.event.slice(0, -"change".length);
+    if (other !== undefined && Object.hasOwn(other.state, prop) && other.state[prop] !== value)
+      other.state[prop] = value;
   }
 }
 
@@ -273,11 +277,11 @@ function connectRoot(root: Element, module: ClientModule): Connected {
     const instance = useStore(handle);
     if (instance !== null) stores[name] = instance;
   }
-  const scope = (el: Element): Scope => ({
+  const scope = (el: Element, carried?: Readonly<Record<string, unknown>>): Scope => ({
     state,
     stores,
     el,
-    cap: (path) => capture(el, root, path),
+    cap: (path) => (carried !== undefined && Object.hasOwn(carried, path) ? carried[path] : capture(el, root, path)),
     pending: (action, args) => liveFor(root)?.pending(action, args) ?? false,
     call: (action, args, modifiers) => {
       const live = liveFor(root);
@@ -286,11 +290,11 @@ function connectRoot(root: Element, module: ClientModule): Connected {
     },
     dispatch: (name, detail) => root.dispatchEvent(new CustomEvent(name, { detail, bubbles: true })),
   });
-  const run = (index: number, el: Element, event?: Event): unknown => {
+  const run = (index: number, el: Element, event?: Event, carried?: Readonly<Record<string, unknown>>): unknown => {
     const fn = module.fns[index];
     if (typeof fn !== "function") return undefined;
     try {
-      return fn(scope(el), event);
+      return fn(scope(el, carried), event);
     } catch (error) {
       console.error("[whippet] browser code failed:", error);
       return undefined;
@@ -298,7 +302,7 @@ function connectRoot(root: Element, module: ClientModule): Connected {
   };
 
   const handlers = listen(root, (el, handler, event) => {
-    if ("fn" in handler) run(handler.fn, el, event);
+    if ("fn" in handler) run(handler.fn, el, event, handler.cap);
     else if ("bind" in handler) {
       // A binding on a component call (decision 0671): the callee's event carries the new value.
       const place = target(connected, handler.bind);

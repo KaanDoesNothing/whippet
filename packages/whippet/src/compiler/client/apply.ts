@@ -109,6 +109,12 @@ function bindingAttribute(plan: ClientPlan, binding: Binding, tag: string): Attr
   return { kind: "Attribute", name: binding.property, value: serverCode(plan, binding.target), span: binding.span };
 }
 
+/** The server values an element's browser code reads, as an object literal keyed by exact path (decision 0270). */
+function captureObject(ep: ElementPlan): string {
+  const values = [...ep.captures].map((key) => `${JSON.stringify(key)}: (${key}${key.includes("//") ? "\n" : ""})`);
+  return `{ ${values.join(", ")} }`;
+}
+
 /**
  * The attributes of a planned element, with the browser parts as `data-w-*`. For the stand-in of a component call
  * (`call`, decision 0671) the handlers wait in a `$w.forward` for the callee to place them, and each binding also
@@ -127,10 +133,12 @@ function planned(plan: ClientPlan, element: Element, ep: ElementPlan, call = fal
       case "EventHandler": {
         const fn = ep.handlers.get(attribute);
         const modifiers = JSON.stringify(attribute.modifiers);
+        // A forwarded handler carries its captured values: the callee's element has captures of its own (0671).
+        const carried = call && ep.captures.size > 0 ? `, cap: ${captureObject(ep)}` : "";
         on.push(
           fn === null || fn === undefined
             ? onEntry(attribute)
-            : `{ event: ${JSON.stringify(attribute.event)}, modifiers: ${modifiers}, fn: ${String(fn)} }`,
+            : `{ event: ${JSON.stringify(attribute.event)}, modifiers: ${modifiers}, fn: ${String(fn)}${carried} }`,
         );
         break;
       }
@@ -194,10 +202,7 @@ function planned(plan: ClientPlan, element: Element, ep: ElementPlan, call = fal
   if (ep.block !== null) out.push(literal("data-w-block", String(ep.block), span));
   if (ep.ranges.length > 0) out.push(literal("data-w-ranges", ep.ranges.join(" "), span));
   if (ep.modal !== null) out.push({ kind: "Attribute", name: "data-w-modal", value: null, span: ep.modal.span });
-  if (ep.captures.size > 0) {
-    const values = [...ep.captures].map((key) => `${JSON.stringify(key)}: (${key}${key.includes("//") ? "\n" : ""})`);
-    out.push(dynamic("data-w-cap", `$w.json({ ${values.join(", ")} })`, span));
-  }
+  if (ep.captures.size > 0 && !call) out.push(dynamic("data-w-cap", `$w.json(${captureObject(ep)})`, span));
   return out;
 }
 

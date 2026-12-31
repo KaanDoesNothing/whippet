@@ -39,5 +39,5 @@ Add it to your app with `whippet ui add slider`, or import it from `whippet-lang
 
 ## Limits
 
-- One thumb: shadcn/ui's range with two thumbs needs browser code ([decision 0669](/contributing/decisions)).
+- `range={[20, 80]}` gives two thumbs with a filled part between them, labelled by `labels` and submitted as `names`; `bind:range` keeps them in your state ([decision 0677](/contributing/decisions)).
 - The part left of the thumb is not filled with the primary color; browsers style it differently and only Firefox has a part for it.

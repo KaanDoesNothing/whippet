@@ -25,6 +25,7 @@ html(lang="en")
           a(href="/" class="hover:underline") Dashboard
           a(href="/settings" class="hover:underline") Settings
           a(href="/components" class="hover:underline") Components
+          a(href="/more" class="hover:underline") More
         div(class="ms-auto flex items-center gap-2")
           AppCommands
           ThemeToggle

@@ -1,0 +1,9 @@
+@import Collapsible from "whippet-lang/ui/shadcn/Collapsible.whip"
+@import CollapsibleContent from "whippet-lang/ui/shadcn/CollapsibleContent.whip"
+@import CollapsibleTrigger from "whippet-lang/ui/shadcn/CollapsibleTrigger.whip"
+
+Collapsible(class="grid max-w-sm gap-2")
+  CollapsibleTrigger(class="text-sm font-semibold") 2 starred repositories
+  CollapsibleContent(class="grid gap-2 text-sm")
+    p(class="rounded-md border px-4 py-2 font-mono") @radix-ui/primitives
+    p(class="rounded-md border px-4 py-2 font-mono") @radix-ui/colors
