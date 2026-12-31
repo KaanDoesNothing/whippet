@@ -7,7 +7,7 @@ imports:
   Example: ../../../../src/samples/shadcn/Menubar.whip
 ---
 
-`Menubar` is a row of menus (WAI-ARIA menubar pattern). Each menu takes the [dropdown menu](/shadcn/dropdown-menu)'s entries.
+`Menubar` is a row of menus (WAI-ARIA menubar pattern). Each menu is a `MenubarMenu(label="...")` part whose content is the [dropdown menu](/shadcn/dropdown-menu)'s parts.
 
 ::Sample(name="shadcn/Menubar")
 
@@ -34,6 +34,6 @@ Add it to your app with `whippet ui add menubar`, or import it from `whippet-lan
 | Prop | Type | Default | Example |
 | ---- | ---- | ------- | ------- |
 | `id`, `label` | `string` | required | `label="Application"` |
-| `menus` | `{ label, items }[]` | required | see above |
+| `menus` | `{ label, items }[]`, before the `MenubarMenu` parts | `[]` | `menus={[{ label: "File", items }]}` |
 | `class` | `string` | `""` | `class="w-full"` |
 | other attributes | any | none | `aria-label="Save"` |

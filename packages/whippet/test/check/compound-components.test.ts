@@ -168,6 +168,12 @@ describe("rendering", () => {
     );
   });
 
+  test("without content a compound component has no parts and no rest", async () => {
+    const dir = fresh();
+    const menu = await load(dir, "Menu", MENU, { Item: ITEM, Rule: RULE, Group: GROUP });
+    expect(await menu.render({ label: "Empty" })).toBe('<ul aria-label="Empty"></ul>');
+  });
+
   test("a part called on its own renders its own body", async () => {
     const dir = fresh();
     const rule = await load(dir, "Rule", RULE);
@@ -207,17 +213,21 @@ describe("whippet check", () => {
       "Rule.whip": RULE,
       "Group.whip": GROUP,
       "Menu.whip": MENU,
+      // Without plain `@children`, a call that is not a part would never show.
+      "Strict.whip": MENU.replace(/\n {2}@children\n$/, "\n"),
       // A part check is structural: a component with the same props as a part would pass, so this one has its own.
       "Other.whip": "@props\n  text: string\n\np {text}\n",
       "Caller.whip": CALLER,
-      "Wrong.whip": `@import Menu from "./Menu.whip"\n@import Other from "./Other.whip"\n@import Item from "./Item.whip"\n\nMenu(label="A")\n  Item(value={1})\n  @if true\n    Other(text="x")\n`,
+      "Wrong.whip": `@import Strict from "./Strict.whip"\n@import Other from "./Other.whip"\n@import Item from "./Item.whip"\n\nStrict(label="A")\n  Item(value={1})\n  @if true\n    Other(text="x")\n`,
+      // With plain `@children` it shows where the parent writes it, so it is allowed.
+      "Right.whip": `@import Menu from "./Menu.whip"\n@import Other from "./Other.whip"\n\nMenu(label="A")\n  Other(text="x")\n`,
       "Bad.whip": `@import Item from "./Item.whip"\n\n@props\n  children: Item\n\n@for part in children\n  span {part.props.missing}\n  @children part.props.value\n`,
     });
     const found = problems(dir).filter((line) => !line.includes("WHIP9001"));
     const wrong = found.filter((line) => line.startsWith("Wrong.whip"));
     expect(wrong).toHaveLength(2);
     expect(wrong[0]).toStartWith("Wrong.whip WHIP5001 6:8");
-    expect(wrong[1]).toStartWith("Wrong.whip WHIP5007 8:5 Other is not a part of Menu");
+    expect(wrong[1]).toStartWith("Wrong.whip WHIP5007 8:5 Other is not a part of Strict");
     expect(
       found.filter((line) => line.startsWith("Bad.whip")).map((line) => line.split(" ").slice(0, 3).join(" ")),
     ).toEqual(["Bad.whip WHIP5001 7:20", "Bad.whip WHIP5001 8:13"]);
@@ -227,7 +237,7 @@ describe("whippet check", () => {
   test("the declaration lists the parts", () => {
     const { file } = parse(MENU, "Menu.whip");
     expect(declaration(file, { filename: "Menu.whip" })).toContain(
-      "$$Component<{\n  readonly label: string;\n  readonly [attribute: string]: unknown;\n}, { readonly Item: typeof Item; readonly Rule: typeof Rule; readonly Group: typeof Group }>",
+      '$$Component<{\n  readonly label: string;\n  readonly [attribute: string]: unknown;\n}, { readonly Item: typeof Item; readonly Rule: typeof Rule; readonly Group: typeof Group; readonly "@rest": true }>',
     );
   });
 });

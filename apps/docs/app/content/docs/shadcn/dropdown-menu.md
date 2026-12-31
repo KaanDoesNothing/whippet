@@ -7,7 +7,7 @@ imports:
   Example: ../../../../src/samples/shadcn/DropdownMenu.whip
 ---
 
-`DropdownMenu` is a button that opens a menu, on the UI kit's [DropdownMenu](/ui/dropdown-menu). Links navigate; other items send a `menuselect` event, which `on:menuselect={...}` on the call receives with the item's value in `$event.detail` ([decision 0671](/contributing/decisions)).
+`DropdownMenu` is a button that opens a menu (WAI-ARIA menu button). Its entries are parts written in its content, as in shadcn/ui: `DropdownMenuItem`, `DropdownMenuCheckboxItem`, `DropdownMenuRadioGroup` with `DropdownMenuRadioItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`, `DropdownMenuGroup` and `DropdownMenuSub` with `DropdownMenuSubTrigger` and `DropdownMenuSubContent` ([compound components](/reference/composition#compound-components-children-and-children-expr)).
 
 ::Sample(name="shadcn/DropdownMenu")
 
@@ -18,7 +18,9 @@ Add it to your app with `whippet ui add dropdown-menu`, or import it from `whipp
 
 ## How it works
 
-- Items come from `items`, as in the UI kit, because content passed to a component with browser code would run in its scope ([decision 0521](/contributing/decisions)).
+- Each part sends its own events: `on:select` on an item receives its `value`, `bind:checked` follows a checkbox item, `bind:value` a radio group. Links navigate.
+- `on:menuselect` on the menu receives the value of any plain item that is chosen.
+- The entries can also be given as data in `items`, which come before the parts: `{ label, value?, href?, shortcut?, disabled? }`, `{ type: "checkbox" | "radio" | "label" | "separator" | "sub", ... }`. Listed checkbox and radio entries send `checkedchange` and `radiochange` from the menu ([decision 0691](/contributing/decisions)).
 
 ## Keyboard
 
@@ -34,10 +36,18 @@ Add it to your app with `whippet ui add dropdown-menu`, or import it from `whipp
 | Prop | Type | Default | Example |
 | ---- | ---- | ------- | ------- |
 | `id`, `label` | `string` | required | `label="Actions"` |
-| `items` | `readonly { label, value?, href?, disabled? }[]` | required | `items={[{ label: "Edit" }]}` |
+| `items` | menu entries | `[]` | `items={[{ label: "Edit" }]}` |
+| `align` | `"start" \| "end"` | `"start"` | `align="end"` |
 | `class` | `string` | `""` | `class="w-full"` |
 | other attributes | any | none | `aria-label="Save"` |
 
+| Part | Props | Example |
+| ---- | ----- | ------- |
+| `DropdownMenuItem` | `value`, `href`, `shortcut`, `disabled`, `variant` | `DropdownMenuItem(value="edit" on:select={edit()}) Edit` |
+| `DropdownMenuCheckboxItem` | `checked` (bindable), `shortcut`, `disabled` | `DropdownMenuCheckboxItem(bind:checked={bar}) Status bar` |
+| `DropdownMenuRadioGroup`, `DropdownMenuRadioItem` | `value` (bindable on the group) | `DropdownMenuRadioGroup(bind:value={side})` |
+| `DropdownMenuSub`, `-SubTrigger`, `-SubContent` | `disabled` on the trigger | see [decision 0691](/contributing/decisions) |
+
 ## Limits
 
-- One level of submenus. Items are given as data (`items`), not as nested calls, because the menu's keyboard needs them together ([decision 0675](/contributing/decisions)).
+- One level of submenus; a submenu's content lists items, not groups ([decision 0691](/contributing/decisions)).

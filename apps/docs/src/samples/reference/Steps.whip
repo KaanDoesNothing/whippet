@@ -1,0 +1,11 @@
+@import Step from "./Step.whip"
+
+@props
+  label: string
+  children: Step
+
+ol.steps(aria-label={label})
+  @for part, index in children
+    li(data-done={part.props.done} {...part.attrs})
+      span.number {index + 1}
+      @children part.content

@@ -23,10 +23,9 @@
   state focused = Math.max(0, [...items, ...children.map((part) => part.props)].findIndex((item) => value.includes(item.value)))
 
 // Listed items first, then the parts, each with its label or its content and the attributes of its call.
-@let toggles = [
-  ...items.map((item) => ({ ...item, content: null, attrs: {} })),
-  ...children.map((part) => ({ ...part.props, label: "", ariaLabel: undefined, content: part.content, attrs: part.attrs })),
-]
+@let listed = items.map((item) => ({ ...item, content: null, attrs: {} }))
+@let written = children.map((part) => ({ ...part.props, label: "", ariaLabel: undefined, content: part.content, attrs: part.attrs }))
+@let toggles = [...listed, ...written]
 // What the keyboard needs in the browser: only which toggles are disabled.
 @let disabled = toggles.map((toggle) => toggle.disabled === true)
 

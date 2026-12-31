@@ -1,12 +1,10 @@
 @import ToggleGroup from "whippet-lang/ui/shadcn/ToggleGroup.whip"
+@import ToggleGroupItem from "whippet-lang/ui/shadcn/ToggleGroupItem.whip"
 
 @client
   state align: string[] = ["left"]
 
-ToggleGroup(
-  id="sample-align"
-  label="Text alignment"
-  variant="outline"
-  items={[{ value: "left", label: "Left" }, { value: "center", label: "Center" }, { value: "right", label: "Right" }]}
-  bind:value={align}
-)
+ToggleGroup(id="sample-align" label="Text alignment" variant="outline" bind:value={align})
+  ToggleGroupItem(value="left") Left
+  ToggleGroupItem(value="center") Center
+  ToggleGroupItem(value="right") Right

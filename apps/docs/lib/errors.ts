@@ -159,7 +159,7 @@ export const errorDocs: readonly ErrorDoc[] = [
     code: "WHIP2011",
     summary: "A line has text where the compiler expects nothing more.",
     reason: [
-      "Some directives take no argument, such as @children and @doctype, and others take exactly one name, such as @slot footer. Anything after that on the line would be silently ignored.",
+      "Some directives take no argument, such as @doctype and @whippetHead, and others take exactly one name, such as @render footer. Anything after that on the line would be silently ignored.",
     ],
     fix: ["Remove the extra text, or move content to the indented lines below."],
     unchecked: null,
@@ -439,6 +439,18 @@ export const errorDocs: readonly ErrorDoc[] = [
     unchecked: null,
   },
   {
+    code: "WHIP3032",
+    summary: "A children: line names something that is not an imported component, or is in a live component.",
+    reason: [
+      "children: A | B lists the components a compound component's content is made of. Each name must be a component imported from its .whip file, so the content's calls can be recognised and typed.",
+      "A live component cannot have one: an action re-renders it without its caller, so it would have no content to read parts from.",
+    ],
+    fix: [
+      'Import each part with @import Name from "./Name.whip". In a live component, pass the data as a prop instead, or move the parts into a component without @server.',
+    ],
+    unchecked: null,
+  },
+  {
     code: "WHIP4001",
     summary: "An expression is used inside a script element, a style element or an on* attribute.",
     reason: [
@@ -523,6 +535,18 @@ export const errorDocs: readonly ErrorDoc[] = [
     ],
     fix: [
       "Declare the transition in a TypeScript module with defineTransition({ keyframes, duration, easing }) and import it.",
+    ],
+    unchecked: null,
+    typed: true,
+  },
+  {
+    code: "WHIP5007",
+    summary: "A component call in the content of a compound component is not one of its parts.",
+    reason: [
+      "A component with a children: line renders the calls of the listed components itself. Other content shows only where it writes plain @children; when it has none, any other component call written directly in its content would never show, so whippet check reports it at the call.",
+    ],
+    fix: [
+      "Use one of the parts the component lists in its children: line, or put the component inside a part's content, where it renders as usual.",
     ],
     unchecked: null,
     typed: true,

@@ -38,6 +38,18 @@ A small piece that only one file needs can stay in that file:
 
 `@component Name(params)` declares a stateless component. Its parameters are written like a TypeScript parameter list.
 
+### Components made of parts
+
+Some components are written as a parent and its parts, as in shadcn/ui: a menu and its items, a toolbar and its toggles. The parent lists its parts with a `children:` line, and gets their calls as data to render with its own markup and client state:
+
+::Sample(name="reference/Steps")
+
+::Sample(name="reference/steps-call")
+
+::Output(name="reference/steps-call")
+
+`children` is the list of `Step` calls in the content; each has `props`, `attrs` and `content`, which `@children part.content` renders. Read the details in [compound components](/reference/composition#compound-components-children-and-children-expr).
+
 ### Live and static components together
 
 A static component can render live components, and a live component can render static ones. Put live components side by side, or inside an island: see [client state](/guides/client-state#islands-around-live-components).
@@ -60,6 +72,7 @@ A line `on:valuechange: string` in `@props` declares an event the component send
 
 - A live component cannot render another live component ([WHIP5004](/errors/whip5004)), because the outer one re-renders on every action and would lose the inner one's state.
 - Local components declared with `@component` are stateless.
+- A component's parts are the calls written directly in its content, through `@if`, `@for` and `@match`; a live component cannot have parts.
 
 ::Callout(title="Reference" tone="tip")
   The exact rules are in [composition](/reference/composition), with the code the compiler generates for a call.

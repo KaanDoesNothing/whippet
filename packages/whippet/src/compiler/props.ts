@@ -3,7 +3,7 @@
  * and `for` are reserved words in JavaScript, so the component reads them as `className` and `htmlFor`, the names
  * React and the DOM give them; callers still write `class="..."` and `for="..."`.
  */
-import type { File, Prop } from "./ast";
+import type { File, MarkupNode, Prop } from "./ast";
 
 /** The props whose names cannot be variables, and the names the component's code reads them by. */
 const RENAMED: Readonly<Record<string, string>> = { class: "className", for: "htmlFor" };
@@ -34,6 +34,39 @@ export function propPattern(prop: Pick<Prop, "name" | "rest">): string {
   const local = propLocal(prop.name);
   return local === prop.name ? prop.name : `${prop.name}: ${local}`;
 }
+
+/**
+ * Whether a file writes plain `@children` (not in a local component): in a component with a `children:` line, it
+ * renders the content that is not a part, so other calls may stand in that content (decision 0690).
+ *
+ * @example
+ * ```ts
+ * rendersRest(parse("div\n  @children", "X.whip").file.body); // true
+ * ```
+ */
+export function rendersRest(nodes: readonly MarkupNode[]): boolean {
+  return nodes.some((node) => {
+    switch (node.kind) {
+      case "Children":
+        return node.expression === undefined;
+      case "Element":
+        return rendersRest(node.children);
+      case "ComponentCall":
+        return rendersRest(node.children) || node.slots.some((slot) => rendersRest(slot.children));
+      case "If":
+        return node.branches.some((branch) => rendersRest(branch.children));
+      case "For":
+        return rendersRest(node.children) || rendersRest(node.empty ?? []);
+      case "Match":
+        return node.cases.some((each) => rendersRest(each.children)) || rendersRest(node.defaultCase ?? []);
+      default:
+        return false;
+    }
+  });
+}
+
+/** The key a parts type carries when the component renders the rest of its content (see {@link rendersRest}). */
+export const REST_KEY = "@rest";
 
 /**
  * The bindable props of a client component (decision 0671): a prop `name` with a declared `on:namechange` event, in a

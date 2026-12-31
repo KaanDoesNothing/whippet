@@ -88,11 +88,15 @@ what exists.
 - WHIP3032: a listed name that is not a default import of a `.whip` file, or a `children:` line in a live
   component (an action re-renders without its caller's content); `@children expr` in a live component is WHIP3013
   as `@children` is, and inside a client-rendered block WHIP3026.
-- `whippet check` (WHIP5007): a call in the content of a component with a `children:` line must be one of its parts;
-  `part.props` is typed by the part's `@props`, `children` by the parent's line, `@children expr` takes
-  `Content | null | undefined`.
+- `whippet check` (WHIP5007): a call in the content of a component with a `children:` line must be one of its parts,
+  unless the component writes plain `@children` (its parts type then carries an `"@rest"` key); `part.props` is
+  typed by the part's `@props`, `children` by the parent's line, `@children expr` takes `Content | null | undefined`.
+  The check compares component types, so a component whose props match a part's exactly passes it.
 
 ## Limits
+
+- Parts may not hold each other in a cycle (A lists B, whose parts list A): the parts type would refer to itself,
+  which TypeScript reports. DropdownMenuSubContent lists items directly for this reason (0691).
 
 - Parts are found among the calls written directly in the content, through control flow. A part inside an element or
   inside another component's content is not found: write the part at the top of the content.

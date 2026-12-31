@@ -7,7 +7,7 @@
  * `t` when the file has `@server` or `@route`; the caller resolves those imports and `.whip` imports.
  */
 import type { File } from "./ast";
-import { bindableProps } from "./props";
+import { bindableProps, REST_KEY, rendersRest } from "./props";
 import { createEmitter, emit, emitSource, type MappingRole, type ShadowMapping } from "./shadow/emitter";
 import { mapShadowOffset, mapShadowRange, type MappedRange } from "./shadow/map";
 import { emitNodes, localComponents, usesMotion } from "./shadow/markup";
@@ -46,7 +46,7 @@ export interface ShadowResult {
 // any other name is a custom event, such as one sent with `dispatch()`, whose detail is unknown (decision 0262).
 const PRELUDE = `import type { Component as $$Component, Content as $$Content, PartOf as $$PartOf, ResolvedContext as $$ResolvedContext } from "whippet-lang";
 declare function $$content(value: $$Content | null | undefined): void;
-type $$IsPart<C, P> = C extends { readonly parts?: () => infer M } ? (unknown extends M ? unknown : P extends M[keyof M] ? unknown : never) : unknown;
+type $$IsPart<C, P> = C extends { readonly parts?: () => infer M } ? (unknown extends M ? unknown : "@rest" extends keyof M ? unknown : P extends M[keyof M] ? unknown : never) : unknown;
 declare function $$part<C, P>(parent: C, part: P & $$IsPart<C, P>): void;
 declare function $$props<P>(component: $$Component<P>, props: NoInfer<P>): void;
 declare function $$local<P>(render: (props: P) => Promise<void>): $$Component<P>;
@@ -153,6 +153,8 @@ export function shadow(file: File, source: string, options: ShadowOptions): Shad
       emitSource(e, part.span.start.offset, part.span.end.offset);
       emit(e, ";\n");
     }
+    // Plain `@children` renders the content that is not a part, so other calls may stand there too.
+    if (rendersRest(file.body)) emit(e, `readonly "${REST_KEY}": true;\n`);
     emit(e, "}");
   }
   // A live component is marked, so a live component that renders it fails `$$notLive` (WHIP5004).

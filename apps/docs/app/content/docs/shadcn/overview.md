@@ -72,4 +72,5 @@ The port is based on [shadcn/ui](https://ui.shadcn.com) by shadcn, MIT licensed:
 ## Limits
 
 - Components are Whippet components, not React: there is no `asChild`. Button and Badge take `href` and `as` instead ([decision 0673](/contributing/decisions)), and the parts that open dialogs are Buttons with invoker commands.
+- Menus, ToggleGroup, Command and NavigationMenu are written with nested parts as in shadcn/ui ([compound components](/reference/composition#compound-components-children-and-children-expr), [decision 0691](/contributing/decisions)), and also take their entries as data.
 - What differs from shadcn/ui is listed on each component's page and in [decision 0680](/contributing/decisions).

@@ -19,7 +19,11 @@ div(
 )
   @for part in children
     @if part.name === "ResizableHandle"
-      ResizableHandle({...part.props} {...part.attrs} orientation={direction === "horizontal" ? "vertical" : "horizontal"})
+      ResizableHandle(
+        {...part.props}
+        {...part.attrs}
+        orientation={direction === "horizontal" ? "vertical" : "horizontal"}
+      )
     @else
       ResizablePanel({...part.props} {...part.attrs})
         @children part.content

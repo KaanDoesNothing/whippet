@@ -74,4 +74,10 @@ div(
     }
   )
     @children
-  MenuPanel(id="{id}-menu" labelledby="{id}-area" items={menuEntries(children, items)} bind:open={open} class="absolute")
+  MenuPanel(
+    id="{id}-menu"
+    labelledby="{id}-area"
+    items={menuEntries(children, items)}
+    bind:open={open}
+    class="absolute"
+  )
