@@ -15,7 +15,8 @@ export type { CookieJar, TestApp, TestAppOptions } from "./app";
 export { callAction } from "./action";
 export type { ActionResult, ActionTarget, CallActionOptions } from "./action";
 export { queryHtml } from "./query";
-export { testData } from "./data";
+export { expectNoNPlusOne, testData } from "./data";
+export type { NoNPlusOneOptions } from "./data";
 export type { FoundElement, QueryableHtml } from "./query";
 // Background jobs (decision 0574): run what a test queued, without workers.
 export { runJobs, type RunJobsResult } from "../jobs/worker";

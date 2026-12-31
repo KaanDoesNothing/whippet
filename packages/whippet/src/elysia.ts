@@ -6,6 +6,7 @@
  * hides error details in production. With `pages` it mounts file routes, with `public` it serves static files
  * (decisions 0111 to 0113). Live components post their actions to `path` (decisions 0170 and 0182).
  */
+import { enterDataScope } from "./data/scope";
 import { Elysia, t, type Context as ElysiaContext } from "elysia";
 import { parseCookie } from "elysia/cookies";
 import { resolve as resolvePath } from "node:path";
@@ -897,6 +898,11 @@ export function whippet(options: WhippetOptions) {
       overload.leave(request);
     });
   }
+  // The data layer's scope of a routed request (decisions 0751 and 0754): read-your-writes with replicas, and the N+1
+  // check in development. When neither is in use, this is one boolean check.
+  plugin.onRequest(({ request }) => {
+    enterDataScope(request);
+  });
   // The request's span and metrics (decision 0723), after every hook that answers files, scripts and refusals, so
   // only routed requests are traced. It ends when Elysia reports the response.
   if (telemetry !== null) {

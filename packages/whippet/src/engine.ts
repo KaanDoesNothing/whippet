@@ -28,6 +28,7 @@ import { setupNotifications, type NotificationsOptions } from "./notifications/c
 import type { ResolvedContext } from "./session/types";
 import { tracing } from "./devtools/trace";
 import { configureLogging } from "./log/index";
+import { watchQueriesInDevelopment } from "./data/devtools";
 import { loggerFromOptions, type LoggingOptions } from "./log/config";
 import type { Logger } from "./log/logger";
 
@@ -195,6 +196,8 @@ export function createEngine(
   const inbox = setupNotifications(options.notifications, { root: context.root, production });
   const logging = loggerFromOptions(options.logging, { production, root: context.root });
   configureLogging(logging);
+  // The N+1 query check (decision 0751): in development only, and quiet under `bun test`.
+  watchQueriesInDevelopment(!production && env.NODE_ENV !== "test");
   // The DevTools tabs of email and flags, only under `whippet dev` (decision 0549).
   if (tracing()) {
     void import("./devtools/app-sections").then(({ registerAppSections }) => {
@@ -202,6 +205,9 @@ export function createEngine(
     });
     void import("./jobs/devtools").then(({ registerJobsSection }) => {
       registerJobsSection();
+    });
+    void import("./data/devtools").then(({ registerDataSection }) => {
+      registerDataSection();
     });
   }
   const pathOf = context.pathOf ?? ((path: string) => path);

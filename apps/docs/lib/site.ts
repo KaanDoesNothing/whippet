@@ -223,6 +223,7 @@ const NAV: readonly { title: string; header?: string; part?: string; paths: read
       "/guides/database",
       "/guides/models",
       "/guides/queries",
+      "/guides/database-performance",
       "/guides/migrations",
       "/guides/seeders-and-factories",
       "/guides/blueprint-apis",

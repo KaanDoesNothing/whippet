@@ -8,7 +8,9 @@ import type { Driver, RawRow } from "./driver";
 import type { ModelChange, ModelEvent } from "./events";
 import type { AnyModel } from "./model";
 import { noteTag } from "../server/cache-tags";
-import { ident, isFragment, join, param, raw, render, sql, type Fragment } from "./sql";
+import { noteQuery, type QueryHint } from "./checks";
+import { checking } from "./scope";
+import { ident, identsOf, isFragment, join, param, raw, render, sql, type Fragment } from "./sql";
 
 /**
  * One page of rows, the shape paging uses across Whippet (the admin example's `Page<T>`).
@@ -90,6 +92,8 @@ export interface QueryState {
 export interface QueryContext {
   readonly driver: Driver;
   readonly model: (name: string) => AnyModel;
+  /** The data object's models by the keys the app gave them, for the N+1 check's advice. */
+  readonly models: Readonly<Record<string, AnyModel>>;
   readonly changed: (change: ModelChange) => Promise<void>;
 }
 
@@ -212,10 +216,19 @@ function whereClause(state: QueryState): Fragment {
   return parts.length === 0 ? raw("") : sql` WHERE ${join(parts, " AND ")}`;
 }
 
-async function rows(context: QueryContext, query: Fragment): Promise<RawRow[]> {
+async function rows(context: QueryContext, query: Fragment, hint?: () => QueryHint): Promise<RawRow[]> {
   const { text, params } = render(query, context.driver.dialect);
+  // One boolean outside development; the hint is only built while checking (decision 0751).
+  if (checking()) noteQuery(text, params, hint === undefined ? null : hint());
   return context.driver.all(text, params);
 }
+
+/** What the N+1 check needs about a query: its model and the columns its conditions name. */
+const hintOf = (context: QueryContext, state: QueryState) => (): QueryHint => ({
+  model: state.model,
+  models: context.models,
+  columns: [...new Set(state.where.flatMap(identsOf))],
+});
 
 /**
  * The rows of a query, with its relations loaded.
@@ -240,6 +253,7 @@ export async function selectRows(context: QueryContext, state: QueryState): Prom
   const found = await rows(
     context,
     sql`SELECT * FROM ${ident(state.model.name)}${whereClause(state)}${orderBy}${page}`,
+    hintOf(context, state),
   );
   const converted = found.map((row) => fromRow(state.model, row));
   for (const name of state.with) await loadRelation(context, state.model, converted, name);
@@ -259,6 +273,7 @@ export async function countRows(context: QueryContext, state: QueryState): Promi
   const [row] = await rows(
     context,
     sql`SELECT COUNT(*) AS ${ident("count")} FROM ${ident(state.model.name)}${whereClause(state)}`,
+    hintOf(context, state),
   );
   return Number(row?.count ?? 0);
 }
@@ -443,7 +458,8 @@ export async function insertRows(
               ", ",
             )} RETURNING *`,
           ];
-    for (const statement of statements) inserted.push(...(await rows(context, statement)));
+    const hint = () => ({ model, models: context.models, columns: [] });
+    for (const statement of statements) inserted.push(...(await rows(context, statement, hint)));
   }
   const converted = inserted.map((row) => fromRow(model, row));
   await report(context, model, "created", converted);
