@@ -73,7 +73,8 @@ describe("a misspelled prop", () => {
       return `${name} TS${String(d.code)} ${String((at?.line ?? 0) + 1)}:${String((at?.character ?? 0) + 1)}`;
     });
     expect(found).toEqual(["main.ts TS2561 7:23"]);
-  });
+    // Runs a real `tsc` over a project that imports the whole package, which takes several seconds on CI.
+  }, 30_000);
 
   test("in a TypeScript render call is also reported by whippet check", () => {
     const dir = typedProject();
