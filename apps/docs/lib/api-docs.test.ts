@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { apiReference } from "./api-docs";
+import { apiReference, optionsReference, type ApiOption } from "./api-docs";
 import { apiEntries } from "./api-pages";
 
 // One TypeScript program over every entry point takes a few seconds to build.
@@ -32,4 +32,17 @@ describe("apiReference", () => {
     // Generated code imports the runtime; applications never do (decision 0003).
     expect(specifiers).not.toContain("whippet-lang/runtime");
   });
+
+  test(
+    "every key of whippet.config.ts, nested ones included, has TSDoc for the options page",
+    () => {
+      const undocumented = (options: readonly ApiOption[], prefix: string): string[] =>
+        options.flatMap((option) => {
+          const path = prefix === "" ? option.name : `${prefix}.${option.name}`;
+          return [...(option.doc === "" ? [path] : []), ...undocumented(option.children, path)];
+        });
+      expect(undocumented(optionsReference(), "")).toEqual([]);
+    },
+    TIMEOUT,
+  );
 });
