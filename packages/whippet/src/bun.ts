@@ -12,9 +12,10 @@ import { setupAssets } from "./assets/loader";
 import type { AssetGraph } from "./assets/value";
 import { clientSources, type ClientSources } from "./client/bundle";
 import { formatDiagnostic } from "./compiler/codeframe";
-import { compile, compileMarkdown, type Diagnostic } from "./compiler/index";
-import { allowHtmlFor, readSettings, type ProjectSettings } from "./settings";
-import { componentCss } from "./styles/compile";
+import { compileMarkdownFile, compileTemplateFile } from "./compile-file";
+import type { Diagnostic } from "./compiler/index";
+import { layerProjectPath } from "./modules/project";
+import { readSettings, type ProjectSettings } from "./settings";
 import { setupStylesheets, styleImports, type StyleGraph } from "./styles/loader";
 
 export type { StyleGraph, StyleRecord } from "./styles/loader";
@@ -95,9 +96,20 @@ export class WhippetCompileError extends Error {
  * ```
  */
 export function projectPath(file: string, root: string): string {
+  // The UI kit's own files (decision 0520) get the same path under the package name wherever it is installed.
+  const kit = relative(UI_KIT_DIR, resolve(file));
+  if (kit !== "" && !kit.startsWith("..") && !isAbsolute(kit)) return `whippet-lang/ui/${kit.split(sep).join("/")}`;
+  // So do the accounts system's ready pages and emails (decision 0566).
+  const accounts = relative(ACCOUNTS_DIR, resolve(file));
+  if (accounts !== "" && !accounts.startsWith("..") && !isAbsolute(accounts)) {
+    return `whippet-lang/accounts/${accounts.split(sep).join("/")}`;
+  }
   const path = relative(resolve(root), resolve(file));
   // Another drive on Windows gives an absolute path; `..` means the file is above the root.
   if (path === "" || path === ".." || path.startsWith(`..${sep}`) || isAbsolute(path)) {
+    // A layer's file gets the path it has in a build's output, `.whippet/layers/<n>/...` (decision 0433).
+    const layered = layerProjectPath(file, root);
+    if (layered !== null) return layered;
     throw new Error(
       `${file} is outside the project root ${root}. Set \`root\` in whippetPlugin() to a folder that contains it.`,
     );
@@ -118,6 +130,11 @@ export function componentId(file: string, root: string): string {
 }
 
 export { formatDiagnostic };
+
+/** The folder of `whippet-lang/ui`'s components, which live in the package rather than in a project. */
+const UI_KIT_DIR = fileURLToPath(new URL("./ui", import.meta.url));
+/** The folder of the accounts pages and emails (decision 0566), which also live in the package. */
+const ACCOUNTS_DIR = fileURLToPath(new URL("./accounts", import.meta.url));
 
 // Compiled code imports this exact runtime, so the runtime always matches the compiler that produced the code,
 // and `.whip` files compile even where `whippet-lang` is not resolvable from their folder (decision 0031).
@@ -161,32 +178,24 @@ export function whippetPlugin(options: WhippetPluginOptions = {}): BunPlugin {
 
       // The file is read on every load and nothing is cached, so `bun --hot` always sees the current template.
       build.onLoad({ filter: /\.whip$/ }, async (args) => {
-        const source = await Bun.file(args.path).text();
+        const written = await Bun.file(args.path).text();
         const filename = projectPath(args.path, root);
         const id = filename.replace(/\.whip$/, "");
-        // Only a template with a `@markdown` block needs the highlighter from the config.
-        const highlight = source.includes("@markdown") ? (await projectSettings()).markdown.highlight : undefined;
-        // Sass, Less and PostCSS run here, so the compiler stays pure (decision 0153).
-        const style = await componentCss(source, args.path, filename, root);
-        const result = compile(source, {
+        const result = await compileTemplateFile(args.path, written, {
+          root,
           filename,
-          id,
           dev,
-          ...(highlight === undefined ? {} : { markdown: { highlight } }),
-          ...(style.css === undefined ? {} : { css: style.css }),
+          settings: projectSettings,
         });
-        const { code } = result;
-        const diagnostics = [...result.diagnostics, ...style.diagnostics].sort(
-          (a, b) => a.span.start.offset - b.span.start.offset,
-        );
+        const { code, diagnostics } = result;
         if (diagnostics.some((d) => d.severity === "error")) {
-          throw new WhippetCompileError(filename, source, diagnostics);
+          throw new WhippetCompileError(filename, written, diagnostics);
         }
-        for (const warning of diagnostics) console.warn(formatDiagnostic(warning, source, filename));
-        options.styles?.set(args.path, { css: result.css ?? null, uses: styleImports(source, args.path) });
+        for (const warning of diagnostics) console.warn(formatDiagnostic(warning, written, filename));
+        options.styles?.set(args.path, { css: result.css, uses: styleImports(result.input, args.path) });
         // The browser half of a component with client code (decision 0260), bundled per page (decision 0271).
         const clients = options.clients ?? clientSources();
-        const client = "client" in result && typeof result.client === "string" ? result.client : "";
+        const { client } = result;
         if (client === "") clients.delete(id);
         else clients.set(id, { id, file: args.path, code: client });
         // Compiled code is TypeScript (decision 0020); Bun strips the types.
@@ -197,13 +206,11 @@ export function whippetPlugin(options: WhippetPluginOptions = {}): BunPlugin {
       build.onLoad({ filter: /\.md$/ }, async (args) => {
         const source = await Bun.file(args.path).text();
         const filename = projectPath(args.path, root);
-        const current = await projectSettings();
-        const { highlight } = current.markdown;
-        const { code, diagnostics } = compileMarkdown(source, {
+        const { code, diagnostics } = await compileMarkdownFile(args.path, source, {
+          root,
           filename,
-          id: filename.replace(/\.md$/, ""),
-          allowHtml: allowHtmlFor(args.path, root, current),
-          ...(highlight === undefined ? {} : { highlight }),
+          dev,
+          settings: projectSettings,
         });
         if (diagnostics.some((d) => d.severity === "error")) {
           throw new WhippetCompileError(filename, source, diagnostics);

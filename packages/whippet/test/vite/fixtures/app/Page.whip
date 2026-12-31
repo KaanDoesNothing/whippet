@@ -1,0 +1,10 @@
+@import Counter from "./components/Counter.whip"
+@import Intro from "./intro.md"
+
+@props
+  name: string
+
+main
+  h1 Hello, {name}!
+  Intro()
+  Counter(label="Add")

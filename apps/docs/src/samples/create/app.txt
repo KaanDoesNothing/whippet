@@ -7,6 +7,6 @@ my-app/
       login.whip       a form that posts to /login
       notes.whip       only for signed-in visitors; a form that posts to /notes
     server.ts          handles the four forms with defineServer
-    db.ts              bun:sqlite: users, notes (and, through sqliteStore, sessions)
+    db.ts              bun:sqlite: users, notes (and, through sqliteSessionStore, sessions)
     session.ts         what a session holds: userId and name
-  whippet.config.ts    session: { store: sqliteStore(db) }
+  whippet.config.ts    session: { store: sqliteSessionStore(db) }

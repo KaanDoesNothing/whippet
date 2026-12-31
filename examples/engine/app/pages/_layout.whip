@@ -1,0 +1,15 @@
+@route
+  load siteName = ctx.config.public.siteName
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title {siteName}
+    @whippetHead
+  body
+    main
+      @children
+    footer
+      p Whippet is an experiment, built out of curiosity to see what AI can do. Do not use it in production.

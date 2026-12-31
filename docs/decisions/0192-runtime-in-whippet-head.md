@@ -24,3 +24,5 @@ writes the root, in the same `AsyncLocalStorage` as the marker, so nested compon
   this case should follow.
 - A module script is deferred, so a click before the script has run does nothing (or submits a form normally if
   the page is large and slow). Server-rendered forms without `.prevent` still work without the runtime.
+
+The missing-head case is reported since [0485](0485-missing-head-warning.md).

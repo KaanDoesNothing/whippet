@@ -1,0 +1,6 @@
+{
+  // Its own TypeScript project, like a real app and like examples/site.
+  "extends": "../../tsconfig.json",
+  "include": ["."],
+  "exclude": ["node_modules", ".whippet", "dist"]
+}

@@ -8,6 +8,7 @@
 import type { ResolvedContext } from "../session/types";
 import { parseDuration, type DurationString } from "../session/duration";
 import type { Keyring } from "../server/keys";
+import { parseSize, type SizeString } from "../server/size";
 
 /**
  * What the `rateLimit` hook receives: the request, its context, and the component and action it calls. The
@@ -23,6 +24,7 @@ export interface LiveRequestInfo {
   readonly ctx: ResolvedContext;
   /** Component id, for example `views/Todos`. */
   readonly component: string;
+  /** The action's name, or `""` for a refresh after `publish()` (decision 0424). */
   readonly action: string;
 }
 
@@ -31,14 +33,14 @@ export interface LiveRequestInfo {
  *
  * @example
  * ```ts
- * whippet({ secret, live: { expiry: "2h", maxBody: 64 * 1024, rateLimit: ({ ctx }) => bucket.take(ctx.user?.id) } });
+ * whippet({ secret, live: { expiry: "2h", maxBody: "64kb", rateLimit: ({ ctx }) => bucket.take(ctx.user?.id) } });
  * ```
  */
 export interface LiveOptions {
   /** How long a snapshot stays valid: seconds, or a string such as `"2h"`. Defaults to `"2h"`. */
   readonly expiry?: number | DurationString;
-  /** Largest accepted action request body, in bytes. Defaults to 1 MiB. */
-  readonly maxBody?: number;
+  /** Largest accepted action request body: bytes, or a string such as `"64kb"`. At least 1 KB. Defaults to `"1mb"`. */
+  readonly maxBody?: number | SizeString;
   /**
    * Identifies the deployed code; a snapshot from another build gets `409` and the page reloads. Defaults to
    * `WHIPPET_BUILD_ID` (set by `whippet build`), else a random id per process. Several processes serving one
@@ -89,13 +91,12 @@ export function liveConfig(
   options: LiveOptions,
   base: Pick<LiveConfig, "keys" | "identity" | "production" | "log">,
 ): LiveConfig {
-  const maxBody = options.maxBody ?? DEFAULT_MAX_BODY;
-  if (!Number.isSafeInteger(maxBody) || maxBody < 1024) {
-    throw new Error(
-      `whippet({ live: { maxBody } }): ${String(maxBody)} must be a whole number of bytes, at least 1024.`,
-    );
+  const maxBody = options.maxBody === undefined ? DEFAULT_MAX_BODY : parseSize(options.maxBody, "live.maxBody");
+  if (maxBody < 1024) {
+    throw new Error(`whippet: live.maxBody: ${String(maxBody)} bytes is too small. Use at least 1024, or "1kb".`);
   }
-  if (options.buildId === "") throw new Error("whippet({ live: { buildId } }): the build id must not be empty.");
+  if (options.buildId === "")
+    throw new Error("whippet: live.buildId: the build id is empty. Leave it out or name the build.");
   let buildId = options.buildId;
   return {
     ...base,
@@ -106,8 +107,7 @@ export function liveConfig(
       buildId ??= fromBuild === undefined || fromBuild === "" ? PROCESS_BUILD_ID : fromBuild;
       return buildId;
     },
-    expiry:
-      options.expiry === undefined ? DEFAULT_EXPIRY : parseDuration(options.expiry, "whippet({ live: { expiry } })"),
+    expiry: options.expiry === undefined ? DEFAULT_EXPIRY : parseDuration(options.expiry, "live.expiry"),
     maxBody,
     rateLimit: options.rateLimit,
   };

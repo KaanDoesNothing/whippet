@@ -59,6 +59,8 @@ export function parseModifiers(modifiers: readonly string[]): Modifiers {
     else if (token === "once") once = true;
     else if (token === "self") self = true;
     else if (token === "window") onWindow = true;
+    // `.undo` and `.queue` are read by the helpers script (decisions 0532 and 0536), never as key names.
+    else if (token === "undo" || token === "queue") continue;
     else if (token === "debounce" || token === "throttle") {
       const time = parseTime(tokens[i + 1]);
       if (time !== null) i += 1;
@@ -69,8 +71,21 @@ export function parseModifiers(modifiers: readonly string[]): Modifiers {
   return { prevent, stop, once, self, window: onWindow, debounce, throttle, keys };
 }
 
-/** System keys: a modifier naming one requires it to be held. */
-const SYSTEM_KEYS: Readonly<Record<string, (event: KeyboardEventLike) => boolean>> = {
+/**
+ * Whether this is an Apple platform, where `mod` means Cmd rather than Ctrl (decision 0516).
+ *
+ * @example
+ * ```ts
+ * const label = isApple() ? "⌘" : "Ctrl";
+ * ```
+ */
+export function isApple(): boolean {
+  return typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
+}
+
+/** System keys: a modifier naming one requires it to be held. `mod` is Cmd on Apple platforms, Ctrl elsewhere. */
+const SYSTEM_KEYS: Readonly<Record<string, (event: KeyboardEventLike, apple: boolean) => boolean>> = {
+  mod: (event, apple) => (apple ? event.metaKey : event.ctrlKey),
   ctrl: (event) => event.ctrlKey,
   shift: (event) => event.shiftKey,
   alt: (event) => event.altKey,
@@ -89,6 +104,7 @@ const KEY_ALIASES: Readonly<Record<string, string>> = {
   left: "arrow-left",
   right: "arrow-right",
   slash: "/",
+  question: "?",
   period: ".",
   comma: ",",
   equal: "=",
@@ -112,20 +128,38 @@ function kebab(key: string): string {
 /**
  * Whether a keyboard event matches the key modifiers. Without key modifiers every event matches. Key names are
  * `KeyboardEvent.key` in kebab case (`enter`, `escape`, `arrow-down`, `page-up`, `a`), plus `space`, `esc` and
- * `up`/`down`/`left`/`right`. System keys (`ctrl`, `shift`, `alt`, `meta`, `cmd`) must be held.
+ * `up`/`down`/`left`/`right`. System keys (`ctrl`, `shift`, `alt`, `meta`, `cmd`) must be held; `mod` is Cmd on
+ * Apple platforms and Ctrl elsewhere, so `keydown.window.mod.k` is the usual "search" combination everywhere.
  *
  * @example
  * ```ts
  * matchesKeys(["enter"], { key: "Enter", ctrlKey: false, shiftKey: false, altKey: false, metaKey: false }); // true
  * ```
  */
-export function matchesKeys(keys: readonly string[], event: KeyboardEventLike): boolean {
+export function matchesKeys(keys: readonly string[], event: KeyboardEventLike, apple = isApple()): boolean {
   const pressed = kebab(event.key);
   // With only system keys (`keydown.ctrl`), any key pressed while they are held matches.
   return keys.every((key) => {
     const system = SYSTEM_KEYS[key];
-    return system === undefined ? (KEY_ALIASES[key] ?? key) === pressed : system(event);
+    return system === undefined ? (KEY_ALIASES[key] ?? key) === pressed : system(event, apple);
   });
+}
+
+/** Keys that make a combination nobody types into a field. */
+const COMBINATION_KEYS: ReadonlySet<string> = new Set(["mod", "ctrl", "alt", "meta", "cmd", "super"]);
+
+/**
+ * Whether a shortcut's keys should wait while the visitor types (decision 0516): a single key such as `/` or `?`
+ * would fire on every keystroke in a field, while a combination with `mod`, `ctrl`, `alt` or `meta` is never text.
+ *
+ * @example
+ * ```ts
+ * waitsWhileTyping(["slash"]); // true
+ * waitsWhileTyping(["mod", "k"]); // false
+ * ```
+ */
+export function waitsWhileTyping(keys: readonly string[]): boolean {
+  return !keys.some((key) => COMBINATION_KEYS.has(key));
 }
 
 /** Time for {@link timed}; tests pass a fake one. */

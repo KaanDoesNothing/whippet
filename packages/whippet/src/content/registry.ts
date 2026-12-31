@@ -80,7 +80,9 @@ async function read(name: string, config: CollectionConfig): Promise<ContentEntr
   const { schema, sort, order, wordsPerMinute, pattern, allowHtml } = config;
   // Loaded on first use: it brings the Markdown compiler, which an app without collections never needs.
   const { loadCollection } = await import("./load");
-  return loadCollection(contentDir(), name, {
+  const { layeredDirs } = await import("../modules/layer-dirs");
+  // With the content of the layers the project extends, the project winning by file (decision 0484).
+  return loadCollection(layeredDirs(setup.root, contentDir()), name, {
     ...(schema === undefined ? {} : { schema }),
     ...(sort === undefined ? {} : { sort }),
     ...(order === undefined ? {} : { order }),

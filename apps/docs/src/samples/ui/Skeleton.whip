@@ -1,0 +1,10 @@
+@import Skeleton from "whippet-lang/ui/Skeleton.whip"
+
+@client
+  state loading = true
+
+button.ui-button(type="button" aria-pressed={loading} on:click={loading = !loading}) Loading
+div(show={loading})
+  Skeleton(lines={3} label="Loading the article")
+article(show={!loading})
+  p The article arrived.

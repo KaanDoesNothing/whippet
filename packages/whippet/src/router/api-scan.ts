@@ -7,6 +7,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { isModuleName } from "./middleware";
 import { compareSegments, MIDDLEWARE_FILE, pathOf, segmentOf, shapeOf, type Segment } from "./scan";
+import { routeTree, type RouteSource, type RouteTree } from "./sources";
 
 /** One server route: its Elysia path and the module that handles it. */
 export interface ApiEntry {
@@ -34,7 +35,7 @@ export const API_PREFIX = "/api";
 const PREFIX: readonly Segment[] = [{ kind: "static", text: "api" }];
 
 function fail(file: string, message: string): never {
-  throw new Error(`whippet({ api }): ${file}: ${message}`);
+  throw new Error(`whippet: api: ${file}: ${message}`);
 }
 
 interface Found {
@@ -45,32 +46,31 @@ interface Found {
 }
 
 function walk(
-  dir: string,
+  tree: RouteTree,
   prefix: readonly Segment[],
   middleware: readonly string[],
   relative: string,
   out: Found[],
 ): void {
-  const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1));
-  const guard = entries.find((entry) => entry.isFile() && entry.name === MIDDLEWARE_FILE);
-  const here = guard === undefined ? middleware : [...middleware, join(dir, guard.name)];
-  for (const entry of entries) {
-    const where = relative === "" ? entry.name : `${relative}/${entry.name}`;
-    if (entry.isDirectory()) {
-      const segment = segmentOf(entry.name, where, "api");
-      if (segment.kind === "rest") fail(where, "a [...name] catch-all must be a file, not a directory.");
-      walk(join(dir, entry.name), [...prefix, segment], here, where, out);
-      continue;
-    }
-    if (!entry.isFile() || !isModuleName(entry.name)) continue;
-    const name = entry.name.slice(0, -".ts".length);
+  const guard = tree.files.get(MIDDLEWARE_FILE);
+  const here = guard === undefined ? middleware : [...middleware, guard];
+  for (const [name, child] of [...tree.dirs].sort(([x], [y]) => (x < y ? -1 : 1))) {
+    const where = relative === "" ? name : `${relative}/${name}`;
+    const segment = segmentOf(name, where, "api");
+    if (segment.kind === "rest") fail(where, "a [...name] catch-all must be a file, not a directory.");
+    walk(child, [...prefix, segment], here, where, out);
+  }
+  for (const [fileName, file] of [...tree.files].sort(([x], [y]) => (x < y ? -1 : 1))) {
+    if (!isModuleName(fileName)) continue;
+    const where = relative === "" ? fileName : `${relative}/${fileName}`;
+    const name = fileName.slice(0, -".ts".length);
     const segments = name === "index" ? [...prefix] : [...prefix, segmentOf(name, where, "api")];
-    out.push({ segments, file: join(dir, entry.name), middleware: here, where });
+    out.push({ segments, file, middleware: here, where });
   }
 }
 
 /**
- * Scans an `api` directory into a route table. Throws at startup for a directory not named `api` (the URL repeats
+ * Scans an `api` directory, or several merged by path with later ones winning (decision 0433), into a route table. Throws at startup for a directory not named `api` (the URL repeats
  * the directory's name), an invalid file name, or two files for the same route.
  *
  * @example
@@ -78,13 +78,20 @@ function walk(
  * scanApi("/repo/app/api").routes.map((route) => route.path); // ["/api/health", "/api/users/:id"]
  * ```
  */
-export function scanApi(dir: string): ApiTable {
-  const root = resolve(dir);
-  if (basename(root) !== "api") {
-    fail(root, 'the server routes directory must be named "api", because its routes are served under /api.');
+export function scanApi(dir: string | readonly RouteSource[]): ApiTable {
+  const sources = typeof dir === "string" ? [dir] : dir;
+  for (const source of sources) {
+    if (typeof source === "string" && basename(resolve(source)) !== "api") {
+      fail(
+        resolve(source),
+        'the server routes directory must be named "api", because its routes are served under /api.',
+      );
+    }
   }
+  // The last folder is the project's own (decision 0433).
+  const root = resolve(sources.filter((source) => typeof source === "string").at(-1) ?? ".");
   const found: Found[] = [];
-  walk(root, PREFIX, [], "", found);
+  walk(routeTree(sources, { folderName: "api", prefix: API_PREFIX, option: "api" }), PREFIX, [], "", found);
   const seen = new Map<string, string>();
   for (const route of found) {
     const shape = shapeOf(route.segments);

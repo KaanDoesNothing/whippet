@@ -1,0 +1,13 @@
+@client
+  state page = 1
+  fetch posts: { id: number; title: string }[] = `/api/posts?page=${page}`
+
+@if posts.pending
+  p Loading…
+@else if posts.error
+  p.error {posts.error.message}
+@else
+  ul
+    @for post in posts.data ?? [] key post.id
+      li {post.title}
+button(type="button" on:click={page += 1}) Next page

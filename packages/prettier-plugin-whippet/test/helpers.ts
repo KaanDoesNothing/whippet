@@ -37,9 +37,17 @@ export function parses(text: string): boolean {
   return parse(text, "test.whip").diagnostics.every((d) => d.severity !== "error");
 }
 
-/** Embedded code without the differences formatting may make: spaces, quotes, semicolons, commas, parentheses. */
+/**
+ * Embedded code without the differences formatting may make: spaces, quotes, semicolons, commas, parentheses, and
+ * where comments sit. Prettier attaches a comment to a neighbouring node, so `pa\n// note\n= page + 1` becomes
+ * `pa =\n// note\npage + 1`: the same code. The text of a comment cannot change meaning; whether the code does is
+ * also checked by comparing the compiled modules in {@link expectSameMeaning}.
+ */
 function canonicalCode(code: string): string {
-  return code.replace(/[\s;,()]/g, "").replaceAll("'", '"');
+  return code
+    .replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "")
+    .replace(/[\s;,()]/g, "")
+    .replaceAll("'", '"');
 }
 
 /** The syntax tree without positions, with embedded code canonicalized. */

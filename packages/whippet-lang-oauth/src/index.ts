@@ -19,6 +19,7 @@
  * ```
  */
 export { oauth, type OAuthOptions, type SignInEvent, type SignInFailure } from "./plugin";
+export { oauthModule, type OAuthModuleOptions } from "./module";
 export {
   github,
   google,

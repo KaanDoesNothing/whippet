@@ -1,0 +1,16 @@
+@import type { PageInfo } from "../../index"
+
+// The layout of the built-in accounts pages when the app has no root `_layout.whip` (decision 0566).
+@props
+  page: PageInfo
+
+@doctype
+html(lang={page.locale ?? "en"})
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title {page.title ?? "Account"}
+    @whippetHead
+  body
+    main
+      @children

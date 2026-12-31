@@ -1,0 +1,15 @@
+@import DataTable from "whippet-lang/ui/DataTable.whip"
+@import People from "../components/People.whip"
+@import { PEOPLE, PEOPLE_COLUMNS } from "../data"
+
+@route
+  load title = "Data table"
+
+@client
+  state picked: string[] = []
+
+h1 Data table
+div#client-table(on:tableselect={picked = $event.detail})
+  DataTable(id="people" caption="People" columns={PEOPLE_COLUMNS} rows={PEOPLE} selectable={true})
+p#picked Selected: {picked.length === 0 ? "none" : picked.join(", ")}
+People()

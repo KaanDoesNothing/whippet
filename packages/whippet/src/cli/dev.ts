@@ -9,10 +9,14 @@
  */
 import type { Server, Subprocess } from "bun";
 import { fileURLToPath } from "node:url";
-import type { ChildMessage, DevProblem } from "./dev-child";
+import { isWebSocketUpgrade, socketBridge, upstreamHeaders, type ProxiedSocket } from "./dev-socket";
+import type { ChildMessage, ChildVite, DevProblem } from "./dev-child";
+import type { ViteDev } from "../vite/dev";
+import { VITE_DEV_ENV } from "../vite/dev-tags";
+import { createDevtools, DEVTOOLS_PREFIX } from "../devtools/server";
 import { DEV_EVENTS_PATH, DEV_SCRIPT, DEV_SCRIPT_PATH, injectDevScript, isHtmlResponse } from "./dev-client";
 import { overlayPage } from "./overlay";
-import { watchProject } from "./watch";
+import { watchWithLayers } from "./watch-layers";
 
 const CHILD_ENTRY = fileURLToPath(new URL("./dev-child.ts", import.meta.url));
 
@@ -94,6 +98,21 @@ export async function startDev(options: DevOptions): Promise<DevServer> {
   let current: Child | null = null;
   let problems: readonly DevProblem[] | null = null;
   let closed = false;
+  // Vite's dev server for the pages' browser code, when the config has `vite` (decision 0477). Started once the
+  // first app reports it and kept across app restarts; Vite is imported only then.
+  let vite: Promise<ViteDev | null> | null = null;
+  const startVite = (settings: ChildVite): void => {
+    vite ??= import("../vite/dev")
+      .then(({ startViteDev }) =>
+        startViteDev({ root, path: settings.path, ...(settings.config === null ? {} : { config: settings.config }) }),
+      )
+      .catch((error: unknown) => {
+        options.log(`whippet dev: vite: ${error instanceof Error ? error.message : String(error)}`);
+        return null;
+      });
+  };
+  // The DevTools panel's endpoints and request log (decisions 0440 to 0444).
+  const devtools = createDevtools({ root, problems: () => problems, appPort: () => current?.port ?? null });
 
   const broadcast = (event: string, data: string): void => {
     for (const stream of streams) {
@@ -112,9 +131,10 @@ export async function startDev(options: DevOptions): Promise<DevServer> {
     if (options.framework !== undefined) args.push("--framework", options.framework);
     const proc = Bun.spawn(args, {
       cwd: root,
-      env: { ...Bun.env, NODE_ENV: "development" },
+      env: { ...Bun.env, NODE_ENV: "development", [VITE_DEV_ENV]: "1", ...devtools.env },
       stdio: ["ignore", "inherit", "inherit"],
       ipc(message: ChildMessage) {
+        if (message.type === "ready" && message.vite !== undefined) startVite(message.vite);
         resolve(
           message.type === "ready" ? { ready: true, port: message.port } : { ready: false, problems: message.problems },
         );
@@ -160,7 +180,7 @@ export async function startDev(options: DevOptions): Promise<DevServer> {
     broadcast("reload", String(build));
   };
 
-  const events = (request: Request, server: Server<undefined>): Response => {
+  const events = (request: Request, server: Server<ProxiedSocket>): Response => {
     // An event stream is idle most of the time; Bun would otherwise close it after 10 seconds.
     server.timeout(request, 0);
     let mine: ReadableStreamDefaultController<string> | undefined;
@@ -177,25 +197,34 @@ export async function startDev(options: DevOptions): Promise<DevServer> {
     return new Response(body, { headers: { "content-type": "text/event-stream", ...NO_STORE } });
   };
 
-  const proxy = async (request: Request, port: number): Promise<Response> => {
+  const proxy = async (request: Request, port: number, srv: Server<ProxiedSocket>): Promise<Response> => {
     const url = new URL(request.url);
     const headers = new Headers(request.headers);
     // The app answers uncompressed, so pages can be rewritten; `Host` is kept so URLs and origin checks match.
-    headers.delete("accept-encoding");
+    // `identity`, not no header: Bun's fetch would otherwise ask for Brotli itself and keep `Content-Encoding`.
+    headers.set("accept-encoding", "identity");
     const hasBody = request.method !== "GET" && request.method !== "HEAD";
     let response: Response;
+    const body = hasBody ? await request.arrayBuffer() : null;
+    const started = performance.now();
     try {
       response = await fetch(`http://127.0.0.1:${String(port)}${url.pathname}${url.search}`, {
         method: request.method,
         headers,
         redirect: "manual",
-        ...(hasBody ? { body: await request.arrayBuffer() } : {}),
+        // A browser that leaves (or a push stream it closes) cancels the request to the app too.
+        signal: request.signal,
+        ...(body === null ? {} : { body }),
       });
     } catch (error) {
       // The app process died between two requests; its exit handler shows the overlay from the next request on.
       const problem = { title: "The app did not answer", text: String(error) };
       return new Response(overlayPage([problem]), { status: 502, headers: HTML });
     }
+    devtools.observe(request, body, response, performance.now() - started);
+    // A stream (the push stream of live components, decision 0423) is idle between events; Bun would close it
+    // after 10 seconds. Its body is passed through chunk by chunk, uncompressed.
+    if ((response.headers.get("content-type") ?? "").startsWith("text/event-stream")) srv.timeout(request, 0);
     if (!isHtmlResponse(response, request.method)) return response;
     const out = new Headers(response.headers);
     out.delete("content-length");
@@ -203,23 +232,36 @@ export async function startDev(options: DevOptions): Promise<DevServer> {
   };
 
   const first = rebuild();
-  const server = Bun.serve({
+  const bridge = socketBridge();
+  const server = Bun.serve<ProxiedSocket>({
     port: options.port,
     hostname: options.hostname ?? "localhost",
+    websocket: bridge.handlers,
     async fetch(request, srv) {
       const { pathname } = new URL(request.url);
       if (pathname === DEV_SCRIPT_PATH) {
         return new Response(DEV_SCRIPT, { headers: { "content-type": "text/javascript; charset=utf-8", ...NO_STORE } });
       }
       if (pathname === DEV_EVENTS_PATH) return events(request, srv);
+      if (pathname.startsWith(DEVTOOLS_PREFIX)) return devtools.handle(request, srv);
       await first;
+      const fromVite = vite === null ? null : await (await vite)?.handle(request);
+      if (fromVite !== null && fromVite !== undefined) return fromVite;
       const port = current?.port ?? null;
       if (problems !== null && (port === null || isNavigation(request))) {
         return new Response(overlayPage(problems), { status: 500, headers: HTML });
       }
       // Unreachable: without a running app `problems` is always set. Kept so the type checker knows `port`.
       if (port === null) return new Response("The app is not running.", { status: 503 });
-      return proxy(request, port);
+      // WebSocket routes (decision 0426): the browser's socket is bridged to one opened to the app with the
+      // same headers, so the app's origin and session checks see the browser's request.
+      if (isWebSocketUpgrade(request)) {
+        const url = new URL(request.url);
+        const target = `ws://127.0.0.1:${String(port)}${url.pathname}${url.search}`;
+        const upgraded = srv.upgrade(request, { data: { target, ...upstreamHeaders(request) } });
+        return upgraded ? undefined : new Response("WebSocket upgrade failed.", { status: 400 });
+      }
+      return proxy(request, port, srv);
     },
   });
 
@@ -236,8 +278,18 @@ export async function startDev(options: DevOptions): Promise<DevServer> {
     }
     return queue;
   };
-  const stopWatching = watchProject(root, () => void schedule(), options.delay);
+  // Layer folders outside the project are watched too, once the app has listed them (decision 0433).
+  const watcher = watchWithLayers(
+    root,
+    () => {
+      void schedule().then(() => {
+        watcher.refresh();
+      });
+    },
+    options.delay,
+  );
   await first;
+  watcher.refresh();
   const url = server.url.href;
   options.log(`whippet dev: serving ${root} at ${url}`);
 
@@ -246,12 +298,14 @@ export async function startDev(options: DevOptions): Promise<DevServer> {
     rebuild: schedule,
     async close() {
       closed = true;
-      stopWatching();
+      watcher.stop();
       for (const stream of streams) stream.close();
       streams.clear();
+      bridge.closeAll();
       await server.stop(true);
       current?.process.kill();
       await current?.process.exited;
+      await (await vite)?.close();
     },
   };
 }

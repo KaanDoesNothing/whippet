@@ -1,13 +1,13 @@
-@import { requireSession } from "whippet-lang/auth"
+@import { requireUser } from "whippet-lang/accounts"
 @import { listNotes } from "../db"
 
 @route
-  load me = requireSession(ctx)
-  load notes = listNotes(me.userId)
+  load me = requireUser(ctx)
+  load notes = await listNotes(me.id)
   load title = "Notes of " + me.name
 
 h1 {title}
-p This page is only for signed-in visitors: requireSession sends everyone else to /login.
+p This page is only for signed-in visitors: requireUser sends everyone else to /login.
 form(method="post" action="/notes")
   label
     | New note
@@ -16,7 +16,7 @@ form(method="post" action="/notes")
 ul
   @for note in notes key note.id
     li
-      time(datetime={new Date(note.createdAt).toISOString()}) {new Date(note.createdAt).toISOString().slice(0, 10)}
+      time(datetime={note.createdAt.toISOString()}) {note.createdAt.toISOString().slice(0, 10)}
       | : {note.text}
   @empty
     li No notes yet.

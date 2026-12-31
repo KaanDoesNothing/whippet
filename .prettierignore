@@ -13,3 +13,12 @@ docs/brief.md
 
 # Markdown content with ::Component blocks: Prettier would flatten their indented children (decision 0141).
 apps/docs/app/content/
+
+# The pinned emoji data and the table generated from it (decision 0510); a test compares the table with the generator.
+packages/whippet/data/gemoji/
+packages/whippet/src/emoji/data.ts
+
+# Written by `whippet make:migration`; compared byte for byte, so not reformatted.
+**/migrations/.snapshot.json
+# Written by bench/run.ts --update on CI (decision 0646).
+bench/baselines/

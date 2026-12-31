@@ -88,7 +88,7 @@ describe("stopOnSignal", () => {
       expect(exits).toEqual([1, 0]);
       expect(stopped).toEqual(["stopped"]);
       expect(lines[0]).toContain("SIGTERM received");
-      expect(lines[1]).toBe("Whippet: stopped");
+      expect(lines[1]).toBe("whippet start: stopped");
     } finally {
       remove();
     }

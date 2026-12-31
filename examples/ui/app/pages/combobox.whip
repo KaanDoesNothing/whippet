@@ -1,0 +1,15 @@
+@import Combobox from "whippet-lang/ui/Combobox.whip"
+@import { COUNTRIES } from "../data"
+
+@route
+  load title = "Combobox"
+
+@client
+  state picked = ""
+
+h1 Combobox
+form#country-form(method="get" action="/combobox" on:comboboxchange={picked = String($event.detail)})
+  Combobox(id="country" label="Country" name="country" options={COUNTRIES})
+  p#picked Picked: {picked}
+h2 Searched on the server
+Combobox(id="remote" label="Remote country" source="/api/countries" limit={8})

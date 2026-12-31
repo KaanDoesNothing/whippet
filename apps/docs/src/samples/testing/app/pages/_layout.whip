@@ -1,0 +1,11 @@
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title Testing sample
+    // Links the browser runtime on pages with a live component.
+    @whippetHead
+  body
+    main
+      @children

@@ -1,0 +1,6 @@
+@import { next } from "../counter"
+
+@route
+  load n = next()
+
+p render {n}

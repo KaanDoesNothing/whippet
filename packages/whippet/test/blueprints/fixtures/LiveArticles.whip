@@ -1,0 +1,10 @@
+@import { db, mayList } from "./live-db"
+
+@server
+  guard mayList()
+  listen db.articles
+  load articles = await db.articles.where({ published: true }).orderBy("id").all()
+
+ul#articles
+  @for article in articles key article.id
+    li {article.title}

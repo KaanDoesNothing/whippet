@@ -10,8 +10,9 @@
  * - `.md` files are pages too, with the same names (`about.md` is `/about`, decision 0161);
  * - other files starting with `_`, and files that are not `.whip` or `.md`, are not routes.
  */
-import { readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { routeTree, sourcesOf, type RouteSource, type RouteTree } from "./sources";
 
 /** One page: its Elysia path and the files that render it. */
 export interface PageEntry {
@@ -37,6 +38,8 @@ export interface PageTable {
   readonly notFound: ReadonlyMap<string, PageEntry>;
   /** `error.whip` pages by directory, keyed like {@link PageTable.notFound} (decision 0213). */
   readonly errors: ReadonlyMap<string, PageEntry>;
+  /** The root `503.whip`: the page shown while the app is down for maintenance (decision 0586). */
+  readonly maintenance?: PageEntry;
 }
 
 /** One segment of a file route: a static name, `[name]` or `[...name]`. Shared with server routes (decision 0210). */
@@ -52,7 +55,7 @@ const RANK = { static: 0, param: 1, rest: 2 } as const;
 export const MIDDLEWARE_FILE = "_middleware.ts";
 
 function fail(file: string, message: string, option = "pages"): never {
-  throw new Error(`whippet({ ${option} }): ${file}: ${message}`);
+  throw new Error(`whippet: ${option}: ${file}: ${message}`);
 }
 
 /**
@@ -138,31 +141,35 @@ interface Found {
 }
 
 function walk(
-  dir: string,
+  tree: RouteTree,
   prefix: readonly Segment[],
   layouts: readonly string[],
   middleware: readonly string[],
   relative: string,
-  out: { pages: Found[]; notFound: Map<string, PageEntry>; errors: Map<string, PageEntry> },
+  out: { pages: Found[]; notFound: Map<string, PageEntry>; errors: Map<string, PageEntry>; maintenance?: PageEntry },
 ): void {
-  const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1));
-  const layout = entries.find((entry) => entry.isFile() && entry.name === "_layout.whip");
-  const here = layout === undefined ? [...layouts] : [...layouts, join(dir, layout.name)];
-  const guard = entries.find((entry) => entry.isFile() && entry.name === MIDDLEWARE_FILE);
-  const guards = guard === undefined ? [...middleware] : [...middleware, join(dir, guard.name)];
-  for (const entry of entries) {
-    const where = relative === "" ? entry.name : `${relative}/${entry.name}`;
-    if (entry.isDirectory()) {
-      const segment = segmentOf(entry.name, where);
-      if (segment.kind === "rest") fail(where, "a [...name] catch-all must be a file, not a directory.");
-      walk(join(dir, entry.name), [...prefix, segment], here, guards, where, out);
+  // The tree merges every source folder (decision 0433), so a layer's layout applies unless the project has one.
+  const layout = tree.files.get("_layout.whip");
+  const here = layout === undefined ? [...layouts] : [...layouts, layout];
+  const guard = tree.files.get(MIDDLEWARE_FILE);
+  const guards = guard === undefined ? [...middleware] : [...middleware, guard];
+  for (const [name, child] of [...tree.dirs].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const where = relative === "" ? name : `${relative}/${name}`;
+    const segment = segmentOf(name, where);
+    if (segment.kind === "rest") fail(where, "a [...name] catch-all must be a file, not a directory.");
+    walk(child, [...prefix, segment], here, guards, where, out);
+  }
+  for (const [fileName, file] of [...tree.files].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const where = relative === "" ? fileName : `${relative}/${fileName}`;
+    // `.md` pages follow the same naming rules as `.whip` pages (decision 0161); layouts stay `.whip`.
+    const extension = /\.(?:whip|md)$/.exec(fileName)?.[0];
+    if (extension === undefined || fileName.startsWith("_")) continue;
+    const name = fileName.slice(0, -extension.length);
+    if (name === "503" && prefix.length === 0) {
+      // Shown instead of every route while the app is down (decision 0586), so it is not a route itself.
+      out.maintenance = { path: "/", file, layouts: here, rest: null, middleware: [] };
       continue;
     }
-    // `.md` pages follow the same naming rules as `.whip` pages (decision 0161); layouts stay `.whip`.
-    const extension = /\.(?:whip|md)$/.exec(entry.name)?.[0];
-    if (!entry.isFile() || extension === undefined || entry.name.startsWith("_")) continue;
-    const name = entry.name.slice(0, -extension.length);
-    const file = join(dir, entry.name);
     if (name === "404" || name === "error") {
       const key = prefix.map((segment) => (segment.kind === "static" ? segment.text : `[${segment.name}]`)).join("/");
       // Middleware guards routes; a 404 or error page answers a request that already failed (decision 0212).
@@ -176,7 +183,7 @@ function walk(
 }
 
 /**
- * Scans a pages directory into a route table. Throws at startup for a directory not named `pages` (only files
+ * Scans a pages directory, or several merged by path with later ones winning (decision 0433), into a route table. Throws at startup for a directory not named `pages` (only files
  * under `pages/` may use `@route`), an invalid file name, or two files for the same route.
  *
  * @example
@@ -185,13 +192,21 @@ function walk(
  * table.pages.map((page) => page.path); // ["/", "/about", "/users/:id", "/*"]
  * ```
  */
-export function scanPages(dir: string): PageTable {
-  const root = resolve(dir);
-  if (basename(root) !== "pages") {
-    fail(root, 'the pages directory must be named "pages", because only files under pages/ may use @route.');
+export function scanPages(dir: string | readonly RouteSource[]): PageTable {
+  const sources = typeof dir === "string" ? [dir] : dir;
+  for (const source of sources) {
+    if (typeof source === "string" && basename(resolve(source)) !== "pages") {
+      fail(
+        resolve(source),
+        'the pages directory must be named "pages", because only files under pages/ may use @route.',
+      );
+    }
   }
-  const out = { pages: [] as Found[], notFound: new Map<string, PageEntry>(), errors: new Map<string, PageEntry>() };
-  walk(root, [], [], [], "", out);
+  const folders = sources.filter((source) => typeof source === "string");
+  // The last folder is the project's own; a list of single files alone has no folder.
+  const root = resolve(folders.at(-1) ?? ".");
+  const out: Parameters<typeof walk>[5] = { pages: [], notFound: new Map(), errors: new Map() };
+  walk(routeTree(sources, { folderName: "pages", prefix: "", option: "pages" }), [], [], [], "", out);
   const seen = new Map<string, string>();
   for (const page of out.pages) {
     const shape = shapeOf(page.segments);
@@ -211,7 +226,8 @@ export function scanPages(dir: string): PageTable {
         middleware: page.middleware,
       };
     });
-  return { dir: root, pages, notFound: out.notFound, errors: out.errors };
+  const table = { dir: root, pages, notFound: out.notFound, errors: out.errors };
+  return out.maintenance === undefined ? table : { ...table, maintenance: out.maintenance };
 }
 
 /**
@@ -246,4 +262,29 @@ function nearest(pages: ReadonlyMap<string, PageEntry>, pathname: string): PageE
     if (found !== undefined) return found;
   }
   return null;
+}
+
+/**
+ * The page table of a config, read the way the plugin reads it: its `pages` option (one folder or a list), or
+ * `app/pages` when that folder exists; `null` when the project has no pages. Build steps use it, so the pages of
+ * layers and modules get stylesheets, client bundles and prerendering like the project's own (decision 0433).
+ *
+ * @example
+ * ```ts
+ * scanConfiguredPages(config, "/repo/site")?.pages.map((page) => page.path);
+ * ```
+ */
+export function scanConfiguredPages(config: unknown, root: string): PageTable | null {
+  const option: unknown = typeof config === "object" && config !== null ? Reflect.get(config, "pages") : undefined;
+  if (typeof option === "string") {
+    // A configured folder that does not exist yet means no pages, as the default folder does.
+    const dir = resolve(root, option);
+    return existsSync(dir) ? scanPages(dir) : null;
+  }
+  if (Array.isArray(option)) {
+    // The config's own type check (defineConfig) gives a list its RouteSource shape.
+    return scanPages(sourcesOf(root, option as readonly RouteSource[]));
+  }
+  const fallback = join(root, "app", "pages");
+  return existsSync(fallback) ? scanPages(fallback) : null;
 }

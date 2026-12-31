@@ -3,8 +3,8 @@
  * directory of `app/pages` or `app/api` (the routes below it). They run before any `@route` load or server-route
  * handler, and may answer the request themselves, throw `redirect()` or `notFound()`, or add response headers.
  */
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { notFound, redirect } from "../index";
 import type { ResolvedContext, SessionHandle } from "../session/types";
@@ -81,6 +81,25 @@ export function listMiddleware(dir: string): string[] {
     .map((entry) => entry.name)
     .sort()
     .map((name) => join(dir, name));
+}
+
+/**
+ * The global middleware files of a `middleware` option: each folder's modules in name order (as
+ * `listMiddleware`; decision 0432), and files given directly, in the order of the list.
+ *
+ * @example
+ * ```ts
+ * middlewareFiles(["/repo/modules/log.ts", "/repo/site/app/middleware"]);
+ * ```
+ */
+export function middlewareFiles(sources: readonly string[]): string[] {
+  return sources.flatMap((source) =>
+    statSync(source, { throwIfNoEntry: false })?.isDirectory() === true
+      ? listMiddleware(source)
+      : isModuleName(basename(source))
+        ? [source]
+        : [],
+  );
 }
 
 /**

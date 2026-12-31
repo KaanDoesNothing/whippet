@@ -1,0 +1,13 @@
+@import Formats from "../components/Formats.whip"
+@import Notes from "../components/Notes.whip"
+@import Tools from "../components/Tools.whip"
+
+@route
+  load title = "Home"
+  load description = "Toasts, confirm, clipboard, formats, keyboard shortcuts and emoji."
+
+h1 Helpers
+p Press ? for the keyboard shortcuts.
+Tools()
+Notes()
+Formats()

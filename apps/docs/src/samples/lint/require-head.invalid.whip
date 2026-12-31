@@ -1,0 +1,9 @@
+@client
+  state open = false
+
+@doctype
+html(lang="en")
+  head
+    title Shop
+  body
+    button(type="button" aria-expanded={open} on:click={open = !open}) Menu

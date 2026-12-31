@@ -11,6 +11,7 @@ import { decodeForCheck } from "../../server/entities";
 import { escape } from "../../server/escape";
 import { BLOCKED_URL, isSafeUrl } from "../../server/url";
 import type { Directive, Fence, Region, Scanned } from "./directives";
+import { markShortcodes, plainShortcodes, resolveShortcodes, unmarkShortcodes, type ShortcodeCursor } from "./emoji";
 import { report, type MarkdownState } from "./state";
 
 /** Highlights code at compile time. Returns HTML, which is inserted as is. */
@@ -40,6 +41,8 @@ export interface RenderOptions {
   /** Offset where the Markdown body starts, for diagnostics without a better position. */
   readonly bodyOffset: number;
   readonly slug: (text: string) => string;
+  /** Turns `:shortcode:` into emoji (decision 0510), with the `markdown.emoji` option. */
+  readonly emoji?: boolean;
 }
 
 interface Renderer {
@@ -51,6 +54,8 @@ interface Renderer {
   /** Matches a whole text node that is a placeholder. */
   readonly exact: RegExp;
   words: number;
+  /** Where the next unknown emoji shortcode of each name is searched for in the source. */
+  readonly shortcodes: ShortcodeCursor;
 }
 
 /** Everything rendering produced. */
@@ -91,7 +96,7 @@ const unmark = (html: string): string => html.replaceAll(MARK, "");
 
 /** Plain text of rendered inline HTML: raw HTML dropped, tags removed, escapes undone. */
 function plainText(html: string): string {
-  return unescape(html.replace(MARKED, "").replace(/<[^>]*>/g, ""));
+  return unescape(plainShortcodes(html.replace(MARKED, "").replace(/<[^>]*>/g, "")));
 }
 
 const countWords = (text: string): number => text.match(WORD)?.length ?? 0;
@@ -106,7 +111,16 @@ const countWords = (text: string): number => text.match(WORD)?.length ?? 0;
  */
 export function renderBody(state: MarkdownState, scanned: Scanned, options: RenderOptions): Rendered {
   const exact = new RegExp(`^${scanned.placeholder.source}$`);
-  const renderer: Renderer = { state, scanned, options, headings: [], rendered: new Map(), exact, words: 0 };
+  const renderer: Renderer = {
+    state,
+    scanned,
+    options,
+    headings: [],
+    rendered: new Map(),
+    exact,
+    words: 0,
+    shortcodes: new Map(),
+  };
   const parts = renderRegion(renderer, scanned.root);
   return { parts, headings: renderer.headings, words: renderer.words };
 }
@@ -125,7 +139,8 @@ function renderRegion(r: Renderer, region: Region): Part[] {
   pieces.forEach((piece, index) => {
     if (index % 2 === 0) {
       // Without raw HTML, only comments are marked, and they are dropped.
-      const html = piece.replace(MARKED, (_, raw: string) => (r.options.allowHtml ? unescape(raw) : ""));
+      const marked = piece.replace(MARKED, (_, raw: string) => (r.options.allowHtml ? unescape(raw) : ""));
+      const html = resolveShortcodes(marked, r.state, r.options.bodyOffset, r.shortcodes);
       if (html !== "") parts.push(html);
       return;
     }
@@ -166,7 +181,7 @@ function callbacks(r: Renderer): Bun.markdown.RenderCallbacks {
       // tools (`<!-- prettier-ignore -->`), never visible in HTML. Inside code, unmarking keeps them as text.
       if ((allowHtml && INLINE_HTML.test(text)) || COMMENT.test(text)) return `${MARK}${escape(text)}${MARK}`;
       r.words += countWords(text);
-      return escape(text);
+      return escape(r.options.emoji === true ? markShortcodes(text) : text);
     },
     paragraph: (children) => {
       if (placeholderNumber(r, children) !== null) return children;
@@ -183,8 +198,8 @@ function callbacks(r: Renderer): Bun.markdown.RenderCallbacks {
       return `<h${String(level)} id="${escape(id)}">${children}</h${String(level)}>\n`;
     },
     blockquote: (children) => `<blockquote>\n${children}</blockquote>\n`,
-    code: (children, meta) => codeBlock(r, unescape(unmark(children)), meta?.language ?? ""),
-    codespan: (children) => `<code>${unmark(children)}</code>`,
+    code: (children, meta) => codeBlock(r, unescape(unmarkShortcodes(unmark(children))), meta?.language ?? ""),
+    codespan: (children) => `<code>${unmarkShortcodes(unmark(children))}</code>`,
     list: (children, { ordered, start }) => {
       if (!ordered) return `<ul>\n${children}</ul>\n`;
       return `<ol${start === undefined || start === 1 ? "" : ` start="${String(start)}"`}>\n${children}</ol>\n`;

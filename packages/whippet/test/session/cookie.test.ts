@@ -81,7 +81,7 @@ describe("seal and open", () => {
   test("refuses a cookie over 4096 bytes with a clear message", async () => {
     const keys = await aesKeys(A, "session");
     const big = { ...payload, data: data({ blob: "x".repeat(MAX_COOKIE_BYTES) }) };
-    await expect(seal(keys, "s", big)).rejects.toThrow(/over the browser limit of 4096.*sqliteStore/);
+    await expect(seal(keys, "s", big)).rejects.toThrow(/over the browser limit of 4096.*sqliteSessionStore/);
     const fits = { ...payload, data: data({ blob: "x".repeat(2000) }) };
     expect(await seal(keys, "s", fits)).toStartWith("v1.");
   });

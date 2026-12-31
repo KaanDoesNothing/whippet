@@ -1,0 +1,15 @@
+@import { translate } from "whippet-lang/i18n"
+@import ContactForm from "../components/ContactForm.whip"
+@import { contact } from "../forms"
+
+@route
+  query: t.Object({ sent: t.Optional(t.Literal("1")) })
+  // After a refused post without JavaScript: what was typed and a message per field, read once (decision 0452).
+  load submitted = await contact.submitted()
+  load title = translate("contact.title")
+
+h1 {title}
+@if query.sent
+  p(role="status") {translate("contact.sent")}
+@else
+  ContactForm(values={submitted.values} problems={submitted.errors})

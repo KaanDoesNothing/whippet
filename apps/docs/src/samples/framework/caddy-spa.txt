@@ -1,0 +1,9 @@
+:80 {
+	root * /srv
+	# A file, a folder's index.html, else the SPA fallback for deep links such as /posts/42.
+	try_files {path} {path}/index.html /200.html
+	file_server {
+		precompressed zstd br gzip
+	}
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.example.com; object-src 'none'; base-uri 'self'"
+}

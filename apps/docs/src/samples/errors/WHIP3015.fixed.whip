@@ -1,4 +1,4 @@
 @client
-  state open = false
+  state count = 1
 
-p(show={open}) The menu is open.
+p Twice: {count * 2}

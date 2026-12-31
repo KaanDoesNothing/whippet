@@ -1,0 +1,8 @@
+@server
+  guard true
+  state count: t.Integer() = 0
+
+  action add()
+    count += 1
+
+button(type="button" on:click={add()}) Clicked {count}

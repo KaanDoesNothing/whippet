@@ -1,0 +1,15 @@
+@import CommandPalette from "whippet-lang/ui/CommandPalette.whip"
+
+@route
+  load title = "Command palette"
+
+@client
+  state ran = "nothing yet"
+
+@let commands = [{ id: "home", label: "Gallery", href: "/", group: "Pages" }, { id: "tabs", label: "Tabs", href: "/tabs", group: "Pages" }, { id: "new", label: "New file", group: "Actions", keywords: "create" }, { id: "theme", label: "Toggle theme", group: "Actions", keywords: "dark light" }]
+
+h1 Command palette
+p Press Ctrl+K (Cmd+K on a Mac) or use the button.
+div#palette-host(on:paletteselect={ran = String($event.detail)})
+  CommandPalette(id="commands" items={commands})
+p#ran Ran: {ran}

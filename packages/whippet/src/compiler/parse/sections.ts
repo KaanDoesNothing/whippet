@@ -2,7 +2,7 @@
  * File sections, in their required order: `@import`, `@props`, `@route`, `@server`, `@client`,
  * `@style`, then markup (decisions 0004 and 0005).
  */
-import type { Import, Load, Prop, RouteSchema, RouteSection, State, StoreLine, StyleSection } from "../ast";
+import type { Fetch, Import, Load, Prop, RouteSchema, RouteSection, State, StoreLine, StyleSection } from "../ast";
 import { parseImport } from "../ts";
 import { MARKUP_PHASE, eachLine } from "./block";
 import { buildCode, codeAt, codeLineEnd, sourceOffset } from "./code";
@@ -77,12 +77,16 @@ export function parseSection(ctx: Context, index: number, level: number, head: D
       noArgument(ctx, head);
       const states: State[] = [];
       const stores: StoreLine[] = [];
+      const fetches: Fetch[] = [];
       eachLine(ctx, level + 1, (line) => {
         const declaration = parseClientDeclaration(ctx, line);
         if (declaration?.kind === "State") states.push(declaration);
+        else if (declaration?.kind === "Fetch") fetches.push(declaration);
         else if (declaration !== null) stores.push(declaration);
       });
-      if (keep) ctx.sections.client = { kind: "ClientSection", states, stores, span: sectionSpan(ctx, head) };
+      if (keep) {
+        ctx.sections.client = { kind: "ClientSection", states, stores, fetches, span: sectionSpan(ctx, head) };
+      }
       return;
     }
     default: {

@@ -31,7 +31,7 @@ function appWith(strategy: "prefix" | "prefix_except_default", detect = false) {
         root: ROOT,
         pages: "app/pages",
         production: true,
-        log: () => undefined,
+        onError: () => undefined,
         site: { url: "https://example.com" },
         i18n: { locales: ["en", "de"], defaultLocale: "en", strategy, detect },
       }),

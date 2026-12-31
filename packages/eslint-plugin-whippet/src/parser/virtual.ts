@@ -300,6 +300,12 @@ function server(c: Context, section: NonNullable<File["server"]>): Build<N.WhipS
         const e = expression(c, decl.expression);
         return (r) => r.make<N.WhipGuard>({ type: "WhipGuard", expression: e(r) }, ...range(decl.span));
       }
+      case "Listen": {
+        const e = expression(c, decl.expression);
+        return (r) => r.make<N.WhipListen>({ type: "WhipListen", expression: e(r) }, ...range(decl.span));
+      }
+      case "Refresh":
+        return (r) => r.make<N.WhipRefresh>({ type: "WhipRefresh", seconds: decl.seconds }, ...range(decl.span));
       case "State":
         return state(c, decl, "server");
       case "Load":
@@ -315,9 +321,29 @@ function client(c: Context, section: NonNullable<File["client"]>): Build<N.WhipC
   const lines = [
     ...section.states.map((decl) => ({ at: decl.span.start.offset, build: state(c, decl, "client") })),
     ...section.stores.map((line) => ({ at: line.span.start.offset, build: store(c, line) })),
+    ...section.fetches.map((line) => ({ at: line.span.start.offset, build: fetchLine(c, line) })),
   ].sort((a, b) => a.at - b.at);
   return (r) =>
     r.make<N.WhipClient>({ type: "WhipClient", body: lines.map((line) => line.build(r)) }, ...range(section.span));
+}
+
+/**
+ * `fetch name: Type = url, { options }`: declared like a state, with the URL as its value, so the names it reads
+ * and the type's imports count as used; the options are an expression of their own.
+ */
+function fetchLine(c: Context, line: NonNullable<File["client"]>["fetches"][number]): Build<N.WhipFetch> {
+  const at = nameAfter(c.source, line.span.start.offset, "fetch");
+  const declared = declaration(c, "const", { text: line.name, at }, line.type, line.url, line.span);
+  const options = line.options === null ? null : expression(c, line.options);
+  return (r) => {
+    const d = declared(r);
+    r.used(d.id);
+    if (d.init === null) throw new Error("whippet eslint parser: a fetch line without a URL.");
+    return r.make<N.WhipFetch>(
+      { type: "WhipFetch", id: d.id, typeAnnotation: d.typeAnnotation, url: d.init, options: options?.(r) ?? null },
+      ...range(line.span),
+    );
+  };
 }
 
 /** `store name`: a reference to the imported store, so the import counts as used. */

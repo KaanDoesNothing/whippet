@@ -1,0 +1,17 @@
+@import "../styles/tokens.css"
+@import "../styles/popover.css"
+
+// Popover (decision 0522): a button and a non-modal panel built on the browser's popover attribute, so it needs no
+// script. The panel closes with Escape or a click outside, focus returns to the button, and it sits next to the
+// button where the browser supports anchor positioning.
+@props
+  id: string
+  label: string
+  title: string | null = null
+
+div.ui-popover-root
+  button.ui-button(type="button" id="{id}-button" popovertarget={id} aria-haspopup="dialog") {label}
+  div.ui-popover(id={id} popover role="dialog" aria-labelledby={title === null ? `${id}-button` : `${id}-title`})
+    @if title
+      h2.ui-popover-title(id="{id}-title") {title}
+    @children

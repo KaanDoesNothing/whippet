@@ -1,0 +1,12 @@
+@import CommandPalette from "whippet-lang/ui/CommandPalette.whip"
+
+@client
+  state ran = "nothing yet"
+
+div(on:paletteselect={ran = String($event.detail)})
+  CommandPalette(
+    id="docs-commands"
+    label="Search the docs"
+    items={[{ id: "tabs", label: "Tabs", href: "/ui/tabs", group: "Pages" }, { id: "table", label: "Data table", href: "/ui/data-table", group: "Pages" }, { id: "hello", label: "Say hello", group: "Actions", keywords: "greet" }]}
+  )
+p Ran: {ran}

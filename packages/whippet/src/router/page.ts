@@ -6,6 +6,7 @@
 import { getSchemaValidator, t } from "elysia";
 import { applySchemaDefaults } from "elysia/schema";
 import { pathToFileURL } from "node:url";
+import { traceLoad, traceRender } from "../devtools/trace";
 import { notFound, redirect, type Component } from "../index";
 import { isComponent, notAComponent } from "../server/component";
 import { renderWithHead, type PageStyles } from "../server/head";
@@ -14,6 +15,7 @@ import type { ResolvedContext } from "../session/types";
 import { pageExports, pageInfo, type PageExports, type PageLocale } from "./page-info";
 import type { PageEntry } from "./scan";
 import { headTags } from "./seo";
+import { withOgImage } from "../og/serve";
 
 /** A page or layout module as the loader compiles it. */
 interface PageModule {
@@ -143,7 +145,27 @@ async function runRoute(
 const cache = new Map<string, Promise<PageModule>>();
 
 async function importPage(file: string): Promise<PageModule> {
-  const module: unknown = await import(pathToFileURL(file).href);
+  return pageModuleOf(await import(pathToFileURL(file).href), file);
+}
+
+/**
+ * Supplies a page or layout that is already imported, under the file path its entry names. Built-in pages of
+ * the package (the accounts pages, decision 0566) are imported statically, so a build bundles them and nothing
+ * is read from disk at run time.
+ *
+ * @example
+ * ```ts
+ * providePage(join(import.meta.dir, "pages/SignIn.whip"), import("./pages/SignIn.whip"));
+ * ```
+ */
+export function providePage(file: string, module: object | Promise<object>): void {
+  const found = Promise.resolve(module).then((loaded) => pageModuleOf(loaded, file));
+  cache.set(file, found);
+  // A failed import is retried from disk on the next request, as for other pages.
+  found.catch(() => cache.delete(file));
+}
+
+function pageModuleOf(module: unknown, file: string): PageModule {
   const component: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
   if (!isComponent(component)) throw notAComponent(component, file);
   const route: unknown = Reflect.get(module as object, "route");
@@ -195,18 +217,22 @@ export async function renderEntry(entry: PageEntry, request: PageRequest): Promi
   const modules = await Promise.all([...entry.layouts, entry.file].map(loadPage));
   const params = namedParams(entry, request.params);
   const data: (Readonly<Record<string, unknown>> | undefined)[] = [];
-  for (const module of modules) {
-    data.push(module.route === null ? undefined : await runRoute(module.route, params, request));
+  const files = [...entry.layouts, entry.file];
+  for (const [index, module] of modules.entries()) {
+    const { route } = module;
+    // Timed for the DevTools panel under `whippet dev` only (decision 0441).
+    const file = files[index] ?? entry.file;
+    data.push(route === null ? undefined : await traceLoad(file, () => runRoute(route, params, request)));
   }
   // The page is the last module; layouts get what it says about itself as their `page` prop (decision 0161).
   const last = modules.length - 1;
   const own = modules[last];
-  const page = pageInfo(
-    own?.exports ?? pageExports(null),
+  const exports = own?.exports ?? pageExports(null);
+  // A page that loads `og` gets a generated preview image when the config has `og` (decision 0467).
+  const page = await withOgImage(
+    pageInfo(exports, data[last], request.path ?? "/", request.site ?? null, request.locale ?? null),
     data[last],
-    request.path ?? "/",
-    request.site ?? null,
-    request.locale ?? null,
+    exports,
   );
   const render = async (): Promise<string> => {
     let html = "";
@@ -226,5 +252,5 @@ export async function renderEntry(entry: PageEntry, request: PageRequest): Promi
   };
   const roots = modules.map((module) => module.component);
   // The page's description, canonical link and Open Graph tags go into `@whippetHead` (decision 0214).
-  return renderWithHead(roots, entry.file, request.styles, render, headTags(page));
+  return renderWithHead(roots, entry.file, request.styles, () => traceRender(render), headTags(page));
 }

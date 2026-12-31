@@ -1,0 +1,13 @@
+@import Combobox from "whippet-lang/ui/Combobox.whip"
+
+@client
+  state picked = ""
+
+form(method="get" on:comboboxchange={picked = String($event.detail)})
+  Combobox(
+    id="fruit"
+    label="Fruit"
+    name="fruit"
+    options={[{ value: "apple", label: "Apple" }, { value: "apricot", label: "Apricot" }, { value: "banana", label: "Banana" }, { value: "cherry", label: "Cherry" }]}
+  )
+  p Picked: {picked === "" ? "nothing yet" : picked}

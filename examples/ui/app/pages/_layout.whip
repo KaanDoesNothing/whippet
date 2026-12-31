@@ -1,0 +1,21 @@
+@import type { PageInfo } from "whippet-lang"
+
+@props
+  page: PageInfo
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title {page.title === null ? "UI gallery" : `${page.title} · UI gallery`}
+    link(rel="stylesheet" href="/site.css")
+    @whippetHead
+  body
+    header
+      nav(aria-label="Main")
+        a(href="/") Gallery
+    main
+      @children
+    footer
+      p Whippet is an experiment, built out of curiosity to see what AI can do. Do not use it in production.

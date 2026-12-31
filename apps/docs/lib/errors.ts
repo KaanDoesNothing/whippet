@@ -127,8 +127,14 @@ export const errorDocs: readonly ErrorDoc[] = [
   {
     code: "WHIP2008",
     summary: "A declaration in @props, or an @let, is missing its name, type or value.",
-    reason: ["A prop is written name: Type or name: Type = default. An @let is written @let name = expression."],
-    fix: ["Add the missing colon, type, equals sign or value."],
+    reason: [
+      "A prop is written name: Type or name: Type = default. An @let is written @let name = expression.",
+      "The same code reports a line of @server that is incomplete, such as a listen line without a topic, or a refresh line whose interval is missing, not a whole number, shorter than one second or longer than a day, or a second refresh line.",
+    ],
+    fix: [
+      "Add the missing colon, type, equals sign or value.",
+      "Write refresh every followed by a whole number and s, m or h, as in refresh every 30s, once per component.",
+    ],
     unchecked: null,
   },
   {
@@ -307,10 +313,11 @@ export const errorDocs: readonly ErrorDoc[] = [
     code: "WHIP3015",
     summary: "Client state, a store or pending() is used in code that runs on the server.",
     reason: [
-      "Control flow (@if, @for, @match), @let, @html, @markdown, props passed to a component, spreads and whole class or style values are computed by the server while it renders. Client state and stores change later, in the browser, where the server cannot see them, so the result would show their first value forever.",
+      "@let, @html, @markdown, props passed to a component, spreads and whole class or style values are computed by the server while it renders. Client state and stores change later, in the browser, where the server cannot see them, so the result would show their first value forever.",
+      "Control flow (@if, @for, @match) on client values is the exception in a component with @client: it becomes a block the browser renders again whenever those values change. Inside @component, and in a live component without @client, control flow still runs on the server only.",
     ],
     fix: [
-      "Render the element and toggle it with show={...}, which the server renders correctly and the browser keeps up to date. Use client state in attributes, class toggles (.name={...}), style properties (style:name={...}) or an element's text instead.",
+      "Use the expression where it is needed, in an element's text, an attribute, a class toggle (.name={...}) or a style property (style:name={...}). To hide or show an element, use show={...}, which the server renders correctly and the browser keeps up to date.",
     ],
     unchecked: null,
   },
@@ -357,6 +364,77 @@ export const errorDocs: readonly ErrorDoc[] = [
     ],
     fix: [
       'Write the options in place, as in transition:fade={{ duration: 300 }}; a value may still come from a variable. Write transition:css="toast" and transition:use={swing}.',
+    ],
+    unchecked: null,
+  },
+  {
+    code: "WHIP3020",
+    summary: "An Icon names an icon that the installed icon sets do not have, or a set that is not installed.",
+    reason: [
+      "Icon inlines the icon's SVG when the template compiles, so a misspelled name would otherwise show nothing at all. The loader looks every name up in the Iconify set packages the project installed, such as @iconify-json/lucide, and suggests the closest name of the set.",
+      "compile() on its own does not look icons up, because the compiler never reads files. The whippet-lang/bun loader, which whippet dev, whippet build and tests use, reports this code.",
+    ],
+    fix: [
+      'Correct the name as the suggestion says, or look it up on icones.js.org. When the set is not installed, add it: bun add -d @iconify-json/lucide. A name is the set and the icon with a colon between them, as in name="lucide:check".',
+    ],
+    unchecked: "Only the whippet-lang/bun loader reports this code: looking an icon up reads the installed icon sets.",
+  },
+  {
+    code: "WHIP3021",
+    summary: "An Icon's name is an expression, or the Icon has no name.",
+    reason: [
+      "The icon is inlined when the template compiles, so its name must be known then. A name computed while the page renders could be any icon of any set, and every one of them would have to be shipped.",
+    ],
+    fix: [
+      'Write the name in quotes, as in Icon(name="lucide:check"). When the icon depends on data, write one Icon per possible name inside @if or @match.',
+    ],
+    unchecked: "Only the whippet-lang/bun loader reports this code: it checks Icon calls while it inlines their icons.",
+  },
+  {
+    code: "WHIP3025",
+    summary: "The options of a fetch line are not an object literal with known names and allowed values.",
+    reason: [
+      "The compiler reads the options of a fetch line to decide what runs on the server and what the browser does, so their names must be written plainly. A misspelled option would otherwise be ignored without a word, and a fetch you meant to be lazy would block the page.",
+      'The options are server, lazy, immediate, key, pick, default, dedupe, headers and credentials. server, lazy and immediate are true or false, dedupe is "cancel" or "defer", credentials is "same-origin", "include" or "omit", and pick lists field names in quotes.',
+    ],
+    fix: [
+      'Write one object literal after the URL, as in fetch posts = "/api/posts", { lazy: true }, with each option by its name and a value from its list.',
+    ],
+    unchecked: null,
+  },
+  {
+    code: "WHIP3026",
+    summary: "A block that renders in the browser contains a component, @html, @markdown, @children or @render.",
+    reason: [
+      "An @if, @for or @match on client values, such as a fetch result, renders in the browser, again whenever those values change. Components, @markdown and slots are rendered by the server, and @html would put unchecked HTML into the page from browser code, so none of them can be part of such a block.",
+    ],
+    fix: [
+      "Keep the client block to elements and text. Put the component next to the block and toggle it with show={...}, or pass the data to a component that has its own fetch line.",
+    ],
+    unchecked: null,
+  },
+  {
+    code: "WHIP3030",
+    summary: "A template reads emoji.name from whippet-lang/emoji, and there is no emoji of that name.",
+    reason: [
+      "The emoji object is typed, so a misspelled name would otherwise render nothing. The loader looks every emoji.name of a template that imports emoji up in the generated table and suggests the closest name.",
+      "compile() on its own does not check emoji names. The whippet-lang/bun loader, which whippet dev, whippet build and tests use, reports this code, and whippet check reports the same mistake as a type error.",
+    ],
+    fix: [
+      "Correct the name as the suggestion says. Names are GitHub shortcodes in camelCase (joy, smileyCat) or Unicode descriptions in camelCase (thumbsUp, partyPopper); the editor completes them after emoji.",
+    ],
+    unchecked:
+      "Only the whippet-lang/bun loader reports this code; whippet check reports a type error (WHIP5001) instead.",
+  },
+  {
+    code: "WHIP3031",
+    summary: "An attribute is written class:name={...}, which is not how Whippet toggles a class.",
+    reason: [
+      "Other template languages toggle a class with class:name. In Whippet that is an ordinary attribute named class:name, so the element gets that attribute and the class never changes.",
+      "This is a warning, not an error: the attribute is valid HTML, and the file still compiles.",
+    ],
+    fix: [
+      "Write .name={...} instead. The class is added while the value is true and removed while it is false, on the server and in the browser.",
     ],
     unchecked: null,
   },
@@ -524,6 +602,17 @@ export const errorDocs: readonly ErrorDoc[] = [
     ],
     fix: [
       "Write the link as an element outside the block, as in a(href={url}) Open, where the URL is checked when the page renders. Keep values in the text of the block.",
+    ],
+    unchecked: null,
+  },
+  {
+    code: "WHIP6009",
+    summary: "A :shortcode: in Markdown names no emoji, with markdown.emoji on.",
+    reason: [
+      "With markdown.emoji, every word between colons, such as :tada:, becomes an emoji. A shortcode that matches none stays as written, which is easy to miss in a long page, so the compiler warns and suggests the closest name.",
+    ],
+    fix: [
+      "Correct the shortcode as the suggestion says. GitHub shortcodes (:tada:, :+1:, :smiley_cat:) and camelCase names (:partyPopper:, :thumbsUp:) both work. Text that only looks like a shortcode can go in a code span: `:not-an-emoji:`.",
     ],
     unchecked: null,
   },

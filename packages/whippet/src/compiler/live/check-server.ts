@@ -121,6 +121,19 @@ const GUARD: Rules = {
   writes: false,
 };
 
+// Topics are computed right after the guard (decision 0420), from props and `ctx` only, so the browser never
+// chooses one.
+const LISTEN: Rules = {
+  where: "in a listen line",
+  unavailable: {
+    state: "topics are computed after the guard, before state, from props and `ctx` only.",
+    load: "topics are computed before the loads.",
+    client: CLIENT,
+    store: STORE,
+  },
+  writes: false,
+};
+
 const INIT: Rules = {
   where: "in a state's initial value",
   unavailable: { load: "state is created before the first loads run.", client: CLIENT, store: STORE },
@@ -150,7 +163,9 @@ function checkNames(c: LiveCheck, file: File): void {
   };
   for (const prop of file.props?.props ?? []) declare(prop.name, prop.span);
   for (const declaration of file.server?.declarations ?? []) {
-    if (declaration.kind !== "Guard") declare(declaration.name, declaration.span);
+    if (declaration.kind !== "Guard" && declaration.kind !== "Listen" && declaration.kind !== "Refresh") {
+      declare(declaration.name, declaration.span);
+    }
   }
   for (const state of file.client?.states ?? []) declare(state.name, state.span);
 }
@@ -221,10 +236,21 @@ export function checkServer(c: LiveCheck, file: File): void {
     );
   }
   checkNames(c, file);
+  let refresh = false;
   for (const declaration of file.server.declarations) {
     switch (declaration.kind) {
+      case "Refresh":
+        // One interval per component; a second line would leave the reader guessing which one wins (0535).
+        if (refresh) {
+          report(c, "WHIP2008", "A component has one `refresh` line.", declaration.span, "Remove the other one.");
+        }
+        refresh = true;
+        break;
       case "Guard":
         checkCode(c, declaration.expression, "expression", GUARD);
+        break;
+      case "Listen":
+        checkCode(c, declaration.expression, "expression", LISTEN);
         break;
       case "State":
         checkState(c, declaration);

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import type { Session } from "../../src/index";
 import { disabledSession, openSession, sessionConfig, type CookieIO } from "../../src/session/handle";
 import { identityFor, sessionIdentity } from "../../src/session/identity";
-import { memoryStore } from "../../src/session/memory";
+import { memorySessionStore } from "../../src/session/memory";
 import type { ResolvedContext, SessionOptions, SessionStore } from "../../src/session/types";
 
 const SECRET = "s".repeat(32);
@@ -59,13 +59,13 @@ describe("sessionConfig", () => {
     expect(() => config({ cookieName: "a b" })).toThrow("cookieName");
     expect(() => config({ cookieName: "__Secure-x" })).toThrow('must not start with "__"');
     // Simulates a plain-JavaScript caller passing a wrong duration.
-    expect(() => config({ maxAge: "8 hours" as "8h" })).toThrow("session: { maxAge }");
+    expect(() => config({ maxAge: "8 hours" as "8h" })).toThrow("whippet: session.maxAge:");
   });
 });
 
 for (const [name, options] of [
   ["cookie store", {}],
-  ["server store", { store: memoryStore() }],
+  ["server store", { store: memorySessionStore() }],
 ] as const) {
   describe(name, () => {
     test("no cookie: signed out, nothing written", async () => {
@@ -243,7 +243,7 @@ describe("cookie store specifics", () => {
 describe("server store specifics", () => {
   test("the store sees only the token's hash, never the cookie value", async () => {
     const keys: string[] = [];
-    const inner = memoryStore();
+    const inner = memorySessionStore();
     const store: SessionStore = {
       get: (id) => (keys.push(id), inner.get(id)),
       set: (id, s) => (keys.push(id), inner.set(id, s)),
@@ -269,7 +269,7 @@ describe("server store specifics", () => {
   });
 
   test("deleting the stored session revokes it at once", async () => {
-    const store = memoryStore();
+    const store = memorySessionStore();
     const cookie = fakeCookie();
     const c = config({ store });
     const session = await openSession(c, cookie.io);

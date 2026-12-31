@@ -7,6 +7,8 @@
  */
 import { relative } from "node:path";
 import { ProjectError } from "./check/errors";
+import { prepareCheck } from "./modules/registry";
+import { projectAutoImports } from "./auto-imports/manifest";
 import { formatDiagnostic } from "./compiler/codeframe";
 
 /** Where the command writes, so tests can capture output. */
@@ -25,9 +27,17 @@ Commands:
     --static                          Only dist/public: every page prerendered, for a static host
   start [--port <n>] [--root <dir>]   Serve the build in dist/ in production mode (PORT, HOST)
   init docker [--force] [--root <dir>]  Write a Dockerfile and .dockerignore for the project
+  task run <name> [--payload <json>]  Run a task from app/tasks now; task list shows them
+  flags list | set <name> on|off|clear [--for <id>]  Show or override feature flags in storage
+  jobs work | list | failed | retry|flush <id>|--all  Run job workers, or show and fix the queue
   check [paths...]                    Compile and type-check .whip files and the TypeScript around them
   types [paths...]                    Write .whippet/types/**/*.d.whip.ts declarations for TypeScript importers
   fmt [--check] [paths...]            Format .whip files
+  db migrate|rollback|status|fresh|seed|new <name>  Run, undo, list or create migrations; seed (app/db.ts)
+  make:migration [name]               Write the next migration from the models of app/db.ts (defineData)
+  make <kind> <name> [--force]        Write a page, component, model, job, policy, test... (make list shows all)
+  console [--env <name>] [--force]    A REPL with the app loaded: config, storage, models, jobs
+  down [--secret <s>] [--retry <n>]   Answer every route with 503 for maintenance; up brings the app back
 
 Options of check and types:
   -p, --project <tsconfig.json>       TypeScript config to use (default: nearest to the first path)
@@ -88,6 +98,17 @@ async function runCheck(args: Parsed, io: CliIo): Promise<number> {
   const checker = await loadChecker(io);
   if (checker === null) return 2;
   const options = { cwd: io.cwd, paths: args.paths, ...(args.project === undefined ? {} : { project: args.project }) };
+  // Layers and modules list their folders and types under .whippet/ for the checker (decision 0438).
+  const problem = await prepareCheck(io.cwd);
+  if (problem !== null)
+    io.stderr(`whippet check: the config did not load, so layers and modules are not checked: ${problem}`);
+  // Auto-imports for the checker's shadows, from the config and what modules registered (decision 0447).
+  try {
+    await projectAutoImports(io.cwd);
+  } catch (error) {
+    io.stderr(`whippet check: ${error instanceof Error ? error.message : String(error)}`);
+    return 1;
+  }
   const result = checker.check(options);
   // Declarations are only useful once the project has opted in through `rootDirs` (decision 0051).
   if (checker.typesConfigured(result.project)) checker.writeTypes(result.project);
@@ -99,11 +120,13 @@ async function runCheck(args: Parsed, io: CliIo): Promise<number> {
   }
   const problems = result.errors + result.warnings;
   if (problems === 0) {
-    io.stdout(`No problems in ${plural(result.checked, ".whip file")}.`);
+    io.stdout(`whippet check: no problems in ${plural(result.checked, ".whip file")}.`);
     return 0;
   }
   const files = plural(result.files.length, "file");
-  io.stdout(`Found ${plural(result.errors, "error")} and ${plural(result.warnings, "warning")} in ${files}.`);
+  io.stdout(
+    `whippet check: found ${plural(result.errors, "error")} and ${plural(result.warnings, "warning")} in ${files}.`,
+  );
   return result.errors > 0 ? 1 : 0;
 }
 
@@ -116,9 +139,10 @@ async function runTypes(args: Parsed, io: CliIo): Promise<number> {
     ...(args.project === undefined ? {} : { project: args.project }),
   });
   const result = checker.writeTypes(project);
-  for (const path of result.skipped) io.stderr(`Skipped ${display(io, path)}: it is outside ${project.rootDir}.`);
+  for (const path of result.skipped)
+    io.stderr(`whippet types: skipped ${display(io, path)}: it is outside ${project.rootDir}.`);
   io.stdout(
-    `Wrote ${plural(result.written.length, "declaration")} to ${display(io, `${project.rootDir}/.whippet/types`)}.`,
+    `whippet types: wrote ${plural(result.written.length, "declaration")} to ${display(io, `${project.rootDir}/.whippet/types`)}.`,
   );
   if (!result.configured) io.stdout(TYPES_HINT);
   return 0;
@@ -147,6 +171,38 @@ export async function main(args: readonly string[], io: CliIo): Promise<number> 
     return command === undefined ? 2 : 0;
   }
   if (command === "fmt") return runFmt(rest, io);
+  if (command === "db") {
+    const { runDbCommand } = await import("./cli/db");
+    return runDbCommand(rest, io);
+  }
+  if (command === "make:migration") {
+    const { runMakeMigration } = await import("./cli/make");
+    return runMakeMigration(rest, io);
+  }
+  if (command === "make" || command.startsWith("make:")) {
+    const { runMakeCommand } = await import("./cli/generate/run");
+    return runMakeCommand(command === "make" ? undefined : command.slice("make:".length), rest, io);
+  }
+  if (command === "console") {
+    const { runConsole } = await import("./cli/console");
+    return runConsole(rest, io);
+  }
+  if (command === "down" || command === "up") {
+    const { runMaintenanceCommand } = await import("./cli/maintenance");
+    return runMaintenanceCommand(command, rest, io);
+  }
+  if (command === "task") {
+    const { runTaskCommand } = await import("./cli/task");
+    return runTaskCommand(rest, io);
+  }
+  if (command === "jobs") {
+    const { runJobsCommand } = await import("./cli/jobs");
+    return runJobsCommand(rest, io);
+  }
+  if (command === "flags") {
+    const { runFlagsCommand } = await import("./cli/flags");
+    return runFlagsCommand(rest, io);
+  }
   if (command === "init") {
     const { runInitCommand } = await import("./cli/commands");
     return runInitCommand(rest, io);
@@ -155,23 +211,23 @@ export async function main(args: readonly string[], io: CliIo): Promise<number> 
     const { runServeCommand } = await import("./cli/commands");
     return runServeCommand(command, rest, io);
   }
-  const parsed = parseArgs(rest);
-  if (typeof parsed === "string") {
-    io.stderr(`${parsed}\n\n${USAGE}`);
+  if (command !== "check" && command !== "types") {
+    io.stderr(`whippet: unknown command "${command}". Run whippet help to see the commands.\n\n${USAGE}`);
     return 2;
   }
-  if (command === "check" || command === "types") {
-    try {
-      return await (command === "check" ? runCheck(parsed, io) : runTypes(parsed, io));
-    } catch (error) {
-      // A missing config file and the like: say what is wrong instead of printing a stack trace.
-      if (!(error instanceof ProjectError)) throw error;
-      io.stderr(error.message);
-      return 2;
-    }
+  const parsed = parseArgs(rest);
+  if (typeof parsed === "string") {
+    io.stderr(`whippet ${command}: ${parsed}\n\n${USAGE}`);
+    return 2;
   }
-  io.stderr(`Unknown command "${command}".\n\n${USAGE}`);
-  return 2;
+  try {
+    return await (command === "check" ? runCheck(parsed, io) : runTypes(parsed, io));
+  } catch (error) {
+    // A missing config file and the like: say what is wrong instead of printing a stack trace.
+    if (!(error instanceof ProjectError)) throw error;
+    io.stderr(`whippet ${command}: ${error.message}`);
+    return 2;
+  }
 }
 
 if (import.meta.main) {

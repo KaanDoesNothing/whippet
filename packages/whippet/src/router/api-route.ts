@@ -11,6 +11,7 @@ import type { ResolvedContext, SessionHandle } from "../session/types";
 import type { ApiEntry } from "./api-scan";
 import { runMiddleware, withHeaders } from "./middleware";
 import { validator, type Validator } from "./page";
+import { parseSize, type SizeString } from "../server/size";
 
 /** Path parameters before validation. */
 export type RawParams = Readonly<Record<string, string | undefined>>;
@@ -82,6 +83,11 @@ export interface RouteDefinition<
   readonly query?: Query;
   /** The body, as sent; properties the schema does not name are removed. Invalid: `422`. */
   readonly body?: Body;
+  /**
+   * The largest body this method reads, in bytes or `"10mb"`; a larger one is answered `413` (decision 0480).
+   * Defaults to `http.maxBody` (`"1mb"`), or `uploads.maxRequestSize` (`"16mb"`) for form posts.
+   */
+  readonly maxBody?: number | SizeString;
   readonly handler: ApiHandler<StaticOr<Params, RawParams>, StaticOr<Query, RawQuery>, StaticOr<Body, unknown>>;
 }
 
@@ -100,6 +106,7 @@ export interface DefinedRoute {
   readonly params: TSchema | undefined;
   readonly query: TSchema | undefined;
   readonly body: TSchema | undefined;
+  readonly maxBody: number | undefined;
   readonly handler: ApiHandler<never, never, never>;
 }
 
@@ -129,6 +136,7 @@ export function defineRoute<
     params: definition.params,
     query: definition.query,
     body: definition.body,
+    maxBody: definition.maxBody === undefined ? undefined : parseSize(definition.maxBody, "defineRoute({ maxBody })"),
     // Stored with `never` parameters: the router validates each part with its schema before calling, so the
     // handler gets the types it declared.
     handler: definition.handler,
@@ -147,6 +155,7 @@ interface Handler {
   readonly params: Validator | null;
   readonly query: Validator | null;
   readonly body: BodyValidator | null;
+  readonly maxBody: number | undefined;
   readonly handler: ApiHandler<never, never, never>;
 }
 
@@ -166,12 +175,19 @@ function handlerOf(value: unknown, file: string, method: string): Handler {
       params: validator(value.params ?? null),
       query: validator(value.query ?? null),
       body: bodyValidator(value.body),
+      maxBody: value.maxBody,
       handler: value.handler,
     };
   }
   if (typeof value === "function") {
     // A plain function receives the unvalidated context; its signature is the documented contract of ApiHandler.
-    return { params: null, query: null, body: null, handler: value as ApiHandler<never, never, never> };
+    return {
+      params: null,
+      query: null,
+      body: null,
+      maxBody: undefined,
+      handler: value as ApiHandler<never, never, never>,
+    };
   }
   throw new TypeError(`${file}: export ${method} must be a function or defineRoute({ handler }).`);
 }
@@ -200,6 +216,22 @@ function loadApi(file: string): Promise<ApiModule> {
     found.catch(() => cache.delete(file));
   }
   return found;
+}
+
+/**
+ * The `maxBody` a route's method declares with `defineRoute`, or `undefined` for the app's default. Imports the
+ * route, as its first request would.
+ *
+ * @example
+ * ```ts
+ * const limit = (await routeMaxBody(entry, "POST")) ?? 1024 * 1024;
+ * ```
+ */
+export async function routeMaxBody(entry: ApiEntry, method: string): Promise<number | undefined> {
+  const module = await loadApi(entry.file);
+  // A method the route does not export is answered 405 after parsing; its body gets the app's default limit.
+  const known = METHODS.find((name) => name === method);
+  return known === undefined ? undefined : module.get(known)?.maxBody;
 }
 
 /**
@@ -275,6 +307,11 @@ export interface ApiRequest {
   readonly context: ResolvedContext;
   /** The global middleware files (`app/middleware`), which run before the route's own `_middleware.ts`. */
   readonly middleware: readonly string[];
+  /**
+   * Development only: told why a params schema refused a request, which is answered with a bare 404 (decision
+   * 0481).
+   */
+  readonly warn?: ((message: string) => void) | undefined;
 }
 
 function toResponse(result: ApiResult): Response {
@@ -322,7 +359,13 @@ export async function handleApi(entry: ApiEntry, input: ApiRequest): Promise<Res
     return withHeaders(jsonError(405, "Method not allowed", {}, { allow }), headers);
   }
   const validParams = validate(handler.params, params);
-  if (!validParams.ok) return withHeaders(jsonError(404, "Not found"), headers);
+  if (!validParams.ok) {
+    // A pattern that lost its backslashes in a string (`"\."` is `"."`) refuses every real value; the message
+    // shows the pattern as compiled, which makes that visible. Values are left out: they may be private.
+    const why = validParams.issues.map((issue) => `${issue.path}: ${issue.message}`).join("; ");
+    input.warn?.(`whippet: ${method} ${entry.path}: the params schema refused the request (${why}); answered 404.`);
+    return withHeaders(jsonError(404, "Not found"), headers);
+  }
   const validQuery = validate(handler.query, input.query);
   if (!validQuery.ok) {
     return withHeaders(

@@ -5,6 +5,8 @@
  * a response in half and a stuck request cannot hold the process forever.
  */
 import type { AnyElysia } from "elysia";
+import { settleJobs } from "../jobs/worker";
+import { settleTasks } from "../tasks/task";
 
 /** The environment variable that sets the shutdown timeout in milliseconds. */
 export const SHUTDOWN_TIMEOUT_ENV = "WHIPPET_SHUTDOWN_TIMEOUT";
@@ -45,15 +47,17 @@ export async function stopGracefully(app: AnyElysia, timeout: number): Promise<b
   const server = app.server;
   if (server === null) return true;
   // Elysia's stop waits for Bun's `server.stop(false)`, which resolves once every connection is closed, and then
-  // runs the app's `onStop` hooks.
+  // runs the app's `onStop` hooks without awaiting them; running tasks (decision 0418) get the same timeout.
   const stopping = app.stop(false);
+  // Workers finish the jobs in progress (decision 0574) within the same timeout.
+  const settled = stopping.then(() => Promise.all([settleTasks(), settleJobs()]));
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<false>((done) => {
     timer = setTimeout(() => {
       done(false);
     }, timeout);
   });
-  const finished = await Promise.race([stopping.then(() => true as const), late]);
+  const finished = await Promise.race([settled.then(() => true as const), late]);
   clearTimeout(timer);
   if (!finished) {
     // Closing the rest also settles the pending stop, so the `onStop` hooks still run.
@@ -86,10 +90,12 @@ export function stopOnSignal(
       return;
     }
     stopping = true;
-    log(`Whippet: ${signal} received, finishing requests in flight (up to ${String(timeout)} ms)`);
+    log(`whippet start: ${signal} received, finishing requests in flight (up to ${String(timeout)} ms)`);
     void stopGracefully(app, timeout).then(
       (finished) => {
-        log(finished ? "Whippet: stopped" : "Whippet: stopped, closing requests that did not finish in time");
+        log(
+          finished ? "whippet start: stopped" : "whippet start: stopped, closing requests that did not finish in time",
+        );
         exit(0);
       },
       (error: unknown) => {

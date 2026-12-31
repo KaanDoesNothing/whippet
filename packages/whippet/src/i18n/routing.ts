@@ -138,7 +138,7 @@ export function checkNoLocaleDirectory(paths: readonly string[], config: I18nCon
     const split = splitLocale(path, config);
     if (split.prefixed) {
       throw new Error(
-        `whippet({ i18n }): the page ${path} starts with the locale "${split.locale}", whose URLs are generated ` +
+        `whippet: i18n: the page ${path} starts with the locale "${split.locale}", whose URLs are generated ` +
           `from the other pages; rename the "${split.locale}" folder or file.`,
       );
     }

@@ -1,0 +1,23 @@
+@import { countUnread, listNotifications, markAsRead } from "whippet-lang/notifications"
+@import { requireSession } from "whippet-lang/auth"
+
+@server
+  guard requireSession(ctx)
+  // `notify` publishes here, so open pages render again when a notification arrives.
+  listen `notifications:${String(requireSession(ctx).userId)}`
+  load items = listNotifications(requireSession(ctx).userId, { limit: 20 })
+  load unread = countUnread(requireSession(ctx).userId)
+
+  action read(id: t.String({ maxLength: 64 }))
+    markAsRead(requireSession(ctx).userId, [id])
+
+section(aria-labelledby="inbox-title")
+  h2#inbox-title Notifications ({unread} unread)
+  ul
+    @for item in items key item.id
+      li
+        | {item.type}
+        @if item.readAt === null
+          button(type="button" on:click={read(item.id)}) Mark read
+    @empty
+      li Nothing yet.

@@ -1,0 +1,8 @@
+@import Counter from "../components/Counter.whip"
+
+@route
+  load session = ctx.session.data ?? redirect("/login")
+
+h1 Account
+p Signed in as user {session.userId}.
+Counter()

@@ -1,0 +1,16 @@
+@route
+  params: t.Object({ id: t.String() })
+
+@client
+  fetch post: { id: number; title: string; body: string } = `/posts/${params.id}`
+
+@if post.pending
+  p#status(role="status") Loading the post…
+@else if post.error
+  h1 Not found
+  p#status.error(role="alert") {post.error.message}
+@else
+  article
+    h1 {post.data.title}
+    p {post.data.body}
+a(href="/") Back to the posts

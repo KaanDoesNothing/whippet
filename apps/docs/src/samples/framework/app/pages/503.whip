@@ -1,0 +1,5 @@
+@route
+  load title = "Down for maintenance"
+
+h1 {title}
+p We are upgrading the shop. Orders placed before the upgrade are safe.

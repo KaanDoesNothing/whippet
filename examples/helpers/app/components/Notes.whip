@@ -1,0 +1,29 @@
+@import { clock, confirm } from "whippet-lang/client"
+@import { emoji } from "whippet-lang/emoji"
+@import { relativeTime } from "whippet-lang/format"
+
+@server
+  state notes: { id: number; text: string; created: number }[] = [
+    { id: 1, text: "Buy milk", created: Date.now() - 5 * 60_000 },
+    { id: 2, text: "Call Ada", created: Date.now() - 26 * 3600_000 },
+  ]
+
+  // eslint-disable-next-line whippet/require-guard -- a public demo list: anyone may change it.
+  action remove(id: t.Integer())
+    notes = notes.filter((note) => note.id !== id)
+    dispatch("toast", { message: "Note deleted.", tone: "success" })
+
+@client
+  store clock
+
+section(aria-labelledby="notes-title")
+  h2#notes-title {emoji.memo} Notes
+  ul#notes
+    @for note in notes key note.id
+      li(data-id={note.id})
+        | {note.text},
+        time {relativeTime(note.created, { now: clock.now })}
+        button.delete(
+          type="button"
+          on:click={if (await confirm(`Delete "${note.text}"?`, { confirmLabel: "Delete", tone: "danger" })) remove(note.id)}
+        ) Delete

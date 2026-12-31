@@ -6,18 +6,39 @@
  * overlapping clicks are applied in order and none works on stale state. Components do not wait for each other.
  */
 import { animator } from "./animate/hooks";
+import { chunks, withChunk } from "./chunks";
 import type { LiveLink } from "./client";
 import { boundValue } from "./fields";
 import { listen } from "./handlers";
+import { HOLD, type CallHold } from "./helpers-link";
 import { parseBindings, parsePending, pendingValue } from "./markup";
 import { morph } from "./morph";
-import { hideNotice, showNotice } from "./notice";
-import { inputCount, restoreView, saveView } from "./preserve";
+import { REFRESH } from "./push/events";
+import type { NoticeOptions } from "./notice";
+import { inputCount, lastInput } from "./preserve";
 import { redirectTarget, sendAction, type DispatchedEvent } from "./protocol";
 import { effect, reactive, release } from "./signals";
 
 const OFFLINE_MESSAGE = "Could not reach the server. Nothing you typed is lost; try again when you are back online.";
 const ERROR_MESSAGE = "Something went wrong and the change was not saved. Please try again.";
+
+/**
+ * The notice is a lazy chunk (decision 0612); both calls go through the same load, so they keep their order. The
+ * runtime's entry fetches it once the page has loaded, so it can still be shown when the server cannot be reached.
+ */
+const showNotice = (options: NoticeOptions) => {
+  withChunk(chunks.notice, (module) => {
+    module.showNotice(options);
+  });
+};
+const hideNotice = () => {
+  withChunk(chunks.notice, (module) => {
+    module.hideNotice();
+  });
+};
+
+/** The `view` chunk: saving and restoring focus, scroll and typed values around a morph. */
+type View = Awaited<ReturnType<typeof chunks.view>>;
 
 /** How many requests of each action are queued or running; `pending()` without a name reads `any`. */
 interface Pending {
@@ -102,6 +123,20 @@ export function connect(root: Element, endpoint: string, hooks: LiveHooks): Live
     if (!(element instanceof Element) || !root.contains(element)) return;
     for (const { property, path } of parseBindings(element.getAttribute("data-w-bind"))) {
       if (hooks.isClientBinding(element, path)) continue;
+      // A file is uploaded once, on `change`; the binding holds the upload until it answers (decision 0456).
+      if (element instanceof HTMLInputElement && element.type === "file") {
+        // The upload code is a lazy chunk (decision 0612); a chunk that cannot load is a failed upload.
+        if (event.type === "change") {
+          changed.set(
+            path,
+            chunks.upload().then(
+              (module) => module.uploadFile(element, endpoint),
+              () => "",
+            ),
+          );
+        }
+        continue;
+      }
       // A radio button bound to a value sets it when it becomes the checked one.
       if (element instanceof HTMLInputElement && element.type === "radio" && property === "value") {
         if (element.checked) changed.set(path, element.value);
@@ -111,17 +146,27 @@ export function connect(root: Element, endpoint: string, hooks: LiveHooks): Live
   root.addEventListener("input", recordBinding);
   root.addEventListener("change", recordBinding);
 
-  const update = (html: string, next: string, sentAt: number, events: readonly DispatchedEvent[]) => {
+  const update = (
+    html: string,
+    next: string,
+    sentAt: number,
+    events: readonly DispatchedEvent[],
+    listen: string | null | undefined,
+    view: View | null,
+  ) => {
     const target = root.cloneNode(false);
     // cloneNode keeps the node type; the root is always an element.
     if (!(target instanceof Element)) return;
     target.innerHTML = html;
     target.setAttribute("data-whippet", next);
-    const view = saveView(root, sentAt);
+    // The renewed token of a listening component (decision 0422); the push script reads it when it reconnects.
+    if (typeof listen === "string") target.setAttribute("data-w-listen", listen);
+    else if (listen === null) target.removeAttribute("data-w-listen");
+    const saved = view?.saveView(root, sentAt, lastInput);
     // Leaving elements go now; positions for `animate:flip` are measured before anything moves (decision 0352).
     const animated = animator()?.morphing(root);
     morph(root, target, animated === undefined ? LIVE_UPDATE : { ...LIVE_UPDATE, removing: animated.removing });
-    restoreView(view);
+    if (saved !== undefined) view?.restoreView(saved);
     handlers.refresh();
     hooks.morphed(root);
     animated?.after();
@@ -129,17 +174,50 @@ export function connect(root: Element, endpoint: string, hooks: LiveHooks): Live
     dispatchAll(root, events);
   };
 
-  const run = async (action: string, args: readonly unknown[]): Promise<void> => {
+  /** Lets the helpers script hold a call (decision 0530); `undefined` when nothing does. */
+  const hold = (offline: boolean, args: readonly unknown[], modifiers: readonly string[]) => {
+    const detail: CallHold = { offline, args, modifiers };
+    document.dispatchEvent(new CustomEvent(HOLD, { detail }));
+    return detail.wait;
+  };
+
+  /**
+   * Runs one action, or a refresh (decision 0424) when `action` is `null`. An action the helpers hold after the
+   * server could not be reached (`.queue`, decision 0536) is tried again when they say, holding back the calls
+   * after it, with the values it was first sent with (`carried`).
+   */
+  const run = async (
+    action: string | null,
+    args: readonly unknown[],
+    modifiers: readonly string[] = [],
+    carried: Readonly<Record<string, unknown>> | null = null,
+  ): Promise<void> => {
     if (leaving) return;
     const sentAt = inputCount();
-    const bindings = Object.fromEntries(changed);
-    changed.clear();
-    const outcome = await sendAction(endpoint, { snapshot, bindings, action, args });
+    // A queued action tried again sends the values it was first sent with; newer ones wait for the next call.
+    const sending = [...changed];
+    if (carried === null) changed.clear();
+    // A file still uploading is waited for: its binding is a promise of the token.
+    const bindings =
+      carried ??
+      Object.fromEntries(
+        await Promise.all(sending.map(async ([path, value]): Promise<[string, unknown]> => [path, await value])),
+      );
+    // The view chunk (decision 0612) loads alongside the request, so an answer never waits for it on its own.
+    const [outcome, view] = await Promise.all([
+      sendAction(
+        endpoint,
+        action === null ? { snapshot, bindings, refresh: true } : { snapshot, bindings, action, args },
+      ),
+      chunks.view().catch(() => null),
+    ]);
     switch (outcome.kind) {
       case "update":
         snapshot = outcome.snapshot;
-        hideNotice();
-        update(outcome.html, outcome.snapshot, sentAt, outcome.events);
+        if (action !== null) hideNotice();
+        // Without the chunk the update still applies; only focus, scroll and typed values are not kept.
+        if (view === null) console.error("[whippet] part of the runtime did not load; the view was not kept.");
+        update(outcome.html, outcome.snapshot, sentAt, outcome.events, outcome.listen, view);
         return;
       case "redirect": {
         const location = redirectTarget(outcome.location, window.location.href);
@@ -152,9 +230,16 @@ export function connect(root: Element, endpoint: string, hooks: LiveHooks): Live
         leaving = true;
         window.location.reload();
         return;
-      case "offline":
+      case "offline": {
+        const later = action !== null && hold(true, args, modifiers);
+        if (later) {
+          if (await later) await run(action, args, modifiers, bindings);
+          return;
+        }
         // Values typed meanwhile are newer than the ones that were not delivered.
         for (const [path, value] of Object.entries(bindings)) if (!changed.has(path)) changed.set(path, value);
+        // A refresh nobody asked for fails quietly; the push script reconnects and the next one catches up.
+        if (action === null) return;
         showNotice({
           message: OFFLINE_MESSAGE,
           retry: () => {
@@ -162,33 +247,67 @@ export function connect(root: Element, endpoint: string, hooks: LiveHooks): Live
           },
         });
         return;
+      }
       case "error":
-        showNotice({ message: outcome.message ?? ERROR_MESSAGE });
+        if (action === null) console.error("[whippet] refresh failed:", outcome.message ?? outcome.status);
+        else showNotice({ message: outcome.message ?? ERROR_MESSAGE });
         return;
     }
     showNotice({ message: ERROR_MESSAGE });
   };
 
-  const call = (action: string, args: readonly unknown[]) => {
+  const call = (action: string, args: readonly unknown[], modifiers: readonly string[] = []) => {
+    // One counter per action, and one per action with its arguments, as JSON: `pending(toggle, 3)` reads
+    // `toggle[3]` (decision 0531).
+    const key = action + JSON.stringify(args);
     pending.any += 1;
     pending.byAction[action] = (pending.byAction[action] ?? 0) + 1;
+    pending.byAction[key] = (pending.byAction[key] ?? 0) + 1;
     const done = () => {
       pending.any -= 1;
       pending.byAction[action] = (pending.byAction[action] ?? 1) - 1;
+      pending.byAction[key] = (pending.byAction[key] ?? 1) - 1;
     };
-    queue = queue
-      .then(() => run(action, args))
-      // A bug in the runtime must not stop the queue; the visitor is told the change did not go through.
-      .catch((error: unknown) => {
-        console.error("[whippet] action failed in the browser:", error);
-        showNotice({ message: ERROR_MESSAGE });
-      })
-      .then(done);
+    const send = () => {
+      queue = queue
+        .then(() => run(action, args, modifiers))
+        // A bug in the runtime must not stop the queue; the visitor is told the change did not go through.
+        .catch((error: unknown) => {
+          console.error("[whippet] action failed in the browser:", error);
+          showNotice({ message: ERROR_MESSAGE });
+        })
+        .then(done);
+    };
+    // The call counts as pending while a helper holds it (Undo), so `pending(remove, id)` hides the row at once.
+    const held = hold(false, args, modifiers);
+    if (!held) send();
+    // A page that is leaving sends nothing: `run` checks `leaving` first.
+    else
+      void held.then((go) => {
+        if (go) send();
+        else done();
+      });
   };
+
+  // A refresh waiting in the queue already covers every later publish (decision 0424).
+  let refreshQueued = false;
+  const refresh = () => {
+    if (refreshQueued || leaving) return;
+    refreshQueued = true;
+    queue = queue
+      .then(() => {
+        refreshQueued = false;
+        return run(null, []);
+      })
+      .catch((error: unknown) => {
+        console.error("[whippet] refresh failed in the browser:", error);
+      });
+  };
+  root.addEventListener(REFRESH, refresh);
 
   const handlers = listen(root, (_element, handler) => {
     // Compiled functions only exist in client components, which handle their own elements.
-    if ("action" in handler) call(handler.action, handler.args);
+    if ("action" in handler) call(handler.action, handler.args, handler.modifiers);
   });
   const pendingEffect = effect(() => {
     applyPending(root, pending, restoreFocus);
@@ -196,10 +315,12 @@ export function connect(root: Element, endpoint: string, hooks: LiveHooks): Live
   return {
     release: () => {
       leaving = true;
+      root.removeEventListener(REFRESH, refresh);
       release(pendingEffect);
       handlers.stop();
     },
     call,
-    pending: (action) => (action === undefined ? pending.any : (pending.byAction[action] ?? 0)) > 0,
+    pending: (action, args) =>
+      (action === undefined ? pending.any : (pending.byAction[args ? action + JSON.stringify(args) : action] ?? 0)) > 0,
   };
 }

@@ -1,0 +1,15 @@
+@import "../styles/accordion.css"
+@import AccordionTrigger from "../parts/AccordionTrigger.whip"
+
+// One section of Accordion (decision 0521): a heading with a button, and a region the button shows and hides.
+@props
+  id: string
+  title: string
+  open: boolean = false
+  level: number = 3
+
+div.ui-accordion-item
+  AccordionTrigger(id={id} title={title} open={open} level={level})
+  div.ui-accordion-panel(role="region" id="{id}-panel" aria-labelledby="{id}-trigger")
+    div.ui-accordion-content
+      @children

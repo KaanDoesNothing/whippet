@@ -6,7 +6,7 @@
  */
 import { analyzeFile } from "./analyze";
 import { clientModule } from "./client/module";
-import { generate } from "./codegen";
+import { browserTemplate, generate } from "./codegen";
 import type { Diagnostic } from "./diagnostics";
 import { parse } from "./parser";
 import { compileStyle } from "./style/index";
@@ -146,6 +146,10 @@ function compileFile(source: string, options: CompileOptions): CompileResult {
     ...(style === null ? {} : { style: { css: style.css, attribute: style.attribute } }),
     ...(markdown === null ? {} : { markdown: markdown.blocks }),
   });
+  // Each client-rendered block's render function, written by the same code generation as the server's (0501).
+  for (const block of plan.blocks.values()) {
+    plan.fns[block.fn] = browserTemplate(block.browser, style?.attribute ?? null);
+  }
   const client =
     plan.browser || plan.animate
       ? { client: clientModule(parsed.file, plan, analysis.names.stores, options.filename) }

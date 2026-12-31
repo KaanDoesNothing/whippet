@@ -1,0 +1,8 @@
+@import Tabs from "whippet-lang/ui/Tabs.whip"
+@import TabPanel from "whippet-lang/ui/TabPanel.whip"
+
+Tabs(id="plan" label="Plan" tabs={[{ id: "monthly", label: "Monthly" }, { id: "yearly", label: "Yearly" }]})
+  TabPanel(tabs="plan" id="monthly")
+    p 9 € a month, cancel any time.
+  TabPanel(tabs="plan" id="yearly")
+    p 90 € a year, two months free.

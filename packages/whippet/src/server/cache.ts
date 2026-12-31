@@ -15,6 +15,7 @@ import {
   VARIANT_SUFFIX,
   type Encoding,
 } from "./compress";
+import type { SizeString } from "./size";
 
 /**
  * `Cache-Control` of `public/` files unless the app sets its own: browsers keep the file but ask each time, and a
@@ -39,6 +40,12 @@ export interface HttpOptions {
   readonly compress?: boolean;
   /** `Cache-Control` of files from `public/`. Defaults to `"no-cache"` (revalidate with the `ETag` every time). */
   readonly publicCacheControl?: string;
+  /**
+   * The largest request body a server route (`app/api`) reads, in bytes or `"2mb"`, also when it arrives without
+   * `Content-Length`; a larger one is answered `413` (decision 0480). Form posts use `uploads.maxRequestSize`
+   * instead, and a route may set its own with `defineRoute({ maxBody })`. Defaults to `"1mb"`.
+   */
+  readonly maxBody?: number | SizeString;
 }
 
 /** Files without a precompressed variant are compressed per request only up to this size. */

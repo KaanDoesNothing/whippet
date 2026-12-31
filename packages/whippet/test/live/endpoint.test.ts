@@ -165,7 +165,7 @@ describe("errors", () => {
 
   test("in production, errors return a generic message and an id; details go to the log", async () => {
     const logged: [unknown, string][] = [];
-    const app = liveApp({ production: true, log: (error, id) => logged.push([error, id]) });
+    const app = liveApp({ production: true, onError: (error, id) => logged.push([error, id]) });
     const snapshot = await firstSnapshot(app);
     const response = await post(app, { snapshot, action: "boom", args: [] });
     expect(response.status).toBe(500);
@@ -182,7 +182,7 @@ describe("errors", () => {
 
   test("in production, refusals are generic too, with an id in the log", async () => {
     const logged: string[] = [];
-    const app = liveApp({ production: true, log: (_error, id) => logged.push(id) });
+    const app = liveApp({ production: true, onError: (_error, id) => logged.push(id) });
     const snapshot = await firstSnapshot(app);
     const response = await post(app, { snapshot, bindings: { page: 9 }, action: "add" });
     expect(response.status).toBe(400);

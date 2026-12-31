@@ -39,7 +39,7 @@ describe("whippet check", () => {
         "   |          ^^^^^",
         '   = help: Did you mean "label"?',
         "",
-        "Found 1 error and 0 warnings in 1 file.",
+        "whippet check: found 1 error and 0 warnings in 1 file.",
       ].join("\n"),
     );
   });
@@ -48,7 +48,7 @@ describe("whippet check", () => {
     const dir = project({ "StatTile.whip": STAT_TILE, "Page.whip": GOOD });
     await expect(run(["check"], dir)).resolves.toEqual({
       code: 0,
-      out: "No problems in 2 .whip files.",
+      out: "whippet check: no problems in 2 .whip files.",
       err: "",
     });
   });
@@ -124,7 +124,7 @@ describe("whippet types", () => {
     const dir = project({ "views/StatTile.whip": STAT_TILE });
     const { code, out } = await run(["types"], dir);
     expect(code).toBe(0);
-    expect(out).toContain("Wrote 1 declaration to .whippet/types.");
+    expect(out).toContain("whippet types: wrote 1 declaration to .whippet/types.");
     expect(out).toContain('"rootDirs": [".", ".whippet/types"]');
     expect(readFileSync(join(dir, ".whippet/types/views/StatTile.d.whip.ts"), "utf8")).toContain(
       "readonly label: string;",
@@ -138,7 +138,7 @@ describe("whippet types", () => {
     const dir = project({});
     const { out, err } = await run(["types", join(outside, "Out.whip"), "-p", "tsconfig.json"], dir);
     expect(err).toContain("is outside");
-    expect(out).toContain("Wrote 0 declarations");
+    expect(out).toContain("whippet types: wrote 0 declarations");
   });
 });
 
@@ -153,8 +153,8 @@ describe("usage", () => {
 
   test("unknown commands and options", async () => {
     const cases = [
-      [["deploy"], 'Unknown command "deploy"'],
-      [["check", "--fast"], "Unknown option --fast"],
+      [["deploy"], 'whippet: unknown command "deploy"'],
+      [["check", "--fast"], "whippet check: Unknown option --fast"],
       [["check", "-p"], "-p needs a path to a tsconfig.json"],
     ] as const;
     for (const [args, message] of cases) {

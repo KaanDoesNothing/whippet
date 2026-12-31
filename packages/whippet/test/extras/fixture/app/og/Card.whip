@@ -1,0 +1,10 @@
+@props
+  title: string | null
+  description: string | null
+  kicker: string = ""
+
+svg(xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630")
+  rect(width="1200" height="630" fill="#0f172a")
+  text(x="80" y="200" font-size="40" fill="#94a3b8") {kicker}
+  text(x="80" y="320" font-size="80" fill="#ffffff") {title ?? ""}
+  text(x="80" y="420" font-size="36" fill="#cbd5e1") {description ?? ""}

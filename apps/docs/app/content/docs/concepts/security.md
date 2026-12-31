@@ -6,7 +6,7 @@ imports:
 ---
 
 ::Callout(title="A start, for an experiment" tone="warning")
-  This is Whippet's threat model as it stands while milestone 5 of 9 is built, now including live components, whose state travels through the browser. Whippet has had no independent security review. Do not rely on it to protect anything real.
+This is Whippet's threat model as it stands while milestone 5 of 9 is built, now including live components, whose state travels through the browser. Whippet has had no independent security review. Do not rely on it to protect anything real.
 
 Each defence below has tests in the repository. The page says what Whippet does, what it assumes, and what is left to your code.
 
@@ -22,14 +22,14 @@ Each defence below has tests in the repository. The page says what Whippet does,
 
 Values in templates are escaped for the place they are written, so data from users cannot become markup or script:
 
-| Context | What happens |
-| --- | --- |
-| Text and quoted attributes | `& < > " '` become entities. Attributes are always written with double quotes. |
+| Context                                                                                                           | What happens                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Text and quoted attributes                                                                                        | `& < > " '` become entities. Attributes are always written with double quotes.                                                                                                                                                                                                                                                              |
 | URL attributes: `href`, `src`, `action`, `srcset`, the SVG animation values `to`, `from` and `values`, and others | The scheme must be on an allow list: `http`, `https`, `mailto`, `tel`, `sms`, relative URLs, and base64 `data:` raster images (never SVG). Anything else, such as `javascript:`, becomes `about:invalid#whippet-unsafe-url`. The check reads the URL as a browser does, so tabs, line breaks and character references cannot hide a scheme. |
-| Inline styles | A value is dropped when it could break out of its declaration or load something: braces, angle brackets, backslashes, comments, `expression(`, `url()` with an unsafe URL and similar. |
-| JSON in a page | `<`, `>`, `&`, U+2028 and U+2029 are escaped, so the result is safe inside `<script>` and in attributes. |
-| `script`, `style`, `on*` attributes, `srcdoc` | Dynamic values are a compile error, [WHIP4001](/errors/whip4001). Only literal code written in the template is allowed. |
-| Attribute spreads | Names come from data, so the runtime refuses names that could break out of the tag, and event handler names. |
+| Inline styles                                                                                                     | A value is dropped when it could break out of its declaration or load something: braces, angle brackets, backslashes, comments, `expression(`, `url()` with an unsafe URL and similar.                                                                                                                                                      |
+| JSON in a page                                                                                                    | `<`, `>`, `&`, U+2028 and U+2029 are escaped, so the result is safe inside `<script>` and in attributes.                                                                                                                                                                                                                                    |
+| `script`, `style`, `on*` attributes, `srcdoc`                                                                     | Dynamic values are a compile error, [WHIP4001](/errors/whip4001). Only literal code written in the template is allowed.                                                                                                                                                                                                                     |
+| Attribute spreads                                                                                                 | Names come from data, so the runtime refuses names that could break out of the tag, and event handler names.                                                                                                                                                                                                                                |
 
 `@html` writes a value without escaping. It is for HTML you made safe yourself; the ESLint rule [no-raw-html](/tooling/eslint/no-raw-html) flags every use so each one is reviewed.
 
@@ -47,15 +47,15 @@ A refusal is 403 with a plain-text body. No token is needed, so plain HTML forms
 
 Every response of the app gets these headers, including static files, refusals and error pages. Change one or turn it off with `false` in the plugin's `securityHeaders` option, or turn them all off with `securityHeaders: false`. A route that sets one of them itself keeps its own value.
 
-| Header | Default |
-| --- | --- |
-| `X-Content-Type-Options` | `nosniff`: a file is never guessed into a script or a page. |
-| `Referrer-Policy` | `strict-origin-when-cross-origin`: other sites see your origin, never paths or query strings. |
-| `X-Frame-Options` | `SAMEORIGIN`: other sites cannot frame your pages (clickjacking). |
+| Header                       | Default                                                                                                                                      |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `X-Content-Type-Options`     | `nosniff`: a file is never guessed into a script or a page.                                                                                  |
+| `Referrer-Policy`            | `strict-origin-when-cross-origin`: other sites see your origin, never paths or query strings.                                                |
+| `X-Frame-Options`            | `SAMEORIGIN`: other sites cannot frame your pages (clickjacking).                                                                            |
 | `Cross-Origin-Opener-Policy` | `same-origin`: a site that opens yours in a window gets no handle on it. Sign-in popups from another origin need `same-origin-allow-popups`. |
 
 ::Callout(title="Content Security Policy is opt-in" tone="note")
-  Pass `securityHeaders.contentSecurityPolicy` with directives such as `"default-src": ["'self'"]` to send a policy, or set `reportOnly: true` to try one first. Whippet needs no `'unsafe-eval'` and no inline scripts: browser code is compiled ahead of time. It is off by default because a useful policy depends on what your own pages load, and pages in development inline their styles. A source containing `;`, `,` or whitespace stops the server from starting, so a value cannot inject another directive. See [Content Security Policy](/guides/content-security-policy).
+Pass `securityHeaders.contentSecurityPolicy` with directives such as `"default-src": ["'self'"]` to send a policy, or set `reportOnly: true` to try one first. Whippet needs no `'unsafe-eval'` and no inline scripts: browser code is compiled ahead of time. It is off by default because a useful policy depends on what your own pages load, and pages in development inline their styles. A source containing `;`, `,` or whitespace stops the server from starting, so a value cannot inject another directive. See [Content Security Policy](/guides/content-security-policy).
 
 ## Keys
 
@@ -72,7 +72,7 @@ With several keys, the first one signs and encrypts and all of them verify and d
 - **The public id is not the token.** `session.id` is a hash or a random id inside the encrypted payload, so it can appear in logs and, later, in readable component state.
 
 ::Callout(title="A cookie session can be replayed until it expires" tone="warning")
-  With the cookie store, a copy of the cookie stays valid until its `maxAge` runs out, even after the visitor signs out: there is nothing on the server to revoke. Keep `maxAge` short, leave `rolling` off, and use `sqliteStore` where losing access must take effect at once. Either way, load roles and permissions from the database on every request; `requireRole` does.
+With the cookie store, a copy of the cookie stays valid until its `maxAge` runs out, even after the visitor signs out: there is nothing on the server to revoke. Keep `maxAge` short, leave `rolling` off, and use `sqliteSessionStore` where losing access must take effect at once. Either way, load roles and permissions from the database on every request; `requireRole` does.
 
 ## Passwords and sign-in
 
@@ -83,7 +83,7 @@ With several keys, the first one signs and encrypts and all of them verify and d
 ## Live component state
 
 ::Callout(title="Snapshots are signed, not encrypted" tone="warning")
-  A live component's props and state travel to the browser and back as a [snapshot](/concepts/snapshot). Snapshots are signed with HMAC-SHA-256, so they cannot be changed, but they are **not encrypted: anyone who receives the page can read them**. Never put secrets in a live component's state or props; the ESLint rule [no-sensitive-state](/tooling/eslint/no-sensitive-state) flags names such as `password` and `token`.
+A live component's props and state travel to the browser and back as a [snapshot](/concepts/snapshot). Snapshots are signed with HMAC-SHA-256, so they cannot be changed, but they are **not encrypted: anyone who receives the page can read them**. Never put secrets in a live component's state or props; the ESLint rule [no-sensitive-state](/tooling/eslint/no-sensitive-state) flags names such as `password` and `token`.
 
 A valid snapshot can be **replayed** until it expires (two hours by default, `live.expiry`): an attacker can send the same state again, or an old one. So an action must check permissions and current data itself, such as whether an order may still move to the next status, rather than trust that the state it receives is the latest. Snapshots are tied to the identity of the session that created them, by default the session's public id, so one cannot be replayed from another account, and signing out ends them on the next action.
 
@@ -91,21 +91,37 @@ A valid snapshot can be **replayed** until it expires (two hours by default, `li
 
 Live components call their actions with `POST /_whippet` (the `path` option). [One click, browser to server and back](/concepts/one-click) walks through a request; this is what each check defends against.
 
-| Threat | Defence |
-| --- | --- |
-| Another site makes a visitor's browser call an action | The origin check runs on the endpoint even when `crossSite` is `false`, and `crossSite.skip` never applies to it. The body must be `application/json`, which a plain form cannot send. |
-| Huge or endless request bodies | Bodies over `live.maxBody` (1 MiB by default) get 413. The limit counts the bytes as they arrive, so a missing or false `Content-Length` does not help. |
-| A changed or forged snapshot | The signature is checked in constant time before the payload is parsed. A key from another app, or a key for sessions, does not verify. |
-| An old snapshot from before a deploy | The build id must match; otherwise 409 and the page reloads. `whippet build` gives every process of one build the same id; without it, set `live.buildId` when several processes serve one deployment. |
-| A snapshot taken from another account, or kept after signing out | The snapshot's identity must equal the current one, or 403. |
-| Setting state the page never offered to change | Bindings may only reach the exact paths a `bind:` in the template writes, on state with a `t` schema: a form that binds `form.name` cannot be used to send `form.id`. Segments such as `__proto__`, `constructor` and `prototype` are always refused, and the result must match the schema. Plain-typed state changes only in actions. |
-| Calling something that is not an action | Only the component's own declared actions are callable. `constructor`, `__proto__`, `toString`, `hasOwnProperty` and every other name on `Object.prototype` are refused, whatever the component declares. |
-| Arguments of the wrong type or number | Exactly one argument per parameter, each checked against its `t` schema without coercion, or 422. |
-| A user whose rights changed since the page loaded | The guard runs before every action, after all the checks above. |
-| Too many actions | The `live.rateLimit` hook runs before the guard of every action; returning `false` answers 429. |
-| Error details leaking | In production every refusal and error answers with a generic message and an id; the details go to the log. |
+| Threat                                                           | Defence                                                                                                                                                                                                                                                                                                                                |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Another site makes a visitor's browser call an action            | The origin check runs on the endpoint even when `crossSite` is `false`, and `crossSite.skip` never applies to it. The body must be `application/json`, which a plain form cannot send.                                                                                                                                                 |
+| Huge or endless request bodies                                   | Bodies over `live.maxBody` (1 MiB by default) get 413. The limit counts the bytes as they arrive, so a missing or false `Content-Length` does not help.                                                                                                                                                                                |
+| A changed or forged snapshot                                     | The signature is checked in constant time before the payload is parsed. A key from another app, or a key for sessions, does not verify.                                                                                                                                                                                                |
+| An old snapshot from before a deploy                             | The build id must match; otherwise 409 and the page reloads. `whippet build` gives every process of one build the same id; without it, set `live.buildId` when several processes serve one deployment.                                                                                                                                 |
+| A snapshot taken from another account, or kept after signing out | The snapshot's identity must equal the current one, or 403.                                                                                                                                                                                                                                                                            |
+| Setting state the page never offered to change                   | Bindings may only reach the exact paths a `bind:` in the template writes, on state with a `t` schema: a form that binds `form.name` cannot be used to send `form.id`. Segments such as `__proto__`, `constructor` and `prototype` are always refused, and the result must match the schema. Plain-typed state changes only in actions. |
+| Calling something that is not an action                          | Only the component's own declared actions are callable. `constructor`, `__proto__`, `toString`, `hasOwnProperty` and every other name on `Object.prototype` are refused, whatever the component declares.                                                                                                                              |
+| Arguments of the wrong type or number                            | Exactly one argument per parameter, each checked against its `t` schema without coercion, or 422.                                                                                                                                                                                                                                      |
+| A user whose rights changed since the page loaded                | The guard runs before every action, after all the checks above.                                                                                                                                                                                                                                                                        |
+| Too many actions                                                 | The `live.rateLimit` hook runs before the guard of every action; returning `false` answers 429.                                                                                                                                                                                                                                        |
+| Error details leaking                                            | In production every refusal and error answers with a generic message and an id; the details go to the log.                                                                                                                                                                                                                             |
 
 Requests are handled independently: two requests carrying the same snapshot each start from it, and neither sees the other's changes. The browser runtime queues a component's requests, but the server does not rely on it.
+
+## Server push and WebSockets
+
+[Real-time updates](/guides/real-time) add a push stream (`POST /_whippet/events`) and WebSocket routes (`app/api/**/socket.ts`).
+
+| Threat                                                | Defence                                                                                                                                                                                                                                                                              |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Listening to a topic you may not see                  | The browser never names a topic. The server computes topics from `listen` lines after the guard and signs them, with the component, the identity, the build id and an expiry, into the component's token. A changed or forged token gets 400; a snapshot is not accepted as a token. |
+| Using another visitor's token                         | The token's identity must equal the stream request's, or 403.                                                                                                                                                                                                                        |
+| A pushed update showing data after access was removed | A push only says "refresh". The refresh is an action request: snapshot, identity and guard are checked again before the loads run.                                                                                                                                                   |
+| Leaking data through `publish(topic, detail)`         | The detail reaches every subscriber of the topic. It must be JSON and at most 16 KiB; keep it free of anything a subscriber may not see, and let the load fetch the rest.                                                                                                            |
+| Floods of publishes                                   | Each stream sends at most one event per 100 ms, and a component queues at most one refresh. `realtime.maxConnections` (10 000 by default) caps open streams per process.                                                                                                             |
+| Another site opening a WebSocket as the visitor       | Browsers do not apply CORS to WebSockets, so the upgrade (a GET) gets the same origin check as actions, with `crossSite.allowOrigins`. The route's `upgrade` hook can refuse it too.                                                                                                 |
+| Oversized, malformed or too many WebSocket messages   | Messages over `maxMessage` (64 KiB by default) close the socket with 1009, messages that are not JSON or do not match the `body` schema with 1007, and more than `rateLimit` (60 per 10 seconds by default) with 1008.                                                               |
+
+A WebSocket keeps the `ctx` of its upgrade while it is open; it is not resolved again. Check permissions in `message` when they can change during a connection.
 
 ## Other defences
 

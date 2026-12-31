@@ -68,7 +68,7 @@ export const LOCALE_COOKIE = "whippet_locale";
 const TAG = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 
 function fail(message: string): never {
-  throw new Error(`whippet({ i18n }): ${message}`);
+  throw new Error(`whippet: i18n: ${message}`);
 }
 
 /**

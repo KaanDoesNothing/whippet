@@ -2,6 +2,7 @@
  * Reads a collection from disk: every `.md` file under `<rootDir>/<name>`, compiled for its frontmatter,
  * headings and word count, then validated and sorted by `collection`. The only module here that touches files.
  */
+import { existsSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { compileMarkdown, type Highlight } from "../compiler/markdown";
@@ -39,7 +40,8 @@ async function importPage(file: string): Promise<MarkdownComponent> {
 
 /**
  * Loads the collection `name` from `<rootDir>/<name>`. Throws {@link CollectionError} when a file does not
- * compile or its frontmatter does not match the schema.
+ * compile or its frontmatter does not match the schema. Given several content folders (the layers', decision 0484),
+ * a file of a later folder replaces the file at the same path in an earlier one.
  *
  * @example
  * ```ts
@@ -50,21 +52,29 @@ async function importPage(file: string): Promise<MarkdownComponent> {
  * ```
  */
 export async function loadCollection<Schema extends TSchema | undefined = undefined>(
-  rootDir: string,
+  rootDir: string | readonly string[],
   name: string,
   options: LoadCollectionOptions<Schema> = {},
 ): Promise<ContentEntry<EntryData<Schema>>[]> {
   if (isAbsolute(name) || name.split(/[\\/]/).includes("..")) {
     throw new TypeError(`A collection name is a folder inside the content directory, not "${name}".`);
   }
-  const dir = join(rootDir, name);
-  const files = await Array.fromAsync(new Bun.Glob(options.pattern ?? "**/*.md").scan({ cwd: dir }));
-  files.sort();
+  // The path in the collection decides which folder's file is read: the last folder that has it.
+  const found = new Map<string, string>();
+  for (const base of typeof rootDir === "string" ? [rootDir] : rootDir) {
+    const dir = join(base, name);
+    if (!existsSync(dir)) continue;
+    for (const path of await Array.fromAsync(new Bun.Glob(options.pattern ?? "**/*.md").scan({ cwd: dir }))) {
+      found.set(path.replaceAll("\\", "/"), base);
+    }
+  }
+  const files = [...found.keys()].sort();
   const sources: ContentSource[] = [];
   const issues: CollectionIssue[] = [];
   for (const path of files) {
-    const file = join(dir, path);
-    const display = relative(rootDir, file).replaceAll("\\", "/");
+    const base = found.get(path) ?? "";
+    const file = join(base, name, path);
+    const display = relative(base, file).replaceAll("\\", "/");
     const source = await Bun.file(file).text();
     const compiled = compileMarkdown(source, {
       filename: display,

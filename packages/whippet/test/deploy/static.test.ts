@@ -119,7 +119,30 @@ describe("whippet build --static", () => {
     // The runtime script, its stylesheet and the page's client bundle, each at the URL the page links.
     expect(urls.length).toBe(3);
     for (const url of urls) expect(existsSync(join(publicDir, ...url.split("/").filter(Boolean)))).toBe(true);
+    // The runtime's lazy chunks sit next to it, where its imports find them (decision 0612).
+    const runtime = urls.find((url) => url.startsWith("/_whippet/runtime/") && url.endsWith(".js")) ?? "";
+    const core = readFileSync(join(publicDir, ...runtime.split("/").filter(Boolean)), "utf8");
+    const chunks = [...core.matchAll(/import\("\.\/([0-9a-f]{16}\.js)"\)/g)].map((m) => m[1] ?? "");
+    expect(chunks.length).toBeGreaterThan(0);
+    for (const chunk of chunks) expect(existsSync(join(publicDir, "_whippet", "runtime", chunk))).toBe(true);
     expect(readFileSync(join(publicDir, "index.html"), "utf8")).not.toContain("/_whippet/runtime/");
+    expect(await missingBrowserAssets(publicDir, "/_whippet")).toEqual([]);
+  }, 60_000);
+
+  test("writes the toasts, shortcuts and helpers scripts the pages link (decision 0594)", async () => {
+    const { root, code, errors } = await build({
+      ...CONTENT,
+      "whippet.config.ts": `export default { secret: "${"s".repeat(32)}", toasts: true, prerender: { routes: ["/notes/first"] } };\n`,
+      "app/pages/about.whip":
+        'h1 About\nbutton(type="button" data-shortcut="mod+k") Search\nform(method="post" data-autosave="about")\n',
+    });
+    expect(errors).toBe("");
+    expect(code).toBe(0);
+    const publicDir = join(root, "dist", "public");
+    const about = readFileSync(join(publicDir, "about", "index.html"), "utf8");
+    const urls = [...about.matchAll(/src="(\/_whippet\/(?:ui|helpers)\/[^"]+)"/g)].map((m) => m[1] ?? "");
+    expect(urls.length).toBe(3);
+    for (const url of urls) expect(existsSync(join(publicDir, ...url.split("/").filter(Boolean)))).toBe(true);
     expect(await missingBrowserAssets(publicDir, "/_whippet")).toEqual([]);
   }, 60_000);
 

@@ -17,6 +17,7 @@ import { DOCS_ROOT } from "./paths";
 import { outline } from "../../playground/app/outline";
 import { compileFile, createRenderer, describe, parseFile, type Renderer } from "./render";
 import { typecheckSamples } from "./typecheck";
+import { projectAutoImports } from "../../../packages/whippet/src/auto-imports/manifest";
 
 export interface Samples {
   /** Highlighted source of a sample. */
@@ -47,6 +48,8 @@ const LANGUAGES: Readonly<Record<string, string>> = {
   txt: "text",
   md: "markdown",
   css: "css",
+  sql: "sql",
+  whip: "whip",
 };
 
 interface Checked {
@@ -77,7 +80,8 @@ async function checkMarkdownSamples(
     const path = join(dir, file);
     const source = await Bun.file(path).text();
     const display = relative(join(dir, "../../../.."), path).replaceAll("\\", "/");
-    const { diagnostics } = compileMarkdown(source, { filename: display, id: display, highlight });
+    // With `markdown.emoji` on, as a site that uses shortcodes has it, so WHIP6009 can be shown (decision 0510).
+    const { diagnostics } = compileMarkdown(source, { filename: display, id: display, highlight, emoji: true });
     const messages = diagnostics.map((d) => describe(source, path, d)).join("\n\n");
     const expected = /^errors\/(WHIP\d{4})$/.exec(name)?.[1];
     if (expected !== undefined && !diagnostics.some((d) => d.code === expected)) {
@@ -104,6 +108,8 @@ const unchecked = new Set(errorDocs.filter((doc) => doc.unchecked !== null).map(
 export async function loadSamples(dir: string, highlight: Highlight, render: Renderer): Promise<Samples> {
   const checked = new Map<string, Checked>();
   const problems: string[] = [];
+  // The auto-imports sample needs its table written before the checker reads it, as `whippet check` does.
+  await projectAutoImports(join(dir, "auto-imports"));
   const types = typecheckSamples(dir);
 
   for await (const file of new Bun.Glob("**/*.whip").scan({ cwd: dir })) {
@@ -124,7 +130,8 @@ export async function loadSamples(dir: string, highlight: Highlight, render: Ren
     const expected = /^errors\/(WHIP\d{4})$/.exec(name)?.[1];
 
     if (expected !== undefined) {
-      if (!unchecked.has(name) && !errors.some((d) => d.code === expected)) {
+      // Some codes are warnings (WHIP3031), so any diagnostic with the expected code counts.
+      if (!unchecked.has(name) && !diagnostics.some((d) => d.code === expected)) {
         problems.push(`${display}: expected ${expected}, compiler reported ${messages || "nothing"}`);
       }
       checked.set(name, { source, messages, output: null });
@@ -152,8 +159,9 @@ export async function loadSamples(dir: string, highlight: Highlight, render: Ren
   await checkMarkdownSamples(dir, highlight, checked, problems);
 
   const snippets = new Map<string, string>();
-  // Markdown files outside `errors/` are pages and content of the framework sample project, shown as they are.
-  for await (const file of new Bun.Glob("**/*.{ts,toml,sh,html,json,txt,md}").scan({ cwd: dir })) {
+  // Markdown files outside `errors/` are pages and content of the framework sample project, shown as they are, and
+  // `.whip` files (compiled and checked above) are quoted as files of a project too.
+  for await (const file of new Bun.Glob("**/*.{ts,toml,sh,html,json,txt,md,sql,whip}").scan({ cwd: dir })) {
     const name = file.replaceAll("\\", "/");
     const lang = LANGUAGES[name.slice(name.lastIndexOf(".") + 1)] ?? "text";
     snippets.set(name, highlight(await Bun.file(join(dir, file)).text(), lang));
@@ -161,7 +169,7 @@ export async function loadSamples(dir: string, highlight: Highlight, render: Ren
   // The example projects are type-checked and tested by the repository's own checks, so pages quote them as they
   // are, under `examples/...`, rather than keeping copies that could drift.
   const examples = join(dir, "../../../../examples");
-  for await (const file of new Bun.Glob("*/**/*.{ts,toml,whip,css}").scan({ cwd: examples })) {
+  for await (const file of new Bun.Glob("*/**/*.{ts,toml,whip,css,md,sql,json}").scan({ cwd: examples })) {
     const name = `examples/${file.replaceAll("\\", "/")}`;
     if (/\/(?:node_modules|dist|\.whippet|\.dist-build)\//.test(name)) continue;
     const ext = name.slice(name.lastIndexOf(".") + 1);

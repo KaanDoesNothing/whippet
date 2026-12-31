@@ -39,6 +39,28 @@ export default defineConfig([
     files: ["apps/docs/app/**/*.whip"],
     rules: { "whippet/no-raw-html": "off" },
   },
+  {
+    // The UI kit's handlers move focus and read the DOM in the browser (decision 0521); these are the globals they use.
+    files: ["packages/whippet/src/ui/**/*.whip"],
+    languageOptions: {
+      globals: Object.fromEntries(
+        [
+          "CustomEvent",
+          "Element",
+          "HTMLButtonElement",
+          "HTMLDialogElement",
+          "HTMLElement",
+          "HTMLInputElement",
+          "Node",
+          "document",
+          "fetch",
+          "getComputedStyle",
+          "setTimeout",
+          "window",
+        ].map((name) => [name, "readonly"]),
+      ),
+    },
+  },
   // Last, so formatting rules never fight Prettier.
   prettier,
 ]);

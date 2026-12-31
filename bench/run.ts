@@ -15,8 +15,10 @@ import { join, relative } from "node:path";
 import type { Component, Context } from "../packages/whippet/src/index";
 import { whippetPlugin } from "../packages/whippet/src/bun";
 import { compile } from "../packages/whippet/src/compiler/index";
-import { bundleRuntime } from "../packages/whippet/src/client/asset";
-import { bundleNavigation } from "../packages/whippet/src/client/navigate/server";
+import { bundleRuntimeFiles } from "../packages/whippet/src/client/asset";
+import { bundleNavigationFiles } from "../packages/whippet/src/client/navigate/server";
+import { bundlePush } from "../packages/whippet/src/realtime/push-asset";
+import { bundleHelper } from "../packages/whippet/src/client/ui/asset";
 import { parse } from "../packages/whippet/src/compiler/parser";
 import { whippet } from "../packages/whippet/src/elysia";
 import { escape } from "../packages/whippet/src/server/escape";
@@ -24,7 +26,21 @@ import { calibrate, measure, type Measurement, type Op } from "./measure";
 import { clearlySlower, medianHalfWidth, type Summary } from "./stats";
 
 const root = join(import.meta.dir, "..");
-const baselineFile = join(import.meta.dir, "baseline.json");
+// One baseline per kind of machine: relative speeds differ between CPUs even after calibration (decision 0342).
+// WHIPPET_BENCH_BASELINE names a file, or a folder holding one file per CPU model (CI, whose runners vary; 0646).
+const cpuSlug = (cpus()[0]?.model ?? "unknown")
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, "-")
+  .replace(/^-|-$/g, "");
+const baselineSetting = Bun.env.WHIPPET_BENCH_BASELINE;
+const perCpu = baselineSetting !== undefined && !baselineSetting.endsWith(".json");
+const defaultBaseline = join(import.meta.dir, "baseline.json");
+const baselineFile =
+  baselineSetting === undefined
+    ? defaultBaseline
+    : perCpu
+      ? join(root, baselineSetting, `${cpuSlug}.json`)
+      : join(root, baselineSetting);
 /** A result this much slower than the baseline (and clearly so) fails `--check`. Do not raise it to pass a check. */
 const tolerance = Number(Bun.env.WHIPPET_BENCH_TOLERANCE ?? 0.25);
 /** Growth of the browser runtime that fails `--check`. Sizes are exact, so the margin is smaller. */
@@ -168,13 +184,53 @@ async function timedEntries(): Promise<TimedEntry[]> {
   return entries;
 }
 
+/** A module that page bundles carry only when a component needs it (`whippet:fetch`, `whippet:template`), minified. */
+async function bundlePageModule(file: string): Promise<string> {
+  const result = await Bun.build({
+    entrypoints: [join(import.meta.dir, "../packages/whippet/src/client", file)],
+    target: "browser",
+    format: "esm",
+    minify: true,
+  });
+  const output = result.outputs[0];
+  if (output === undefined) throw new Error(`bench: could not bundle ${file}.`);
+  return output.text();
+}
+
 /** Sizes that every page with a live component, or with navigation, downloads. */
 async function sizes(): Promise<Record<string, SizeResult>> {
+  const runtime = await bundleRuntimeFiles();
+  // Each lazy chunk of the runtime (decision 0612), loaded only by pages that use it.
+  const chunks = Object.fromEntries(
+    runtime.chunks.map((chunk): [string, SizeResult] => [
+      `runtime chunk ${chunk.name} (gzip)`,
+      { unit: "bytes", value: Bun.gzipSync(chunk.code).length },
+    ]),
+  );
+  const navigation = await bundleNavigationFiles();
+  // Each lazy chunk of the navigation script (decision 0647), loaded only by pages that use it.
+  const navigationChunks = Object.fromEntries(
+    navigation.chunks.map((chunk): [string, SizeResult] => [
+      `navigation chunk ${chunk.name} (gzip)`,
+      { unit: "bytes", value: Bun.gzipSync(chunk.code).length },
+    ]),
+  );
   return {
-    // What a page with a live component downloads (decision 0193): the minified runtime, gzipped as servers send it.
-    "browser runtime (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundleRuntime()).length },
+    // What a page with a live component downloads (decision 0193): the minified runtime's core (decision 0613),
+    // gzipped as servers send it.
+    "browser runtime (gzip)": { unit: "bytes", value: Bun.gzipSync(runtime.code).length },
+    ...chunks,
     // What every page downloads when `navigation` is on (decision 0311), live component or not.
-    "navigation script (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundleNavigation()).length },
+    "navigation script (gzip)": { unit: "bytes", value: Bun.gzipSync(navigation.code).length },
+    ...navigationChunks,
+    // What a page with a listening live component downloads on top of the runtime (decision 0424).
+    "push script (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundlePush()).length },
+    // What every page downloads with `toasts: true`, and pages that list a `data-shortcut` (decision 0517).
+    "toasts script (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundleHelper("toasts")).length },
+    "shortcuts script (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundleHelper("shortcuts")).length },
+    // What a page bundle adds for `fetch` lines and for client-rendered @if/@for blocks (decision 0505).
+    "fetch helpers (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundlePageModule("fetch.ts")).length },
+    "client block helpers (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundlePageModule("template.ts")).length },
   };
 }
 
@@ -209,6 +265,13 @@ const percent = (factor: number) => `${factor >= 1 ? "+" : ""}${((factor - 1) * 
 function judge(current: TimedResult, base: TimedResult): { readonly factor: number; readonly regressed: boolean } {
   const factor = current.relative.median / base.relative.median;
   return { factor, regressed: factor > 1 + tolerance && clearlySlower(current.relative, base.relative) };
+}
+
+/** The main baseline, read for its sizes only. */
+async function readSizeBaseline(): Promise<Baseline | null> {
+  const file = Bun.file(defaultBaseline);
+  // Written by this script with `--update`.
+  return (await file.exists()) ? ((await file.json()) as Baseline) : null;
 }
 
 async function readBaseline(): Promise<Baseline | null> {
@@ -302,7 +365,10 @@ async function main(): Promise<number> {
 
   const measured = await measureAll(await timedEntries(), baseline);
   const currentSizes = await sizes();
-  const sizeRegressions = compareSizes(currentSizes, baseline);
+  // Sizes are the same on every machine, so they always compare with the main baseline: a per-CPU timing file
+  // (decision 0646) can never raise a size budget on its own.
+  const sizeBaseline = baselineFile === defaultBaseline ? baseline : await readSizeBaseline();
+  const sizeRegressions = compareSizes(currentSizes, sizeBaseline);
   const results: Record<string, Result> = { ...measured.results, ...currentSizes };
 
   if (update) {
@@ -318,6 +384,13 @@ async function main(): Promise<number> {
     return 0;
   }
   if (!check) return 0;
+  if (!baseline && perCpu) {
+    // Timings are only comparable on the CPU model they were recorded on; sizes are the same everywhere.
+    console.log(`bench: no timing baseline for this CPU (${relative(root, baselineFile)}); checking sizes only.`);
+    console.log("bench: record one with the 'Record benchmark baseline' workflow (decision 0646).");
+    for (const line of sizeRegressions) console.error(`bench: ${line}`);
+    return sizeRegressions.length > 0 ? 1 : 0;
+  }
   if (!baseline) {
     console.error("bench: no baseline recorded. Run `bun run bench -- --update` and commit bench/baseline.json.");
     return 1;

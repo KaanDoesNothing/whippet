@@ -2,6 +2,20 @@
 
 @route
   load description = translate("home.description")
+  // Behind the `signup` feature flag of app/flags.ts (decision 0547): off until it is turned on.
+  load signup = ctx.flags.signup
 
 h1 {t("home.title")}
 p {t("home.intro")}
+@if signup
+  section(aria-labelledby="signup-title")
+    h2#signup-title {t("signup.title")}
+    p {t("signup.intro")}
+    form(method="post" action="/api/signup")
+      label
+        | {t("signup.name")}
+        input(name="name" autocomplete="name" required maxlength="100")
+      label
+        | {t("signup.email")}
+        input(name="email" type="email" autocomplete="email" required maxlength="254")
+      button(type="submit") {t("signup.submit")}

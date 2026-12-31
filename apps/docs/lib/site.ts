@@ -87,8 +87,8 @@ const WHIP_PAGES: readonly SitePage[] = [
   },
   {
     path: "/reference/options",
-    title: "Options",
-    description: "Every option of whippet.config.ts and the Elysia plugin, generated from the source's TSDoc.",
+    title: "Configuration reference",
+    description: "Every key of whippet.config.ts and the Elysia plugin, generated from the source's types and TSDoc.",
     source: "packages/whippet/src/elysia.ts",
   },
   {
@@ -154,45 +154,150 @@ export async function sitePages(load: DocsLoader): Promise<SitePage[]> {
 }
 
 /**
- * The sidebar, in learning order: start, guides, cookbook, concepts, reference, tooling, errors, the playground,
- * "coming from", contributing and the project.
- * Sections with a `header` label also get a link in the site header. Long lists (rules, error codes) are
- * nested under their index page and start collapsed unless they hold the current page.
+ * The sidebar, in learning order: start, the guides in groups, UI components, cookbook, concepts, reference,
+ * tooling, errors, the playground, "coming from", contributing and the project.
+ * Sections with a `header` label also get a link in the site header; the guide groups share one, "Guides", through
+ * `part` (decision 0626). Long lists (rules, error codes) are nested under their index page and start collapsed
+ * unless they hold the current page. Moving a page between groups never changes its URL.
  */
-const NAV: readonly { title: string; header?: string; paths: readonly string[] }[] = [
+const NAV: readonly { title: string; header?: string; part?: string; paths: readonly string[] }[] = [
   { title: "Start", header: "Docs", paths: ["/what-it-is", "/getting-started", "/tutorial", "/create-a-project"] },
   {
-    title: "Guides",
+    title: "Basics",
     header: "Guides",
+    part: "Guides",
     paths: [
       "/guides/routing",
       "/guides/layouts",
       "/guides/components",
       "/guides/state-and-loads",
       "/guides/forms",
-      "/guides/tables",
-      "/guides/modals-and-toasts",
-      "/guides/styles",
-      "/guides/images-and-assets",
-      "/guides/client-state",
-      "/guides/shared-stores",
-      "/guides/navigation",
-      "/guides/animations",
-      "/guides/markdown",
-      "/guides/prerendering",
+      "/guides/file-uploads",
       "/guides/server-routes",
       "/guides/middleware",
       "/guides/error-pages",
-      "/guides/head-and-seo",
-      "/guides/internationalization",
+      "/guides/configuration",
+      "/guides/runtime-config",
+    ],
+  },
+  {
+    title: "UI",
+    part: "Guides",
+    paths: [
+      "/guides/styles",
+      "/guides/images-and-assets",
+      "/guides/fonts",
+      "/guides/icons",
+      "/guides/emoji",
+      "/guides/color-mode",
+      "/guides/animations",
+      "/guides/navigation",
+      "/guides/tables",
+      "/guides/modals-and-toasts",
+      "/guides/toasts-and-confirm",
+      "/guides/clipboard-and-share",
+      "/guides/keyboard-shortcuts",
+      "/guides/client-state",
+      "/guides/shared-stores",
+      "/guides/fetching-data",
+    ],
+  },
+  {
+    title: "Real-time",
+    part: "Guides",
+    paths: [
+      "/guides/real-time",
+      "/guides/live-queries",
+      "/guides/polling",
+      "/guides/optimistic-updates",
+      "/guides/load-more",
+      "/guides/autosaved-drafts",
+      "/guides/offline",
+    ],
+  },
+  {
+    title: "Data",
+    part: "Guides",
+    paths: [
+      "/guides/database",
+      "/guides/models",
+      "/guides/queries",
+      "/guides/migrations",
+      "/guides/seeders-and-factories",
+      "/guides/blueprint-apis",
+      "/guides/storage",
+      "/guides/caching-and-route-rules",
+    ],
+  },
+  {
+    title: "Auth",
+    part: "Guides",
+    paths: [
       "/guides/sessions",
+      "/guides/accounts",
+      "/guides/custom-auth-handlers",
+      "/guides/authorization",
+      "/guides/api-tokens",
       "/guides/oauth",
       "/guides/content-security-policy",
+    ],
+  },
+  {
+    title: "Content",
+    part: "Guides",
+    paths: [
+      "/guides/markdown",
+      "/guides/prerendering",
+      "/guides/static-and-spa",
+      "/guides/head-and-seo",
+      "/guides/open-graph-images",
+      "/guides/internationalization",
+      "/guides/formatting",
+    ],
+  },
+  {
+    title: "Background work",
+    part: "Guides",
+    paths: [
+      "/guides/scheduled-tasks",
+      "/guides/queues-and-jobs",
+      "/guides/events",
+      "/guides/email",
+      "/guides/notifications",
+      "/guides/feature-flags",
+      "/guides/logging",
+      "/guides/maintenance-mode",
+    ],
+  },
+  {
+    title: "Developer tools",
+    part: "Guides",
+    paths: [
       "/guides/testing",
-      "/guides/configuration",
-      "/guides/existing-app",
-      "/guides/deploying",
-      "/guides/performance",
+      "/guides/devtools",
+      "/guides/generators",
+      "/guides/console",
+      "/guides/auto-imports",
+      "/guides/modules",
+      "/guides/layers",
+      "/guides/vite",
+    ],
+  },
+  { title: "Deploy", part: "Guides", paths: ["/guides/existing-app", "/guides/deploying", "/guides/performance"] },
+  {
+    title: "UI components",
+    paths: [
+      "/ui/overview",
+      "/ui/tabs",
+      "/ui/accordion",
+      "/ui/dropdown-menu",
+      "/ui/combobox",
+      "/ui/tooltip",
+      "/ui/popover",
+      "/ui/dialog",
+      "/ui/data-table",
+      "/ui/command-palette",
+      "/ui/skeleton",
     ],
   },
   { title: "Cookbook", paths: ["/cookbook/admin-tour"] },
@@ -214,6 +319,7 @@ const NAV: readonly { title: string; header?: string; paths: readonly string[] }
       "/reference/style",
       "/reference/markdown",
       "/reference/options",
+      "/reference/context",
       "/reference/api",
       "/reference/cli",
       "/reference/auth",
@@ -270,9 +376,12 @@ export function siteNav(pages: readonly SitePage[]): NavSection[] {
       if (path === "/reference/api") return { ...item(path), groups: apiGroups };
       return item(path);
     });
-    return section.header === undefined
-      ? { title: section.title, items }
-      : { title: section.title, header: section.header, items };
+    return {
+      title: section.title,
+      items,
+      ...(section.header === undefined ? {} : { header: section.header }),
+      ...(section.part === undefined ? {} : { part: section.part }),
+    };
   });
   const listed = new Set(nav.flatMap((section) => section.items.map((entry) => entry.path)));
   const missing = pages.filter((page) => page.source.startsWith("apps/docs/app/content/") && !listed.has(page.path));
@@ -351,9 +460,14 @@ export function appPages(): Promise<SitePage[]> {
 }
 
 /**
- * The sidebar section that holds `path`, which the header marks, or `null` for pages outside the sidebar.
+ * The header section of the page at `path`, which the header marks: a guide group's `part`, else its sidebar
+ * section, or `null` for pages outside the sidebar.
  *
  * @example
- * sectionOf(nav, "/guides/layouts"); // "Guides"
+ * sectionOf(nav, "/guides/layouts"); // "Guides", the part its group "Basics" belongs to
  */
-export const sectionOf = (nav: readonly NavSection[], path: string): string | null => pageLinks(nav, path).section;
+export function sectionOf(nav: readonly NavSection[], path: string): string | null {
+  const title = pageLinks(nav, path).section;
+  const section = nav.find((entry) => entry.title === title);
+  return section?.part ?? title;
+}

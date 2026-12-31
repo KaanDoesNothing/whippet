@@ -1,23 +1,25 @@
 ---
 title: Head and SEO
-description: Titles, descriptions, Open Graph tags and canonical links from @route loads, site.url and sitemap.xml.
+description: Titles, descriptions, Open Graph tags and canonical links from @route loads, site.url, sitemap.xml and robots.txt.
 imports:
   Snippet: ../../../components/Snippet.whip
 ---
 
 Search engines and link previews read a page's title, description, canonical address and Open Graph tags. A Whippet page sets them with `@route` loads of a few known names, or with the same keys in a Markdown page's frontmatter. There is no special syntax.
 
-## Title and description
-
 ::Snippet(file="examples/site/app/pages/about.whip")
+
+## How it works
+
+### Title and description
 
 - `load title` becomes `page.title` in every layout above the page. A Markdown page uses its frontmatter `title`, else its first `#` heading.
 - `load description` becomes `page.description`; in Markdown, the frontmatter `description`.
 - `load image`, or the frontmatter `image`, is the preview image for link previews.
 
-Each must be a string. ESLint does not report these loads as unused in pages, because the router reads them.
+ESLint does not report these loads as unused in pages, because the router reads them.
 
-## The layout writes the head
+### The layout writes the head
 
 The layout writes `<title>` itself, so it decides the site name and the separator, and `@whippetHead` writes the rest:
 
@@ -29,23 +31,60 @@ For an about page with a description and an image, and `site.url` set, the head 
 
 - The meta description and `og:description` come from `description`.
 - The canonical link and `og:url` are `site.url` followed by the path, without the query string. They need `site.url`, because a server behind a proxy cannot know its public address.
-- `og:image` is made absolute against the page's address. A relative image without `site.url`, or an address that is not `http` or `https`, is left out.
-- A page with no description, no image and no `site.url` gets no tags at all.
+- `og:image` is made absolute against the page's address.
 
-Every value is escaped. A layout that needs other tags, such as `robots`, writes them from `page`, which holds all of these values, plus the frontmatter.
+`@whippetHead` also links the page's styles and, on a page with a live or client component, the browser runtime. A page with such a component whose layouts write no `@whippetHead` renders, but the component does nothing; `whippet dev` warns once per page, and the ESLint rule `whippet/require-head` reports a layout whose `head` lacks it.
 
-## site.url
+A layout that needs other tags, such as `robots`, writes them from `page`, which holds all of these values, plus the frontmatter.
 
-::Snippet(file="framework/config-site.ts")
+### sitemap.xml
 
-## sitemap.xml
-
-With `site.url` set, `/sitemap.xml` lists every page without route parameters and every path `prerender.routes` lists, as full URLs. `sitemap.exclude` leaves paths out, with a final `*` matching the rest of the path; `sitemap: false` turns it off.
+With `site.url` set, `/sitemap.xml` lists every page without route parameters and every path `prerender.routes` lists, as full URLs.
 
 When `whippet build` prerenders (see [Prerendering](/guides/prerendering)), it writes `dist/public/sitemap.xml` from the pages it wrote, links it followed included, so a static host serves it too. A `public/sitemap.xml` of your own always wins.
 
-## robots.txt
+### robots.txt
 
-`robots.txt` is one static file: put it in `public/` and point it at the sitemap.
+`site.robots` serves `/robots.txt`: `true` lets every crawler fetch everything, or give `rules`. A `Sitemap:` line points at `/sitemap.xml` while the sitemap is on (`sitemap: false` leaves it out).
+
+::Snippet(file="framework/config-robots.ts")
+
+In production that config answers:
+
+::Snippet(file="framework/robots-output.txt")
+
+- `whippet build --static` writes `dist/public/robots.txt` as production sees it.
+- A `public/robots.txt` of your own always wins, as a plain file:
 
 ::Snippet(file="framework/robots.txt")
+
+### Preview images
+
+A page can also get a generated preview image from a template: see [Open Graph images](/guides/open-graph-images).
+
+## Options
+
+### site.url
+
+::Snippet(file="framework/config-site.ts")
+
+| Option | Type | Default | Example |
+| --- | --- | --- | --- |
+| `site.url` | string | none | `"https://example.com"` |
+| `site.sitemap` | `{ exclude }` or `false` | on with `site.url` | `{ exclude: ["/admin/*"] }` |
+| `site.robots` | `true` or `{ rules, sitemap, indexable }` | off | `true` |
+
+`sitemap.exclude` leaves paths out, with a final `*` matching the rest of the path; `sitemap: false` turns the sitemap off.
+
+## Security
+
+- Every value is escaped.
+- An image address that is not `http` or `https` is left out.
+- **Outside production** (`NODE_ENV` other than `production`) `robots.txt` disallows everything, and every response carries `X-Robots-Tag: noindex, nofollow`, so a preview or staging server is not indexed by accident. A staging server that runs in production mode sets `indexable` from its own environment, as above.
+- Each robots rule's paths must start with `/` or `*` and be on one line, so a value cannot add lines of its own.
+
+## Limits
+
+- `title`, `description` and `image` must each be a string.
+- A relative image without `site.url` is left out.
+- A page with no description, no image and no `site.url` gets no tags at all.

@@ -195,6 +195,66 @@
     "navigation script (gzip)": {
       "unit": "bytes",
       "value": 5279
+    },
+    "fetch helpers (gzip)": {
+      "unit": "bytes",
+      "value": 1425
+    },
+    "client block helpers (gzip)": {
+      "unit": "bytes",
+      "value": 3228
+    },
+    "push script (gzip)": {
+      "unit": "bytes",
+      "value": 1381
+    },
+    "toasts script (gzip)": {
+      "unit": "bytes",
+      "value": 2344
+    },
+    "shortcuts script (gzip)": {
+      "unit": "bytes",
+      "value": 3898
+    },
+    "runtime chunk dialog (gzip)": {
+      "unit": "bytes",
+      "value": 660
+    },
+    "runtime chunk notice (gzip)": {
+      "unit": "bytes",
+      "value": 772
+    },
+    "runtime chunk view (gzip)": {
+      "unit": "bytes",
+      "value": 1272
+    },
+    "runtime chunk upload (gzip)": {
+      "unit": "bytes",
+      "value": 569
+    },
+    "runtime chunk colorMode (gzip)": {
+      "unit": "bytes",
+      "value": 713
+    },
+    "runtime chunk clock (gzip)": {
+      "unit": "bytes",
+      "value": 188
+    },
+    "navigation chunk spa (gzip)": {
+      "unit": "bytes",
+      "value": 658
+    },
+    "navigation chunk transition (gzip)": {
+      "unit": "bytes",
+      "value": 391
+    },
+    "navigation chunk colorMode (gzip)": {
+      "unit": "bytes",
+      "value": 483
+    },
+    "navigation chunk progress (gzip)": {
+      "unit": "bytes",
+      "value": 423
     }
   }
 }

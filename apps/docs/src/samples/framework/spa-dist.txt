@@ -1,0 +1,7 @@
+dist/public/
+  index.html            the shell of app/pages/index.whip
+  about/index.html      the shell of app/pages/about.whip
+  posts/[id]/index.html the shell of app/pages/posts/[id].whip, for every post
+  404.html              the not-found page, with the table of shells
+  200.html              the same page, for hosts that rewrite unknown paths to it
+  _whippet/             the runtime, navigation, page bundles and stylesheets

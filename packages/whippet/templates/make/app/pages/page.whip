@@ -1,0 +1,5 @@
+@route
+  load title = "__title__"
+
+h1 {title}
+p This is __route__. Change it in app/pages/__path__.whip.

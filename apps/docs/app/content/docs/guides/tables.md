@@ -7,17 +7,9 @@ imports:
   Snippet: ../../../components/Snippet.whip
 ---
 
+A live table searches as you type, sorts by column and pages through results, all filtered on the server. The query, the sort and the page are state. The rows are a load. The browser holds only the current page of rows, as HTML.
+
 ::Sample(name="guides/People")
-
-The query, the sort and the page are state. The rows are a load. The browser holds only the current page of rows, as HTML.
-
-## The data module
-
-Filtering, sorting and paging happen in your own code, where a database query can do them:
-
-::Snippet(file="guides/people.ts")
-
-It returns the page it actually used. After a search narrows the list, `page` 5 may no longer exist; the template shows `people.page`, not the state, so the pager is always right.
 
 ## How it works
 
@@ -30,8 +22,36 @@ It returns the page it actually used. After a search narrows the list, `page` 5 
 ::Callout(title="Morphing keeps focus" tone="note")
   Each answer replaces the component's HTML by morphing it, so the search box keeps focus, the cursor and anything typed since the request left.
 
-## A bigger example
+### The data module
+
+Filtering, sorting and paging happen in your own code, where a database query can do them:
+
+::Snippet(file="guides/people.ts")
+
+It returns the page it actually used. After a search narrows the list, `page` 5 may no longer exist; the template shows `people.page`, not the state, so the pager is always right.
+
+### A bigger example
 
 The admin example's users page adds a role filter, a delete confirmation in client state and an edit dialog:
 
 ::Snippet(file="examples/admin/views/Users.whip")
+
+## Options
+
+The table is built from ordinary template features rather than a component with options. The parts it uses:
+
+| Part | What it does here |
+| --- | --- |
+| `bind:value={q}` | Sends the search box's value with the next action |
+| `.debounce.300ms` | Waits for 300 ms without typing before calling the action |
+| `pending()` | `true` while an action of the component runs |
+| `@empty` | The content of a `@for` with no items |
+
+## Security
+
+Only `q` has a schema, so it is the only value the browser can set; `sort` and `page` change only through actions, which check their arguments.
+
+## Limits
+
+- Every keystroke that settles sends one request; the table needs the server to search.
+- The browser holds only the current page of rows, so paging or sorting always asks the server.

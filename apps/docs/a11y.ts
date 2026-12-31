@@ -18,8 +18,14 @@ const pages = await sitePages(() => loadCollection(join(import.meta.dir, "app/co
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const WIDTHS = [360, 1280] as const;
 const THEMES = ["light", "dark"] as const;
-/** Far more tab stops than any page has; reaching it means focus is trapped or cycling. */
-const MAX_TAB_STOPS = 400;
+/** Tab stops allowed beyond the page's focusable elements before focus counts as trapped or cycling. */
+const EXTRA_TAB_STOPS = 20;
+
+/** Runs in the page: how many elements could take focus. Long reference pages have hundreds of links. */
+function countFocusable(): number {
+  return document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])')
+    .length;
+}
 
 /** What the keyboard pass learns about the element that has focus. */
 interface FocusStop {
@@ -62,13 +68,14 @@ function describeFocus(): FocusStop | null {
 /** Tabs through the whole page from the top and checks every stop. */
 async function checkKeyboard(page: Page, where: string): Promise<void> {
   const stops: FocusStop[] = [];
-  for (let i = 0; i < MAX_TAB_STOPS; i++) {
+  const limit = (await page.evaluate(countFocusable)) + EXTRA_TAB_STOPS;
+  for (let i = 0; i < limit; i++) {
     await page.keyboard.press("Tab");
     const stop = await page.evaluate(describeFocus);
     if (!stop) break;
     stops.push(stop);
   }
-  if (stops.length >= MAX_TAB_STOPS) fail(where, `focus never left the page after ${MAX_TAB_STOPS} tabs`);
+  if (stops.length >= limit) fail(where, `focus never left the page after ${limit} tabs`);
   if (stops[0]?.kind !== "skip") fail(where, `first tab stop is ${stops[0]?.label ?? "nothing"}, not the skip link`);
   for (const stop of stops) {
     if (!stop.visibleFocus) fail(where, `no visible focus indicator on ${stop.label}`);

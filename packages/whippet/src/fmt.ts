@@ -205,7 +205,7 @@ export async function fmt(paths: readonly string[], options: FmtOptions): Promis
     try {
       await collect(resolve(cwd, path), files);
     } catch {
-      error(`${path}: no such file or directory`);
+      error(`whippet fmt: ${path}: no such file or directory.`);
       failed.push(path);
     }
   }
@@ -271,7 +271,7 @@ export async function runFmt(args: string[], io: FmtIo = consoleIo): Promise<num
       io.out(USAGE);
       return 0;
     } else if (arg.startsWith("-")) {
-      io.err(`Unknown option ${arg}.\n${USAGE}`);
+      io.err(`whippet fmt: unknown option ${arg}.\n${USAGE}`);
       return 2;
     } else paths.push(arg);
   }
@@ -286,7 +286,7 @@ export async function runFmt(args: string[], io: FmtIo = consoleIo): Promise<num
     });
   } catch (problem) {
     if (!(problem instanceof FormatterMissingError)) throw problem;
-    io.err(problem.message);
+    io.err(`whippet fmt: ${problem.message}`);
     return 2;
   }
   const { files, changed, failed } = report;
@@ -294,11 +294,11 @@ export async function runFmt(args: string[], io: FmtIo = consoleIo): Promise<num
   if (check) {
     io.out(
       changed.length === 0
-        ? `All ${String(files - failed.length)} checked files are formatted.${errors}`
-        : `${String(changed.length)} of ${String(files)} files are not formatted. Run \`whippet fmt\` to fix them.${errors}`,
+        ? `whippet fmt: all ${String(files - failed.length)} checked files are formatted.${errors}`
+        : `whippet fmt: ${String(changed.length)} of ${String(files)} files are not formatted. Run \`whippet fmt\` to fix them.${errors}`,
     );
     return changed.length > 0 || failed.length > 0 ? 1 : 0;
   }
-  io.out(`Formatted ${String(changed.length)} of ${String(files)} files.${errors}`);
+  io.out(`whippet fmt: formatted ${String(changed.length)} of ${String(files)} files.${errors}`);
   return failed.length > 0 ? 1 : 0;
 }

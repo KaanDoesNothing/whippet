@@ -11,6 +11,7 @@
  */
 import { parseForESLint as parseTypeScript } from "@typescript-eslint/parser";
 import { parse } from "whippet-lang/compiler";
+import { autoImportNames } from "./auto-imports";
 import { whipComments } from "./comments";
 import { isEsNode, type EsNode } from "./es-node";
 import { createLocator, locationOf, type Locator } from "./lines";
@@ -263,7 +264,9 @@ export function parseForESLint(code: string, options?: { readonly filePath?: str
     },
   };
   const body = virtual.build(resolver).sort((a, b) => a.range[0] - b.range[0]);
-  finishScopes(ts.scopeManager, implicitNames(parsed.file), used, scopeTargets);
+  // Opt-in auto-imports of the project count as declared (decision 0447).
+  const autoImported = options?.filePath === undefined ? [] : autoImportNames(options.filePath);
+  finishScopes(ts.scopeManager, [...implicitNames(parsed.file), ...autoImported], used, scopeTargets);
 
   const tokens = remapList(program.tokens, virtual.segments, locate);
   const comments = [

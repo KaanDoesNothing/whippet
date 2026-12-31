@@ -12,7 +12,7 @@ import {
 import { whippet } from "../../src/elysia";
 import { isRedirect, type Context, type Session } from "../../src/index";
 import { disabledSession } from "../../src/session/handle";
-import { memoryStore } from "../../src/session/index";
+import { memorySessionStore } from "../../src/session/index";
 import type { SessionHandle } from "../../src/session/types";
 
 const SECRET = "x".repeat(32);
@@ -217,7 +217,9 @@ describe("rateLimit", () => {
 describe("end to end: sign in with a server store", () => {
   test("requireSession guards a route; signing in and out works", async () => {
     const server = new Elysia()
-      .use(whippet({ secret: SECRET, context: emptyContext, production: false, session: { store: memoryStore() } }))
+      .use(
+        whippet({ secret: SECRET, context: emptyContext, production: false, session: { store: memorySessionStore() } }),
+      )
       .post("/login", async ({ session }) => {
         await session.set(data({ userId: 1 }));
         return "in";

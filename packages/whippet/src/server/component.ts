@@ -2,7 +2,9 @@
  * The shape of a compiled component and the helpers its `render` uses for composition (decision 0003).
  */
 
+import { noteRendered } from "./head";
 import type { StyleNode } from "./styles";
+import { traceComponent } from "../devtools/trace";
 import { registerLive } from "../live/registry";
 import { renderLive } from "../live/render";
 import type { LiveDefinition } from "../live/types";
@@ -93,7 +95,8 @@ export function component<Props>(definition: ComponentDefinition<Props>): Compon
       ...(definition.styles === undefined ? {} : { styles: definition.styles }),
       live,
       // Children and slots are ignored: an action re-renders without the caller, so they could not be repeated.
-      render: (props: Props, options: RenderOptions = {}) => renderLive(entry, props, options.context),
+      render: (props: Props, options: RenderOptions = {}) =>
+        traceComponent(entry, true, () => renderLive(entry, props, options.context)),
     });
   }
   return Object.freeze({
@@ -101,17 +104,20 @@ export function component<Props>(definition: ComponentDefinition<Props>): Compon
     name: definition.name,
     id: definition.id,
     ...(definition.styles === undefined ? {} : { styles: definition.styles }),
+    // Recorded in the render tree of the DevTools panel under `whippet dev` only (decision 0441).
     render: (props: Props, options: RenderOptions = {}) =>
-      definition.render(
-        props,
-        options.route === undefined
-          ? { children: options.children ?? null, slots: options.slots ?? NO_SLOTS, context: options.context }
-          : {
-              children: options.children ?? null,
-              slots: options.slots ?? NO_SLOTS,
-              context: options.context,
-              route: options.route,
-            },
+      traceComponent(definition, false, () =>
+        definition.render(
+          props,
+          options.route === undefined
+            ? { children: options.children ?? null, slots: options.slots ?? NO_SLOTS, context: options.context }
+            : {
+                children: options.children ?? null,
+                slots: options.slots ?? NO_SLOTS,
+                context: options.context,
+                route: options.route,
+              },
+        ),
       ),
   });
 }
@@ -139,6 +145,8 @@ export function isComponent(value: unknown): value is Component<unknown> {
  */
 export function renderComponent(value: unknown, props: object, options: RenderOptions, name: string): Promise<string> {
   if (!isComponent(value)) return Promise.reject(notAComponent(value, name));
+  // A component rendered by value (a Markdown entry's `entry.load()`) brings its client modules (decision 0486).
+  noteRendered(value);
   return value.render(props, options);
 }
 

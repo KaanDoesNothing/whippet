@@ -1,0 +1,58 @@
+---
+title: Static and SPA output
+description: "whippet build --static and --static --spa: prerendered pages with their data, or shells that fetch in the browser, a 200.html fallback, and host rewrites."
+imports:
+  Callout: ../../../components/Callout.whip
+  Snippet: ../../../components/Snippet.whip
+---
+
+Whippet renders on the server by default. Two builds need no server at all: `whippet build --static` writes every page with its data as it was at build time, and `whippet build --static --spa` writes every page as a shell whose `fetch` lines load in the browser, like `nuxt generate` with `ssr: false`. Both produce `dist/public`, a folder any static host can serve.
+
+::Snippet(file="framework/spa-build.sh")
+
+## How it works
+
+- **`--static`** prerenders every page (see Prerendering). `fetch` lines run during the build, so each page holds its data and its payload; the browser hydrates from it and fetches only when the URL's inputs change.
+- **`--static --spa`** renders every page as a shell: the layout, the head, static markup and the `pending` state of every `fetch` line. A page with route parameters gets one shell at its pattern, such as `posts/[id]/index.html`, with `[id]` where the parameter goes.
+- **Fallback.** `404.html` and `200.html` carry a table of those patterns. When a host answers a deep link such as `/posts/42` with the fallback, smooth navigation loads the shell of `/posts/:id`, keeps the URL, and gives the page `params.id = "42"`. The page's `fetch` line then loads post 42.
+- **Navigation** is on in SPA builds, so moving between shells never reloads the page.
+- **`apiBase`.** Relative `fetch` URLs are joined to `runtimeConfig.public.apiBase`; set `WHIPPET_PUBLIC_API_BASE` when you build. The backend can be another Whippet app's `app/api` routes or any JSON API that allows your site's origin with CORS.
+
+::Snippet(file="framework/spa-dist.txt")
+
+## Options
+
+| Where | Setting | Effect |
+| --- | --- | --- |
+| CLI | `--static` | Prerender everything, with data from build time. |
+| CLI | `--static --spa` | Every page as a shell, with `200.html`; turns `navigation` on unless the config turns it off. |
+| `routeRules` | `{ render: "client" }` | On a server, matching pages render only their shell; their `fetch` lines run in the browser. |
+| `routeRules` | `{ ssr: false }` | The same, with Nuxt's name. `ssr: true` is `render: "server"`. |
+| `runtimeConfig.public` | `apiBase` | Where relative `fetch` URLs go. |
+| `fetch` | `origins` | Other origins `fetch` lines may call. |
+
+## Hosting
+
+Serve `dist/public`. The host must answer a path it has no file for with `200.html`, status 200 (or with `404.html`, which works too but logs a 404):
+
+- `bunx serve --single dist/public` for a quick check.
+- Netlify and Surge use `200.html` by themselves. GitHub Pages uses `404.html`.
+- Caddy, as in the docs' own image (decision 0490), with the fallback and a policy that allows the API:
+
+::Snippet(file="framework/caddy-spa.txt")
+
+- nginx: `try_files $uri $uri/index.html /200.html;`.
+
+## Security
+
+- The pages are files, so the host sends the headers. Copy the policy you use under `whippet start`, and add your API's origin to `connect-src`.
+- In a `--static` build the payload holds what the API returned at build time, visible to anyone. Use `pick`, as for any `fetch` line.
+
+## Limits
+
+::Callout(title="Shells do not know their parameters on the server" tone="warning")
+  A shell is rendered once, with `[id]` in place of each parameter. Use route parameters in browser code, such as a `fetch` URL, where the browser fills them in. Text the server renders from `params` shows the placeholder, and a `params` schema must accept text such as `[id]` (`t.String()`), or the build fails.
+
+- Pages that need sessions, actions or live components still need a server; `--static` refuses projects with `app/api`, middleware or `@server`.
+- Query strings are not filled into shells: read the query in browser code, or keep it in client state.
+- Pages rendered for the browser only are blank to search engines and link previews until their data loads; prefer `--static` for public content.

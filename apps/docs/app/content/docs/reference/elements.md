@@ -47,7 +47,7 @@ A value is a quoted string, which may contain `{expressions}`, or a TypeScript e
 
 ::Output(name="reference/class-style")
 
-- `.active={on}` adds the class `active` when `on` is truthy.
+- `.active={on}` adds the class `active` when `on` is truthy. `class:active={on}`, as other template languages write it, is an ordinary attribute here, and the compiler warns with [WHIP3031](/errors/whip3031).
 - `style:width={w}` sets one style property, escaped for a style context.
 - `{...attrs}` spreads an object of attributes.
 

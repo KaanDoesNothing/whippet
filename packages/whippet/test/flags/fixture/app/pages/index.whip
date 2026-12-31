@@ -1,0 +1,8 @@
+@route
+  load beta = ctx.flags.beta
+
+h1 Home
+@if beta
+  p#beta Beta on
+@else
+  p#beta Beta off

@@ -5,9 +5,11 @@
  * page from the description (decision 0272). It also exports `defineTransition` and the transitions' option types
  * (decision 0350), which are data in the same way.
  */
+import type { ColorModeState } from "./color-mode";
+import { STORE, type StoreInfo, type StorePersistence } from "./store-info";
 
-/** Where a store keeps its value between page loads: `sessionStorage` (this tab) or `localStorage`. */
-export type StorePersistence = "session" | "local";
+// The runtime reads stores through `./store-info` alone (decision 0611); these stay public here.
+export { storeInfo, type StoreInfo, type StorePersistence } from "./store-info";
 
 /**
  * Options of {@link store}.
@@ -21,16 +23,6 @@ export interface StoreOptions {
   /** Saves the value and restores it on the next page load. Without it, every page starts from `initial`. */
   readonly persist?: StorePersistence;
 }
-
-/** The description the runtime reads, behind a symbol so it never shows up as a field of the store. */
-export interface StoreInfo {
-  readonly name: string;
-  /** The initial value as JSON, so every page instance starts from a fresh copy. */
-  readonly json: string;
-  readonly persist: StorePersistence | null;
-}
-
-const STORE: unique symbol = Symbol.for("whippet.store");
 
 /**
  * A store: its initial value, read-only (the server renders with it and must never change it between requests),
@@ -80,33 +72,82 @@ export function store<T extends object>(name: string, initial: T, options: Store
   if (Array.isArray(initial) || !isJson(initial)) {
     throw new TypeError(`Store ${JSON.stringify(name)} needs a JSON object as its initial value.`);
   }
-  const json = JSON.stringify(initial);
-  const copy: unknown = JSON.parse(json);
-  const info: StoreInfo = { name, json, persist: options.persist ?? null };
+  return describe<T>(initial, { name, json: JSON.stringify(initial), persist: options.persist ?? null });
+}
+
+/** A frozen JSON copy of `initial` carrying `info`. */
+function describe<T extends object>(initial: T, info: StoreInfo): Store<T> {
+  const copy: unknown = JSON.parse(info.json);
   Object.defineProperty(copy, STORE, { value: info });
   deepFreeze(copy);
-  // `copy` is the JSON round trip of `initial`, checked above to be plain JSON, with the description added.
+  // `copy` is the JSON round trip of `initial`, checked by the caller to be plain JSON, with the description added.
   return copy as Store<T>;
 }
 
 /**
- * The description of a store, or `null` for any other value. The browser runtime reads it.
+ * The page's color mode (decision 0465), for `@client` code: name it on a `store colorMode` line, read
+ * `colorMode.value` (`"light"` or `"dark"`) and assign `colorMode.preference` (`"system"`, `"light"` or `"dark"`)
+ * in a handler. Needs the `colorMode` option. The server renders with `{ preference: "system", value: "light" }`;
+ * the browser fills in the real values when the page loads. Its name cannot clash with a `store()` name.
  *
  * @example
- * ```ts
- * storeInfo(cart); // { name: "cart", json: '{"items":[]}', persist: "session" }
+ * ```whip
+ * @import { colorMode } from "whippet-lang/client"
+ *
+ * @client
+ *   store colorMode
+ *
+ * button(type="button" aria-pressed={colorMode.value === "dark"} on:click={colorMode.preference = colorMode.value === "dark" ? "light" : "dark"}) Dark theme
  * ```
  */
-export function storeInfo(value: unknown): StoreInfo | null {
-  if (typeof value !== "object" || value === null) return null;
-  const info: unknown = Reflect.get(value, STORE);
-  if (typeof info !== "object" || info === null) return null;
-  const name: unknown = Reflect.get(info, "name");
-  const json: unknown = Reflect.get(info, "json");
-  const persist: unknown = Reflect.get(info, "persist");
-  if (typeof name !== "string" || typeof json !== "string") return null;
-  return { name, json, persist: persist === "session" || persist === "local" ? persist : null };
-}
+export const colorMode = describe<ColorModeState>(
+  { preference: "system", value: "light" },
+  { name: "whippet:color-mode", json: '{"preference":"system","value":"light"}', persist: null, kind: "color-mode" },
+);
+
+/**
+ * The current time for browser code (decision 0512): name it on a `store clock` line and pass `clock.now` to
+ * `relativeTime` from `whippet-lang/format`, and the text updates every second while the page is visible. `now` is
+ * `null` on the server, which `relativeTime` reads as the moment of the render.
+ *
+ * @example
+ * ```whip
+ * @import { clock } from "whippet-lang/client"
+ * @import { relativeTime } from "whippet-lang/format"
+ *
+ * @client
+ *   store clock
+ *
+ * time(datetime={post.created}) {relativeTime(post.created, { now: clock.now })}
+ * ```
+ */
+export const clock = describe<{ now: number | null }>(
+  { now: null },
+  { name: "whippet:clock", json: '{"now":null}', persist: null, kind: "clock" },
+);
+
+// Toasts, confirm, clipboard, share and keyboard shortcuts for browser code (decisions 0513 to 0516).
+export { toast, type ToastOptions, type ToastTone } from "./toast/toast";
+export { confirm, type ConfirmOptions } from "./confirm/confirm";
+export {
+  copy,
+  share,
+  type CopyOptions,
+  type ShareData,
+  type ShareOptions,
+  type ShareResult,
+} from "./clipboard/clipboard";
+export { shortcut, type ShortcutOptions } from "./shortcuts/shortcut";
+
+// Color mode helpers for scripts (decision 0465).
+export {
+  currentColorMode,
+  setColorMode,
+  toggleColorMode,
+  type ColorModePreference,
+  type ColorModeState,
+  type ColorModeValue,
+} from "./color-mode";
 
 // Custom transitions and the built-ins' option types are part of `whippet-lang/client` too (decision 0350).
 export {
@@ -118,3 +159,9 @@ export {
   type TransitionLength,
   type TransitionOptions,
 } from "./transition";
+
+// The public runtime config, read from the page (decision 0416).
+export { publicConfig } from "./config";
+// The types of `fetch` lines (decision 0500), for `whippet check` and for code that passes results around.
+export type { FetchError, FetchOptions } from "./fetch-shared";
+export type { FetchResult } from "./fetch";

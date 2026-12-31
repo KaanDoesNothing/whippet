@@ -16,6 +16,7 @@ There are three ways to start:
 - **New to Whippet?** Follow the [tutorial](/tutorial): ten minutes from an empty folder to a live todo list.
 - **Starting a project?** [Create a project](/create-a-project) with `create-whippet`: a minimal site, a content site with a blog, or an app with sign-in, ready for `bun run dev`.
 - **Have an Elysia app?** Render templates from your own routes, as below, or mount a folder of pages: see [adding Whippet to an existing app](/guides/existing-app).
+- **Have a Vite app?** Add the `whippet-lang/vite` plugin and render `.whip` and `.md` files through Vite: see [Vite](/guides/vite).
 
 ## A template in your own Elysia route
 

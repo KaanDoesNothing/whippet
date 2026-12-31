@@ -6,6 +6,31 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { WhippetOptions } from "./elysia";
+import type { ModuleConfig, ModuleEntry } from "./modules/index";
+
+export { runtimeConfig } from "./runtime-config";
+export type { JsonValue, RuntimeConfigOption } from "./runtime-config";
+// One duration and one size format for every option (docs/conventions.md, decision 0622).
+export type { DurationString } from "./session/duration";
+export type { SizeString } from "./server/size";
+// The `head` key's types live with the other config types; `whippet-lang/modules` re-exports them for `addHead`.
+export type { HeadLink, HeadMeta, HeadOptions, HeadScript } from "./server/head-tags";
+
+/**
+ * The config keys that shape a project rather than the plugin (decisions 0430 and 0433). `loadConfig` and
+ * `createApp` apply them; the `whippet()` plugin alone refuses them.
+ *
+ * @example
+ * ```ts
+ * const project: ProjectOptions = { extends: ["../base"], modules: ["./modules/analytics.ts"] };
+ * ```
+ */
+export interface ProjectOptions {
+  /** Modules, run in order at startup: `defineModule()` results, with options or not, or paths to module files. */
+  readonly modules?: readonly ModuleEntry[];
+  /** Layers this project extends: folders (relative to this file) or package names. Later entries win. */
+  readonly extends?: string | readonly string[];
+}
 
 /**
  * A project's configuration: the options of the `whippet()` plugin.
@@ -15,7 +40,7 @@ import type { WhippetOptions } from "./elysia";
  * const config: WhippetConfig = { secret: Bun.env.WHIPPET_SECRET ?? "", pages: "./app/pages" };
  * ```
  */
-export type WhippetConfig = WhippetOptions;
+export type WhippetConfig = WhippetOptions & ProjectOptions & ModuleConfig;
 
 /**
  * Types the default export of `whippet.config.ts`. Returns its argument unchanged.
@@ -39,7 +64,8 @@ export function defineConfig(config: WhippetConfig): WhippetConfig {
 export const CONFIG_FILES = ["whippet.config.ts", "whippet.config.js"] as const;
 
 /**
- * Imports the project's `whippet.config.ts` (or `.js`) from `root` and returns its default export. Without a config
+ * Imports the project's `whippet.config.ts` (or `.js`) from `root` and returns its default export, with its layers
+ * and modules applied (decisions 0430 and 0433). Without a config
  * file the secret comes from the `WHIPPET_SECRET` environment variable; the plugin refuses to start when it is
  * missing or shorter than 32 bytes.
  *
@@ -61,6 +87,8 @@ export async function loadConfig(root: string): Promise<WhippetConfig> {
   if (typeof config !== "object" || config === null || !("secret" in config)) {
     throw new TypeError(`${path} must export default defineConfig({ secret, ... }).`);
   }
+  // Layers and modules (decisions 0430 and 0433), loaded on demand: they import this file's CONFIG_FILES.
+  const { resolveProject } = await import("./modules/project");
   // The file's own type check (defineConfig) gives it the WhippetConfig shape; `whippet()` validates the values.
-  return config as WhippetConfig;
+  return resolveProject(config as WhippetConfig, root);
 }

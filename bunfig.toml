@@ -7,5 +7,5 @@ preload = ["./packages/whippet/src/register.ts"]
 # Compiled test modules are written to the temp directory; they are not source files.
 coveragePathIgnorePatterns = ["**/whippet-codegen-*/**", "**/*.tmp.ts", "**/test/**"]
 coverageSkipTestFiles = true
-# The docs' testing guide shows test files of its sample project; they are type-checked by the docs build, not run.
+# Docs samples are projects of their own; the testing guide's tests run in their folder (apps/docs/test/testing-samples.test.ts).
 pathIgnorePatterns = ["apps/docs/src/samples/**"]

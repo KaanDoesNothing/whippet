@@ -1,0 +1,49 @@
+@import "../styles/accordion.css"
+
+// The heading and button of an AccordionItem (decision 0521). The region follows aria-expanded through CSS, so only
+// this part has browser state. Arrow keys, Home and End move between the buttons of one Accordion.
+@props
+  id: string
+  title: string
+  open: boolean = false
+  level: number = 3
+
+@client
+  state expanded = open
+
+div.ui-accordion-heading(role="heading" aria-level={level})
+  button.ui-accordion-trigger(
+    type="button"
+    id="{id}-trigger"
+    aria-expanded={expanded}
+    aria-controls="{id}-panel"
+    on:click={
+      expanded = !expanded;
+      if (expanded)
+        window.dispatchEvent(new CustomEvent("uiaccordion", { detail: document.getElementById(`${id}-trigger`) }));
+    }
+    on:uiaccordion.window={
+      const me = document.getElementById(`${id}-trigger`);
+      const group = me?.closest(".ui-accordion");
+      const opened: unknown = $event.detail;
+      if (me === null || group === null || group === undefined || opened === me) return;
+      if (group.getAttribute("data-single") === "true" && opened instanceof Node && group.contains(opened))
+        expanded = false;
+    }
+    on:keydown={
+      const me = document.getElementById(`${id}-trigger`);
+      if (!(me instanceof HTMLElement)) return;
+      const buttons = [...(me.closest(".ui-accordion")?.querySelectorAll<HTMLElement>(".ui-accordion-trigger") ?? [])];
+      const at = buttons.indexOf(me);
+      let next = -1;
+      if ($event.key === "ArrowDown") next = (at + 1) % buttons.length;
+      else if ($event.key === "ArrowUp") next = (at - 1 + buttons.length) % buttons.length;
+      else if ($event.key === "Home") next = 0;
+      else if ($event.key === "End") next = buttons.length - 1;
+      if (next < 0) return;
+      $event.preventDefault();
+      buttons[next]?.focus();
+    }
+  )
+    span {title}
+    span.ui-accordion-icon(aria-hidden="true")

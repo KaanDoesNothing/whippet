@@ -1,0 +1,6 @@
+@route
+  load title = "About"
+
+h1 About
+p The chat page keeps one connection open to hear about new messages. This page has no live component, so it
+  | opens none.

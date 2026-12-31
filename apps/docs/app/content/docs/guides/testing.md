@@ -1,45 +1,52 @@
 ---
 title: Testing
-description: "Unit-test components with bun test, test pages and routes in memory, and test live components in a browser with Playwright."
+description: "whippet-lang/test: render a component, run the whole app in memory, sign a visitor in and call actions of live components, all with bun test."
 imports:
   Callout: ../../../components/Callout.whip
-  Sample: ../../../components/Sample.whip
   Snippet: ../../../components/Snippet.whip
 ---
 
-Three levels, from fast to thorough: a component on its own, the whole app in memory, and the app in a real browser. All of them run with `bun test`.
+`whippet-lang/test` gives `bun test` four helpers: `renderComponent` renders one component, `createTestApp` runs the whole app in memory as one visitor with cookies, `signIn` gives that visitor a session, and `callAction` calls an action of a live component through the real endpoint. Every sample on this page is a file of a small project that runs with the docs' own tests.
 
-::Snippet(file="framework/test.sh")
+::Snippet(file="testing/test/counter.test.ts")
 
 ## Setup
 
 Tests import `.whip` files, so register the loader before they run:
 
-::Snippet(file="framework/bunfig.toml")
+::Snippet(file="testing/bunfig.toml")
 
-::Snippet(file="framework/preload.ts")
+::Snippet(file="testing/preload.ts")
 
-## A component on its own
+Then run them:
 
-A compiled component is a module with a `render(props, options)` function that returns HTML. No server and no browser are needed. This is `app/components/Greeting.whip`:
+::Snippet(file="testing/test.sh")
 
-::Sample(name="framework/app/components/Greeting")
+## How it works
 
-::Snippet(file="framework/test/greeting.test.ts")
+### One component
 
-`render` is the same function the app calls, so escaping, defaults and control flow are tested as they run. Assert on small pieces of the HTML, so a change to an unrelated attribute does not break the test.
+`renderComponent(Component, props, options)` calls the component's real `render`, so escaping, defaults and control flow are tested as they run. It returns the HTML and a small query API: `text(selector)`, `get(selector)`, `find(selector)`, `has(selector)` and `attr(selector, name)`, with CSS selectors.
 
-## Pages and routes in memory
+::Snippet(file="testing/test/greeting.test.ts")
 
-`createApp` builds the app the way `whippet dev` does. `app.handle(request)` answers a `Request` without opening a port, with routing, layouts, guards, sessions and redirects:
+Assert on small pieces, so a change to an unrelated attribute does not break the test.
 
-::Snippet(file="framework/test/pages.test.ts")
+### The whole app in memory
 
-## Live components in a browser
+`createTestApp({ root })` loads `whippet.config.ts` and builds the app the way `whippet dev` does. `app.handle(request)` answers one `Request` with nothing added. `app.fetch(path)` and `app.page(path)` answer as a visitor: they send and keep cookies, and add the app's `Origin` to `POST` requests, as a browser on the page would. `signIn(app, session)` writes a session through the app's own session store, so the next requests are signed in.
 
-An action needs the browser runtime: the snapshot, the bindings, the morph. Test it in Chromium with Playwright, against the app on a free port:
+::Snippet(file="testing/test/pages.test.ts")
 
-::Snippet(file="framework/test/sign-in.e2e.ts")
+### Actions of live components
+
+`callAction(app, "/account", "add", [1])` renders the page as the visitor, takes the live component's signed snapshot from the HTML, and posts the action to the app's action endpoint. Guards, argument schemas, identity checks and expiry all run. The result has the `status`, the new `state`, the new HTML as `view`, and the `events`, `errors`, `redirect` or `error` the action produced. Pass the result as the target of the next call to continue with its new snapshot, as the browser does.
+
+### In a real browser
+
+The browser runtime, morphing and focus need a browser. Test them in Chromium with Playwright, against the test app on a free port:
+
+::Snippet(file="testing/test/counter.e2e.ts")
 
 Name browser tests `*.e2e.ts`. `bun test` does not pick them up by itself, so the fast run stays fast, and you run them by path.
 
@@ -48,9 +55,33 @@ Name browser tests `*.e2e.ts`. `bun test` does not pick them up by itself, so th
 - After an action, poll for the result: the answer arrives asynchronously.
 - Check accessibility with `@axe-core/playwright` in the same test.
 
+## Options
+
+| Option | Type | Default | Example |
+| --- | --- | --- | --- |
+| `renderComponent(…, { context })` | object | `{}` | `{ context: { user: null } }` |
+| `renderComponent(…, { session })` | `Session` or `null` | `null` | `{ session: { userId: 1 } }` |
+| `renderComponent(…, { children, slots })` | HTML strings | none | `{ children: "<p>Hi</p>" }` |
+| `renderComponent(…, { page })` | boolean | `false` | `{ page: true }` renders with `@whippetHead` |
+| `createTestApp({ root })` | string | required | `join(import.meta.dir, "..")` |
+| `createTestApp({ config })` | partial config | none | `{ config: { navigation: false } }` |
+| `createTestApp({ origin })` | string | `"http://localhost"` | `{ origin: "https://example.test" }` |
+| `callAction(…, { as })` | `Session` | none | `{ as: { userId: 1 } }` signs in first |
+| `callAction(…, { bindings })` | object | none | `{ bindings: { draft: "Milk" } }` |
+
+`createTestApp` sets `WHIPPET_SECRET` to a test secret when the environment has none.
+
+## Security
+
+`createTestApp` adds one route, `POST /__whippet/test/session`, that `signIn` uses to write the session. Only test apps have it: `whippet dev`, `whippet start` and a built server never do.
+
+## Limits
+
+- The query API reads HTML with Bun's `HTMLRewriter`: tag, class, id, attribute and descendant selectors work; sibling combinators (`+`, `~`) do not.
+- `callAction` sends `bind:` values only when you pass `bindings`; it does not read form fields from the page.
+- Client components (`@client`) run in the browser only; test them with Playwright.
+
 ::Callout(title="Real tests to copy from" tone="tip")
-  `examples/todo/test` in the repository tests a live list this way: focus while results update, fast typing, overlapping actions, network failure, a new build under an open page, and axe. The [tutorial](/tutorial) has its own test that generates a project, copies in the tutorial's files, and uses the list in Chromium.
+  `examples/todo/test` in the repository tests a live list in Chromium: focus while results update, fast typing, overlapping actions, network failure, a new build under an open page, and axe.
 
-## Types
-
-`whippet check` type-checks every template and the TypeScript around it, props included. Run it in CI next to the tests; see [whippet check](/tooling/check).
+`whippet check` type-checks every template and the TypeScript around it. Run it in CI next to the tests; see [whippet check](/tooling/check).

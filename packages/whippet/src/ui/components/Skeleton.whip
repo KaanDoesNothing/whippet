@@ -1,0 +1,15 @@
+@import "../styles/tokens.css"
+@import "../styles/skeleton.css"
+
+// Skeleton (decision 0525): placeholder shapes while data loads. The shapes are hidden from assistive technology;
+// one status text says what is loading. Put it where the content will be, for example inside an element whose
+// `show` reads a fetch's `pending`.
+@props
+  lines: number = 3
+  shape: "text" | "circle" | "rect" = "text"
+  label: string = "Loading"
+
+div.ui-skeleton-group(class="ui-skeleton-{shape}s")
+  span.ui-visually-hidden(role="status") {label}
+  @for line in Array.from({ length: shape === "text" ? Math.max(1, lines) : 1 }, (_, index) => index) key line
+    span.ui-skeleton(class="ui-skeleton-{shape}" aria-hidden="true")

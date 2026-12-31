@@ -5,15 +5,15 @@ import type { SessionStore, StoredSession } from "./types";
 
 /**
  * A {@link SessionStore} with its sessions in a `Map`. Sessions are lost on restart and not shared between
- * processes, so use it for tests and development, and `sqliteStore` or your own store in production. Expired
+ * processes, so use it for tests and development, and `sqliteSessionStore` or your own store in production. Expired
  * sessions are dropped when read, and swept at most once a minute when a session is written.
  *
  * @example
  * ```ts
- * new Elysia().use(whippet({ secret, session: { store: memoryStore() } }));
+ * new Elysia().use(whippet({ secret, session: { store: memorySessionStore() } }));
  * ```
  */
-export function memoryStore(): SessionStore & { readonly size: number } {
+export function memorySessionStore(): SessionStore & { readonly size: number } {
   const sessions = new Map<string, StoredSession>();
   let lastSweep = 0;
 

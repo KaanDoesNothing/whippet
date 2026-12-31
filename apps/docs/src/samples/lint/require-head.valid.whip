@@ -1,0 +1,11 @@
+@client
+  state open = false
+
+@doctype
+html(lang="en")
+  head
+    title Shop
+    // Links the styles and the browser runtime that makes the button work.
+    @whippetHead
+  body
+    button(type="button" aria-expanded={open} on:click={open = !open}) Menu

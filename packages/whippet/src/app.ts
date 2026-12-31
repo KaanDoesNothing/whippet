@@ -8,10 +8,14 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import type { WhippetConfig } from "./config";
 import { whippet } from "./elysia";
+import { applyModulePlugins, resolveProject } from "./modules/project";
+import { layeredDirs } from "./modules/layer-dirs";
 
 export { defineRoute } from "./router/api-route";
 export type { ApiContext, ApiHandler, ApiResult, DefinedRoute, RouteDefinition } from "./router/api-route";
 export { defineMiddleware } from "./router/middleware";
+export { defineTask, runTask } from "./tasks/task";
+export type { RunTaskOptions, TaskDefinition, TaskEvent } from "./tasks/task";
 export type { Middleware, MiddlewareContext } from "./router/middleware";
 export type { ErrorPageProps } from "./router/error-page";
 export type { SiteOptions } from "./router/site";
@@ -47,13 +51,18 @@ export interface CreateAppOptions {
  * app.listen(3000);
  * ```
  */
-export async function createApp(config: WhippetConfig, options: CreateAppOptions): Promise<WhippetApp> {
+export async function createApp(given: WhippetConfig, options: CreateAppOptions): Promise<WhippetApp> {
+  // Layers and modules (decisions 0430 and 0433); a config from loadConfig already has them applied.
+  const config = await resolveProject(given, options.root);
   const root = resolve(options.root, config.root ?? ".");
   const pages = config.pages ?? (existsSync(resolve(root, "app/pages")) ? "app/pages" : undefined);
   const publicDir = config.public ?? (existsSync(resolve(root, "public")) ? "public" : undefined);
   // Server routes and global middleware (decisions 0210 and 0212), found the same way as pages.
   const api = config.api ?? (existsSync(resolve(root, "app/api")) ? "app/api" : undefined);
   const middleware = config.middleware ?? (existsSync(resolve(root, "app/middleware")) ? "app/middleware" : undefined);
+  // Tasks (decision 0417), found the same way, also when only a layer has them (decision 0484).
+  const hasTasks = layeredDirs(root, resolve(root, "app/tasks")).some((dir) => existsSync(dir));
+  const tasks = config.tasks ?? (hasTasks ? "app/tasks" : undefined);
   const plugin = whippet({
     ...config,
     root,
@@ -61,10 +70,11 @@ export async function createApp(config: WhippetConfig, options: CreateAppOptions
     ...(publicDir === undefined ? {} : { public: publicDir }),
     ...(api === undefined ? {} : { api }),
     ...(middleware === undefined ? {} : { middleware }),
+    ...(tasks === undefined ? {} : { tasks }),
     production: config.production ?? options.dev !== true,
   });
-  // Async to keep room for work at startup, such as building styles in milestone 4, without changing the contract.
-  return Promise.resolve(new Elysia().use(plugin));
+  // The modules' Elysia plugins, after the Whippet plugin so their routes see `session` (decision 0432).
+  return applyModulePlugins(config, new Elysia().use(plugin));
 }
 
 /**

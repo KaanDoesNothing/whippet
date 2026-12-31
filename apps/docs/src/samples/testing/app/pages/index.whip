@@ -1,0 +1,5 @@
+@import Greeting from "../components/Greeting.whip"
+
+h1 Home
+Greeting(name="visitor")
+a(href="/account") Your account

@@ -1,10 +1,6 @@
 @import { content } from "whippet-lang/content"
 @import { appPages, docsChrome, tocOf } from "../../lib/site"
 @import DocsPage from "../components/DocsPage.whip"
-// Not rendered here: importing it puts the island into this page's client bundle, which a component used only from
-// Markdown is not (decision 0336; the gap is item 7 of decision 0283).
-// eslint-disable-next-line no-unused-vars -- imported only for the client bundle, see above.
-@import OneClick from "../components/OneClick.whip"
 
 // Every prose page: a Markdown file of the docs collection, app/content/docs/<slug>.md (decision 0281).
 @route

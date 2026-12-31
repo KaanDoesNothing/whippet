@@ -38,7 +38,8 @@ export function apiEntries(): ApiEntry[] {
   const exports: unknown = typeof manifest === "object" && manifest !== null ? Reflect.get(manifest, "exports") : null;
   if (typeof exports !== "object" || exports === null) throw new Error("whippet-lang has no exports map");
   return Object.entries(exports).flatMap(([key, target]): ApiEntry[] => {
-    if (INTERNAL.has(key) || typeof target !== "string") return [];
+    // A pattern (`./ui/*.whip`, decision 0520) maps files, not one module; their docs are the UI components pages.
+    if (INTERNAL.has(key) || key.includes("*") || typeof target !== "string") return [];
     const slug = key === "." ? "whippet-lang" : key.slice(2);
     const file = join(PACKAGE, target);
     const specifier = key === "." ? "whippet-lang" : `whippet-lang/${slug}`;

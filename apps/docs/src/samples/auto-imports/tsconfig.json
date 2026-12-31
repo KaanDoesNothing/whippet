@@ -1,0 +1,17 @@
+{
+  // The project the auto-imports guide quotes. apps/docs/test/auto-imports-sample.test.ts runs `whippet check` and
+  // `bun test` in it, so its templates are type-checked and rendered with names they never import.
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "Preserve",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["bun"],
+    "paths": { "elysia": ["../../../../../packages/whippet/node_modules/elysia"] }
+  },
+  "include": ["**/*.ts", "**/*.whip"]
+}

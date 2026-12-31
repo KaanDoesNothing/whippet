@@ -9,7 +9,7 @@
  * of the `fail()` calls and `pending()` takes only this component's actions (decision 0171). Where code runs is
  * decided by analysis, not by the type checker.
  */
-import type { Code, File, LocalComponent, Prop, RouteSchema, State } from "../ast";
+import type { Code, Fetch, File, LocalComponent, Prop, RouteSchema, State } from "../ast";
 import { failKeys } from "../live/errors";
 import { sourceOffset } from "../parse/code";
 import { splitParams, type Param } from "../codegen/scan";
@@ -98,6 +98,14 @@ export function emitServer(e: Emitter, file: File): void {
         emit(e, "await ");
         emitExpression(e, declaration.expression);
         emit(e, ";\n");
+        break;
+      case "Refresh":
+        // A literal interval the parser already checked; nothing for TypeScript to type (decision 0535).
+        break;
+      case "Listen":
+        emit(e, "$$listen(");
+        emitExpression(e, declaration.expression);
+        emit(e, ");\n");
         break;
       case "State":
         emitState(e, declaration);
@@ -193,6 +201,29 @@ export function emitClient(e: Emitter, file: File): void {
     emit(e, ");\n");
   }
   for (const state of file.client?.states ?? []) emitState(e, state);
+  for (const line of file.client?.fetches ?? []) emitFetch(e, line);
+}
+
+/**
+ * `const posts = $$fetch<Post[]>(() => (url), () => ({ ... }))` for a `fetch` line (decision 0500): the URL must be
+ * text or a URL, the options are checked against `FetchOptions`, and the result is typed by the annotation.
+ */
+function emitFetch(e: Emitter, line: Fetch): void {
+  emit(e, "const ");
+  emitName(e, line.name, line.span.start.offset, (line.type ?? line.url).span.start.offset);
+  emit(e, " = $$fetch");
+  if (line.type !== null) {
+    emit(e, "<");
+    emitCode(e, line.type);
+    emit(e, "\n>");
+  }
+  emit(e, "(() => ");
+  emitExpression(e, line.url);
+  if (line.options !== null) {
+    emit(e, ", () => ");
+    emitExpression(e, line.options);
+  }
+  emit(e, ");\n");
 }
 
 /** The source range of `[start, end)` inside embedded code, as source offsets. */

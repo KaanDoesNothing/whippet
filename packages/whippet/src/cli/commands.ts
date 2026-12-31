@@ -83,13 +83,15 @@ export function untilStopped(): Promise<void> {
 export interface DeployArgs {
   /** `server`: the usual build; `compile`: also an executable (0300); `static`: only `dist/public` (0302). */
   readonly mode: "server" | "compile" | "static";
+  /** `--spa` with `--static`: every page as a shell, with a `200.html` fallback (decision 0508). */
+  readonly spa?: boolean;
   readonly target?: Bun.Build.CompileTarget;
   readonly prerender: boolean;
   readonly rest: readonly string[];
 }
 
 /**
- * Reads `--prerender`, `--compile`, `--target <t>` and `--static` out of the arguments of `whippet build`.
+ * Reads `--prerender`, `--compile`, `--target <t>`, `--static` and `--spa` out of the arguments of `whippet build`.
  * Returns a message for a combination that makes no sense.
  *
  * @example
@@ -103,12 +105,14 @@ export function parseDeployArgs(args: readonly string[]): DeployArgs | string {
   let prerender = false;
   let compile = false;
   let isStatic = false;
+  let spa = false;
   let target: string | undefined;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i] ?? "";
     if (arg === "--prerender") prerender = true;
     else if (arg === "--compile") compile = true;
     else if (arg === "--static") isStatic = true;
+    else if (arg === "--spa") spa = true;
     else if (arg === "--target") {
       target = args[i + 1];
       i += 1;
@@ -117,16 +121,19 @@ export function parseDeployArgs(args: readonly string[]): DeployArgs | string {
   }
   if (isStatic && compile) return "--static and --compile cannot be combined: a static site has no server to compile.";
   if (target !== undefined && !compile) return "--target needs --compile.";
+  if (spa && !isStatic) return "--spa needs --static: an SPA build is a static site whose pages are shells.";
   if (target !== undefined && !isCompileTarget(target)) {
     return `Unknown --target ${target}. Use one of: ${COMPILE_TARGETS.join(", ")}.`;
   }
-  const mode = isStatic ? "static" : compile ? "compile" : "server";
-  return target === undefined ? { mode, prerender, rest } : { mode, target, prerender, rest };
+  const mode: DeployArgs["mode"] = isStatic ? "static" : compile ? "compile" : "server";
+  const flags = spa ? { mode, prerender, rest, spa } : { mode, prerender, rest };
+  return target === undefined ? flags : { ...flags, target };
 }
 
 function usage(command: "dev" | "build" | "start", message: string, io: CliIo): number {
-  const options = command === "build" ? "[--prerender] [--compile [--target <t>] | --static] " : "[--port <n>] ";
-  io.stderr(`${message}\n\nUsage: whippet ${command} ${options}[--root <dir>]`);
+  const options =
+    command === "build" ? "[--prerender] [--compile [--target <t>] | --static [--spa]] " : "[--port <n>] ";
+  io.stderr(`whippet ${command}: ${message}\n\nUsage: whippet ${command} ${options}[--root <dir>]`);
   return 2;
 }
 
@@ -160,7 +167,7 @@ export async function runServeCommand(
     const options = { root: parsed.root, log: io.stdout, error: io.stderr, prerender: deploy.prerender };
     if (deploy.mode === "static") {
       const { runStaticBuild } = await import("./static");
-      return runStaticBuild(options);
+      return runStaticBuild(deploy.spa === true ? { ...options, spa: true } : options);
     }
     const { runBuild } = await import("./build");
     const code = await runBuild(options);
@@ -204,7 +211,7 @@ export async function runInitCommand(args: readonly string[], io: CliIo): Promis
   );
   if (what !== "docker" || typeof parsed === "string") {
     const message = typeof parsed === "string" ? parsed : `Unknown init target ${what ?? "(none)"}.`;
-    io.stderr(`${message}\n\nUsage: whippet init docker [--force] [--root <dir>]`);
+    io.stderr(`whippet init: ${message}\n\nUsage: whippet init docker [--force] [--root <dir>]`);
     return 2;
   }
   const { runInitDocker } = await import("./docker");

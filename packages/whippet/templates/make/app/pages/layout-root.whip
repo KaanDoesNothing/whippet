@@ -1,0 +1,15 @@
+@import type { PageInfo } from "whippet-lang"
+
+@props
+  page: PageInfo
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title {page.title ?? "__title__"}
+    @whippetHead
+  body
+    main
+      @children

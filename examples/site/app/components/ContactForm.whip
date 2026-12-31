@@ -1,0 +1,58 @@
+@import { translate } from "whippet-lang/i18n"
+@import { contact } from "../forms"
+@import { receive } from "../inbox"
+
+// One form, two paths (decision 0452). With JavaScript, `send()` runs as a live action; without it, the browser
+// posts the same fields to /api/contact. Both check them with the `contact` form, so the messages are the same.
+@props
+  values: Readonly<Record<string, string | readonly string[]>> = {}
+  problems: Readonly<Record<string, string>> = {}
+
+@server
+  state form: t.Object({
+    name: t.String({ maxLength: 100 }),
+    email: t.String({ maxLength: 254 }),
+    message: t.String({ maxLength: 2000 }),
+  }) = { name: String(values.name ?? ""), email: String(values.email ?? ""), message: String(values.message ?? "") }
+  state sent = false
+
+  // eslint-disable-next-line whippet/require-guard -- a public contact form: anyone may send a message.
+  action send()
+    const result = await contact.parse(form)
+    if (!result.ok) return fail(result.errors)
+    receive(result.data)
+    sent = true
+
+@if sent
+  p(role="status") {translate("contact.sent")}
+@else
+  form(method="post" action="/api/contact" novalidate on:submit.prevent={send()})
+    label(for="contact-name") {translate("contact.name")}
+    input#contact-name(
+      name="name"
+      autocomplete="name"
+      bind:value={form.name}
+      aria-invalid={(errors.name ?? problems.name) ? "true" : null}
+      aria-describedby="contact-name-error"
+    )
+    p#contact-name-error.error {errors.name ?? problems.name}
+    label(for="contact-email") {translate("contact.email")}
+    input#contact-email(
+      name="email"
+      type="email"
+      autocomplete="email"
+      bind:value={form.email}
+      aria-invalid={(errors.email ?? problems.email) ? "true" : null}
+      aria-describedby="contact-email-error"
+    )
+    p#contact-email-error.error {errors.email ?? problems.email}
+    label(for="contact-message") {translate("contact.message")}
+    textarea#contact-message(
+      name="message"
+      rows="5"
+      bind:value={form.message}
+      aria-invalid={(errors.message ?? problems.message) ? "true" : null}
+      aria-describedby="contact-message-error"
+    )
+    p#contact-message-error.error {errors.message ?? problems.message}
+    button(type="submit" disabled={pending(send)}) {translate("contact.send")}

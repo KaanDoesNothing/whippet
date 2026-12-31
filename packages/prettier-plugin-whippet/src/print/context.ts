@@ -2,6 +2,7 @@
  * What every part of the printer shares: the source, the embedded code Prettier already formatted, and the
  * `Entry` type the printer produces before comments and blank lines are merged in.
  */
+import type { Doc } from "prettier";
 import { util } from "prettier";
 import type { ast } from "whippet-lang/compiler";
 import { verbatim, type Source } from "../source";
@@ -9,10 +10,22 @@ import { verbatim, type Source } from "../source";
 /** Formatted embedded code, keyed by the `Code` node it replaces. Multi-line text carries its own indentation. */
 export type FormattedCode = ReadonlyMap<ast.Code, string>;
 
+/**
+ * `on:` handlers as Prettier documents of their statements. A handler written over several lines is laid out
+ * from its document once the printer knows how deep the attribute sits (decision 0590).
+ *
+ * @example
+ * ```ts
+ * const statements: HandlerStatements = new Map([[handlerCode, await textToDoc(handlerCode.code, options)]]);
+ * ```
+ */
+export type HandlerStatements = ReadonlyMap<ast.Code, Doc>;
+
 /** Shared state of one print run. */
 export interface PrintContext {
   readonly source: Source;
   readonly formatted: FormattedCode;
+  readonly statements: HandlerStatements;
   readonly printWidth: number;
 }
 

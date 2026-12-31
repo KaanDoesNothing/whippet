@@ -1,0 +1,197 @@
+@import "../styles/tokens.css"
+@import "../styles/table.css"
+
+// DataTable (decision 0526): a table with sorting, filtering, paging and row selection. By default it does all of it
+// in the browser on `rows`. With `server`, `rows` is the current page and every change is sent as a `tablechange`
+// event (`detail`: `{ sort, direction, page, query }`) for an action of the live component around it, which renders
+// the next rows; `total` is the number of matching rows. Selection changes send `tableselect` with the row keys.
+@props
+  id: string
+  caption: string
+  columns: readonly { key: string, label: string, sortable?: boolean, numeric?: boolean }[]
+  rows: readonly Readonly<Record<string, string | number | boolean | null>>[]
+  rowKey: string = "id"
+  pageSize: number = 10
+  selectable: boolean = false
+  filterable: boolean = true
+  server: boolean = false
+  total: number | null = null
+  sort: string | null = null
+  direction: "ascending" | "descending" = "ascending"
+  page: number = 1
+  query: string = ""
+
+@client
+  state data = server ? [] : rows.map((row) => ({ ...row }))
+  state order = server ? [] : rows.map((_, index) => index)
+  state sortKey = sort
+  state sortDirection = direction
+  state current = page
+  state filter = query
+  state selected: string[] = []
+
+@let firstKey = columns[0]?.key ?? rowKey
+@let slots = Array.from({ length: pageSize }, (_, index) => index)
+@let serverCount = total ?? rows.length
+
+div.ui-table(
+  on:tablerefresh={
+    if (server) {
+      $event.target?.dispatchEvent(
+        new CustomEvent("tablechange", {
+          bubbles: true,
+          detail: { sort: sortKey, direction: sortDirection, page: current, query: filter },
+        }),
+      );
+      return;
+    }
+    const needle = filter.trim().toLowerCase();
+    const key = sortKey;
+    const sign = sortDirection === "ascending" ? 1 : -1;
+    const matches = (index: number) =>
+      needle === "" ||
+      Object.values(data[index] ?? {}).some((cell) =>
+        String(cell ?? "")
+          .toLowerCase()
+          .includes(needle),
+      );
+    const kept = data.map((_, index) => index).filter(matches);
+    if (key !== null) {
+      kept.sort((a, b) => {
+        const left = data[a]?.[key] ?? null;
+        const right = data[b]?.[key] ?? null;
+        if (left === right) return a - b;
+        if (left === null) return 1;
+        if (right === null) return -1;
+        const compared =
+          typeof left === "number" && typeof right === "number"
+            ? left - right
+            : String(left).localeCompare(String(right), undefined, { numeric: true });
+        return compared * sign || a - b;
+      });
+    }
+    order = kept;
+    current = Math.min(current, Math.max(1, Math.ceil(kept.length / pageSize)));
+  }
+)
+  @if filterable
+    div.ui-table-tools
+      label.ui-table-filter
+        span Filter {caption.toLowerCase()}
+        input.ui-input(
+          type="search"
+          value={filter}
+          on:input.debounce.150ms={
+            const input = $event.target;
+            if (!(input instanceof HTMLInputElement)) return;
+            filter = input.value;
+            current = 1;
+            input.dispatchEvent(new CustomEvent("tablerefresh", { bubbles: true }));
+          }
+        )
+  div.ui-table-scroll(role="region" aria-labelledby="{id}-caption" tabindex="0")
+    table(id={id})
+      caption(id="{id}-caption") {caption}
+      thead
+        tr
+          @if selectable
+            th.ui-table-select(scope="col")
+              input(
+                type="checkbox"
+                aria-label="Select all rows on this page"
+                on:change={
+                  const box = $event.target;
+                  if (!(box instanceof HTMLInputElement)) return;
+                  const boxes = document
+                    .getElementById(id)
+                    ?.querySelectorAll<HTMLInputElement>("tbody tr:not([hidden]) input");
+                  const keys = [...(boxes ?? [])].map((row) => row.value);
+                  selected = box.checked
+                    ? [...new Set([...selected, ...keys])]
+                    : selected.filter((key) => !keys.includes(key));
+                  box.dispatchEvent(new CustomEvent("tableselect", { bubbles: true, detail: selected }));
+                }
+              )
+          @for column in columns key column.key
+            th(
+              scope="col"
+              .ui-numeric={column.numeric === true}
+              aria-sort={sortKey === column.key ? sortDirection : null}
+            )
+              @if column.sortable
+                button.ui-table-sort(
+                  type="button"
+                  on:click={
+                    sortDirection =
+                      sortKey === column.key && sortDirection === "ascending" ? "descending" : "ascending";
+                    sortKey = column.key;
+                    current = 1;
+                    $event.target?.dispatchEvent(new CustomEvent("tablerefresh", { bubbles: true }));
+                  }
+                )
+                  | {column.label}
+                  span.ui-table-sort-icon(aria-hidden="true")
+              @else
+                | {column.label}
+      tbody
+        @if server
+          @for row in rows key String(row[rowKey])
+            tr
+              @if selectable
+                td.ui-table-select
+                  input(
+                    type="checkbox"
+                    value={String(row[rowKey])}
+                    aria-label="Select {String(row[firstKey] ?? row[rowKey])}"
+                    checked={selected.includes(String(row[rowKey]))}
+                    on:change={
+                      const box = $event.target;
+                      if (!(box instanceof HTMLInputElement)) return;
+                      selected = box.checked ? [...selected, box.value] : selected.filter((key) => key !== box.value);
+                      box.dispatchEvent(new CustomEvent("tableselect", { bubbles: true, detail: selected }));
+                    }
+                  )
+              @for column in columns key column.key
+                td(.ui-numeric={column.numeric === true}) {String(row[column.key] ?? "")}
+          @if rows.length === 0
+            tr
+              td.ui-table-empty(colspan={columns.length + (selectable ? 1 : 0)}) No rows
+        @else
+          @for slot in slots key slot
+            tr(show={(current - 1) * pageSize + slot < order.length})
+              @if selectable
+                td.ui-table-select
+                  input(
+                    type="checkbox"
+                    value={String(data[order[(current - 1) * pageSize + slot] ?? -1]?.[rowKey] ?? "")}
+                    aria-label={`Select ${String(data[order[(current - 1) * pageSize + slot] ?? -1]?.[firstKey] ?? "")}`}
+                    checked={selected.includes(String(data[order[(current - 1) * pageSize + slot] ?? -1]?.[rowKey] ?? ""))}
+                    on:change={
+                      const box = $event.target;
+                      if (!(box instanceof HTMLInputElement)) return;
+                      selected = box.checked ? [...selected, box.value] : selected.filter((key) => key !== box.value);
+                      box.dispatchEvent(new CustomEvent("tableselect", { bubbles: true, detail: selected }));
+                    }
+                  )
+              @for column in columns key column.key
+                td(.ui-numeric={column.numeric === true}) {String(data[order[(current - 1) * pageSize + slot] ?? -1]?.[column.key] ?? "")}
+          tr(show={order.length === 0})
+            td.ui-table-empty(colspan={columns.length + (selectable ? 1 : 0)}) No rows
+  nav.ui-table-pages(aria-label="{caption} pages")
+    button.ui-button(
+      type="button"
+      disabled={current <= 1}
+      on:click={
+        current = Math.max(1, current - 1);
+        $event.target?.dispatchEvent(new CustomEvent("tablerefresh", { bubbles: true }));
+      }
+    ) Previous
+    span.ui-table-status(role="status") {`Page ${current} of ${Math.max(1, Math.ceil((server ? serverCount : order.length) / pageSize))}, ${server ? serverCount : order.length} rows`}
+    button.ui-button(
+      type="button"
+      disabled={current >= Math.ceil((server ? serverCount : order.length) / pageSize)}
+      on:click={
+        current += 1;
+        $event.target?.dispatchEvent(new CustomEvent("tablerefresh", { bubbles: true }));
+      }
+    ) Next

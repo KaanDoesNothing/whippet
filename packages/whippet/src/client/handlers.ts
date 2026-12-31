@@ -6,7 +6,8 @@
  * with their own component's scope.
  */
 import { parseHandlers, type Handler } from "./markup";
-import { matchesKeys, parseModifiers, timed, type Modifiers } from "./modifiers";
+import { matchesKeys, parseModifiers, timed, waitsWhileTyping, type Modifiers } from "./modifiers";
+import { isTyping } from "./ui/dom";
 
 /** Runs one handler of `element` for `event`: calls its action, or its compiled function. */
 export type Invoke = (element: Element, handler: Handler, event: Event) => void;
@@ -48,6 +49,32 @@ function pickSystem(event: MouseEvent) {
 }
 
 /**
+ * Runs `run` with `event.currentTarget` reading `element`, then restores the browser's own value. The listener sits
+ * on the root, so without this a handler would see the root; with it, `$event.currentTarget` is the element the
+ * `on:` attribute is written on, as with a listener of its own (decision 0592). The value is an own property of
+ * this one event object, removed as soon as the handler returns, so other listeners never see it.
+ *
+ * @example
+ * ```ts
+ * withCurrentTarget(event, button, () => handler(event)); // inside: event.currentTarget === button
+ * ```
+ */
+export function withCurrentTarget(event: Event, element: Element, run: () => void): void {
+  let shadowed = false;
+  try {
+    Object.defineProperty(event, "currentTarget", { configurable: true, get: () => element });
+    shadowed = true;
+  } catch {
+    // An event that cannot take the property keeps the browser's value; the handler still runs.
+  }
+  try {
+    run();
+  } finally {
+    if (shadowed) Reflect.deleteProperty(event, "currentTarget");
+  }
+}
+
+/**
  * Runs one handler for one event, applying its modifiers. Returns whether it asked to stop propagation.
  */
 function runHandler(
@@ -69,7 +96,9 @@ function runHandler(
   }
   if (modifiers.prevent) event.preventDefault();
   const next = () => {
-    invoke(element, handler, event);
+    withCurrentTarget(event, element, () => {
+      invoke(element, handler, event);
+    });
   };
   if (modifiers.debounce === null && modifiers.throttle === null) next();
   else {
@@ -160,7 +189,10 @@ export function listen(root: Element, invoke: Invoke): { refresh: () => void; st
 
   const handleWindow = (event: Event) => {
     for (const element of ownHandlers(root)) {
+      // A listed shortcut (`data-shortcut`) of single keys waits while the visitor types (decision 0516).
+      const shortcut = element.hasAttribute("data-shortcut") && isTyping(event.target);
       for (const { handler, index, modifiers } of handlersFor(element, event.type, true)) {
+        if (shortcut && waitsWhileTyping(modifiers.keys)) continue;
         runHandler(element, index, handler, modifiers, event, invoke);
       }
     }

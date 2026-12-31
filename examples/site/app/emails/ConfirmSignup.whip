@@ -1,0 +1,24 @@
+@props
+  name: string
+  link: string
+
+// Inlined into each element when the email is rendered; the dark-mode rule stays in a style element for the mail
+// clients that read it (decision 0541).
+@style
+  .card { background: #ffffff; color: #0f172a; padding: 24px; border-radius: 8px; font-family: Arial, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  p { font-size: 16px; line-height: 1.5; margin: 0 0 16px; }
+  .button { background: #0f766e; color: #ffffff; padding: 12px 20px; border-radius: 6px; text-decoration: none; }
+  .small { color: #64748b; font-size: 13px; }
+  @media (prefers-color-scheme: dark) {
+    .card { background: #0f172a; color: #e2e8f0; }
+  }
+
+title Confirm your address
+meta(name="preheader" content="One click and your account is ready.")
+div.card
+  h1 Hi {name},
+  p Thanks for signing up to the Whippet example site. Confirm your address to finish:
+  p
+    a.button(href={link}) Confirm my address
+  p.small If you did not sign up, you can ignore this email.

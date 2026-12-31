@@ -1,6 +1,6 @@
 # 0256: Compiler performance proposals
 
-**Status:** proposed, 2026-12-30; proposals 1 and 4 done in milestone 6 (see the end). For whoever owns `parse/`, `analyze.ts`, `codegen*` and `live/` next; measured
+**Status:** accepted by the lead, 2026-12-31 (the user delegated design choices; see 0008). For whoever owns `parse/`, `analyze.ts`, `codegen*` and `live/` next; measured
 in [0250](0250-performance-measurements.md), not implemented with it because that code was changing at the time.
 
 1. **Parse each piece of code with oxc once per compile.** `checkCode` (parser) and `parseCode` (live markup

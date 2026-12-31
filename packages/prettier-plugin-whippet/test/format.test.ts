@@ -58,6 +58,35 @@ describe("markup", () => {
     );
   });
 
+  test("a handler written over several lines stays a block, one statement per line (decision 0590)", async () => {
+    await formatsTo(
+      "div\n  button(on:click={a = 1;\n      b( {x:1,\n  y:2} )}) Go\n",
+      "div\n  button(\n    on:click={\n      a = 1;\n      b({ x: 1, y: 2 });\n    }\n  ) Go\n",
+    );
+    // Without semicolons, joining the lines would change the meaning: `a = 1 b()` does not parse.
+    await formatsTo(
+      "button(\n  on:click={\n    a = 1\n    b()\n  }\n) Go\n",
+      "button(\n  on:click={\n    a = 1;\n    b();\n  }\n) Go\n",
+    );
+  });
+
+  test("a multi-line handler keeps its comments and template literals, and breaks long lines", async () => {
+    await formatsTo(
+      "button(\n  on:click={\n    // why\n    log(`a\nb`)\n  }\n) Go\n",
+      "button(\n  on:click={\n    // why\n    log(`a\nb`);\n  }\n) Go\n",
+    );
+    await formatsTo(
+      "ul\n  li\n    button(on:keydown={\n  if (ok) send(first, second, third)\n}) Go\n",
+      "ul\n  li\n    button(\n      on:keydown={\n        if (ok)\n          send(\n            first,\n            second,\n            third,\n          );\n      }\n    ) Go\n",
+      30,
+    );
+  });
+
+  test("with code formatting off, a multi-line handler stays exactly as written", async () => {
+    const text = "button(\n  on:click={a = 1;\n      b()}\n) Go\n";
+    expect(await format(text, { embeddedLanguageFormatting: "off" })).toBe(text);
+  });
+
   test("comments in an attribute list are kept, trailing ones on their line", async () => {
     await formatsTo(
       'a(href="/" // first\n      // own line\n  title="t") Go\n',

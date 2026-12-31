@@ -1,0 +1,16 @@
+@props
+  title: string
+
+@style
+  td { color: #0f766e; }
+
+@doctype
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width")
+  body
+    table(role="note")
+      tr
+        td {title}
+    img(src="logo.png" alt="")

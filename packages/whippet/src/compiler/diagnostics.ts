@@ -84,6 +84,12 @@ export const DIAGNOSTIC_CODES = {
   WHIP3017: "Unknown transition",
   WHIP3018: "Transition not allowed here",
   WHIP3019: "Invalid transition value",
+  WHIP3020: "Unknown icon",
+  WHIP3021: "Icon name not written as text",
+  WHIP3025: "Invalid fetch line",
+  WHIP3026: "Server-only content in a client-rendered block",
+  WHIP3030: "Unknown emoji",
+  WHIP3031: "class: attribute instead of a conditional class",
   WHIP4001: "Dynamic value in script, style or event attribute",
   WHIP4002: "Interpolation inside @style",
   WHIP5001: "Type error",
@@ -100,6 +106,7 @@ export const DIAGNOSTIC_CODES = {
   WHIP6006: "Code highlighter failed",
   WHIP6007: "Unsafe URL in a link or image",
   WHIP6008: "Expression not allowed here in a @markdown block",
+  WHIP6009: "Unknown emoji shortcode",
   WHIP9001: "Feature not available yet",
 } as const;
 

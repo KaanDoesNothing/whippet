@@ -1,0 +1,6 @@
+@props
+  title: string
+
+section.card
+  h2 {title}
+  @children

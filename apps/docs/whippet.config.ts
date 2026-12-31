@@ -15,6 +15,8 @@ export default defineConfig({
   markdown: { highlight },
   // app/styles.css starts with `@import "tailwindcss"` and adds the site's theme (decisions 0041 and 0154).
   tailwind: { input: "app/styles.css" },
+  // Light and dark without a flash (decision 0464): a `dark` class on <html>, under the key the site always used.
+  colorMode: { storageKey: "whippet-docs-theme" },
   // The site has no public address yet; canonical links, Open Graph URLs and sitemap.xml use this one.
   site: { url: Bun.env.WHIPPET_DOCS_URL ?? "http://localhost:4321" },
   prerender: {

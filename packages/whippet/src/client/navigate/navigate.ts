@@ -10,10 +10,10 @@ import { fetchPage, type Fetched } from "./fetch";
 import { announce, focusTarget, moveFocus } from "./focus";
 import { clickFacts, formFacts, linkFacts, linkOf } from "./links";
 import { startPrefetch } from "./prefetch";
-import { startProgress } from "./progress";
+import { startProgress } from "./busy";
 import { parseSettings, SETTINGS_META, type NavigationSettings } from "./settings";
+import { chunks } from "./chunks";
 import { prepareHead, snapshotPage, swapBody } from "./swap";
-import { withViewTransition } from "./transition";
 
 /** How long a prefetched page may wait for its click. */
 const PREFETCH_MAX_AGE_MS = 30_000;
@@ -34,6 +34,10 @@ interface EntryState extends Position {
 }
 
 const STATE_KEY = "whippet";
+/** The id of an SPA fallback's shell table; `ID` in `./spa.ts`, repeated so pages without it never load that chunk. */
+const SPA_TABLE = "whippet-spa";
+/** Elements that pair across a view transition (decision 0355). */
+const NAMED = "[data-transition-name]";
 
 function entryOf(state: unknown): EntryState | null {
   if (typeof state !== "object" || state === null) return null;
@@ -120,15 +124,40 @@ export function startNavigation(settings: NavigationSettings): void {
   };
 
   /**
+   * The page to show for `url`: `next` itself, or, when `next` is an SPA build's fallback with a shell for `url`,
+   * that shell with the URL's parameters filled in (decision 0508). `null` when the shell cannot be shown.
+   */
+  const asShell = async (next: Document, url: URL, signal: AbortSignal): Promise<Document | null> => {
+    // Only a fallback carries the table, so other pages never load the shell code (decision 0647).
+    if (next.getElementById(SPA_TABLE) === null) return next;
+    const { fillParams, matchShell, spaRoutes } = await chunks.spa();
+    const found = matchShell(spaRoutes(next), url.pathname);
+    if (found === null) return next;
+    const outcome = await fetchPage(new URL(found.shell, url).href, signal);
+    const shell = outcome.kind === "page" ? parse(outcome.html) : null;
+    if (shell !== null) fillParams(shell, found.params);
+    return shell;
+  };
+
+  /**
    * Swaps `next` in, then places scroll and focus. Changes nothing when a newer navigation started while the new
    * stylesheets loaded.
    */
   const show = async (next: Document, url: URL, scroll: Position | null, owner: AbortController) => {
     const head = prepareHead(next);
-    await head.before();
+    const animate =
+      typeof document.startViewTransition === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Pairing named elements is a chunk (decision 0647); without names, or if it cannot load, the browser's own
+    // cross-fade runs, which needs no code.
+    const [, named] = await Promise.all([
+      head.before(),
+      animate && (document.querySelector(NAMED) ?? next.querySelector(NAMED)) !== null
+        ? chunks.transition().catch(() => null)
+        : null,
+    ]);
     if (controller !== owner) return;
     // Scroll and focus belong to the new page's picture, so they are placed inside the transition (decision 0355).
-    await withViewTransition(() => {
+    const update = () => {
       swapBody(next);
       head.after();
       shown = url;
@@ -137,7 +166,10 @@ export function startNavigation(settings: NavigationSettings): void {
       else if (url.hash.length > 1 && target !== document.body) target.scrollIntoView();
       else scrollTo(0, 0);
       moveFocus(target);
-    });
+    };
+    if (named) await named.withViewTransition(update);
+    else if (animate) await document.startViewTransition(update).updateCallbackDone;
+    else update();
     announce(document.title);
     prefetch.refresh();
     document.dispatchEvent(new CustomEvent<NavigationDetail>(NAVIGATED, { detail: { url: url.href } }));
@@ -172,7 +204,10 @@ export function startNavigation(settings: NavigationSettings): void {
       const finalUrl = new URL(outcome.url);
       // The response URL never has a hash; the visitor's still applies when no redirect changed the page.
       if (samePage(finalUrl, url)) finalUrl.hash = url.hash;
-      const next = parse(outcome.html);
+      const parsed = parse(outcome.html);
+      // A static host's SPA fallback names the shell to show for this URL (decision 0508).
+      const next = parsed === null ? null : await asShell(parsed, finalUrl, owner.signal);
+      if (controller !== owner) return;
       if (next === null) {
         fullLoad(finalUrl.href, mode === "replace");
         return;
@@ -201,7 +236,9 @@ export function startNavigation(settings: NavigationSettings): void {
       if (next === null) {
         const outcome = await fetchPage(withoutHash(url), owner.signal);
         if (controller !== owner) return;
-        next = outcome.kind === "page" ? parse(outcome.html) : null;
+        const parsed = outcome.kind === "page" ? parse(outcome.html) : null;
+        next = parsed === null ? null : await asShell(parsed, url, owner.signal);
+        if (controller !== owner) return;
       }
       // Not ours to swap: the browser loads the entry its address bar already shows.
       if (next === null) {
@@ -270,4 +307,19 @@ export function startNavigation(settings: NavigationSettings): void {
       prefetched.set(url, pending);
     },
   });
+
+  // Loaded as an SPA build's fallback for a deep link: show the shell of its pattern, keeping the URL (0508).
+  // A failure leaves the fallback on screen; reloading would only load the fallback again.
+  if (document.getElementById(SPA_TABLE) !== null) {
+    const owner = begin();
+    const here = new URL(location.href);
+    void asShell(document, here, owner.signal)
+      .then((shell) => (shell === null || shell === document ? undefined : show(shell, here, null, owner)))
+      .catch((error: unknown) => {
+        console.error("[whippet] could not load the page for this address:", error);
+      })
+      .finally(() => {
+        if (controller === owner) controller = null;
+      });
+  }
 }

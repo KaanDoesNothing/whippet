@@ -7,7 +7,10 @@
  *   whose arguments the server computes; any other becomes a function of the client module;
  * - an attribute, `show`, class toggle, style property or element text that mentions client state, a store or
  *   `pending` runs in the browser too; everything else runs on the server;
- * - control flow, `@let`, `@html`, props and spreads run on the server only, so client state there is WHIP3015.
+ * - control flow, `@let`, `@html`, props and spreads run on the server only, so client state there is WHIP3015,
+ *   except that in a component with `@client` an `@if`, `@for` or `@match` on client values becomes a block the
+ *   browser renders (decision 0501, `check-block.ts`);
+ * - `fetch` lines compute their URL and options in the browser (decision 0500).
  *
  * The walk reports problems and fills a {@link ClientPlan}, which code generation follows.
  */
@@ -35,6 +38,8 @@ import { closest } from "../parse/suggest";
 import { parseCode, type AstNode } from "../ts";
 import { changeMessage, referenceSpan, report, type LiveCheck } from "./check-server";
 import { actionCall, bindingPath, pendingCall } from "./markup";
+import { planBlock } from "./check-block";
+import { checkFetchOptions } from "../client/fetch";
 import { freeReferences, patternNames, type Reference } from "./scope";
 
 /** The scope a piece of markup sees. */
@@ -56,10 +61,15 @@ interface Walk {
   runtime: boolean;
   /** The elements directly inside a keyed `@for`, where `animate:flip` is allowed. */
   readonly keyedItems: Set<Element>;
+  /** The component has `@client`, so control flow on client values renders in the browser (decision 0501). */
+  readonly client: boolean;
 }
 
 function kindOf(c: LiveCheck, place: Place, name: string): Kind | undefined {
-  return place.locals.has(name) ? "local" : c.names.kinds.get(name);
+  if (place.locals.has(name)) return "local";
+  // Browser-safe imports (`toast`, `relativeTime`) exist on both sides, like globals: browser code keeps them as
+  // written and the client module imports them (decision 0511).
+  return c.names.browser.has(name) ? undefined : c.names.kinds.get(name);
 }
 
 function nested(place: Place, names: Iterable<string> = [], live = place.live): Place {
@@ -161,6 +171,7 @@ function browserContext(w: Walk, place: Place, mode: BrowserContext["mode"]): Br
     actions: place.live,
     client: !place.component,
     live: w.c.names.live,
+    fetches: w.c.names.fetches,
   };
 }
 
@@ -173,13 +184,24 @@ function translate(
   mode: BrowserContext["mode"],
   found: { tree: AstNode; refs: Reference[] },
 ): { code: string; awaits: boolean } {
+  return translateInto(w, elementPlan(w.plan, element).captures, code, place, mode, found);
+}
+
+/** Rewrites one browser piece, reports its problems and adds its captures to `captures`. */
+function translateInto(
+  w: Walk,
+  captures: Set<string>,
+  code: Code,
+  place: Place,
+  mode: BrowserContext["mode"],
+  found: { tree: AstNode; refs: Reference[] },
+): { code: string; awaits: boolean } {
   const piece = browserPiece(code.code, found.tree, found.refs, browserContext(w, place, mode));
   for (const problem of piece.problems) {
     report(w.c, problem.code, problem.message, referenceSpan(w.c, code, problem), problem.suggestion);
   }
   if (piece.server !== null) w.plan.server.set(code, piece.server);
-  const plan = elementPlan(w.plan, element);
-  for (const key of piece.captures) plan.captures.add(key);
+  for (const key of piece.captures) captures.add(key);
   return { code: piece.code, awaits: piece.awaits };
 }
 
@@ -296,7 +318,7 @@ function checkHandler(w: Walk, element: Element, handler: EventHandler, place: P
   }
   // One call of an undeclared function that looks like an action's name is most likely a typo.
   const call = actionCall(handler.handler);
-  if (call !== null && place.live && kindOf(c, place, call.action) === undefined) {
+  if (call !== null && place.live && kindOf(c, place, call.action) === undefined && !c.names.browser.has(call.action)) {
     if (closest(call.action, [...c.names.actions.keys()]) !== null) {
       unknownAction(c, call.action, referenceSpan(c, handler.handler, call));
       return undefined;
@@ -655,6 +677,23 @@ const RAW: ServerPlace = {
   instead: "Render the HTML on the server, and toggle it with `show={...}`.",
 };
 
+/** Elements whose content model has no room for a wrapper `div` (decision 0593). */
+const RANGE_HOLDERS: ReadonlySet<string> = new Set([
+  "ul",
+  "ol",
+  "menu",
+  "dl",
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "colgroup",
+  "select",
+  "optgroup",
+  "datalist",
+]);
+
 function checkElement(w: Walk, node: Element, place: Place): void {
   checkElementAttributes(w, node, place);
   const texts = node.children.filter((child): child is Text => child.kind === "Text");
@@ -663,7 +702,84 @@ function checkElement(w: Walk, node: Element, place: Place): void {
     return;
   }
   // Element content shares the enclosing scope, as in the compiled module.
-  checkNodes(w, node.children, place);
+  // A client block that is the element's only content is held by the element itself, without a wrapper. Among
+  // other children of a list, a table or a `select`, where a `div` is not allowed, it sits between two comments
+  // and the element holds its captures (decision 0593). An `@let` there would not exist yet where the element's
+  // attributes are written, so such an element keeps the wrapper.
+  const shown = node.children.filter((child) => child.kind !== "Let" && child.kind !== "LocalComponent");
+  const only = shown.length === 1 ? shown[0] : undefined;
+  const range =
+    RANGE_HOLDERS.has(tagName(node.name).toLowerCase()) && !node.children.some((child) => child.kind === "Let")
+      ? node
+      : null;
+  for (const child of node.children) {
+    if (child === only) checkNode(w, child, place, node);
+    else checkNode(w, child, place, null, range);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Blocks the browser renders, and fetch lines
+// ---------------------------------------------------------------------------------------------------
+
+/** Whether the condition, list or subject of control flow reads client values. */
+function readsClient(w: Walk, node: Extract<MarkupNode, { kind: "If" | "For" | "Match" }>, place: Place): boolean {
+  const codes: Code[] =
+    node.kind === "If"
+      ? node.branches.flatMap((branch) => (branch.test === null ? [] : [branch.test]))
+      : node.kind === "For"
+        ? [node.iterable]
+        : [node.subject, ...node.cases.map((matchCase) => matchCase.test)];
+  return codes.some((code) => browserCode(w, code, place) !== null);
+}
+
+/** Plans control flow on client values as a client-rendered block; returns false when it runs on the server. */
+function clientBlock(
+  w: Walk,
+  node: Extract<MarkupNode, { kind: "If" | "For" | "Match" }>,
+  place: Place,
+  holder: Element | null,
+  range: Element | null,
+): boolean {
+  if (!w.client || place.component || !readsClient(w, node, place)) return false;
+  const block = planBlock(
+    {
+      c: w.c,
+      plan: w.plan,
+      kindOf: (name) => kindOf(w.c, place, name),
+      live: place.live,
+      checkBinding: (binding) => checkBinding(w.c, binding, place),
+    },
+    node,
+    holder ?? range,
+    holder === null && range !== null,
+  );
+  w.plan.blocks.set(node, block);
+  return true;
+}
+
+/** Each `fetch` line's URL and options become functions of the module; what they capture goes on the root. */
+function checkFetches(w: Walk, file: File): void {
+  const place: Place = { locals: new Set(), live: w.c.names.live, component: false };
+  for (const line of file.client?.fetches ?? []) {
+    const url = parsed(line.url, "expression");
+    if (url === null) continue;
+    const urlFn = addFn(
+      w.plan,
+      "value",
+      translateInto(w, w.plan.rootCaptures, line.url, place, "value", url).code,
+      false,
+    );
+    let options: number | null = null;
+    if (line.options !== null && checkFetchOptions(w.c, line.options)) {
+      const found = parsed(line.options, "expression");
+      if (found !== null) {
+        const code = translateInto(w, w.plan.rootCaptures, line.options, place, "value", found).code;
+        options = addFn(w.plan, "value", code, false);
+      }
+    }
+    w.plan.fetches.push({ name: line.name, url: urlFn, options });
+  }
 }
 
 function checkFor(w: Walk, node: Extract<MarkupNode, { kind: "For" }>, place: Place): void {
@@ -688,8 +804,20 @@ function checkFor(w: Walk, node: Extract<MarkupNode, { kind: "For" }>, place: Pl
   if (node.empty !== null) checkNodes(w, node.empty, nested(place));
 }
 
-function checkNode(w: Walk, node: MarkupNode, place: Place): void {
+function checkNode(
+  w: Walk,
+  node: MarkupNode,
+  place: Place,
+  holder: Element | null = null,
+  range: Element | null = null,
+): void {
   const { c } = w;
+  if (
+    (node.kind === "If" || node.kind === "For" || node.kind === "Match") &&
+    clientBlock(w, node, place, holder, range)
+  ) {
+    return;
+  }
   switch (node.kind) {
     case "Element":
       checkElement(w, node, place);
@@ -779,7 +907,15 @@ function browserWords(c: LiveCheck): RegExp {
  * ```
  */
 export function checkMarkup(c: LiveCheck, file: File): ClientPlan {
-  const w: Walk = { c, plan: createPlan(), browserWords: browserWords(c), runtime: false, keyedItems: new Set() };
+  const w: Walk = {
+    c,
+    plan: createPlan(),
+    browserWords: browserWords(c),
+    runtime: false,
+    keyedItems: new Set(),
+    client: file.client !== null,
+  };
+  checkFetches(w, file);
   checkNodes(w, file.body, { locals: new Set(), live: c.names.live, component: false });
   w.plan.browser = file.client !== null || w.plan.fns.length > 0 || w.runtime;
   return w.plan;

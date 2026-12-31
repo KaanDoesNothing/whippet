@@ -54,7 +54,7 @@ Read [Markdown and content](/guides/markdown) and [prerendering](/guides/prerend
 
 ### app
 
-Accounts and a protected page: sign up and sign in with forms that work without JavaScript, sessions stored in SQLite with `sqliteStore`, so signing out ends a session at once, and a notes page with a form, only for signed-in visitors.
+Accounts and a protected page: sign up and sign in with forms that work without JavaScript, sessions stored in SQLite with `sqliteSessionStore`, so signing out ends a session at once, and a notes page with a form, only for signed-in visitors.
 
 ::Snippet(file="create/app.txt")
 
@@ -66,3 +66,5 @@ Read [sessions and sign-in](/guides/sessions) next.
 - **A secret in .env:** 32 random bytes in `WHIPPET_SECRET`. Bun loads `.env` by itself, and `.gitignore` keeps it out of the repository. A deployment sets the variable in its environment instead; see [deploying](/guides/deploying).
 - **Strict TypeScript:** `bun run check` type-checks every `.whip` and `.ts` file.
 - **A README** that says what the project is, and that Whippet is an experiment.
+
+To have Vite make the browser scripts, add `vite: true` to `whippet.config.ts`; see [Vite](/guides/vite).

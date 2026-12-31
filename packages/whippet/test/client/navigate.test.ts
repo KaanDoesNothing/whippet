@@ -21,8 +21,10 @@ import {
 import { NAVIGATE_HEADER, classify, fetchPage } from "../../src/client/navigate/fetch";
 import { describeItem, planHead, type ElementFacts } from "../../src/client/navigate/head";
 import {
+  NAVIGATION_CHUNKS_FILE,
   NAVIGATION_FILE,
   bundleNavigation,
+  bundleNavigationFiles,
   configUsesNavigation,
   createNavigationAsset,
   navigationConfig,
@@ -326,6 +328,61 @@ describe("the navigation asset", () => {
     // The build id is read per page.
     build = "b2";
     expect(await asset.head()).toContain("b2");
+  });
+
+  test("keeps code most pages never run in chunks, served next to the script and preloaded when needed", async () => {
+    const root = await mkdtemp(join(tmpdir(), "whippet-nav-"));
+    const { code, chunks } = await bundleNavigationFiles();
+    expect(chunks.map((chunk) => chunk.name).sort()).toEqual(["colorMode", "progress", "spa", "transition"]);
+    for (const chunk of chunks) {
+      expect(chunk.file).toMatch(/^[0-9a-f]{16}\.js$/);
+      expect(code).toContain(`import("./${chunk.file}")`);
+    }
+    // The shell table's parser, the naming of transition elements and the bar live in their chunks only.
+    expect(code).not.toContain("data-w-cap");
+    expect(code).not.toContain("view-transition-name");
+    expect(code).not.toContain("--whippet-progress-color");
+    expect(chunks.find((chunk) => chunk.name === "spa")?.code).toContain("data-w-cap");
+
+    const plain = createNavigationAsset({ root, production: false, path: "/_w", config, buildId: () => "b" });
+    expect(await plain.head("<main><h1>Hi</h1></main>")).not.toContain("modulepreload");
+    const named = await plain.head('<img data-transition-name="hero">');
+    const transition = chunks.find((chunk) => chunk.name === "transition");
+    expect(named).toContain(`<link rel="modulepreload" href="/_w/navigate/${transition?.file ?? ""}">`);
+    // Escaped text cannot ask for a chunk.
+    expect(await plain.head("data-transition-name=&quot;hero&quot;")).not.toContain("modulepreload");
+    const served = await plain.serve(new Request(`https://a.test/_w/navigate/${transition?.file ?? ""}`));
+    expect(served?.headers.get("cache-control")).toContain("immutable");
+    expect(await served?.text()).toContain("view-transition-name");
+
+    const configured = createNavigationAsset({
+      root,
+      production: false,
+      path: "/_w",
+      config,
+      buildId: () => "b",
+      preload: ["colorMode", "spa"],
+    });
+    expect((await configured.head()).match(/modulepreload/g)?.length).toBe(2);
+  });
+
+  test("a production server serves the chunks `whippet build` wrote", async () => {
+    const root = await mkdtemp(join(tmpdir(), "whippet-nav-"));
+    await mkdir(join(root, "_whippet"), { recursive: true });
+    await writeFile(join(root, NAVIGATION_FILE), "import('./0123456789abcdef.js');");
+    const chunk = { name: "spa", file: "0123456789abcdef.js", code: "export const spa = 1;" };
+    await writeFile(join(root, NAVIGATION_CHUNKS_FILE), JSON.stringify([chunk]));
+    const asset = createNavigationAsset({
+      root,
+      production: true,
+      path: "/_w",
+      config,
+      buildId: () => "b",
+      preload: ["spa"],
+    });
+    expect(await asset.head()).toContain('<link rel="modulepreload" href="/_w/navigate/0123456789abcdef.js">');
+    const served = await asset.serve(new Request("https://a.test/_w/navigate/0123456789abcdef.js"));
+    expect(await served?.text()).toBe(chunk.code);
   });
 
   test("a production build's file is served when it exists", async () => {

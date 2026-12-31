@@ -5,7 +5,7 @@
 
 @props
   nav: readonly NavSection[]
-  // The sidebar section of the current page, marked in the header; null outside the sidebar.
+  // The header section of the current page (a guide group's part, such as "Guides"); null outside the sidebar.
   current: string | null
 
 // Sticky from tablet width up; on phones it scrolls away so the content gets the whole screen.
@@ -27,7 +27,7 @@ header(
       @for section in nav.filter((entry) => entry.header !== undefined) key section.title
         a(
           href={section.items[0]?.path ?? "/"}
-          aria-current={current === section.title ? "true" : null}
+          aria-current={current === (section.part ?? section.title) ? "true" : null}
           class="rounded-md px-2.5 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 aria-[current=true]:text-brand-700 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-white dark:aria-[current=true]:text-brand-300"
         ) {section.header}
 

@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { runBuild } from "../../src/cli/build";
 import { runStaticBuild } from "../../src/cli/static";
 import { FAKE_FRAMEWORK, removeProject, tempProject } from "../cli/helpers";
@@ -60,6 +60,12 @@ describe("whippet build", () => {
     expect(bundle).toContain(svg ?? "");
     expect(bundle).not.toContain(join(root, "app", "assets"));
     expect(bundle).not.toContain(join(root, "app", "assets").replaceAll("\\", "/"));
+    // Neither the bundle's comments nor its source map may show where the build ran (decision 0645).
+    const map = readFileSync(join(root, "dist", "server.js.map"), "utf8");
+    for (const text of [bundle, map]) {
+      expect(text).not.toContain(basename(root));
+      expect(text).not.toContain(root.replaceAll("\\", "/"));
+    }
   }, 60_000);
 
   test("a template importing an image whose size cannot be read fails the build", async () => {

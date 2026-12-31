@@ -8,10 +8,11 @@
  * DOM, and so does a morph of a live component around or inside it, which calls {@link connectAll}.
  */
 import { effect, reactive, release } from "./signals";
-import { useAnimator } from "./animate/hooks";
+import { animator, useAnimator } from "./animate/hooks";
 import { setShown } from "./dialog";
 import { boundValue } from "./fields";
 import { listen, ownerRoot } from "./handlers";
+import { morph, morphRange } from "./morph";
 import { attributeValue, parseBindings, parseIndexed, parseObject } from "./markup";
 import { useStore } from "./stores";
 import { toText } from "../server/escape";
@@ -33,6 +34,54 @@ export interface ClientModule {
   readonly fns: readonly ClientFn[];
   /** The page's animations, in the modules of components with a transition (decision 0352). */
   readonly animator?: unknown;
+  /**
+   * Runs once when a root connects, before its bindings first apply; returns what stops it. Compiled `fetch` lines
+   * use it (decision 0504), with the runtime's own `effect` and `release`, so the page has one signals instance.
+   */
+  readonly setup?: (root: RootApi) => (() => void) | undefined;
+  /**
+   * Renders the root's client blocks (decision 0501) and returns whether any exists. Compiled modules with a block
+   * bring it from `whippet:template`, so the runtime itself carries no block code (decision 0505).
+   */
+  readonly blocks?: (host: BlockHost) => boolean;
+}
+
+/**
+ * What {@link ClientModule.blocks} receives: the root, its functions, and the runtime's morph and animator.
+ *
+ * @example
+ * ```ts
+ * module.blocks?.({ root, run, owns: (el) => ownerRoot(el) === root, morph, morphRange, animator });
+ * ```
+ */
+export interface BlockHost {
+  readonly root: Element;
+  run(index: number, el: Element): unknown;
+  /** Whether `el` belongs to this root, not to a nested one. */
+  owns(el: Element): boolean;
+  readonly morph: typeof morph;
+  /** Morphs the children between two comments: a block that shares its element (decision 0593). */
+  readonly morphRange: typeof morphRange;
+  readonly animator: typeof animator;
+}
+
+/**
+ * What {@link ClientModule.setup} receives for one client root.
+ *
+ * @example
+ * ```ts
+ * const setup = (r: RootApi) => {
+ *   const runner = r.effect(() => console.log(r.run(0, r.root)));
+ *   return () => r.release(runner);
+ * };
+ * ```
+ */
+export interface RootApi {
+  readonly root: Element;
+  readonly state: Record<string, unknown>;
+  run(index: number, el: Element): unknown;
+  effect(fn: () => void): () => void;
+  release(runner: () => void): void;
 }
 
 /**
@@ -50,14 +99,16 @@ export interface Scope {
   readonly stores: Readonly<Record<string, Record<string, unknown>>>;
   readonly el: Element;
   cap(path: string): unknown;
-  pending(action?: string): boolean;
-  call(action: string, args: readonly unknown[]): void;
+  /** With `args`, whether a call of `action` whose arguments start with them waits (decision 0531). */
+  pending(action?: string, args?: readonly unknown[]): boolean;
+  /** `modifiers` are the handler's, for the helpers (decision 0530). */
+  call(action: string, args: readonly unknown[], modifiers?: readonly string[]): void;
 }
 
 /** The actions of the live component around a client root. */
 export interface LiveLink {
-  call(action: string, args: readonly unknown[]): void;
-  pending(action?: string): boolean;
+  call(action: string, args: readonly unknown[], modifiers?: readonly string[]): void;
+  pending(action?: string, args?: readonly unknown[]): boolean;
 }
 
 interface Connected {
@@ -144,6 +195,8 @@ function applyTo(el: Element, run: (index: number, el: Element) => unknown, conn
     const value = attributeValue(name, run(index, el));
     if (value === null) el.removeAttribute(name);
     else if (value !== undefined && el.getAttribute(name) !== value) el.setAttribute(name, value);
+    // A clicked checkbox no longer follows its attribute; an optimistic `checked` must roll back too (0531).
+    if (name === "checked" && el instanceof HTMLInputElement) el.checked = value !== null;
   }
   for (const [name, index] of parseIndexed(el.getAttribute("data-w-class"))) {
     el.classList.toggle(name, Boolean(run(index, el)));
@@ -186,11 +239,11 @@ function connectRoot(root: Element, module: ClientModule): Connected {
     stores,
     el,
     cap: (path) => capture(el, root, path),
-    pending: (action) => liveFor(root)?.pending(action) ?? false,
-    call: (action, args) => {
+    pending: (action, args) => liveFor(root)?.pending(action, args) ?? false,
+    call: (action, args, modifiers) => {
       const live = liveFor(root);
       if (live === null) console.error(`[whippet] ${action}() needs a live component around this one.`);
-      else live.call(action, args);
+      else live.call(action, args, modifiers);
     },
   });
   const run = (index: number, el: Element, event?: Event): unknown => {
@@ -206,20 +259,29 @@ function connectRoot(root: Element, module: ClientModule): Connected {
 
   const handlers = listen(root, (el, handler, event) => {
     if ("fn" in handler) run(handler.fn, el, event);
-    else scope(el).call(handler.action, handler.args);
+    else scope(el).call(handler.action, handler.args, handler.modifiers);
   });
   const connected: Connected = {
     state,
     stores,
     apply: () => {
+      // Client blocks first (decision 0501): the elements they render get their bindings below, in the same run.
+      if (module.blocks?.({ root, run, owns: (el) => ownerRoot(el) === root, morph, morphRange, animator }) === true) {
+        handlers.refresh();
+      }
       const elements = [...root.querySelectorAll(BOUND)];
       if (root.matches(BOUND)) elements.unshift(root);
       for (const el of elements) if (ownerRoot(el) === root) applyTo(el, run, connected);
     },
     refresh: handlers.refresh,
-    stop: handlers.stop,
+    stop: () => {
+      handlers.stop();
+      stopSetup?.();
+    },
     run,
   };
+  // Fetch lines put their results into the state before the bindings first read it (decision 0504).
+  const stopSetup = module.setup?.({ root, state, run: (index, el) => run(index, el), effect, release });
 
   const write = (event: Event) => {
     const el = event.target;

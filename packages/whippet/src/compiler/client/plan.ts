@@ -3,7 +3,7 @@
  * client module, in the order their indexes are written into the markup, and for each element what it carries.
  * Keyed by syntax tree nodes, which code generation receives unchanged.
  */
-import type { Animate, Attribute, AttributeNode, Code, Element, EventHandler, Transition } from "../ast";
+import type { Animate, Attribute, AttributeNode, Code, Element, EventHandler, MarkupNode, Transition } from "../ast";
 
 /** The browser parts of one element. */
 export interface ElementPlan {
@@ -24,6 +24,13 @@ export interface ElementPlan {
   readonly motion: Map<Transition | Animate, number | null>;
   /** Server values read by the element's browser code, by exact path (decision 0270's `data-w-cap`). */
   readonly captures: Set<string>;
+  /** The client-rendered block this element holds (decision 0501): the index of its render function. */
+  block: number | null;
+  /**
+   * Client-rendered blocks among other children of this list, table or `select`, each between two comments
+   * (decision 0593): the indexes of their render functions.
+   */
+  readonly ranges: number[];
 }
 
 /** The browser code of one component. */
@@ -39,6 +46,34 @@ export interface ClientPlan {
   animate: boolean;
   /** The component has browser code or `@client`, so it gets a client root and a client module. */
   browser: boolean;
+  /** `fetch` lines (decision 0500), in source order. */
+  readonly fetches: FetchPlan[];
+  /** Server values that fetch URLs and options read, captured on the client root. */
+  readonly rootCaptures: Set<string>;
+  /** Client-rendered `@if`, `@for` and `@match` blocks (decision 0501), by node. */
+  readonly blocks: Map<MarkupNode, BlockPlan>;
+}
+
+/** One `fetch` line in the client module: its name and the functions that compute its URL and options. */
+export interface FetchPlan {
+  readonly name: string;
+  readonly url: number;
+  readonly options: number | null;
+}
+
+/**
+ * A block rendered in the browser (decision 0501). `fn` is the index of its render function in the client module;
+ * `browser` is the block with every piece rewritten for the client scope, from which code generation writes that
+ * function; `server` is the same block as the server first renders it, with the same runtime attributes. `wrapper`
+ * is the `div` around it when it is not the only content of an element; `range` is true when it shares a list, a
+ * table or a `select` with other children instead, and sits between two comments (decision 0593).
+ */
+export interface BlockPlan {
+  readonly fn: number;
+  readonly browser: MarkupNode;
+  readonly server: MarkupNode;
+  readonly wrapper: Element | null;
+  readonly range: boolean;
 }
 
 /**
@@ -50,7 +85,17 @@ export interface ClientPlan {
  * ```
  */
 export function createPlan(): ClientPlan {
-  return { fns: [], elements: new Map(), server: new Map(), text: false, animate: false, browser: false };
+  return {
+    fns: [],
+    elements: new Map(),
+    server: new Map(),
+    text: false,
+    animate: false,
+    browser: false,
+    fetches: [],
+    rootCaptures: new Set(),
+    blocks: new Map(),
+  };
 }
 
 /**
@@ -72,6 +117,8 @@ export function elementPlan(plan: ClientPlan, element: Element): ElementPlan {
       modal: null,
       motion: new Map(),
       captures: new Set(),
+      block: null,
+      ranges: [],
     };
     plan.elements.set(element, found);
   }

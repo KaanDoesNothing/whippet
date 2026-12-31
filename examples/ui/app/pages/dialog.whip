@@ -1,0 +1,17 @@
+@import Dialog from "whippet-lang/ui/Dialog.whip"
+@import Drawer from "whippet-lang/ui/Drawer.whip"
+
+@route
+  load title = "Dialog and drawer"
+
+h1 Dialog and drawer
+Dialog(id="rename" title="Rename file" label="Rename" description="Choose a new name.")
+  label
+    | Name
+    input#new-name(type="text" name="name")
+  @slot footer
+    button.ui-button(type="button" commandfor="rename" command="close") Cancel
+p
+  button#open-from-elsewhere(type="button" commandfor="rename" command="show-modal") Open the same dialog
+Drawer(id="cart" title="Cart" label="Open cart" side="end")
+  p Your cart is empty.

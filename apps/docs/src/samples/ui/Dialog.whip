@@ -1,0 +1,11 @@
+@import Dialog from "whippet-lang/ui/Dialog.whip"
+@import Drawer from "whippet-lang/ui/Drawer.whip"
+
+Dialog(id="rename-file" title="Rename file" label="Rename" description="The name shows in every list.")
+  label
+    | New name
+    input(type="text" name="name")
+  @slot footer
+    button.ui-button(type="button" commandfor="rename-file" command="close") Cancel
+Drawer(id="filters-drawer" title="Filters" label="Show filters" side="start")
+  p No filters yet.

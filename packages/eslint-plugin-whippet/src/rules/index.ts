@@ -12,6 +12,7 @@ import noSensitiveState from "./no-sensitive-state";
 import noUnusedState from "./no-unused-state";
 import preferClassShorthand from "./prefer-class-shorthand";
 import requireGuard from "./require-guard";
+import requireHead from "./require-head";
 import validKey from "./valid-key";
 
 /**
@@ -37,6 +38,7 @@ export const rules = {
   "img-has-alt": imgHasAlt,
   "label-has-control": labelHasControl,
   "prefer-class-shorthand": preferClassShorthand,
+  "require-head": requireHead,
 } satisfies Record<string, WhipRuleModule>;
 
 /** A rule name. */

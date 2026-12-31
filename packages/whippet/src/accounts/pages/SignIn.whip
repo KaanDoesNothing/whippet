@@ -1,0 +1,67 @@
+@import "../../ui/styles/tokens.css"
+@import "./auth.css"
+@import Field from "./Field.whip"
+@import { accountsPage, noticeText } from "../page-data"
+@import { accountForms } from "../forms"
+
+// The built-in sign-in page (decision 0566). Replace it with app/pages/auth/sign-in.whip, or the file at the
+// path `accounts.routes.signIn` names.
+@route
+  query: t.Object({ notice: t.Optional(t.String({ maxLength: 40 })) })
+  load title = "Sign in"
+  load accounts = accountsPage(ctx)
+  load submitted = await accountForms.signIn.submitted()
+  load other = await accountForms.provider.submitted()
+  load notice = noticeText(query.notice)
+
+section.auth
+  h1 Sign in
+  @if notice
+    p.auth-notice(role="status") {notice}
+  @if submitted.errors.form
+    p.auth-error(role="alert") {submitted.errors.form}
+  @if other.errors.form
+    p.auth-error(role="alert") {other.errors.form}
+  @if accounts.passwords
+    form(method="post" action={accounts.paths.signIn})
+      Field(
+        form="sign-in"
+        name="email"
+        label="Email"
+        type="email"
+        autocomplete="username"
+        value={String(submitted.values.email ?? "")}
+        error={submitted.errors.email ?? ""}
+      )
+      Field(
+        form="sign-in"
+        name="password"
+        label="Password"
+        type="password"
+        autocomplete="current-password"
+        error={submitted.errors.password ?? ""}
+      )
+      @if accounts.remember
+        label.auth-check
+          input(type="checkbox" name="remember" value="on")
+          | Remember me on this device
+      button(type="submit") Sign in
+    @if accounts.paths.forgotPassword
+      p
+        a(href={accounts.paths.forgotPassword}) Forgot your password?
+    @if accounts.paths.signUp
+      p
+        a(href={accounts.paths.signUp}) Create an account
+  @for provider in accounts.providers key provider.id
+    form(method="post" action={provider.action})
+      @for field in provider.fields key field.name
+        Field(
+          form={provider.id}
+          name={field.name}
+          label={field.label}
+          type={field.type ?? "text"}
+          autocomplete={field.autocomplete ?? "off"}
+          value={String(other.values[field.name] ?? "")}
+          error={other.errors[field.name] ?? ""}
+        )
+      button.auth-secondary(type="submit") {provider.label}

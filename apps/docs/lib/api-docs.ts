@@ -187,26 +187,29 @@ function options(type: ts.Type, checker: ts.TypeChecker, depth: number): ApiOpti
 }
 
 /**
- * The plugin's options, `whippet.config.ts` included: `BaseOptions` and the context options, each with its type and
- * TSDoc, and the options nested inside (`live`, `session`, `securityHeaders`, ...), two levels deep.
+ * Every key of `whippet.config.ts`: the plugin's options (`BaseOptions` and the context options) and the project
+ * keys `loadConfig` applies (`ProjectOptions`: `modules`, `extends`), each with its type and TSDoc, and the options
+ * nested inside (`live`, `session`, `securityHeaders`, ...), two levels deep.
  *
  * @example
  * optionsReference().find((option) => option.name === "secret")?.type; // "string | readonly string[]"
  */
 export function optionsReference(): ApiOption[] {
-  const file = join(PACKAGE, "src/elysia.ts");
   const built = program();
   const checker = built.getTypeChecker();
-  const source = built.getSourceFile(file);
-  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
-  if (moduleSymbol === undefined) throw new Error("Could not read whippet-lang/elysia");
-  const exportsOf = checker.getExportsOfModule(moduleSymbol);
-  const typeOf = (name: string): ts.Type => {
-    const symbol = exportsOf.find((exported) => exported.name === name);
-    if (symbol === undefined) throw new Error(`whippet-lang/elysia does not export ${name}`);
+  const typeOf = (path: string, name: string): ts.Type => {
+    const source = built.getSourceFile(join(PACKAGE, path));
+    const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
+    if (moduleSymbol === undefined) throw new Error(`Could not read ${path}`);
+    const symbol = checker.getExportsOfModule(moduleSymbol).find((exported) => exported.name === name);
+    if (symbol === undefined) throw new Error(`${path} does not export ${name}`);
     return checker.getDeclaredTypeOfSymbol(symbol);
   };
-  const all = [...options(typeOf("ContextOptions"), checker, 1), ...options(typeOf("BaseOptions"), checker, 1)];
+  const all = [
+    ...options(typeOf("src/elysia.ts", "ContextOptions"), checker, 1),
+    ...options(typeOf("src/elysia.ts", "BaseOptions"), checker, 1),
+    ...options(typeOf("src/config.ts", "ProjectOptions"), checker, 1),
+  ];
   // `context` and `identity` become optional while the app's Context has no required field (decision 0030).
   return all.map((option) =>
     option.name === "context" || option.name === "identity" ? { ...option, optional: true } : option,

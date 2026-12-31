@@ -11,6 +11,8 @@ import {
   normalize,
   parse,
   shadow,
+  shadowImports,
+  tableForFile,
   type Diagnostic,
   type Project,
   type ShadowFile,
@@ -128,12 +130,16 @@ export function createWorkspace(options: WorkspaceOptions): Workspace {
     if (source === undefined) return undefined;
     const filename = path.startsWith(`${rootDir}/`) ? path.slice(rootDir.length + 1) : path;
     const parsed = parse(source, filename);
+    const typed = shadow(parsed.file, source, { filename });
+    // Opt-in auto-imports (decision 0447): appended after the shadow, so no mapped offset moves.
+    const table = tableForFile(path);
+    const extra = table === null ? "" : shadowImports(source, path, filename, table);
     const file: ShadowFile = {
       path,
       source,
       parseDiagnostics: parsed.diagnostics,
       tree: parsed.file,
-      shadow: shadow(parsed.file, source, { filename }),
+      shadow: extra === "" ? typed : { ...typed, code: typed.code + extra },
     };
     const entry = projectFor(path);
     shadows.set(path, {

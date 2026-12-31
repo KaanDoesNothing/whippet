@@ -1,0 +1,15 @@
+@import Tooltip from "whippet-lang/ui/Tooltip.whip"
+@import Popover from "whippet-lang/ui/Popover.whip"
+
+@route
+  load title = "Tooltip and popover"
+
+h1 Tooltip and popover
+p
+  Tooltip(id="save-tip" text="Saves the draft")
+    | Save
+p
+  Popover(id="filters" label="Filters" title="Filter orders")
+    label
+      input#only-open(type="checkbox")
+      |  Only open orders

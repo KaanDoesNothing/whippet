@@ -143,8 +143,11 @@ export function eachCode(file: ast.File, visit: (code: ast.Code, role: Role) => 
   for (const declaration of file.server?.declarations ?? []) {
     switch (declaration.kind) {
       case "Guard":
+      case "Listen":
       case "Load":
         visit(declaration.expression, "expression");
+        break;
+      case "Refresh":
         break;
       case "State":
         stateCodes(declaration, visit);
@@ -155,6 +158,12 @@ export function eachCode(file: ast.File, visit: (code: ast.Code, role: Role) => 
     }
   }
   for (const state of file.client?.states ?? []) stateCodes(state, visit);
+  // `fetch` lines (decision 0500): the type as written, the URL and options formatted as expressions.
+  for (const line of file.client?.fetches ?? []) {
+    if (line.type !== null) visit(line.type, "verbatim");
+    visit(line.url, "expression");
+    if (line.options !== null) visit(line.options, "expression");
+  }
   if (file.style !== null) visit(file.style.source, "verbatim");
   eachNode(file.body, (node) => {
     markupCodes(node, visit);

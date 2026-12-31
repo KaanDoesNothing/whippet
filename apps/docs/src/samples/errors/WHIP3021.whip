@@ -1,0 +1,6 @@
+@import { Icon } from "whippet-lang/icons"
+
+@props
+  done: boolean
+
+Icon(name={done ? "lucide:check" : "lucide:x"})

@@ -1,0 +1,7 @@
+{
+  // Its own TypeScript project, like a real Vite app.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "types": ["bun", "vite/client"] },
+  "include": ["."],
+  "exclude": ["node_modules", "dist"]
+}

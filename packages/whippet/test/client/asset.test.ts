@@ -1,12 +1,21 @@
 /**
  * Serving the browser runtime (decision 0191) and linking it from `@whippetHead` only on pages with a live
- * component (decision 0192).
+ * component (decision 0192), and its lazy chunks (decision 0612).
  */
 import { describe, expect, test } from "bun:test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { RUNTIME_CSS, RUNTIME_FILE, bundleRuntime, createRuntimeAsset } from "../../src/client/asset";
+import {
+  RUNTIME_CHUNKS_FILE,
+  RUNTIME_CSS,
+  RUNTIME_FILE,
+  bundleRuntime,
+  bundleRuntimeFiles,
+  createRuntimeAsset,
+  preloadLinks,
+  readRuntimeChunks,
+} from "../../src/client/asset";
 import { renderWithHead, useLiveRuntime, head, type PageStyles } from "../../src/server/head";
 
 const empty = await mkdtemp(join(tmpdir(), "whippet-runtime-"));
@@ -20,6 +29,80 @@ describe("the runtime bundle", () => {
     // Nothing evaluates strings, so a policy without `unsafe-eval` holds (decision 0363).
     expect(/\beval\(|new Function\(/.test(code)).toBe(false);
     expect(/\bwindow\.\w+\s*=/.test(code)).toBe(false);
+  });
+
+  test("keeps the lazy chunks out of the core, which imports them by their hashed files", async () => {
+    const { code, chunks } = await bundleRuntimeFiles();
+    expect(chunks.map((chunk) => chunk.name).sort()).toEqual([
+      "clock",
+      "colorMode",
+      "dialog",
+      "notice",
+      "upload",
+      "view",
+    ]);
+    for (const chunk of chunks) {
+      expect(chunk.file).toMatch(/^[0-9a-f]{16}\.js$/);
+      expect(code).toContain(`import("./${chunk.file}")`);
+      expect(/\beval\(|new Function\(/.test(chunk.code)).toBe(false);
+    }
+    // The chunks' own code is not in the core: the notice and the upload endpoint live in their chunks.
+    expect(code).not.toContain("data-whippet-notice");
+    expect(chunks.find((chunk) => chunk.name === "notice")?.code).toContain("data-whippet-notice");
+    expect(code).not.toContain("/upload");
+    expect(chunks.find((chunk) => chunk.name === "upload")?.code).toContain("/upload");
+  });
+});
+
+describe("runtime chunks", () => {
+  const chunks = [
+    { name: "dialog", file: "0123456789abcdef.js", code: "d" },
+    { name: "upload", file: "fedcba9876543210.js", code: "u" },
+    { name: "notice", file: "00112233445566aa.js", code: "n" },
+  ];
+
+  test("a page's HTML preloads the chunks it uses at once, and no others", () => {
+    expect(preloadLinks(chunks, '<dialog data-w-modal="">', "/_w/runtime/")).toBe(
+      '<link rel="modulepreload" href="/_w/runtime/0123456789abcdef.js">',
+    );
+    expect(preloadLinks(chunks, '<input type="file" data-w-bind="value:a">', "/_w/runtime/")).toBe(
+      '<link rel="modulepreload" href="/_w/runtime/fedcba9876543210.js">',
+    );
+    // Escaped text cannot hold the attribute; the notice has no marker.
+    expect(preloadLinks(chunks, "type=&quot;file&quot; data-whippet-notice", "/_w/runtime/")).toBe("");
+  });
+
+  test("the runtime serves its chunks next to the core and preloads them from @whippetHead", async () => {
+    const runtime = createRuntimeAsset({ root: empty, production: false, path: "/_w" });
+    const tag = await runtime.script('<dialog data-w-modal="">');
+    const href = /rel="modulepreload" href="([^"]+)"/.exec(tag)?.[1] ?? "";
+    expect(href).toMatch(/^\/_w\/runtime\/[0-9a-f]{16}\.js$/);
+    const response = await runtime.serve(new Request(`http://localhost${href}`));
+    expect(response?.headers.get("cache-control")).toContain("immutable");
+    // The Tab wrapping of the dialog chunk.
+    expect(await response?.text()).toContain(":modal");
+  });
+
+  test("a production server serves the chunks `whippet build` wrote", async () => {
+    const root = await mkdtemp(join(tmpdir(), "whippet-chunks-"));
+    await mkdir(join(root, "_whippet"), { recursive: true });
+    await writeFile(join(root, RUNTIME_FILE), "console.log('built');");
+    const written = [...chunks, { name: "bad", file: "../x.js", code: "" }];
+    await writeFile(join(root, RUNTIME_CHUNKS_FILE), JSON.stringify(written));
+    expect(await readRuntimeChunks(root)).toEqual(chunks);
+    const runtime = createRuntimeAsset({ root, production: true, path: "/_w" });
+    expect(await runtime.script('<dialog data-w-modal="">')).toContain("/_w/runtime/0123456789abcdef.js");
+    const served = await runtime.serve(new Request("http://localhost/_w/runtime/fedcba9876543210.js"));
+    expect(await served?.text()).toBe("u");
+    expect(await runtime.serve(new Request("http://localhost/_w/runtime/1111111111111111.js"))).toBeNull();
+  });
+
+  test("a build without a list of chunks has none", async () => {
+    expect(await readRuntimeChunks(empty)).toEqual([]);
+    const root = await mkdtemp(join(tmpdir(), "whippet-chunks-"));
+    await mkdir(join(root, "_whippet"), { recursive: true });
+    await writeFile(join(root, RUNTIME_CHUNKS_FILE), '{"not":"a list"}');
+    expect(await readRuntimeChunks(root)).toEqual([]);
   });
 });
 

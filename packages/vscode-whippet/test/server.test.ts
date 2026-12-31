@@ -212,6 +212,14 @@ describe("completion", () => {
     expect(labels.sort()).toEqual(["email", "name"]);
   });
 
+  test("offers emoji names after emoji. (decision 0510)", async () => {
+    const text = '@import { emoji } from "whippet-lang/emoji"\n\np Done {emoji.}\n';
+    const labels = await completion("views/C8b.whip", text, "emoji.}", 6);
+    expect(labels).toContain("joy");
+    expect(labels).toContain("thumbsUp");
+    expect(labels).toContain("partyPopper");
+  });
+
   test("offers t. schemas in @server", async () => {
     const text = '@server\n  state name: t. = ""\n\np {name}\n';
     const labels = await completion("views/C9.whip", text, "t.", 2);
@@ -221,7 +229,12 @@ describe("completion", () => {
 
   test("offers declaration keywords in @server", async () => {
     const labels = await completion("views/C10.whip", "@server\n  st\n\np Hi\n", "  st");
-    expect(labels).toEqual(["state", "load", "action", "guard"]);
+    expect(labels).toEqual(["state", "load", "action", "guard", "listen", "refresh"]);
+  });
+
+  test("offers state, store and fetch in @client", async () => {
+    const labels = await completion("views/C10b.whip", "@client\n  fe\n\np Hi\n", "  fe");
+    expect(labels).toEqual(["state", "store", "fetch"]);
   });
 
   test("resolves the type of a completion item", async () => {

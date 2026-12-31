@@ -40,7 +40,7 @@ function states(file: File): State[] {
   return (file.server?.declarations ?? []).filter((d): d is State => d.kind === "State");
 }
 
-function declarations<K extends "Guard" | "Load" | "Action">(
+function declarations<K extends "Guard" | "Listen" | "Load" | "Action">(
   file: File,
   kind: K,
 ): Extract<NonNullable<File["server"]>["declarations"][number], { kind: K }>[] {
@@ -132,6 +132,16 @@ function emitGuard(w: Writer, input: LiveInput): void {
   });
 }
 
+/** `topics` only for a component with `listen` lines, so other components compile exactly as before. */
+function emitTopics(w: Writer, input: LiveInput): void {
+  const listens = declarations(input.file, "Listen");
+  if (listens.length === 0) return;
+  part(w, "async topics($env: $w.LiveEnv): Promise<readonly unknown[]>", () => {
+    prologue(w, input);
+    line(w, `return [${listens.map((listen) => operand(listen.expression.code)).join(", ")}];`);
+  });
+}
+
 function emitLoad(w: Writer, input: LiveInput): void {
   const loads = declarations(input.file, "Load");
   part(w, "async load($env: $w.LiveEnv): Promise<Record<string, unknown>>", () => {
@@ -209,6 +219,10 @@ export function liveDefinition(input: LiveInput): string[] {
   line(w, `bindings: ${JSON.stringify(boundPaths(input.file))},`);
   emitInit(w, input);
   emitGuard(w, input);
+  emitTopics(w, input);
+  // `refresh every 30s` (decision 0535): only components with the line have it, so others compile as before.
+  const refresh = (input.file.server?.declarations ?? []).find((d) => d.kind === "Refresh");
+  if (refresh !== undefined) line(w, `poll: ${String(refresh.seconds)},`);
   emitLoad(w, input);
   // A null prototype: only the declared actions are found, never `constructor` or `__proto__` (decision 0170).
   line(w, "actions: Object.assign(Object.create(null) as Record<string, $w.LiveAction>, {");

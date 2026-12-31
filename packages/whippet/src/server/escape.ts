@@ -5,6 +5,8 @@
  * page passes through here unless the template says `@html`.
  */
 
+/** Where a value keeps markup of its own for template text; only `whippet-lang/emoji` sets it (decision 0510). */
+const OWN_HTML = Symbol.for("whippet.html");
 const SPECIAL = /[&<>"']/;
 const SPECIAL_ALL = /[&<>"']/g;
 const REPLACEMENTS: Readonly<Record<string, string>> = {
@@ -31,6 +33,9 @@ export function toText(value: unknown): string {
   return value === null || value === undefined ? "" : String(value);
 }
 
+/** Bun's escaper on the server; `null` in the browser, where this module also runs (decision 0501). */
+const native = typeof Bun === "undefined" ? null : Bun.escapeHTML;
+
 /**
  * Escapes a value for HTML text or a double- or single-quoted attribute value.
  *
@@ -41,11 +46,19 @@ export function toText(value: unknown): string {
  * ```
  */
 export function escape(value: unknown): string {
+  // A value may carry its own markup for text (an emoji's accessible span, decision 0510). Only template text calls
+  // `escape` with the value itself; attributes convert to text first, so there the value is its plain string.
+  if (typeof value === "object" && value !== null) {
+    const own: unknown = Reflect.get(value, OWN_HTML);
+    if (typeof own === "string") return own;
+  }
   const text = toText(value);
+  // In the browser, client-rendered blocks escape with the same rules (decision 0501), without Bun's escaper.
+  if (native === null) return escapeReference(text);
   // Bun's native escaper replaces the same five characters, 3 to 13 times faster than a regex replace
   // (decision 0251). It writes `'` as `&#x27;`; output stays `&#39;` as before. Every `&` in its output starts
   // an entity it wrote, so `&#x27;` there can only come from a `'`.
-  const escaped = Bun.escapeHTML(text);
+  const escaped = native(text);
   return escaped.length !== text.length && text.includes("'") ? escaped.replaceAll("&#x27;", "&#39;") : escaped;
 }
 

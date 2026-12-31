@@ -62,32 +62,32 @@ describe("runFmt", () => {
     expect(await runFmt(["--check"], io())).toBe(1);
     expect(out).toEqual([
       "Not formatted: views/Note.whip",
-      "1 of 2 files are not formatted. Run `whippet fmt` to fix them.",
+      "whippet fmt: 1 of 2 files are not formatted. Run `whippet fmt` to fix them.",
     ]);
     expect(await readFile(join(dir, "views", "Note.whip"), "utf8")).toBe(UGLY);
   });
 
   test("formats files in place, skipping node_modules", async () => {
     expect(await runFmt(["views"], io())).toBe(0);
-    expect(out).toEqual(["Formatted views/Note.whip", "Formatted 1 of 2 files."]);
+    expect(out).toEqual(["Formatted views/Note.whip", "whippet fmt: formatted 1 of 2 files."]);
     expect(await readFile(join(dir, "views", "Note.whip"), "utf8")).toBe(PRETTY);
     expect(await readFile(join(dir, "node_modules", "Skip.whip"), "utf8")).toBe(UGLY);
     out = [];
     expect(await runFmt(["--check", "views/Note.whip"], io())).toBe(0);
-    expect(out).toEqual(["All 1 checked files are formatted."]);
+    expect(out).toEqual(["whippet fmt: all 1 checked files are formatted."]);
   });
 
   test("files with errors are reported and left alone", async () => {
     await writeFile(join(dir, "views", "Bad.whip"), "p(title=x)\n");
     expect(await runFmt([], io())).toBe(1);
     expect(err.join("\n")).toContain("WHIP2004");
-    expect(out.at(-1)).toBe("Formatted 1 of 3 files. 1 could not be formatted.");
+    expect(out.at(-1)).toBe("whippet fmt: formatted 1 of 3 files. 1 could not be formatted.");
     expect(await readFile(join(dir, "views", "Bad.whip"), "utf8")).toBe("p(title=x)\n");
   });
 
   test("missing paths and unknown options", async () => {
     expect(await runFmt(["nope"], io())).toBe(1);
-    expect(err).toEqual(["nope: no such file or directory"]);
+    expect(err).toEqual(["whippet fmt: nope: no such file or directory."]);
     expect(await runFmt(["--fix"], io())).toBe(2);
     expect(await runFmt(["--help"], io())).toBe(0);
     expect(out.at(-1)).toBe("Usage: whippet fmt [--check] [paths...]");

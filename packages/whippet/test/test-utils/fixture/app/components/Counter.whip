@@ -1,0 +1,18 @@
+@props
+  start: number = 0
+
+@server
+  // Public on purpose: anyone may count.
+  guard true
+  state count: number = start
+  action add(by: t.Integer())
+    count += by
+  action reset()
+    count = 0
+    dispatch("reset", { at: 0 })
+  action explode()
+    throw new Error("boom")
+
+button(type="button" on:click={add(1)}) Count {count}
+button(type="button" on:click={reset()}) Reset
+button(type="button" on:click={explode()}) Explode

@@ -6,12 +6,13 @@
  */
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { i18nOf } from "../i18n/config";
 import { localizedRoutes, splitLocale } from "../i18n/routing";
 import { pageExports } from "../router/page-info";
-import { scanPages } from "../router/scan";
+import { scanConfiguredPages } from "../router/scan";
+import { prerenderRules } from "../rules/prerender";
 import { settingsOf } from "../settings";
 import type { PrerenderOptions } from "./options";
 import { prerenderedPath } from "./serve";
@@ -180,17 +181,22 @@ async function pageFlag(file: string): Promise<unknown> {
  */
 export async function planPrerender(config: unknown, root: string, mode: PrerenderMode): Promise<PrerenderPlan> {
   const options = optionsOf(settingsOf(config).prerender);
-  const exclude = options.exclude ?? [];
-  const pagesOption: unknown = typeof config === "object" && config !== null ? Reflect.get(config, "pages") : undefined;
-  const pagesDir = resolve(root, typeof pagesOption === "string" ? pagesOption : "app/pages");
+  // Route rules may turn prerendering on or off by path (decision 0419).
+  const rules = prerenderRules(config);
+  const exclude = [...(options.exclude ?? []), ...rules.exclude];
   const paths: string[] = [];
-  if (existsSync(pagesDir)) {
-    for (const page of scanPages(pagesDir).pages) {
+  // Every pages folder of the config, layers and modules included (decision 0433).
+  const table = scanConfiguredPages(config, root);
+  if (table !== null) {
+    for (const page of table.pages) {
       if (page.path.includes(":") || page.path.includes("*") || isExcluded(page.path, exclude)) continue;
       const flag = await pageFlag(page.file);
-      if (mode === "all" ? flag !== false : flag === true) paths.push(page.path);
+      // The page's own frontmatter wins, then the route rules, then the mode.
+      const wanted = typeof flag === "boolean" ? flag : (rules.decide(page.path) ?? mode === "all");
+      if (wanted) paths.push(page.path);
     }
   }
+  for (const path of rules.paths) if (!paths.includes(path) && !isExcluded(path, exclude)) paths.push(path);
   if (mode === "all") {
     const routes = typeof options.routes === "function" ? await options.routes() : (options.routes ?? []);
     for (const route of routes) if (!paths.includes(route) && !isExcluded(route, exclude)) paths.push(route);

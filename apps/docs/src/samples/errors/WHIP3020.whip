@@ -1,0 +1,5 @@
+@import { Icon } from "whippet-lang/icons"
+
+button(type="submit")
+  Icon(name="lucide:chek")
+  | Save

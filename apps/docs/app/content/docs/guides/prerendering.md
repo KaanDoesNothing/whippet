@@ -10,13 +10,9 @@ Prerendering writes pages as HTML files when the project builds. A content site 
 
 ::Snippet(file="framework/prerender.sh")
 
-## Turning it on
+## How it works
 
-- `whippet build --prerender` prerenders for one build.
-- `prerender: true` in `whippet.config.ts` does it in every build, and `prerender: { routes, exclude, crawl }` does it with options. `prerender: false` turns it off unless the flag is given.
-- Without either, a build still writes the `.md` pages whose frontmatter says `prerender: true`, and only those.
-
-## Which pages
+### Which pages
 
 1. Every page without route parameters: `index.whip`, `about.md`, `blog/index.whip`, but not `blog/[slug].whip`. A `.md` page with `prerender: false` is left out.
 2. The paths `prerender.routes` lists, usually the pages with parameters. It can be a function, which runs inside the built app, so it can read a collection:
@@ -25,9 +21,7 @@ Prerendering writes pages as HTML files when the project builds. A content site 
 
 3. Every page those pages link to, found by following their `<a href>` links within the site. Links to files (a path with an extension), other sites, query strings and fragments are not followed. `crawl: false` turns this off.
 
-Paths in `prerender.exclude` are never written; a final `*` matches the rest of the path, as in `"/admin/*"`.
-
-## What the build writes
+### What the build writes
 
 ::Snippet(file="framework/prerender-dist.txt")
 
@@ -41,9 +35,28 @@ The build runs the new server bundle in a separate process and requests every pa
 
 A failed build leaves the previous `dist/` as it was.
 
-## Serving
+### Serving
 
 `whippet start` answers a `GET` or `HEAD` request from `dist/public/<path>/index.html` when the file exists and the URL has no query string, before any route or `@route` load runs. Every other request reaches the app, so forms, sessions and pages that were not prerendered work as before. A static host serves the same files from `dist/public`; pages that need the server then need `whippet start`.
 
+## Options
+
+- `whippet build --prerender` prerenders for one build.
+- `prerender: true` in `whippet.config.ts` does it in every build, and `prerender: { routes, exclude, crawl }` does it with options. `prerender: false` turns it off unless the flag is given.
+- Without either, a build still writes the `.md` pages whose frontmatter says `prerender: true`, and only those.
+
+Paths in `prerender.exclude` are never written; a final `*` matches the rest of the path, as in `"/admin/*"`.
+
+| Option | Type | Default | Example |
+| --- | --- | --- | --- |
+| `prerender.routes` | paths, or a function that returns them | none | `["/blog/hello"]` |
+| `prerender.exclude` | paths, a final `*` matching the rest | none | `["/admin/*"]` |
+| `prerender.crawl` | boolean | `true` | `false` |
+
+## Limits
+
 ::Callout(title="Prerendered pages are the same for everyone" tone="warning")
   A prerendered page was rendered once, for a visitor without a session. A layout that shows who is signed in shows the signed-out version on every prerendered page. Prerender pages whose content does not depend on the visitor, and exclude the rest.
+
+- A file that already exists in `dist/public` is never overwritten: the build fails and names it.
+- Links to files, other sites, query strings and fragments are not followed by the crawl.

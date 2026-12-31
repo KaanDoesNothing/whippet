@@ -40,6 +40,58 @@ export interface Context {}
 export interface Session {}
 
 /**
+ * The app's runtime config (`ctx.config`, decision 0415): the `runtimeConfig` option with environment overrides.
+ * Applications describe their keys by augmenting this interface and {@link PublicRuntimeConfig}.
+ *
+ * @example
+ * ```ts
+ * declare module "whippet-lang" {
+ *   interface RuntimeConfig {
+ *     apiSecret: string;
+ *   }
+ *   interface PublicRuntimeConfig {
+ *     apiBase: string;
+ *   }
+ * }
+ * ```
+ */
+export interface RuntimeConfig {
+  /** Values the browser may see, also available there through `publicConfig()` from `whippet-lang/client`. */
+  readonly public: PublicRuntimeConfig;
+}
+
+/**
+ * The browser-safe part of {@link RuntimeConfig}, written into every page by `@whippetHead`. Never put secrets here.
+ *
+ * @example
+ * ```ts
+ * declare module "whippet-lang" {
+ *   interface PublicRuntimeConfig {
+ *     apiBase: string;
+ *   }
+ * }
+ * ```
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- empty on purpose: applications fill it through declaration merging.
+export interface PublicRuntimeConfig {}
+
+/**
+ * The app's feature flags as `ctx.flags` (decision 0548): one boolean per flag of the `flags` config option.
+ * Applications list their flags by augmenting this interface.
+ *
+ * @example
+ * ```ts
+ * declare module "whippet-lang" {
+ *   interface Flags {
+ *     newCheckout: boolean;
+ *   }
+ * }
+ * ```
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- empty on purpose: applications fill it through declaration merging.
+export interface Flags {}
+
+/**
  * The per-request session (`ctx.session` and `session` in Elysia routes) and the context that carries it.
  *
  * @example

@@ -1,0 +1,6 @@
+@import Popover from "whippet-lang/ui/Popover.whip"
+
+Popover(id="view-options" label="View options" title="View options")
+  label
+    input(type="checkbox" name="compact")
+    |  Compact rows

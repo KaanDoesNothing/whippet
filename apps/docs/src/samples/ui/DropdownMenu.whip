@@ -1,0 +1,12 @@
+@import DropdownMenu from "whippet-lang/ui/DropdownMenu.whip"
+
+@client
+  state chosen = "nothing yet"
+
+div(on:menuselect={chosen = String($event.detail)})
+  DropdownMenu(
+    id="file-actions"
+    label="Actions"
+    items={[{ label: "Rename", value: "rename" }, { label: "Archive", value: "archive", disabled: true }, { label: "Delete", value: "delete" }, { label: "Help", href: "/ui/dropdown-menu" }]}
+  )
+p Chosen: {chosen}

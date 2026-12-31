@@ -1,0 +1,33 @@
+@import "../styles/tokens.css"
+@import "../styles/dialog.css"
+
+// Drawer (decision 0522): Dialog's behavior in a panel that slides in from one side. `side` is `start` or
+// `end` (they follow the writing direction) or `bottom`.
+@props
+  id: string
+  title: string
+  label: string | null = null
+  description: string | null = null
+  open: boolean = false
+  side: "start" | "end" | "bottom" = "end"
+
+@if label
+  button.ui-button(type="button" commandfor={id} command="show-modal") {label}
+dialog(
+  class="ui-drawer ui-drawer-{side}"
+  id={id}
+  data-w-modal={open ? "true" : null}
+  closedby="any"
+  aria-labelledby="{id}-title"
+  aria-describedby={description === null ? null : `${id}-description`}
+)
+  header.ui-dialog-header
+    h2.ui-dialog-title(id="{id}-title") {title}
+    button.ui-button.ui-button-icon(type="button" commandfor={id} command="close" aria-label="Close")
+      span(aria-hidden="true") ×
+  @if description
+    p.ui-dialog-description(id="{id}-description") {description}
+  div.ui-dialog-body
+    @children
+  footer.ui-dialog-footer
+    @render footer

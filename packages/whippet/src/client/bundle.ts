@@ -8,10 +8,9 @@
  * bundle and a manifest under `_whippet/client/`, which a production server reads. This module runs on the
  * server and is never part of the runtime bundle.
  */
-import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
-import { scanPages } from "../router/scan";
+import { scanConfiguredPages } from "../router/scan";
 import type { StyleGraph } from "../styles/loader";
 import type { StyleConfig } from "../styles/extract";
 import { asset, contentHash } from "./asset";
@@ -92,6 +91,9 @@ export function reachableIds(roots: readonly unknown[]): Set<string> {
 const ENTRY = "whippet:client-entry";
 /** The animator, which client modules of components with a transition import (decision 0352). */
 const ANIMATOR = join(import.meta.dir, "animate", "index.ts");
+/** Helpers of client-rendered blocks and `fetch` lines, which their modules import (decision 0505). */
+const TEMPLATE = join(import.meta.dir, "template.ts");
+const FETCH = join(import.meta.dir, "fetch.ts");
 const RUNTIME = "whippet:runtime";
 const MODULE = "whippet-client";
 
@@ -123,6 +125,8 @@ export async function bundleClient(sources: readonly ClientSource[], runtimeImpo
           build.onResolve({ filter: /^whippet:client-entry$/ }, () => ({ path: "entry", namespace: MODULE }));
           build.onResolve({ filter: /^whippet:runtime$/ }, () => ({ path: runtimeImport, external: true }));
           build.onResolve({ filter: /^whippet:animate$/ }, () => ({ path: ANIMATOR }));
+          build.onResolve({ filter: /^whippet:template$/ }, () => ({ path: TEMPLATE }));
+          build.onResolve({ filter: /^whippet:fetch$/ }, () => ({ path: FETCH }));
           build.onResolve({ filter: /^whippet-client:\d+$/ }, (args) => ({
             path: args.path.slice(MODULE.length + 1),
             namespace: MODULE,
@@ -308,6 +312,8 @@ export interface ExtractClientOptions {
   readonly config: StyleConfig;
   /** The runtime bundle the build wrote, which every client bundle imports by its hash. */
   readonly runtime: string;
+  /** Makes one bundle; defaults to {@link bundleClient} (`Bun.build`), `vite build` with `vite` on (decision 0476). */
+  readonly bundle?: (sources: readonly ClientSource[], runtimeImport: string) => Promise<string>;
 }
 
 /**
@@ -327,7 +333,7 @@ export async function extractClient(options: ExtractClientOptions): Promise<numb
   const byPath = new Map([...graph].map(([path, record]) => [resolve(path), record]));
   const files = new Map<string, string>();
   const write = async (picked: readonly ClientSource[]): Promise<string> => {
-    const code = await bundleClient(picked, runtimeImport);
+    const code = await (options.bundle ?? bundleClient)(picked, runtimeImport);
     const name = `${contentHash(code)}.js`;
     files.set(name, code);
     return name;
@@ -335,9 +341,9 @@ export async function extractClient(options: ExtractClientOptions): Promise<numb
   const ordered = [...sources.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
   const all = await write(ordered);
   const bundles: Record<string, string> = {};
-  const pages = options.config.pages ?? (existsSync(join(pluginRoot, "app/pages")) ? "app/pages" : undefined);
-  if (pages !== undefined) {
-    const table = scanPages(resolve(pluginRoot, pages));
+  // Every pages folder of the config, layers and modules included (decision 0433).
+  const table = scanConfiguredPages(options.config, pluginRoot);
+  if (table !== null) {
     for (const entry of [...table.pages, ...table.notFound.values(), ...table.errors.values()]) {
       const reached = new Set<string>();
       const visit = (file: string): void => {

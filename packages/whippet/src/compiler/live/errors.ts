@@ -68,7 +68,7 @@ export function failKeys(file: File): string[] | null {
         "statements",
         declaration.params.map((param) => param.name),
       );
-    } else if (declaration.kind === "Guard" || declaration.kind === "Load") {
+    } else if (declaration.kind === "Guard" || declaration.kind === "Listen" || declaration.kind === "Load") {
       found = keysIn(declaration.expression, "expression", []);
     } else if (declaration.kind === "State") {
       found = keysIn(declaration.init, "expression", []);

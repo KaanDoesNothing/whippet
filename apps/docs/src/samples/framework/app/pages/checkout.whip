@@ -1,0 +1,8 @@
+@route
+  load newCheckout = ctx.flags.newCheckout
+
+h1 Checkout
+@if newCheckout
+  p One page: address, payment and review together.
+@else
+  p Step 1 of 3: your address.

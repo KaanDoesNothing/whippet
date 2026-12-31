@@ -1,0 +1,20 @@
+@client
+  state page = 1
+  fetch list: { pages: number; posts: { id: number; title: string; excerpt: string }[] } = `/posts?page=${page}`
+
+h1 Posts
+@if list.pending
+  p#status(role="status") Loading posts…
+@else if list.error
+  p#status.error(role="alert") Could not load the posts: {list.error.message}
+  button#retry(type="button" on:click={list.refresh()}) Try again
+@else
+  ul#posts
+    @for post in list.data.posts key post.id
+      li
+        a(href={`/posts/${post.id}`}) {post.title}
+        p {post.excerpt}
+  p#page Page {page} of {list.data.pages}
+nav(aria-label="Pages")
+  button#previous(type="button" disabled={page === 1} on:click={page -= 1}) Previous
+  button#next(type="button" on:click={page += 1}) Next

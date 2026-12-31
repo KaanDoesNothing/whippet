@@ -136,6 +136,16 @@ export interface LiveDefinition {
   guard(env: LiveEnv): Promise<void>;
   /** Every `load` line in order, after the action, before each render. */
   load(env: LiveEnv): Promise<Record<string, unknown>>;
+  /**
+   * The topics of every `listen` line, after the guard of each render (decision 0420). Only components with a
+   * `listen` line have it; the server signs the topics into the root's `data-w-listen` token.
+   */
+  readonly topics?: (env: LiveEnv) => Promise<readonly unknown[]>;
+  /**
+   * Seconds between refreshes from the browser, from `refresh every 30s` (decision 0535). Only components with
+   * the line have it; the root carries it as `data-w-poll`.
+   */
+  readonly poll?: number;
   /** Declared actions only, in a null-prototype record. Params are `t` schemas, checked by the server. */
   readonly actions: Readonly<Record<string, LiveAction>>;
   /** Renders the component body with the current state, loads and errors. */

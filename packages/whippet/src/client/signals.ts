@@ -108,7 +108,8 @@ function outdated(observer: Observer): boolean {
 }
 
 function refresh(node: ComputedNode<unknown>): void {
-  if (node.computing) throw new Error("Whippet: a computed value depends on itself.");
+  if (node.computing)
+    throw new Error("A computed value depends on itself. Read other state in it, not its own result.");
   if (node.checked === changes) return;
   node.checked = changes;
   if (node.version > 0 && !outdated(node)) return;
@@ -159,7 +160,9 @@ function flush(): void {
     // An effect that keeps changing what another one reads would never end; stop and say so.
     if (++rounds > 100) {
       queue.clear();
-      throw new Error("Whippet: effects kept changing each other's values (more than 100 rounds).");
+      throw new Error(
+        "Effects kept changing each other's values for 100 rounds. Stop one from setting what another sets.",
+      );
     }
     const effects = [...queue];
     queue.clear();

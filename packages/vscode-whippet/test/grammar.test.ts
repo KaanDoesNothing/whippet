@@ -106,6 +106,14 @@ describe("sections", () => {
     expectScope(lines, 2, "state", "storage.type.state");
   });
 
+  test("@client holds fetch lines", () => {
+    const lines = tokenize("@client\n  fetch posts: Post[] = `/api/posts`, { lazy: true }");
+    expectScope(lines, 1, "fetch", "storage.type.fetch");
+    expectScope(lines, 1, "posts", "variable.other.fetch");
+    expectScope(lines, 1, "Post", "entity.name.type.ts");
+    expectScope(lines, 1, "true", "constant.language.boolean.true.ts");
+  });
+
   test("@route takes params, query and loads", () => {
     const lines = tokenize("@route\n  params: t.Object({ id: t.Integer() })\n  load user = findUser(params.id)");
     expectScope(lines, 0, "@route", "keyword.control.directive.section");
@@ -224,6 +232,14 @@ describe("attributes", () => {
     expectScope(lines, 0, ";", "punctuation.terminator.statement.ts");
     expectScope(lines, 0, "keydown", "entity.other.attribute-name.event");
     expectScope(lines, 0, "prevent", "storage.modifier.event");
+  });
+
+  test("key combinations: system keys such as mod stand apart from key names", () => {
+    const lines = tokenize('button(on:keydown.window.mod.shift.k.prevent={open = true} data-shortcut="Search") Search');
+    expectScope(lines, 0, "mod", "storage.modifier.key");
+    expectScope(lines, 0, "shift", "storage.modifier.key");
+    expectScope(lines, 0, "window", "storage.modifier.event");
+    expectScope(lines, 0, "k", "storage.modifier.event");
   });
 
   test("bind:, show, .class toggles and style:prop", () => {

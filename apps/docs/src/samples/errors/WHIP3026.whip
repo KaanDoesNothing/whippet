@@ -1,0 +1,7 @@
+@import LiveCounter from "./LiveCounter.whip"
+
+@client
+  fetch posts: { id: number; title: string }[] = "/api/posts"
+
+@for post in posts.data ?? [] key post.id
+  LiveCounter

@@ -3,7 +3,7 @@
  * Pages work without it: the controls that need it start hidden, and the search box falls back to the search
  * page, which lists every page.
  */
-const THEME_KEY = "whippet-docs-theme";
+import { currentColorMode, toggleColorMode } from "whippet-lang/client";
 
 /** Mirrors `SearchEntry` in lib/search.ts; the build writes it, this script only reads it. */
 interface SearchEntry {
@@ -21,23 +21,14 @@ interface Match {
   readonly heading: { readonly id: string; readonly text: string } | null;
 }
 
+/** The toggle switches with Whippet's color mode (decision 0465), which also remembers the choice. */
 function setupTheme(): void {
   const button = document.querySelector<HTMLButtonElement>("#theme-toggle");
   if (!button) return;
-  const sync = () => {
-    const dark = document.documentElement.classList.contains("dark");
-    button.setAttribute("aria-pressed", String(dark));
-  };
   button.hidden = false;
-  sync();
+  button.setAttribute("aria-pressed", String(currentColorMode().value === "dark"));
   button.addEventListener("click", () => {
-    const dark = document.documentElement.classList.toggle("dark");
-    try {
-      localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
-    } catch {
-      // Storage blocked: the choice lasts for this page only.
-    }
-    sync();
+    button.setAttribute("aria-pressed", String(toggleColorMode() === "dark"));
   });
 }
 

@@ -6,6 +6,7 @@
  * `<path>/runtime/<hash>.js`, so the page needs no configuration. A page's client modules come in a second
  * script that imports {@link register} from this one by URL, so both share this one instance.
  */
+import { chunks } from "./chunks";
 import { connectAll, isClientBinding, register, setLiveLookup } from "./client";
 import { connect, type LiveConnection } from "./component";
 import { watchDialogs } from "./dialog";
@@ -33,6 +34,19 @@ const connectLive = () => {
 };
 connectLive();
 watchDialogs(document);
+// What a live component needs once its first answer comes back, or does not: fetched once the page has loaded,
+// off the critical path (decision 0612). The notice says when the server cannot be reached, when a chunk could
+// not load either. A failure here is tried again when the chunk is needed.
+const prefetch = () => {
+  setTimeout(() => {
+    // Only live components send actions; a page with client components alone needs neither.
+    if (links.size === 0) return;
+    chunks.view().catch(() => undefined);
+    chunks.notice().catch(() => undefined);
+  });
+};
+if (document.readyState === "complete") prefetch();
+else addEventListener("load", prefetch);
 // After a page swap (decision 0312) the new page's components start; persisted ones are connected already.
 document.addEventListener(NAVIGATED, () => {
   // Components the swap removed stop: their effects and `.window` listeners would keep running. Persisted

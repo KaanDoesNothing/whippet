@@ -1,0 +1,20 @@
+@import Accordion from "whippet-lang/ui/Accordion.whip"
+@import AccordionItem from "whippet-lang/ui/AccordionItem.whip"
+
+@route
+  load title = "Accordion"
+
+h1 Accordion
+Accordion(id="faq")
+  AccordionItem(id="shipping" title="Shipping" level={2} open={true})
+    p Orders ship within two days.
+  AccordionItem(id="returns" title="Returns" level={2})
+    p Return anything within thirty days.
+  AccordionItem(id="support" title="Support" level={2})
+    p Write to us at any time.
+h2 One open at a time
+Accordion(id="single" single={true})
+  AccordionItem(id="first" title="First" level={3})
+    p The first section.
+  AccordionItem(id="second" title="Second" level={3})
+    p The second section.

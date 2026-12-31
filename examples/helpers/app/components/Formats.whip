@@ -1,0 +1,21 @@
+@import { bytes, currency, date, list, number } from "whippet-lang/format"
+
+@client
+  // The browser computes the same values again: they must match what the server wrote.
+  state locale = "en"
+
+section(aria-labelledby="formats-title")
+  h2#formats-title Formats
+  dl#formats
+    dt Date
+    dd#format-date {date("2026-12-30T12:00:00Z", { dateStyle: "long", locale })}
+    dt Number
+    dd#format-number {number(1234567.891, { locale })}
+    dt Price
+    dd#format-currency {currency(19.9, "EUR", { locale })}
+    dt Size
+    dd#format-bytes {bytes(1_500_000, { locale })}
+    dt People
+    dd#format-list {list(["Ada", "Grace", "Linus"], { locale })}
+  p.row
+    button#german(type="button" on:click={locale = "de"}) Deutsch

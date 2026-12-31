@@ -1,0 +1,6 @@
+@import Contact from "../../components/helpers/Contact.whip"
+
+h1 Autosaved drafts
+Contact()
+p
+  a(href="/") Back to the task list

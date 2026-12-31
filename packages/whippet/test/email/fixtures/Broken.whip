@@ -1,0 +1,5 @@
+@props
+  user: { name: string }
+
+title Broken
+p {user.name}

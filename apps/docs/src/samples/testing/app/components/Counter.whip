@@ -1,0 +1,11 @@
+@import { requireSession } from "whippet-lang/auth"
+
+@server
+  // Only signed-in visitors may count; the server checks it before every action.
+  guard requireSession(ctx)
+  state count: number = 0
+  action add(by: t.Integer({ minimum: 1, maximum: 10 }))
+    count += by
+
+p Count: {count}
+button(type="button" on:click={add(1)}) Add one

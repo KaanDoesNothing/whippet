@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { checkI18n, LOCALE_COOKIE, type I18nConfig, type I18nOptions } from "./config";
 import { withLocale, type LocaleState } from "./context";
 import { catalogLoader } from "./messages";
+import { layeredDirs } from "../modules/layer-dirs";
 import { isCrawler, negotiateLocale } from "./negotiate";
 import { localizePath, splitLocale } from "./routing";
 
@@ -35,7 +36,8 @@ export interface I18n {
  */
 export function createI18n(options: I18nOptions, root: string): I18n {
   const config = checkI18n(options);
-  const load = catalogLoader(resolve(root, config.messages));
+  // With the catalogs of the layers the project extends, the project winning key by key (decision 0484).
+  const load = catalogLoader(layeredDirs(root, resolve(root, config.messages)));
   const stateOf = async (locale: string): Promise<LocaleState> => {
     const [messages, fallback] = await Promise.all([load(locale), load(config.defaultLocale)]);
     return { locale, config, messages, fallback };

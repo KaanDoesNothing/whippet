@@ -1,0 +1,14 @@
+@import "./counter.css"
+
+@props
+  label: string
+
+@client
+  state count = 0
+
+@style
+  .counter { display: flex; gap: 0.5rem; }
+
+div.counter
+  button(type="button" on:click={count++}) {label}
+  output {count}

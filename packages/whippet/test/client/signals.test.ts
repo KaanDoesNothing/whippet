@@ -135,7 +135,7 @@ describe("signal and effect", () => {
       batch(() => {
         a.value = 100;
       });
-    }).toThrow("more than 100 rounds");
+    }).toThrow("for 100 rounds");
   });
 });
 

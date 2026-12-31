@@ -6,6 +6,8 @@
 @route
   load title = translate("about.title")
   load description = translate("about.description")
+  // A generated preview image for link previews, from app/og/Default.whip (decision 0467).
+  load og = { kicker: translate("site.name") }
 
 h1 {t("about.title")}
 p {t("about.body")}

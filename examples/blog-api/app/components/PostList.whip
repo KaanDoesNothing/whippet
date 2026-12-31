@@ -1,0 +1,22 @@
+@import { authorize, requireUser } from "whippet-lang/accounts"
+@import db from "../db"
+
+// A live query (decision 0606): `listen db.posts` subscribes to `model:posts`, which the data layer publishes
+// after every committed write with the ids only. On each change the guard runs again, so a user who lost access
+// stops seeing the list, and the load runs its own authorized query.
+@server
+  guard requireUser(ctx)
+  guard authorize(ctx, "posts.list")
+  listen db.posts
+  load posts = await db.posts.where({ status: "published" }).orderBy("createdAt", "desc").limit(20).all()
+
+section#posts(aria-labelledby="posts-title")
+  h2#posts-title Published posts
+  p#post-count {posts.length} {posts.length === 1 ? "post" : "posts"}
+  ul(aria-live="polite")
+    @for post in posts key post.id
+      li
+        strong {post.title}
+        |  by {post.authorName}
+    @empty
+      li#no-posts Nothing yet.

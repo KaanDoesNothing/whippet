@@ -1,0 +1,11 @@
+@props
+  id: number
+
+@client
+  fetch user: { id: number; name: string } = `/api/users/${id}`, { pick: ["id", "name"], key: `user-${id}` }
+  fetch stats: { visits: number } = "/api/stats", { lazy: true, default: { visits: 0 } }
+  fetch search: string[] = "/api/search", { immediate: false, dedupe: "defer" }
+
+p Signed in as {user.data?.name}
+p Visits: {stats.data?.visits}
+button(type="button" on:click={search.refresh()}) Search

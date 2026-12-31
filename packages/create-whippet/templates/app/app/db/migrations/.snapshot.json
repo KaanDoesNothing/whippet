@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "dialect": "sqlite",
+  "tables": {
+    "notes": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "userId": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "text": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "createdAt": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "updatedAt": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        }
+      },
+      "primaryKey": "id",
+      "generated": true,
+      "indexes": [
+        {
+          "name": "notes_userId_createdAt_index",
+          "columns": [
+            "userId",
+            "createdAt"
+          ],
+          "unique": false
+        }
+      ],
+      "foreignKeys": []
+    }
+  }
+}

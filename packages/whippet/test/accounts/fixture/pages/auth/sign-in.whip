@@ -1,0 +1,3 @@
+// Replaces the built-in sign-in page (decision 0566); the built-in form post stays.
+h1 Our own sign-in
+form(method="post" action="/auth/sign-in")

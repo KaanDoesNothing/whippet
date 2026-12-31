@@ -4,6 +4,7 @@
  * {@link inLiveScope}, {@link checkState} and {@link issueSnapshot} for later renders.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
+import { listenToken } from "../realtime/listen";
 import { escape } from "../server/escape";
 import { useLiveRuntime } from "../server/head";
 import type { ResolvedContext } from "../session/types";
@@ -98,8 +99,20 @@ export async function issueSnapshot(
  * wrapLive("views/Todos", token, "<ul>...</ul>");
  * ```
  */
-export function wrapLive(id: string, snapshot: string, html: string): string {
-  return `<div data-whippet="${escape(snapshot)}" data-whippet-component="${escape(id)}">` + `${html}</div>`;
+export function wrapLive(
+  id: string,
+  snapshot: string,
+  html: string,
+  listen: string | null = null,
+  poll?: number,
+): string {
+  // `data-w-listen` carries the signed topics of a component with `listen` lines (decision 0422).
+  const token = listen === null ? "" : ` data-w-listen="${escape(listen)}"`;
+  // `data-w-poll` asks the browser to refresh every so many seconds (decision 0535); a number, so no escaping.
+  const every = poll === undefined ? "" : ` data-w-poll="${String(poll)}"`;
+  return (
+    `<div data-whippet="${escape(snapshot)}" data-whippet-component="${escape(id)}"${token}${every}>` + `${html}</div>`
+  );
 }
 
 /**
@@ -128,9 +141,11 @@ export async function renderLive(entry: LiveComponent, props: unknown, context: 
   const safeProps = jsonCopy(record as Record<string, unknown>);
   const state: Record<string, unknown> = {};
   const run = createRun(safeProps, state, ctx);
+  let listen: string | null = null;
   const html = await inLiveScope(entry, async () => {
     // The guard runs first, so init never runs (and never reads data) for a visitor the guard turns away.
     await entry.live.guard(run.env);
+    listen = await listenToken(config, ctx, entry, run.env);
     const initial = await entry.live.init(run.env);
     checkState(entry, initial);
     Object.assign(state, jsonCopy(initial));
@@ -141,5 +156,5 @@ export async function renderLive(entry: LiveComponent, props: unknown, context: 
   const snapshot = await issueSnapshot(config, ctx, { c: entry.id, i: instanceId(), p: safeProps, s: state });
   // The page now needs the browser runtime: `@whippetHead` links it (decision 0192).
   useLiveRuntime();
-  return wrapLive(entry.id, snapshot, html);
+  return wrapLive(entry.id, snapshot, html, listen, entry.live.poll);
 }

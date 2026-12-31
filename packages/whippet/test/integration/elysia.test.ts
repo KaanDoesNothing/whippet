@@ -184,7 +184,7 @@ describe("errors", () => {
 
   test("production hides details, shows an id and logs the error with it", async () => {
     const logged: { error: unknown; id: string }[] = [];
-    const res = await app({ production: true, log: (error, id) => logged.push({ error, id }) })
+    const res = await app({ production: true, onError: (error, id) => logged.push({ error, id }) })
       .get("/", ({ render }) => render(Broken, {}))
       .handle(get("/"));
     const body = await res.text();
@@ -206,7 +206,7 @@ describe("errors", () => {
 
   test("development leaves the error to Elysia", async () => {
     const logged: unknown[] = [];
-    const res = await app({ production: false, log: (error) => logged.push(error) })
+    const res = await app({ production: false, onError: (error) => logged.push(error) })
       .get("/", ({ render }) => render(Broken, {}))
       .handle(get("/"));
     expect(res.status).toBe(500);
@@ -250,7 +250,7 @@ test("path answers live component actions with POST only (decision 0182)", async
 });
 
 describe("defaults", () => {
-  test("without a log option, production errors go to console.error with their id", async () => {
+  test("without a log option, production errors go to console.error as a JSON line with their id (decision 0584)", async () => {
     const spy = spyOn(console, "error").mockImplementation(() => undefined);
     try {
       const res = await app({ production: true })
@@ -260,11 +260,15 @@ describe("defaults", () => {
         .handle(get("/"));
       const body = await res.text();
       expect(res.status).toBe(500);
-      const call: unknown[] = spy.mock.calls[0] ?? [];
-      const [prefix, error] = call;
-      expect(String(prefix)).toMatch(/^\[whippet\] error [0-9a-f-]{36}:$/);
-      expect(error).toBeInstanceOf(Error);
-      expect(body).toContain(String(prefix).slice("[whippet] error ".length, -1));
+      const line = JSON.parse(String(spy.mock.calls[0]?.[0])) as {
+        message: string;
+        requestId: string;
+        error: { message: string };
+      };
+      expect(line.message).toBe("server error");
+      expect(line.requestId).toMatch(/^[0-9a-f-]{36}$/);
+      expect(line.error.message).toBe("boom");
+      expect(body).toContain(line.requestId);
     } finally {
       spy.mockRestore();
     }

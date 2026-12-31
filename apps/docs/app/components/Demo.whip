@@ -1,0 +1,7 @@
+@props
+  // What the example shows, for screen readers moving between regions.
+  label: string
+
+// A live example on a docs page: the checked sample itself, rendered and working, in a frame.
+section(class="ui-demo my-6 rounded-lg border border-zinc-200 p-4 dark:border-zinc-700" aria-label={label})
+  @children

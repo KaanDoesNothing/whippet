@@ -7,6 +7,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { I18nConfig } from "./config";
 import type { Catalog } from "./messages";
+import { setFormatLocale } from "../format/index";
 
 /**
  * What `t()` needs about the current request.
@@ -25,7 +26,18 @@ export interface LocaleState {
   readonly fallback: Catalog;
 }
 
-const store = new AsyncLocalStorage<LocaleState>();
+// One store per process, shared through the global registry: a bundled copy of this module (a built server loaded
+// next to the package, decision 0632) sets the format hook too, and it must read the locale `withLocale` set here.
+const STORE = Symbol.for("whippet.i18n.locale-store");
+const shared: unknown = Reflect.get(globalThis, STORE);
+// Only this module stores a value under the symbol.
+const store =
+  shared instanceof AsyncLocalStorage
+    ? (shared as AsyncLocalStorage<LocaleState>)
+    : new AsyncLocalStorage<LocaleState>();
+Reflect.set(globalThis, STORE, store);
+// `whippet-lang/format` formats in the request's locale on the server (decision 0512).
+setFormatLocale(() => store.getStore()?.locale);
 
 /**
  * Runs `fn` with `state` as the current locale.

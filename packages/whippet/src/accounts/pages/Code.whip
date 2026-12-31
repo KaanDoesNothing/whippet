@@ -1,0 +1,36 @@
+@import "../../ui/styles/tokens.css"
+@import "./auth.css"
+@import Field from "./Field.whip"
+@import { accountsPage, noticeText } from "../page-data"
+@import { accountForms } from "../forms"
+
+// The page that asks for an emailed one-time code (decision 0566).
+@route
+  query: t.Object({ email: t.Optional(t.String({ maxLength: 254 })), notice: t.Optional(t.String({ maxLength: 40 })) })
+  load title = "Enter your code"
+  load accounts = accountsPage(ctx)
+  load submitted = await accountForms.provider.submitted()
+  load notice = noticeText(query.notice)
+  load email = query.email ?? ""
+
+section.auth
+  h1 Enter your code
+  @if notice
+    p.auth-notice(role="status") {notice}
+  @if submitted.errors.form
+    p.auth-error(role="alert") {submitted.errors.form}
+  form(method="post" action="{accounts.paths.signIn}/email-code")
+    input(type="hidden" name="email" value={email})
+    Field(
+      form="code"
+      name="code"
+      label="Code"
+      autocomplete="one-time-code"
+      error={submitted.errors.code ?? ""}
+      hint="Six digits, from the email we sent to {email}."
+    )
+    @if accounts.remember
+      label.auth-check
+        input(type="checkbox" name="remember" value="on")
+        | Remember me on this device
+    button(type="submit") Sign in
