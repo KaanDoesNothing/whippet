@@ -1,0 +1,18 @@
+@import { cn } from "whippet-lang/ui"
+@import KitTabs from "whippet-lang/ui/Tabs.whip"
+
+// Tabs (decision 0658), shadcn/ui's tabs on the UI kit's Tabs (WAI-ARIA tabs, automatic activation, arrow keys, the
+// right panel rendered on the server). `tabs` lists the triggers; each panel is a TabsContent with `tabs` set to
+// this id and `value` to its tab's id, in the same order. `defaultValue` is the tab shown first.
+@props
+  id: string
+  label: string
+  tabs: readonly { id: string, label: string }[]
+  defaultValue: string | null = null
+  orientation: "horizontal" | "vertical" = "horizontal"
+  class: string = ""
+  ...attrs
+
+div(class={cn("flex flex-col gap-2", className)} data-slot="tabs" data-orientation={orientation} {...attrs})
+  KitTabs(id={id} label={label} tabs={tabs} selected={defaultValue} vertical={orientation === "vertical"})
+    @children

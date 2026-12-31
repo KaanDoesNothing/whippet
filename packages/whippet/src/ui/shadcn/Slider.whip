@@ -1,0 +1,24 @@
+@import { cn } from "whippet-lang/ui"
+
+// Slider (decision 0657), shadcn/ui's slider on a native `<input type="range">`: arrow keys, Page Up and Down, Home
+// and End move it, and it submits with its form. One thumb (decision 0669). Name it with `aria-label` or a Label.
+@props
+  value: number = 0
+  min: number = 0
+  max: number = 100
+  step: number = 1
+  disabled: boolean = false
+  class: string = ""
+  ...attrs
+
+input(
+  type="range"
+  value={value}
+  min={min}
+  max={max}
+  step={step}
+  disabled={disabled}
+  class={cn("h-1.5 w-full cursor-pointer appearance-none rounded-full bg-muted accent-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-primary [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-sm [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-primary [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-sm [&::-webkit-slider-thumb]:transition-[color,box-shadow] hover:[&::-webkit-slider-thumb]:ring-4 hover:[&::-webkit-slider-thumb]:ring-ring/50 focus-visible:[&::-webkit-slider-thumb]:ring-4 focus-visible:[&::-webkit-slider-thumb]:ring-ring/50", className)}
+  data-slot="slider"
+  {...attrs}
+)

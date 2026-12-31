@@ -1,0 +1,28 @@
+@import Button from "./Button.whip"
+@import type { ButtonSize, ButtonVariant } from "./button-variants"
+
+// AlertDialogAction (decision 0656), from shadcn/ui (MIT): the button that confirms. It closes the AlertDialog
+// (`for`) and its click bubbles, so a handler on an element around the dialog runs the action; with
+// `type="submit"` it submits the form it is in instead, such as a `form(method="post")` inside the dialog.
+@props
+  for: string
+  type: "button" | "submit" = "button"
+  variant: ButtonVariant = "default"
+  size: ButtonSize = "default"
+  class: string = ""
+  ...attrs
+
+@if type === "submit"
+  Button(type="submit" variant={variant} size={size} class={className} data-slot="alert-dialog-action" {...attrs})
+    @children
+@else
+  Button(
+    variant={variant}
+    size={size}
+    class={className}
+    commandfor={htmlFor}
+    command="close"
+    data-slot="alert-dialog-action"
+    {...attrs}
+  )
+    @children

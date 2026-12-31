@@ -47,6 +47,13 @@ describe("sections", () => {
     expectScope(lines, 3, "0", "constant.numeric");
   });
 
+  test("a rest prop is `...` and a name (decision 0652)", () => {
+    const lines = tokenize('@props\n  class: string = ""\n  ...attrs');
+    expectScope(lines, 1, "class", "variable.parameter.prop");
+    expectScope(lines, 2, "...", "keyword.operator.spread.ts");
+    expectScope(lines, 2, "attrs", "variable.parameter.prop");
+  });
+
   test("@server declarations: guard, state with a schema or a type, load and action", () => {
     const lines = tokenize(
       [

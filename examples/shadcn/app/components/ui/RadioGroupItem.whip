@@ -1,0 +1,27 @@
+@import { cn } from "whippet-lang/ui"
+
+// RadioGroupItem (decision 0657), from shadcn/ui (MIT): one native radio button. Every item of a group has the same
+// `name`; label each with Label(for=...).
+@props
+  name: string
+  value: string
+  checked: boolean = false
+  disabled: boolean = false
+  class: string = ""
+  ...attrs
+
+span(class="relative inline-grid size-4 shrink-0 place-items-center" data-slot="radio-group-item-root")
+  input(
+    type="radio"
+    name={name}
+    value={value}
+    checked={checked}
+    disabled={disabled}
+    class={cn("peer col-start-1 row-start-1 aspect-square size-4 shrink-0 appearance-none rounded-full border border-input text-primary shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40", className)}
+    data-slot="radio-group-item"
+    {...attrs}
+  )
+  span(
+    class="pointer-events-none col-start-1 row-start-1 size-2 rounded-full bg-primary opacity-0 peer-checked:opacity-100"
+    aria-hidden="true"
+  )

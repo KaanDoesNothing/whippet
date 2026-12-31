@@ -1,6 +1,6 @@
 ---
 title: Composition
-description: Components, @children, @slot and @render, @component and @doctype.
+description: "Components, @children, @slot and @render, class and rest props, @component and @doctype."
 imports:
   Compiled: ../../../components/Compiled.whip
   Output: ../../../components/Output.whip
@@ -20,6 +20,18 @@ And this calls it:
 ::Output(name="reference/slots")
 
 Lines indented below a component call are its default content, which the component outputs with `@children`. `@slot name` provides named content, which the component outputs with `@render name`.
+
+## class and rest props
+
+::Sample(name="reference/Field")
+
+::Sample(name="reference/attributes")
+
+::Output(name="reference/attributes")
+
+- A prop named `class` is passed as `class="..."` and read as `className` inside the component, because `class` is a reserved word in JavaScript. A prop named `for` is read as `htmlFor` the same way ([decision 0651](/contributing/decisions)).
+- `...attrs` in `@props` collects every attribute of the call that is not a declared prop, typed `Readonly<Record<string, unknown>>`. Spread it on an element with `{...attrs}`. Without a rest prop, an attribute the component does not declare is [WHIP5002](/errors/whip5002) ([decision 0652](/contributing/decisions)).
+- A rest prop is a name alone; a component has at most one ([WHIP2008](/errors/whip2008)). Event handlers and bindings (`on:`, `bind:`) still go on elements, not on calls.
 
 ## @component
 

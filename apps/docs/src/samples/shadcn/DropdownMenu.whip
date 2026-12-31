@@ -1,0 +1,8 @@
+@import DropdownMenu from "whippet-lang/ui/shadcn/DropdownMenu.whip"
+
+@client
+  state chosen = "nothing yet"
+
+div(class="flex items-center gap-4" on:menuselect={chosen = String($event.detail)})
+  DropdownMenu(id="sample-menu" label="Open" items={[{ label: "Profile", value: "profile" }, { label: "Billing", value: "billing" }, { label: "Docs", href: "/shadcn/overview" }]})
+  p(class="text-sm") Chosen: {chosen}

@@ -75,13 +75,19 @@ export interface PropsSection {
   readonly span: Span;
 }
 
-/** `name: Type` or `name: Type = default` inside `@props`. */
+/**
+ * `name: Type` or `name: Type = default` inside `@props`, or `...name`, which collects every attribute of a call
+ * that is not a declared prop (decision 0652). A prop named `class` is read as `className` (decision 0651).
+ */
 export interface Prop {
   readonly kind: "Prop";
   readonly name: string;
+  /** `Readonly<Record<string, unknown>>` for the rest line, which has no type of its own. */
   readonly type: Code;
   readonly defaultValue: Code | null;
   readonly span: Span;
+  /** Set on the `...name` line only. */
+  readonly rest?: true;
 }
 
 /**

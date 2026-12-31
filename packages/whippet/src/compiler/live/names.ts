@@ -5,6 +5,7 @@
  */
 import type { Action, File, State } from "../ast";
 import { importNames } from "../ts";
+import { propLocal } from "../props";
 
 /** The kind of a file-level name. */
 export type NameKind = "prop" | "import" | "state" | "load" | "action" | "client" | "store" | "builtin";
@@ -53,7 +54,7 @@ export function fileNames(file: File): FileNames {
   const actions = new Map<string, Action>();
   for (const node of file.imports) for (const name of importNames(node.statement.code)) kinds.set(name, "import");
   if (file.server !== null) for (const name of SERVER_BUILTINS) kinds.set(name, "builtin");
-  for (const prop of file.props?.props ?? []) kinds.set(prop.name, "prop");
+  for (const prop of file.props?.props ?? []) kinds.set(propLocal(prop.name), "prop");
   // A page's route data is computed on the server like a load; browser code gets the exact paths it reads as
   // captured values, such as `params.id` in a fetch URL (decision 0500).
   if (file.route !== null) {

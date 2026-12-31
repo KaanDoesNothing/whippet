@@ -1,0 +1,7 @@
+// SelectGroup (decision 0657), from shadcn/ui (MIT): a labelled group of SelectItem calls.
+@props
+  label: string
+  ...attrs
+
+optgroup(label={label} data-slot="select-group" {...attrs})
+  @children

@@ -24,8 +24,11 @@ export interface DeclarationOptions {
  */
 export function declaration(file: File, options: DeclarationOptions): string {
   const props = file.props?.props ?? [];
-  const fields = props.map(
-    (prop) => `  readonly ${prop.name}${prop.defaultValue === null ? "" : "?"}: ${prop.type.code};`,
+  const fields = props.map((prop) =>
+    // A rest prop (decision 0652) takes every other attribute.
+    prop.rest === true
+      ? "  readonly [attribute: string]: unknown;"
+      : `  readonly ${prop.name}${prop.defaultValue === null ? "" : "?"}: ${prop.type.code};`,
   );
   const type = fields.length === 0 ? "Record<string, never>" : `{\n${fields.join("\n")}\n}`;
   return [

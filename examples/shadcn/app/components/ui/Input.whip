@@ -1,0 +1,10 @@
+@import { inputVariants } from "./input-variants"
+
+// Input (decision 0655), shadcn/ui's input. Attributes such as `name`, `id`, `value`, `placeholder` and
+// `aria-invalid` go on the element. For `bind:value`, write the element with `inputVariants()` (decision 0669).
+@props
+  type: string = "text"
+  class: string = ""
+  ...attrs
+
+input(type={type} class={inputVariants({ class: className })} data-slot="input" {...attrs})

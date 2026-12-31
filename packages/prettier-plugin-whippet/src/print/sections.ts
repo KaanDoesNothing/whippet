@@ -19,6 +19,11 @@ export function printSections(ctx: PrintContext, file: ast.File, out: Entry[]): 
   if (file.props !== null) {
     out.push(entry(file.props.span.start.offset, 0, "@props"));
     for (const prop of file.props.props) {
+      // A rest prop (decision 0652) is a name alone.
+      if (prop.rest === true) {
+        out.push(entry(prop.span.start.offset, 1, `...${prop.name}`));
+        continue;
+      }
       const fallback = prop.defaultValue === null ? "" : ` = ${inlineCode(ctx, prop.defaultValue)}`;
       out.push(entry(prop.span.start.offset, 1, `${prop.name}: ${verbatim(ctx.source, prop.type)}${fallback}`));
     }

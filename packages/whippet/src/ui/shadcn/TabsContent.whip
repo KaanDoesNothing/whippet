@@ -1,0 +1,10 @@
+@import TabPanel from "whippet-lang/ui/TabPanel.whip"
+
+// TabsContent (decision 0658), from shadcn/ui (MIT): one panel of Tabs. `tabs` is the Tabs' id and `value` the id
+// of the tab it belongs to.
+@props
+  tabs: string
+  value: string
+
+TabPanel(tabs={tabs} id={value})
+  @children

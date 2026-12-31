@@ -42,7 +42,10 @@
     "./events": "./src/events/index.ts",
     "./notifications": "./src/notifications/index.ts",
     "./ui": "./src/ui/index.ts",
-    "./ui/*.whip": "./src/ui/components/*.whip"
+    "./ui/*.whip": "./src/ui/components/*.whip",
+    "./ui/shadcn/*.whip": "./src/ui/shadcn/*.whip",
+    "./ui/shadcn/*.css": "./src/ui/shadcn/*.css",
+    "./ui/shadcn/*-variants": "./src/ui/shadcn/*-variants.ts"
   },
   "scripts": {
     "build": "bun build.ts"

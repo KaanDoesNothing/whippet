@@ -1,0 +1,8 @@
+@props
+  label: string
+  class: string = ""
+  ...attrs
+
+label(class="field {className}")
+  span {label}
+  input({...attrs})

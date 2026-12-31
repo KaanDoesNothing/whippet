@@ -1,0 +1,16 @@
+@import { cn } from "whippet-lang/ui"
+
+// AlertDialogDescription (decision 0656), from shadcn/ui (MIT). What happens next. `for` is the id of the dialog, which this names
+// (`aria-describedby`).
+@props
+  for: string
+  class: string = ""
+  ...attrs
+
+p(
+  id="{htmlFor}-description"
+  class={cn("text-sm text-muted-foreground", className)}
+  data-slot="alert-dialog-description"
+  {...attrs}
+)
+  @children

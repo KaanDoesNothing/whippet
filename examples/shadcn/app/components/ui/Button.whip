@@ -1,0 +1,39 @@
+@import { buttonVariants, type ButtonSize, type ButtonVariant } from "./button-variants"
+
+// Button (decision 0655), shadcn/ui's button. With `href` it is a link that looks like a button, which is what
+// shadcn/ui's `asChild` is used for most. Other attributes, such as `name`, `aria-label` or `commandfor`, go on the
+// element. A handler goes on an element around it, where the click bubbles to (decision 0669).
+@props
+  variant: ButtonVariant = "default"
+  size: ButtonSize = "default"
+  type: "button" | "submit" | "reset" = "button"
+  href: string | null = null
+  disabled: boolean = false
+  class: string = ""
+  ...attrs
+
+@let classes = buttonVariants({ variant, size, class: className })
+
+@if href !== null
+  a(
+    href={href}
+    class={classes}
+    data-slot="button"
+    data-variant={variant}
+    data-size={size}
+    aria-disabled={disabled ? "true" : null}
+    tabindex={disabled ? "-1" : null}
+    {...attrs}
+  )
+    @children
+@else
+  button(
+    type={type}
+    class={classes}
+    disabled={disabled}
+    data-slot="button"
+    data-variant={variant}
+    data-size={size}
+    {...attrs}
+  )
+    @children

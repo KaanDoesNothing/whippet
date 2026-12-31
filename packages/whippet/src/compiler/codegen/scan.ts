@@ -100,6 +100,8 @@ export interface Param {
   readonly defaultValue: string | null;
   /** Offset of the parameter in the parameter list, for error positions. */
   readonly offset: number;
+  /** A `...attrs` line of `@props` (decision 0652); local components have none. */
+  readonly rest?: true;
 }
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;

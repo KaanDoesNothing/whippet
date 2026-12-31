@@ -1,0 +1,18 @@
+@import DropdownMenu from "./ui/DropdownMenu.whip"
+
+// A dropdown menu whose choice is shown next to it, through its `menuselect` event.
+@client
+  state chosen = "nothing yet"
+
+div(class="flex items-center gap-4" on:menuselect={chosen = String($event.detail)})
+  DropdownMenu(
+    id="account-menu"
+    label="Account"
+    items={[
+      { label: "Profile", value: "profile" },
+      { label: "Billing", value: "billing" },
+      { label: "Settings", href: "/settings" },
+      { label: "Log out", value: "logout" },
+    ]}
+  )
+  p#menu-chosen(class="text-sm text-muted-foreground") Chosen: {chosen}

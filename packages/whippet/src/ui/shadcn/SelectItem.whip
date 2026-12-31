@@ -1,0 +1,9 @@
+// SelectItem (decision 0657), from shadcn/ui (MIT): one choice of a Select.
+@props
+  value: string
+  selected: boolean = false
+  disabled: boolean = false
+  ...attrs
+
+option(value={value} selected={selected} disabled={disabled} data-slot="select-item" {...attrs})
+  @children

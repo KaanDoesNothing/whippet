@@ -1,0 +1,3 @@
+@import Tooltip from "whippet-lang/ui/shadcn/Tooltip.whip"
+
+Tooltip(id="sample-tooltip" content="Add to library") Hover

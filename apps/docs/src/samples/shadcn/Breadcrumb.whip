@@ -1,0 +1,18 @@
+@import Breadcrumb from "whippet-lang/ui/shadcn/Breadcrumb.whip"
+@import BreadcrumbEllipsis from "whippet-lang/ui/shadcn/BreadcrumbEllipsis.whip"
+@import BreadcrumbItem from "whippet-lang/ui/shadcn/BreadcrumbItem.whip"
+@import BreadcrumbLink from "whippet-lang/ui/shadcn/BreadcrumbLink.whip"
+@import BreadcrumbList from "whippet-lang/ui/shadcn/BreadcrumbList.whip"
+@import BreadcrumbPage from "whippet-lang/ui/shadcn/BreadcrumbPage.whip"
+@import BreadcrumbSeparator from "whippet-lang/ui/shadcn/BreadcrumbSeparator.whip"
+
+Breadcrumb
+  BreadcrumbList
+    BreadcrumbItem
+      BreadcrumbLink(href="/") Home
+    BreadcrumbSeparator
+    BreadcrumbItem
+      BreadcrumbEllipsis
+    BreadcrumbSeparator
+    BreadcrumbItem
+      BreadcrumbPage Breadcrumb

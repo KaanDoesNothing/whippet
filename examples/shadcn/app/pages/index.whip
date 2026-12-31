@@ -1,0 +1,127 @@
+@import Avatar from "../components/ui/Avatar.whip"
+@import AvatarFallback from "../components/ui/AvatarFallback.whip"
+@import Badge from "../components/ui/Badge.whip"
+@import Breadcrumb from "../components/ui/Breadcrumb.whip"
+@import BreadcrumbItem from "../components/ui/BreadcrumbItem.whip"
+@import BreadcrumbList from "../components/ui/BreadcrumbList.whip"
+@import BreadcrumbPage from "../components/ui/BreadcrumbPage.whip"
+@import Card from "../components/ui/Card.whip"
+@import CardAction from "../components/ui/CardAction.whip"
+@import CardContent from "../components/ui/CardContent.whip"
+@import CardDescription from "../components/ui/CardDescription.whip"
+@import CardFooter from "../components/ui/CardFooter.whip"
+@import CardHeader from "../components/ui/CardHeader.whip"
+@import CardTitle from "../components/ui/CardTitle.whip"
+@import DataTable from "../components/ui/DataTable.whip"
+@import Pagination from "../components/ui/Pagination.whip"
+@import PaginationContent from "../components/ui/PaginationContent.whip"
+@import PaginationItem from "../components/ui/PaginationItem.whip"
+@import PaginationLink from "../components/ui/PaginationLink.whip"
+@import PaginationNext from "../components/ui/PaginationNext.whip"
+@import PaginationPrevious from "../components/ui/PaginationPrevious.whip"
+@import Progress from "../components/ui/Progress.whip"
+@import Table from "../components/ui/Table.whip"
+@import TableBody from "../components/ui/TableBody.whip"
+@import TableCell from "../components/ui/TableCell.whip"
+@import TableHead from "../components/ui/TableHead.whip"
+@import TableHeader from "../components/ui/TableHeader.whip"
+@import TableRow from "../components/ui/TableRow.whip"
+@import Tabs from "../components/ui/Tabs.whip"
+@import TabsContent from "../components/ui/TabsContent.whip"
+@import { CUSTOMERS, PAGE_SIZE, PAYMENT_COLUMNS, PAYMENTS } from "../data"
+
+@route
+  query: t.Object({ page: t.Optional(t.Integer({ minimum: 1, maximum: 100 })) })
+  load title = "Dashboard"
+  load pages = Math.ceil(CUSTOMERS.length / PAGE_SIZE)
+  load current = Math.min(query.page ?? 1, pages)
+  load customers = CUSTOMERS.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
+
+@client
+  state selected: string[] = []
+
+Breadcrumb(class="mb-4")
+  BreadcrumbList
+    BreadcrumbItem
+      BreadcrumbPage Dashboard
+h1(class="mb-6 text-3xl font-semibold tracking-tight") Dashboard
+
+div(class="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4")
+  Card
+    CardHeader
+      CardDescription Total revenue
+      CardTitle(level={2} class="text-2xl tabular-nums") $45,231.89
+      CardAction
+        Badge(variant="outline") +20.1%
+    CardFooter(class="text-sm text-muted-foreground") Compared with last month
+  Card
+    CardHeader
+      CardDescription Subscriptions
+      CardTitle(level={2} class="text-2xl tabular-nums") +2,350
+      CardAction
+        Badge(variant="secondary") +180.1%
+    CardFooter(class="text-sm text-muted-foreground") New this month
+  Card
+    CardHeader
+      CardDescription Active now
+      CardTitle(level={2} class="text-2xl tabular-nums") 573
+    CardContent
+      Progress(value={57} aria-label="Capacity used")
+  Card
+    CardHeader
+      CardDescription Goal
+      CardTitle(level={2} class="text-2xl tabular-nums") 82%
+      CardAction
+        Badge Ahead
+    CardContent
+      Progress(value={82} aria-label="Goal reached")
+
+Tabs(
+  id="overview"
+  label="Dashboard views"
+  tabs={[{ id: "payments", label: "Payments" }, { id: "customers", label: "Customers" }, { id: "team", label: "Team" }]}
+  class="mb-8"
+)
+  TabsContent(tabs="overview" value="payments")
+    div#payments(on:tableselect={selected = $event.detail})
+      DataTable(
+        id="payments-table"
+        caption="Payments"
+        columns={PAYMENT_COLUMNS}
+        rows={PAYMENTS}
+        selectable={true}
+        pageSize={8}
+      )
+    p#payments-selected(class="mt-2 text-sm text-muted-foreground") {selected.length === 0 ? "No payments selected." : `${selected.length} selected.`}
+  TabsContent(tabs="overview" value="customers")
+    Table(label="Customers")
+      TableHeader
+        TableRow
+          TableHead Name
+          TableHead Email
+          TableHead Plan
+      TableBody
+        @for customer in customers key customer.email
+          TableRow
+            TableCell(class="font-medium") {customer.name}
+            TableCell {customer.email}
+            TableCell
+              Badge(variant={customer.plan === "Free" ? "outline" : "secondary"}) {customer.plan}
+    Pagination(class="mt-4")
+      PaginationContent
+        PaginationItem
+          PaginationPrevious(href="?page={Math.max(1, current - 1)}")
+        @for number in Array.from({ length: pages }, (_, index) => index + 1) key number
+          PaginationItem
+            PaginationLink(href="?page={number}" isActive={number === current}) {number}
+        PaginationItem
+          PaginationNext(href="?page={Math.min(pages, current + 1)}")
+  TabsContent(tabs="overview" value="team")
+    ul(class="grid gap-4 sm:grid-cols-2")
+      @for person in [{ name: "Olivia Martin", email: "olivia@example.com", initials: "OM" }, { name: "Jackson Lee", email: "jackson@example.com", initials: "JL" }, { name: "Isabella Nguyen", email: "isabella@example.com", initials: "IN" }, { name: "William Kim", email: "will@example.com", initials: "WK" }] key person.email
+        li(class="flex items-center gap-3")
+          Avatar
+            AvatarFallback {person.initials}
+          div
+            p(class="text-sm font-medium") {person.name}
+            p(class="text-sm text-muted-foreground") {person.email}

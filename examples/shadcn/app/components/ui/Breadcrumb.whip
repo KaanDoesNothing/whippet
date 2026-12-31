@@ -1,0 +1,10 @@
+@import { cn } from "whippet-lang/ui"
+
+// Breadcrumb (decision 0655), shadcn/ui's breadcrumb: a `nav` landmark around a BreadcrumbList.
+@props
+  label: string = "Breadcrumb"
+  class: string = ""
+  ...attrs
+
+nav(aria-label={label} class={cn(className)} data-slot="breadcrumb" {...attrs})
+  @children

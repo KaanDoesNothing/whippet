@@ -1,0 +1,11 @@
+@import { cn } from "whippet-lang/ui"
+
+// DrawerTitle (decision 0656), from shadcn/ui (MIT). The drawer's name. `for` is the id of the dialog, which this names
+// (`aria-labelledby`).
+@props
+  for: string
+  class: string = ""
+  ...attrs
+
+h2(id="{htmlFor}-title" class={cn("font-semibold text-foreground", className)} data-slot="drawer-title" {...attrs})
+  @children

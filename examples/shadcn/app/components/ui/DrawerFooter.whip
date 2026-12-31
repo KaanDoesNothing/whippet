@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// DrawerFooter (decision 0656), from shadcn/ui (MIT). The drawer's buttons.
+@props
+  class: string = ""
+  ...attrs
+
+div(class={cn("mt-auto flex flex-col gap-2 p-4", className)} data-slot="drawer-footer" {...attrs})
+  @children

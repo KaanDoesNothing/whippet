@@ -10,6 +10,7 @@ import type { Diagnostic, DiagnosticCode, Span } from "../diagnostics";
 import { parseCode } from "../ts";
 import { SERVER_BUILTINS, type FileNames, type NameKind } from "./names";
 import { freeReferences, type Reference } from "./scope";
+import { propLocal } from "../props";
 
 /** Where diagnostics of the live checks go. */
 export interface LiveCheck {
@@ -161,7 +162,7 @@ function checkNames(c: LiveCheck, file: File): void {
     }
     seen.add(name);
   };
-  for (const prop of file.props?.props ?? []) declare(prop.name, prop.span);
+  for (const prop of file.props?.props ?? []) declare(propLocal(prop.name), prop.span);
   for (const declaration of file.server?.declarations ?? []) {
     if (declaration.kind !== "Guard" && declaration.kind !== "Listen" && declaration.kind !== "Refresh") {
       declare(declaration.name, declaration.span);

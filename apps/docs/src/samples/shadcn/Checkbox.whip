@@ -1,0 +1,6 @@
+@import Checkbox from "whippet-lang/ui/shadcn/Checkbox.whip"
+@import Label from "whippet-lang/ui/shadcn/Label.whip"
+
+div(class="flex items-center gap-3")
+  Checkbox(id="sample-newsletter" name="newsletter" checked={true})
+  Label(for="sample-newsletter") Send me the newsletter

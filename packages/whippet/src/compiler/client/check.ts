@@ -6,6 +6,7 @@
  */
 import type { File } from "../ast";
 import { report, type LiveCheck } from "../live/check-server";
+import { propLocal } from "../props";
 
 /**
  * Checks `@client` of a file.
@@ -34,7 +35,7 @@ export function checkClient(c: LiveCheck, file: File): void {
     seen.add(line.name);
   }
   if (file.server !== null) return;
-  const props = new Set((file.props?.props ?? []).map((prop) => prop.name));
+  const props = new Set((file.props?.props ?? []).map((prop) => propLocal(prop.name)));
   for (const state of client.states) {
     if (props.has(state.name) || seen.has(state.name)) {
       report(c, "WHIP2008", `\`${state.name}\` is already declared.`, state.span, "Give one of them another name.");

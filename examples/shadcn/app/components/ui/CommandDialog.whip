@@ -1,0 +1,13 @@
+@import KitCommandPalette from "whippet-lang/ui/CommandPalette.whip"
+
+// CommandDialog (decision 0658), shadcn/ui's command menu in a dialog, on the UI kit's CommandPalette: Ctrl+K (Cmd+K)
+// or its button opens a search over `items`. Items with `href` navigate; others send a `paletteselect` event with
+// the item's id.
+@props
+  id: string
+  items: readonly { id: string, label: string, href?: string, group?: string, keywords?: string }[]
+  label: string = "Search"
+  placeholder: string = "Type a command or search..."
+  button: boolean = true
+
+KitCommandPalette(id={id} items={items} label={label} placeholder={placeholder} button={button})

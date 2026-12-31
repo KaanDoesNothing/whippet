@@ -1,0 +1,9 @@
+@import Label from "whippet-lang/ui/shadcn/Label.whip"
+@import RadioGroup from "whippet-lang/ui/shadcn/RadioGroup.whip"
+@import RadioGroupItem from "whippet-lang/ui/shadcn/RadioGroupItem.whip"
+
+RadioGroup(aria-label="Density")
+  @for option in ["default", "comfortable", "compact"] key option
+    div(class="flex items-center gap-3")
+      RadioGroupItem(id="sample-density-{option}" name="density" value={option} checked={option === "default"})
+      Label(for="sample-density-{option}") {option}

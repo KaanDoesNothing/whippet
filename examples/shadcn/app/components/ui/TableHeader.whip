@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// TableHeader (decision 0655), from shadcn/ui (MIT). The header rows.
+@props
+  class: string = ""
+  ...attrs
+
+thead(class={cn("[&_tr]:border-b", className)} data-slot="table-header" {...attrs})
+  @children

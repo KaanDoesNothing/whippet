@@ -1,0 +1,15 @@
+@import { cn } from "whippet-lang/ui"
+@import KitDropdownMenu from "whippet-lang/ui/DropdownMenu.whip"
+
+// DropdownMenu (decision 0658), shadcn/ui's dropdown menu on the UI kit's DropdownMenu (WAI-ARIA menu button):
+// `label` is the trigger's text, `items` the entries. Links navigate; other items send a `menuselect` event whose
+// `detail` is the item's value, for a handler on an element around it.
+@props
+  id: string
+  label: string
+  items: readonly { label: string, value?: string, href?: string, disabled?: boolean }[]
+  class: string = ""
+  ...attrs
+
+div(class={cn("inline-block", className)} data-slot="dropdown-menu" {...attrs})
+  KitDropdownMenu(id={id} label={label} items={items})

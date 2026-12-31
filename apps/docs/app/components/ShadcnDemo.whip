@@ -1,0 +1,11 @@
+@props
+  // What the example shows, for screen readers moving between regions.
+  label: string
+
+// A live example of the shadcn/ui port: the checked sample, rendered in a frame that carries the port's theme
+// (app/shadcn-demo.css), so the rest of the site keeps its own.
+section(
+  class="shadcn-demo my-6 rounded-lg border border-zinc-200 bg-background p-4 text-foreground dark:border-zinc-700"
+  aria-label={label}
+)
+  @children

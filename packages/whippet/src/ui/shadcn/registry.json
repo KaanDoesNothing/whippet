@@ -1,0 +1,798 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "whippet",
+  "homepage": "https://github.com/KaanDoesNothing/whippet",
+  "items": [
+    {
+      "name": "lucide-icon",
+      "type": "registry:ui",
+      "title": "LucideIcon",
+      "description": "The few Lucide icons the components draw, inline.",
+      "files": [
+        {
+          "path": "LucideIcon.whip",
+          "type": "registry:ui",
+          "target": "@ui/LucideIcon.whip"
+        }
+      ]
+    },
+    {
+      "name": "button",
+      "type": "registry:ui",
+      "title": "Button",
+      "description": "A button or a link that looks like one, with variants and sizes.",
+      "files": [
+        {
+          "path": "Button.whip",
+          "type": "registry:ui",
+          "target": "@ui/Button.whip"
+        },
+        {
+          "path": "button-variants.ts",
+          "type": "registry:ui",
+          "target": "@ui/button-variants.ts"
+        }
+      ]
+    },
+    {
+      "name": "badge",
+      "type": "registry:ui",
+      "title": "Badge",
+      "description": "A small label, with variants.",
+      "files": [
+        {
+          "path": "Badge.whip",
+          "type": "registry:ui",
+          "target": "@ui/Badge.whip"
+        },
+        {
+          "path": "badge-variants.ts",
+          "type": "registry:ui",
+          "target": "@ui/badge-variants.ts"
+        }
+      ]
+    },
+    {
+      "name": "card",
+      "type": "registry:ui",
+      "title": "Card",
+      "description": "A surface with a header, content and footer.",
+      "files": [
+        {
+          "path": "Card.whip",
+          "type": "registry:ui",
+          "target": "@ui/Card.whip"
+        },
+        {
+          "path": "CardHeader.whip",
+          "type": "registry:ui",
+          "target": "@ui/CardHeader.whip"
+        },
+        {
+          "path": "CardTitle.whip",
+          "type": "registry:ui",
+          "target": "@ui/CardTitle.whip"
+        },
+        {
+          "path": "CardDescription.whip",
+          "type": "registry:ui",
+          "target": "@ui/CardDescription.whip"
+        },
+        {
+          "path": "CardAction.whip",
+          "type": "registry:ui",
+          "target": "@ui/CardAction.whip"
+        },
+        {
+          "path": "CardContent.whip",
+          "type": "registry:ui",
+          "target": "@ui/CardContent.whip"
+        },
+        {
+          "path": "CardFooter.whip",
+          "type": "registry:ui",
+          "target": "@ui/CardFooter.whip"
+        }
+      ]
+    },
+    {
+      "name": "input",
+      "type": "registry:ui",
+      "title": "Input",
+      "description": "A text field.",
+      "files": [
+        {
+          "path": "Input.whip",
+          "type": "registry:ui",
+          "target": "@ui/Input.whip"
+        },
+        {
+          "path": "input-variants.ts",
+          "type": "registry:ui",
+          "target": "@ui/input-variants.ts"
+        }
+      ]
+    },
+    {
+      "name": "textarea",
+      "type": "registry:ui",
+      "title": "Textarea",
+      "description": "A multi-line text field that grows with its content.",
+      "registryDependencies": ["input"],
+      "files": [
+        {
+          "path": "Textarea.whip",
+          "type": "registry:ui",
+          "target": "@ui/Textarea.whip"
+        }
+      ]
+    },
+    {
+      "name": "label",
+      "type": "registry:ui",
+      "title": "Label",
+      "description": "A label for a control.",
+      "files": [
+        {
+          "path": "Label.whip",
+          "type": "registry:ui",
+          "target": "@ui/Label.whip"
+        }
+      ]
+    },
+    {
+      "name": "separator",
+      "type": "registry:ui",
+      "title": "Separator",
+      "description": "A line between content.",
+      "files": [
+        {
+          "path": "Separator.whip",
+          "type": "registry:ui",
+          "target": "@ui/Separator.whip"
+        }
+      ]
+    },
+    {
+      "name": "skeleton",
+      "type": "registry:ui",
+      "title": "Skeleton",
+      "description": "A placeholder shape while content loads.",
+      "files": [
+        {
+          "path": "Skeleton.whip",
+          "type": "registry:ui",
+          "target": "@ui/Skeleton.whip"
+        }
+      ]
+    },
+    {
+      "name": "alert",
+      "type": "registry:ui",
+      "title": "Alert",
+      "description": "A callout for a message.",
+      "files": [
+        {
+          "path": "Alert.whip",
+          "type": "registry:ui",
+          "target": "@ui/Alert.whip"
+        },
+        {
+          "path": "AlertTitle.whip",
+          "type": "registry:ui",
+          "target": "@ui/AlertTitle.whip"
+        },
+        {
+          "path": "AlertDescription.whip",
+          "type": "registry:ui",
+          "target": "@ui/AlertDescription.whip"
+        }
+      ]
+    },
+    {
+      "name": "avatar",
+      "type": "registry:ui",
+      "title": "Avatar",
+      "description": "A round image with a fallback.",
+      "files": [
+        {
+          "path": "Avatar.whip",
+          "type": "registry:ui",
+          "target": "@ui/Avatar.whip"
+        },
+        {
+          "path": "AvatarImage.whip",
+          "type": "registry:ui",
+          "target": "@ui/AvatarImage.whip"
+        },
+        {
+          "path": "AvatarFallback.whip",
+          "type": "registry:ui",
+          "target": "@ui/AvatarFallback.whip"
+        },
+        {
+          "path": "AvatarGroup.whip",
+          "type": "registry:ui",
+          "target": "@ui/AvatarGroup.whip"
+        }
+      ]
+    },
+    {
+      "name": "breadcrumb",
+      "type": "registry:ui",
+      "title": "Breadcrumb",
+      "description": "The path to the current page.",
+      "registryDependencies": ["lucide-icon"],
+      "files": [
+        {
+          "path": "Breadcrumb.whip",
+          "type": "registry:ui",
+          "target": "@ui/Breadcrumb.whip"
+        },
+        {
+          "path": "BreadcrumbList.whip",
+          "type": "registry:ui",
+          "target": "@ui/BreadcrumbList.whip"
+        },
+        {
+          "path": "BreadcrumbItem.whip",
+          "type": "registry:ui",
+          "target": "@ui/BreadcrumbItem.whip"
+        },
+        {
+          "path": "BreadcrumbLink.whip",
+          "type": "registry:ui",
+          "target": "@ui/BreadcrumbLink.whip"
+        },
+        {
+          "path": "BreadcrumbPage.whip",
+          "type": "registry:ui",
+          "target": "@ui/BreadcrumbPage.whip"
+        },
+        {
+          "path": "BreadcrumbSeparator.whip",
+          "type": "registry:ui",
+          "target": "@ui/BreadcrumbSeparator.whip"
+        },
+        {
+          "path": "BreadcrumbEllipsis.whip",
+          "type": "registry:ui",
+          "target": "@ui/BreadcrumbEllipsis.whip"
+        }
+      ]
+    },
+    {
+      "name": "pagination",
+      "type": "registry:ui",
+      "title": "Pagination",
+      "description": "Links between pages of results.",
+      "registryDependencies": ["button", "lucide-icon"],
+      "files": [
+        {
+          "path": "Pagination.whip",
+          "type": "registry:ui",
+          "target": "@ui/Pagination.whip"
+        },
+        {
+          "path": "PaginationContent.whip",
+          "type": "registry:ui",
+          "target": "@ui/PaginationContent.whip"
+        },
+        {
+          "path": "PaginationItem.whip",
+          "type": "registry:ui",
+          "target": "@ui/PaginationItem.whip"
+        },
+        {
+          "path": "PaginationLink.whip",
+          "type": "registry:ui",
+          "target": "@ui/PaginationLink.whip"
+        },
+        {
+          "path": "PaginationPrevious.whip",
+          "type": "registry:ui",
+          "target": "@ui/PaginationPrevious.whip"
+        },
+        {
+          "path": "PaginationNext.whip",
+          "type": "registry:ui",
+          "target": "@ui/PaginationNext.whip"
+        },
+        {
+          "path": "PaginationEllipsis.whip",
+          "type": "registry:ui",
+          "target": "@ui/PaginationEllipsis.whip"
+        }
+      ]
+    },
+    {
+      "name": "table",
+      "type": "registry:ui",
+      "title": "Table",
+      "description": "A styled table.",
+      "files": [
+        {
+          "path": "Table.whip",
+          "type": "registry:ui",
+          "target": "@ui/Table.whip"
+        },
+        {
+          "path": "TableHeader.whip",
+          "type": "registry:ui",
+          "target": "@ui/TableHeader.whip"
+        },
+        {
+          "path": "TableBody.whip",
+          "type": "registry:ui",
+          "target": "@ui/TableBody.whip"
+        },
+        {
+          "path": "TableFooter.whip",
+          "type": "registry:ui",
+          "target": "@ui/TableFooter.whip"
+        },
+        {
+          "path": "TableRow.whip",
+          "type": "registry:ui",
+          "target": "@ui/TableRow.whip"
+        },
+        {
+          "path": "TableHead.whip",
+          "type": "registry:ui",
+          "target": "@ui/TableHead.whip"
+        },
+        {
+          "path": "TableCell.whip",
+          "type": "registry:ui",
+          "target": "@ui/TableCell.whip"
+        },
+        {
+          "path": "TableCaption.whip",
+          "type": "registry:ui",
+          "target": "@ui/TableCaption.whip"
+        }
+      ]
+    },
+    {
+      "name": "dialog",
+      "type": "registry:ui",
+      "title": "Dialog",
+      "description": "A modal dialog on the browser's <dialog>.",
+      "registryDependencies": ["button", "lucide-icon"],
+      "files": [
+        {
+          "path": "Dialog.whip",
+          "type": "registry:ui",
+          "target": "@ui/Dialog.whip"
+        },
+        {
+          "path": "DialogTrigger.whip",
+          "type": "registry:ui",
+          "target": "@ui/DialogTrigger.whip"
+        },
+        {
+          "path": "DialogClose.whip",
+          "type": "registry:ui",
+          "target": "@ui/DialogClose.whip"
+        },
+        {
+          "path": "DialogHeader.whip",
+          "type": "registry:ui",
+          "target": "@ui/DialogHeader.whip"
+        },
+        {
+          "path": "DialogFooter.whip",
+          "type": "registry:ui",
+          "target": "@ui/DialogFooter.whip"
+        },
+        {
+          "path": "DialogTitle.whip",
+          "type": "registry:ui",
+          "target": "@ui/DialogTitle.whip"
+        },
+        {
+          "path": "DialogDescription.whip",
+          "type": "registry:ui",
+          "target": "@ui/DialogDescription.whip"
+        }
+      ]
+    },
+    {
+      "name": "alert-dialog",
+      "type": "registry:ui",
+      "title": "Alert Dialog",
+      "description": "A modal question that needs an answer.",
+      "registryDependencies": ["button"],
+      "files": [
+        {
+          "path": "AlertDialog.whip",
+          "type": "registry:ui",
+          "target": "@ui/AlertDialog.whip"
+        },
+        {
+          "path": "AlertDialogTrigger.whip",
+          "type": "registry:ui",
+          "target": "@ui/AlertDialogTrigger.whip"
+        },
+        {
+          "path": "AlertDialogHeader.whip",
+          "type": "registry:ui",
+          "target": "@ui/AlertDialogHeader.whip"
+        },
+        {
+          "path": "AlertDialogFooter.whip",
+          "type": "registry:ui",
+          "target": "@ui/AlertDialogFooter.whip"
+        },
+        {
+          "path": "AlertDialogTitle.whip",
+          "type": "registry:ui",
+          "target": "@ui/AlertDialogTitle.whip"
+        },
+        {
+          "path": "AlertDialogDescription.whip",
+          "type": "registry:ui",
+          "target": "@ui/AlertDialogDescription.whip"
+        },
+        {
+          "path": "AlertDialogAction.whip",
+          "type": "registry:ui",
+          "target": "@ui/AlertDialogAction.whip"
+        },
+        {
+          "path": "AlertDialogCancel.whip",
+          "type": "registry:ui",
+          "target": "@ui/AlertDialogCancel.whip"
+        }
+      ]
+    },
+    {
+      "name": "sheet",
+      "type": "registry:ui",
+      "title": "Sheet",
+      "description": "A dialog along one edge of the screen.",
+      "registryDependencies": ["button", "lucide-icon"],
+      "files": [
+        {
+          "path": "Sheet.whip",
+          "type": "registry:ui",
+          "target": "@ui/Sheet.whip"
+        },
+        {
+          "path": "SheetTrigger.whip",
+          "type": "registry:ui",
+          "target": "@ui/SheetTrigger.whip"
+        },
+        {
+          "path": "SheetClose.whip",
+          "type": "registry:ui",
+          "target": "@ui/SheetClose.whip"
+        },
+        {
+          "path": "SheetHeader.whip",
+          "type": "registry:ui",
+          "target": "@ui/SheetHeader.whip"
+        },
+        {
+          "path": "SheetFooter.whip",
+          "type": "registry:ui",
+          "target": "@ui/SheetFooter.whip"
+        },
+        {
+          "path": "SheetTitle.whip",
+          "type": "registry:ui",
+          "target": "@ui/SheetTitle.whip"
+        },
+        {
+          "path": "SheetDescription.whip",
+          "type": "registry:ui",
+          "target": "@ui/SheetDescription.whip"
+        }
+      ]
+    },
+    {
+      "name": "drawer",
+      "type": "registry:ui",
+      "title": "Drawer",
+      "description": "A panel that slides in from the bottom.",
+      "registryDependencies": ["button"],
+      "files": [
+        {
+          "path": "Drawer.whip",
+          "type": "registry:ui",
+          "target": "@ui/Drawer.whip"
+        },
+        {
+          "path": "DrawerTrigger.whip",
+          "type": "registry:ui",
+          "target": "@ui/DrawerTrigger.whip"
+        },
+        {
+          "path": "DrawerClose.whip",
+          "type": "registry:ui",
+          "target": "@ui/DrawerClose.whip"
+        },
+        {
+          "path": "DrawerHeader.whip",
+          "type": "registry:ui",
+          "target": "@ui/DrawerHeader.whip"
+        },
+        {
+          "path": "DrawerFooter.whip",
+          "type": "registry:ui",
+          "target": "@ui/DrawerFooter.whip"
+        },
+        {
+          "path": "DrawerTitle.whip",
+          "type": "registry:ui",
+          "target": "@ui/DrawerTitle.whip"
+        },
+        {
+          "path": "DrawerDescription.whip",
+          "type": "registry:ui",
+          "target": "@ui/DrawerDescription.whip"
+        }
+      ]
+    },
+    {
+      "name": "checkbox",
+      "type": "registry:ui",
+      "title": "Checkbox",
+      "description": "A native checkbox in the theme.",
+      "registryDependencies": ["lucide-icon"],
+      "files": [
+        {
+          "path": "Checkbox.whip",
+          "type": "registry:ui",
+          "target": "@ui/Checkbox.whip"
+        }
+      ]
+    },
+    {
+      "name": "switch",
+      "type": "registry:ui",
+      "title": "Switch",
+      "description": "An on and off switch on a native checkbox.",
+      "files": [
+        {
+          "path": "Switch.whip",
+          "type": "registry:ui",
+          "target": "@ui/Switch.whip"
+        }
+      ]
+    },
+    {
+      "name": "radio-group",
+      "type": "registry:ui",
+      "title": "Radio Group",
+      "description": "Native radio buttons in a group.",
+      "files": [
+        {
+          "path": "RadioGroup.whip",
+          "type": "registry:ui",
+          "target": "@ui/RadioGroup.whip"
+        },
+        {
+          "path": "RadioGroupItem.whip",
+          "type": "registry:ui",
+          "target": "@ui/RadioGroupItem.whip"
+        }
+      ]
+    },
+    {
+      "name": "progress",
+      "type": "registry:ui",
+      "title": "Progress",
+      "description": "A progress bar on the native <progress>.",
+      "files": [
+        {
+          "path": "Progress.whip",
+          "type": "registry:ui",
+          "target": "@ui/Progress.whip"
+        }
+      ]
+    },
+    {
+      "name": "slider",
+      "type": "registry:ui",
+      "title": "Slider",
+      "description": "A range input in the theme.",
+      "files": [
+        {
+          "path": "Slider.whip",
+          "type": "registry:ui",
+          "target": "@ui/Slider.whip"
+        }
+      ]
+    },
+    {
+      "name": "select",
+      "type": "registry:ui",
+      "title": "Select",
+      "description": "A native select in the theme.",
+      "registryDependencies": ["input", "lucide-icon"],
+      "files": [
+        {
+          "path": "Select.whip",
+          "type": "registry:ui",
+          "target": "@ui/Select.whip"
+        },
+        {
+          "path": "SelectItem.whip",
+          "type": "registry:ui",
+          "target": "@ui/SelectItem.whip"
+        },
+        {
+          "path": "SelectGroup.whip",
+          "type": "registry:ui",
+          "target": "@ui/SelectGroup.whip"
+        }
+      ]
+    },
+    {
+      "name": "tabs",
+      "type": "registry:ui",
+      "title": "Tabs",
+      "description": "Tabs on the UI kit's accessible Tabs.",
+      "files": [
+        {
+          "path": "Tabs.whip",
+          "type": "registry:ui",
+          "target": "@ui/Tabs.whip"
+        },
+        {
+          "path": "TabsContent.whip",
+          "type": "registry:ui",
+          "target": "@ui/TabsContent.whip"
+        }
+      ]
+    },
+    {
+      "name": "accordion",
+      "type": "registry:ui",
+      "title": "Accordion",
+      "description": "Sections that open and close, on the UI kit's Accordion.",
+      "files": [
+        {
+          "path": "Accordion.whip",
+          "type": "registry:ui",
+          "target": "@ui/Accordion.whip"
+        },
+        {
+          "path": "AccordionItem.whip",
+          "type": "registry:ui",
+          "target": "@ui/AccordionItem.whip"
+        }
+      ]
+    },
+    {
+      "name": "dropdown-menu",
+      "type": "registry:ui",
+      "title": "Dropdown Menu",
+      "description": "A menu button on the UI kit's DropdownMenu.",
+      "files": [
+        {
+          "path": "DropdownMenu.whip",
+          "type": "registry:ui",
+          "target": "@ui/DropdownMenu.whip"
+        }
+      ]
+    },
+    {
+      "name": "popover",
+      "type": "registry:ui",
+      "title": "Popover",
+      "description": "A panel next to its button, on the UI kit's Popover.",
+      "files": [
+        {
+          "path": "Popover.whip",
+          "type": "registry:ui",
+          "target": "@ui/Popover.whip"
+        }
+      ]
+    },
+    {
+      "name": "tooltip",
+      "type": "registry:ui",
+      "title": "Tooltip",
+      "description": "A description on hover and focus, on the UI kit's Tooltip.",
+      "files": [
+        {
+          "path": "Tooltip.whip",
+          "type": "registry:ui",
+          "target": "@ui/Tooltip.whip"
+        }
+      ]
+    },
+    {
+      "name": "combobox",
+      "type": "registry:ui",
+      "title": "Combobox",
+      "description": "A text field with a filtered list, on the UI kit's Combobox.",
+      "files": [
+        {
+          "path": "Combobox.whip",
+          "type": "registry:ui",
+          "target": "@ui/Combobox.whip"
+        }
+      ]
+    },
+    {
+      "name": "command",
+      "type": "registry:ui",
+      "title": "Command",
+      "description": "A command menu in a dialog, on the UI kit's CommandPalette.",
+      "files": [
+        {
+          "path": "CommandDialog.whip",
+          "type": "registry:ui",
+          "target": "@ui/CommandDialog.whip"
+        }
+      ]
+    },
+    {
+      "name": "data-table",
+      "type": "registry:ui",
+      "title": "Data Table",
+      "description": "Sorting, filtering, paging and selection, on the UI kit's DataTable.",
+      "files": [
+        {
+          "path": "DataTable.whip",
+          "type": "registry:ui",
+          "target": "@ui/DataTable.whip"
+        }
+      ]
+    },
+    {
+      "name": "sonner",
+      "type": "registry:ui",
+      "title": "Sonner",
+      "description": "Toasts in the theme, on Whippet's built-in toasts.",
+      "files": [
+        {
+          "path": "Toaster.whip",
+          "type": "registry:ui",
+          "target": "@ui/Toaster.whip"
+        },
+        {
+          "path": "sonner.css",
+          "type": "registry:ui",
+          "target": "@ui/sonner.css"
+        }
+      ]
+    },
+    {
+      "name": "form",
+      "type": "registry:ui",
+      "title": "Form",
+      "description": "Labels, descriptions and messages for defineForm fields.",
+      "files": [
+        {
+          "path": "FormItem.whip",
+          "type": "registry:ui",
+          "target": "@ui/FormItem.whip"
+        },
+        {
+          "path": "FormLabel.whip",
+          "type": "registry:ui",
+          "target": "@ui/FormLabel.whip"
+        },
+        {
+          "path": "FormDescription.whip",
+          "type": "registry:ui",
+          "target": "@ui/FormDescription.whip"
+        },
+        {
+          "path": "FormMessage.whip",
+          "type": "registry:ui",
+          "target": "@ui/FormMessage.whip"
+        },
+        {
+          "path": "FormField.whip",
+          "type": "registry:ui",
+          "target": "@ui/FormField.whip"
+        }
+      ]
+    }
+  ]
+}

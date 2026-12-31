@@ -1,0 +1,44 @@
+// LucideIcon (decision 0661): the few Lucide icons the port draws (ISC licence, see ./LICENSE.md), inline, so they
+// need no icon set, no request and no image source in the Content Security Policy. They are decorative: the
+// control around them has the accessible name.
+@props
+  name: "x" | "check" | "chevron-down" | "chevron-up" | "chevron-left" | "chevron-right" | "ellipsis" | "circle" | "search" | "minus"
+  class: string = "size-4"
+
+svg(
+  class={className}
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+  focusable="false"
+)
+  @match name
+    @case "x"
+      path(d="M18 6 6 18")
+      path(d="m6 6 12 12")
+    @case "check"
+      path(d="M20 6 9 17l-5-5")
+    @case "chevron-down"
+      path(d="m6 9 6 6 6-6")
+    @case "chevron-up"
+      path(d="m18 15-6-6-6 6")
+    @case "chevron-left"
+      path(d="m15 18-6-6 6-6")
+    @case "chevron-right"
+      path(d="m9 18 6-6-6-6")
+    @case "ellipsis"
+      circle(cx="12" cy="12" r="1")
+      circle(cx="19" cy="12" r="1")
+      circle(cx="5" cy="12" r="1")
+    @case "circle"
+      circle(cx="12" cy="12" r="10")
+    @case "search"
+      circle(cx="11" cy="11" r="8")
+      path(d="m21 21-4.3-4.3")
+    @case "minus"
+      path(d="M5 12h14")

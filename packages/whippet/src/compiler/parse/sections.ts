@@ -51,7 +51,16 @@ export function parseSection(ctx: Context, index: number, level: number, head: D
       const props: Prop[] = [];
       eachLine(ctx, level + 1, (line) => {
         const prop = parseProp(ctx, line);
-        if (prop !== null) props.push(prop);
+        if (prop?.rest === true && props.some((other) => other.rest === true)) {
+          report(
+            ctx,
+            "WHIP2008",
+            prop.span.start.offset,
+            prop.span.end.offset,
+            "A component has one rest prop: it already collects every attribute that is not a prop.",
+            "Remove this line.",
+          );
+        } else if (prop !== null) props.push(prop);
         rejectIndented(ctx, level + 1, "A prop");
       });
       if (keep) ctx.sections.props = { kind: "PropsSection", props, span: sectionSpan(ctx, head) };
@@ -242,6 +251,7 @@ function parseProp(ctx: Context, index: number): Prop | null {
   const line = lineAt(ctx, index);
   const { end } = codeLineEnd(ctx, line.contentStart);
   consumeThrough(ctx, end);
+  if (source.startsWith("...", line.contentStart)) return parseRestProp(ctx, line.contentStart, end);
   const nameEnd = readIdentifier(source, line.contentStart);
   const name = source.slice(line.contentStart, nameEnd);
   const colon = skipSpaces(source, nameEnd, end);
@@ -273,6 +283,32 @@ function parseProp(ctx: Context, index: number): Prop | null {
   const defaultValue = equals === -1 ? null : codeAt(ctx, equals + 1, end, "expression");
   const stop = defaultValue?.span.end.offset ?? type.span.end.offset;
   return { kind: "Prop", name, type, defaultValue, span: span(ctx, line.contentStart, stop) };
+}
+
+/** The type every rest prop has: the attributes are whatever the caller wrote (decision 0652). */
+export const REST_PROP_TYPE = "Readonly<Record<string, unknown>>";
+
+/** `...attrs`: the attributes of a call that are not declared props (decision 0652). */
+function parseRestProp(ctx: Context, start: number, end: number): Prop | null {
+  const { source } = ctx;
+  const nameStart = start + 3;
+  const nameEnd = readIdentifier(source, nameStart);
+  const name = source.slice(nameStart, nameEnd);
+  const rest = trimRange(source, nameEnd, end);
+  if (name === "" || rest[0] !== rest[1]) {
+    report(
+      ctx,
+      "WHIP2008",
+      start,
+      trimRange(source, start, end)[1],
+      "A rest prop is a name alone, as in `...attrs`: its type is always the attributes the caller wrote.",
+      "Write `...attrs` and spread it on an element with `{...attrs}`.",
+    );
+    return null;
+  }
+  const at = span(ctx, nameStart, nameEnd);
+  const type = { kind: "Code", code: REST_PROP_TYPE, span: at, lineStarts: [nameStart] } as const;
+  return { kind: "Prop", name, type, defaultValue: null, span: span(ctx, start, nameEnd), rest: true };
 }
 
 /** `@style [css|scss|sass|less] [global]` followed by the stylesheet, taken verbatim. */

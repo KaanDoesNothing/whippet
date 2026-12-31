@@ -1,0 +1,17 @@
+@import { badgeVariants } from "./badge-variants"
+
+// Badge (decision 0655), shadcn/ui's badge: a span, or a link with `href`.
+@props
+  variant: "default" | "secondary" | "destructive" | "outline" | "ghost" | "link" = "default"
+  href: string | null = null
+  class: string = ""
+  ...attrs
+
+@let classes = badgeVariants({ variant, class: className })
+
+@if href !== null
+  a(href={href} class={classes} data-slot="badge" data-variant={variant} {...attrs})
+    @children
+@else
+  span(class={classes} data-slot="badge" data-variant={variant} {...attrs})
+    @children

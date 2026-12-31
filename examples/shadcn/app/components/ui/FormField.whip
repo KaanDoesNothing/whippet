@@ -1,0 +1,22 @@
+@import FormDescription from "./FormDescription.whip"
+@import FormItem from "./FormItem.whip"
+@import FormLabel from "./FormLabel.whip"
+@import FormMessage from "./FormMessage.whip"
+
+// FormField (decision 0660), shadcn/ui's form field for `defineForm`: a FormItem with the label, your control (the
+// content), the description and the message. The control's id is `name`; give it
+// `aria-describedby="<name>-description <name>-message"` and `aria-invalid` when `error` is set. `describedBy`
+// spells that list for you.
+@props
+  name: string
+  label: string
+  description: string | null = null
+  error: string | null = null
+  class: string = ""
+
+FormItem(class={className})
+  FormLabel(for={name} invalid={error !== null}) {label}
+  @children
+  @if description !== null
+    FormDescription(for={name}) {description}
+  FormMessage(for={name} message={error})

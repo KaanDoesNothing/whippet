@@ -1,0 +1,6 @@
+@import Label from "whippet-lang/ui/shadcn/Label.whip"
+@import Textarea from "whippet-lang/ui/shadcn/Textarea.whip"
+
+div(class="grid max-w-sm gap-2")
+  Label(for="sample-message") Message
+  Textarea(id="sample-message" name="message" placeholder="Type your message here.")

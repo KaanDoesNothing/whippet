@@ -1,0 +1,10 @@
+@import Button from "whippet-lang/ui/shadcn/Button.whip"
+
+div(class="flex flex-wrap items-center gap-2")
+  Button Default
+  Button(variant="secondary") Secondary
+  Button(variant="outline") Outline
+  Button(variant="ghost") Ghost
+  Button(variant="destructive") Destructive
+  Button(variant="link" href="/shadcn/overview") Link
+  Button(size="sm" variant="outline" aria-label="Small button") Small

@@ -1,0 +1,17 @@
+@import { cn } from "whippet-lang/ui"
+
+// FormMessage (decision 0660), from shadcn/ui (MIT): the field's error, from `defineForm` (`errors.<field>` in a live
+// action, or the messages of a refused post). Its id is `<for>-message`, always on the page so the control's
+// `aria-describedby` can name it; it is empty while there is no message.
+@props
+  for: string
+  message: string | null = null
+  class: string = ""
+  ...attrs
+
+p(
+  id="{htmlFor}-message"
+  class={cn("text-sm text-destructive empty:hidden", className)}
+  data-slot="form-message"
+  {...attrs}
+) {message ?? ""}

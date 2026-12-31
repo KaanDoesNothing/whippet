@@ -1,0 +1,17 @@
+@import { cn } from "whippet-lang/ui"
+@import LucideIcon from "./LucideIcon.whip"
+
+// BreadcrumbEllipsis (decision 0655), from shadcn/ui (MIT): stands for pages left out of a long trail.
+@props
+  label: string = "More"
+  class: string = ""
+  ...attrs
+
+span(
+  class={cn("flex size-9 items-center justify-center", className)}
+  data-slot="breadcrumb-ellipsis"
+  role="presentation"
+  {...attrs}
+)
+  LucideIcon(name="ellipsis")
+  span.sr-only {label}

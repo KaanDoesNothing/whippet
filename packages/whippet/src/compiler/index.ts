@@ -18,6 +18,7 @@ import { withParseCache } from "./ts";
 export type { Diagnostic, DiagnosticCode, Position, Span } from "./diagnostics";
 // The formatter (prettier-plugin-whippet) prints from the syntax tree, so it needs the parser and node types.
 export { parse, type ParseResult } from "./parser";
+export { propLocal } from "./props";
 export type * as ast from "./ast";
 export {
   compileMarkdown,

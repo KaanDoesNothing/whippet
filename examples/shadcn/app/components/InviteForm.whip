@@ -1,0 +1,29 @@
+@import { buttonVariants } from "./ui/button-variants"
+@import FormField from "./ui/FormField.whip"
+@import { inputVariants } from "./ui/input-variants"
+@import { invite } from "../forms"
+
+// A live form (decision 0660): the action checks the address with `defineForm`, shows the message under the field,
+// and sends a toast when it is done. The field uses `inputVariants()`, because `bind:value` goes on the element.
+@server
+  state email: t.String({ maxLength: 254 }) = ""
+
+  // eslint-disable-next-line whippet/require-guard -- a demo form: anyone may send an invitation.
+  action send()
+    const result = await invite.parse({ email })
+    if (!result.ok) return fail(result.errors)
+    dispatch("toast", { message: `Invitation sent to ${result.data.email}.`, tone: "success" })
+    email = ""
+
+form#invite(class="flex flex-col gap-4 sm:flex-row sm:items-start" novalidate on:submit.prevent={send()})
+  FormField(name="invite-email" label="Email address" error={errors.email ?? null} class="flex-1")
+    input#invite-email(
+      class={inputVariants()}
+      type="email"
+      name="email"
+      autocomplete="email"
+      bind:value={email}
+      aria-invalid={errors.email === undefined ? null : "true"}
+      aria-describedby="invite-email-message"
+    )
+  button(type="submit" class={buttonVariants({ class: "sm:mt-6" })} disabled={pending(send)}) Send invite

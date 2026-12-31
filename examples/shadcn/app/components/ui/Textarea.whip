@@ -1,0 +1,10 @@
+@import { textareaVariants } from "./input-variants"
+
+// Textarea (decision 0655), shadcn/ui's textarea, growing with its content where the browser supports
+// `field-sizing`. `value` becomes its text.
+@props
+  value: string = ""
+  class: string = ""
+  ...attrs
+
+textarea(class={textareaVariants({ class: className })} data-slot="textarea" {...attrs}) {value}

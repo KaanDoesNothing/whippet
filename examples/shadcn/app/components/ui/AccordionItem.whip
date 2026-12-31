@@ -1,0 +1,12 @@
+@import KitAccordionItem from "whippet-lang/ui/AccordionItem.whip"
+
+// AccordionItem (decision 0658), from shadcn/ui (MIT): one section, with `title` as its trigger. `value` is its id
+// on the page; `open` shows it first.
+@props
+  value: string
+  title: string
+  open: boolean = false
+  level: number = 3
+
+KitAccordionItem(id={value} title={title} open={open} level={level})
+  @children

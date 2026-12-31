@@ -1,0 +1,21 @@
+@import Table from "whippet-lang/ui/shadcn/Table.whip"
+@import TableBody from "whippet-lang/ui/shadcn/TableBody.whip"
+@import TableCaption from "whippet-lang/ui/shadcn/TableCaption.whip"
+@import TableCell from "whippet-lang/ui/shadcn/TableCell.whip"
+@import TableHead from "whippet-lang/ui/shadcn/TableHead.whip"
+@import TableHeader from "whippet-lang/ui/shadcn/TableHeader.whip"
+@import TableRow from "whippet-lang/ui/shadcn/TableRow.whip"
+
+Table
+  TableCaption A list of recent invoices.
+  TableHeader
+    TableRow
+      TableHead Invoice
+      TableHead Status
+      TableHead(class="text-right") Amount
+  TableBody
+    @for invoice in [{ id: "INV001", status: "Paid", amount: "$250.00" }, { id: "INV002", status: "Pending", amount: "$150.00" }] key invoice.id
+      TableRow
+        TableCell(class="font-medium") {invoice.id}
+        TableCell {invoice.status}
+        TableCell(class="text-right") {invoice.amount}

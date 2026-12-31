@@ -1,0 +1,3 @@
+@import CommandDialog from "whippet-lang/ui/shadcn/CommandDialog.whip"
+
+CommandDialog(id="sample-command" items={[{ id: "docs", label: "Documentation", href: "/shadcn/overview", group: "Pages" }, { id: "theme", label: "Toggle theme", group: "Actions" }]})

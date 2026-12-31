@@ -31,6 +31,7 @@ import { liveElement, needsRewrite } from "./live/element";
 import { fileNames } from "./live/names";
 import type { MarkdownBlockParts } from "./markdown/template-block";
 import { splitParams, type Param } from "./codegen/scan";
+import { propPattern } from "./props";
 import { block, createWriter, expr, flush, fresh, html, js, line, type Writer } from "./codegen/writer";
 
 /** Options for {@link generate}. */
@@ -263,12 +264,16 @@ const endable = (code: string): string =>
  */
 function propsCode(params: readonly Param[]): { type: string; destructure: string | null; pattern: string | null } {
   if (params.length === 0) return { type: "Record<string, never>", destructure: null, pattern: null };
+  // A rest prop (decision 0652) lets the type take any other attribute; `class` is read as `className` (0651).
   const fields = params.map((param) => {
+    if (param.rest === true) return "readonly [attribute: string]: unknown";
     const optional = param.optional || param.defaultValue !== null ? "?" : "";
-    return `readonly ${param.name}${optional}: ${endable(param.type ?? "unknown")}`;
+    return `readonly ${propKey(param.name)}${optional}: ${endable(param.type ?? "unknown")}`;
   });
-  const names = params.map((param) =>
-    param.defaultValue === null ? param.name : `${param.name} = (${endable(param.defaultValue)})`,
+  // A rest element must come last in a destructuring, wherever its line is.
+  const ordered = [...params.filter((param) => param.rest !== true), ...params.filter((param) => param.rest === true)];
+  const names = ordered.map((param) =>
+    param.defaultValue === null ? propPattern(param) : `${propPattern(param)} = (${endable(param.defaultValue)})`,
   );
   const pattern = `const { ${names.join(", ")} }`;
   return { type: `{ ${fields.join("; ")} }`, destructure: `${pattern} = $props;`, pattern };
@@ -281,6 +286,7 @@ function fileParams(props: PropsSection | null): Param[] {
     type: prop.type.code,
     defaultValue: prop.defaultValue?.code ?? null,
     offset: 0,
+    ...(prop.rest === true ? { rest: true as const } : {}),
   }));
 }
 

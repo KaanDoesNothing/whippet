@@ -1,0 +1,17 @@
+@import AlertDialog from "whippet-lang/ui/shadcn/AlertDialog.whip"
+@import AlertDialogAction from "whippet-lang/ui/shadcn/AlertDialogAction.whip"
+@import AlertDialogCancel from "whippet-lang/ui/shadcn/AlertDialogCancel.whip"
+@import AlertDialogDescription from "whippet-lang/ui/shadcn/AlertDialogDescription.whip"
+@import AlertDialogFooter from "whippet-lang/ui/shadcn/AlertDialogFooter.whip"
+@import AlertDialogHeader from "whippet-lang/ui/shadcn/AlertDialogHeader.whip"
+@import AlertDialogTitle from "whippet-lang/ui/shadcn/AlertDialogTitle.whip"
+@import AlertDialogTrigger from "whippet-lang/ui/shadcn/AlertDialogTrigger.whip"
+
+AlertDialogTrigger(for="sample-delete" variant="outline") Delete account
+AlertDialog(id="sample-delete")
+  AlertDialogHeader
+    AlertDialogTitle(for="sample-delete") Are you absolutely sure?
+    AlertDialogDescription(for="sample-delete") This cannot be undone.
+  AlertDialogFooter
+    AlertDialogCancel(for="sample-delete") Cancel
+    AlertDialogAction(for="sample-delete" variant="destructive") Continue

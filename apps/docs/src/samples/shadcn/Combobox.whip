@@ -1,0 +1,3 @@
+@import Combobox from "whippet-lang/ui/shadcn/Combobox.whip"
+
+Combobox(id="sample-framework" label="Framework" name="framework" options={[{ value: "whippet", label: "Whippet" }, { value: "astro", label: "Astro" }, { value: "nuxt", label: "Nuxt" }]} placeholder="Search frameworks" class="max-w-sm")

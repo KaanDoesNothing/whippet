@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// PaginationContent (decision 0655), from shadcn/ui (MIT). The list of page links.
+@props
+  class: string = ""
+  ...attrs
+
+ul(class={cn("flex flex-row items-center gap-1", className)} data-slot="pagination-content" {...attrs})
+  @children

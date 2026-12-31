@@ -1,0 +1,10 @@
+@import Sheet from "whippet-lang/ui/shadcn/Sheet.whip"
+@import SheetClose from "whippet-lang/ui/shadcn/SheetClose.whip"
+@import SheetFooter from "whippet-lang/ui/shadcn/SheetFooter.whip"
+@import SheetTrigger from "whippet-lang/ui/shadcn/SheetTrigger.whip"
+
+SheetTrigger(for="sample-sheet") Open sheet
+Sheet(id="sample-sheet" title="Edit profile" description="Make changes to your profile here.")
+  p(class="px-4 text-sm") Your settings go here.
+  SheetFooter
+    SheetClose(for="sample-sheet") Close

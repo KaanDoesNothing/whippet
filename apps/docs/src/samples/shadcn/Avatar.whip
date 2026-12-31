@@ -1,0 +1,11 @@
+@import Avatar from "whippet-lang/ui/shadcn/Avatar.whip"
+@import AvatarFallback from "whippet-lang/ui/shadcn/AvatarFallback.whip"
+@import AvatarGroup from "whippet-lang/ui/shadcn/AvatarGroup.whip"
+
+AvatarGroup
+  Avatar
+    AvatarFallback OM
+  Avatar
+    AvatarFallback JL
+  Avatar(size="lg")
+    AvatarFallback IN

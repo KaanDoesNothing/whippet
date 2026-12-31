@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// BreadcrumbPage (decision 0655), from shadcn/ui (MIT): the current page, marked with `aria-current`.
+@props
+  class: string = ""
+  ...attrs
+
+span(class={cn("font-normal text-foreground", className)} data-slot="breadcrumb-page" aria-current="page" {...attrs})
+  @children

@@ -1,6 +1,6 @@
 ---
 title: The whippet command
-description: "whippet dev, build, start, check, types, fmt, make, console, down and up: options, exit codes and environment variables."
+description: "whippet dev, build, start, check, types, fmt, make, ui, console, down and up: options, exit codes and environment variables."
 imports:
   Snippet: ../../../components/Snippet.whip
 ---
@@ -76,6 +76,12 @@ Formats .whip files in place, or with `--check` only reports the ones that are n
 `whippet make <kind> <name> [--force] [--root <dir>]`, or `whippet make:<kind> <name>`
 
 Writes a page, layout, component, live component, server route, middleware, model, migration, factory, seeder, job, event, listener, notification, email, policy, task, module or test from checked templates. An existing file is never replaced without `--force`: the command exits with 1 and writes nothing. `whippet make list` shows every kind, including those modules add. See [generators](/guides/generators).
+
+## whippet ui
+
+`whippet ui init [--base-color <name>] [--css <path>] [--force]`, `whippet ui add <names...> [--all] [--overwrite] [--yes]` and `whippet ui list`, each with `[--registry <url>] [--root <dir>]`
+
+Sets a project up for the [shadcn/ui port](/shadcn/overview) and copies its components into `app/components/ui/`. `add` prints every file before writing, never replaces a file you changed without `--overwrite` (it exits with 1 and writes nothing), and writes files from a remote registry only with `--yes`. See [whippet ui](/shadcn/cli).
 
 ## whippet console
 

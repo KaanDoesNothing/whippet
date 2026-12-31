@@ -1,0 +1,6 @@
+@import Label from "whippet-lang/ui/shadcn/Label.whip"
+@import Switch from "whippet-lang/ui/shadcn/Switch.whip"
+
+div(class="flex items-center gap-3")
+  Switch(id="sample-airplane" name="airplane")
+  Label(for="sample-airplane") Airplane mode

@@ -1,0 +1,3 @@
+@import Progress from "whippet-lang/ui/shadcn/Progress.whip"
+
+Progress(value={60} aria-label="Upload" class="max-w-sm")

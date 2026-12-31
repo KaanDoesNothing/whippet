@@ -1,0 +1,15 @@
+@import { cn } from "whippet-lang/ui"
+@import KitPopover from "whippet-lang/ui/Popover.whip"
+
+// Popover (decision 0658), shadcn/ui's popover on the UI kit's Popover: a button (`label`) and a panel built on the
+// browser's `popover` attribute, closed by Escape or a click outside, with no script.
+@props
+  id: string
+  label: string
+  title: string | null = null
+  class: string = ""
+  ...attrs
+
+div(class={cn("inline-block", className)} data-slot="popover" {...attrs})
+  KitPopover(id={id} label={label} title={title})
+    @children

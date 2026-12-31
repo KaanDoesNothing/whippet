@@ -1,0 +1,23 @@
+@import Button from "./Button.whip"
+@import type { ButtonSize, ButtonVariant } from "./button-variants"
+
+// AlertDialogCancel (decision 0656), from shadcn/ui (MIT): the button that says no. It closes the AlertDialog
+// (`for`) and gets the focus when the dialog opens, so a quick Enter never confirms by accident (WAI-ARIA).
+@props
+  for: string
+  variant: ButtonVariant = "outline"
+  size: ButtonSize = "default"
+  class: string = ""
+  ...attrs
+
+Button(
+  variant={variant}
+  size={size}
+  class={className}
+  commandfor={htmlFor}
+  command="close"
+  autofocus={true}
+  data-slot="alert-dialog-cancel"
+  {...attrs}
+)
+  @children

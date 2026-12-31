@@ -1,0 +1,11 @@
+@import { cn } from "whippet-lang/ui"
+
+// AlertDialogTitle (decision 0656), from shadcn/ui (MIT). The question. `for` is the id of the dialog, which this names
+// (`aria-labelledby`).
+@props
+  for: string
+  class: string = ""
+  ...attrs
+
+h2(id="{htmlFor}-title" class={cn("text-lg font-semibold", className)} data-slot="alert-dialog-title" {...attrs})
+  @children

@@ -1,0 +1,128 @@
+@import Accordion from "../components/ui/Accordion.whip"
+@import AccordionItem from "../components/ui/AccordionItem.whip"
+@import Alert from "../components/ui/Alert.whip"
+@import AlertDescription from "../components/ui/AlertDescription.whip"
+@import AlertTitle from "../components/ui/AlertTitle.whip"
+@import Button from "../components/ui/Button.whip"
+@import Card from "../components/ui/Card.whip"
+@import CardContent from "../components/ui/CardContent.whip"
+@import CardDescription from "../components/ui/CardDescription.whip"
+@import CardHeader from "../components/ui/CardHeader.whip"
+@import CardTitle from "../components/ui/CardTitle.whip"
+@import Checkbox from "../components/ui/Checkbox.whip"
+@import FormField from "../components/ui/FormField.whip"
+@import FormItem from "../components/ui/FormItem.whip"
+@import FormMessage from "../components/ui/FormMessage.whip"
+@import Input from "../components/ui/Input.whip"
+@import Label from "../components/ui/Label.whip"
+@import RadioGroup from "../components/ui/RadioGroup.whip"
+@import RadioGroupItem from "../components/ui/RadioGroupItem.whip"
+@import Select from "../components/ui/Select.whip"
+@import SelectItem from "../components/ui/SelectItem.whip"
+@import Switch from "../components/ui/Switch.whip"
+@import Textarea from "../components/ui/Textarea.whip"
+@import DangerZone from "../components/DangerZone.whip"
+@import InviteForm from "../components/InviteForm.whip"
+@import { profile } from "../forms"
+
+@route
+  query: t.Object({ saved: t.Optional(t.Literal("1")) })
+  // After a refused post: what was typed and a message per field, read once (decision 0452).
+  load submitted = await profile.submitted()
+  load title = "Settings"
+
+@let values = submitted.values
+@let errors = submitted.errors
+@let text = (name: string, fallback: string) => {
+  const value = values[name];
+  return typeof value === "string" ? value : fallback;
+}
+@let described = (name: string) => `${name}-description ${name}-message`
+
+h1(class="mb-6 text-3xl font-semibold tracking-tight") Settings
+
+@if query.saved
+  Alert(role="status" class="mb-6")
+    AlertTitle Profile saved
+    AlertDescription Your changes are live.
+
+div(class="grid gap-6 lg:grid-cols-[2fr_1fr]")
+  Card
+    CardHeader
+      CardTitle(level={2}) Profile
+      CardDescription This form works without JavaScript; the server checks it with defineForm.
+    CardContent
+      form#profile(method="post" action="/api/profile" novalidate class="grid gap-6")
+        FormField(name="name" label="Name" description="Shown on your public profile." error={errors.name ?? null})
+          Input(
+            id="name"
+            name="name"
+            autocomplete="name"
+            value={text("name", "Ada Lovelace")}
+            aria-invalid={errors.name === undefined ? null : "true"}
+            aria-describedby={described("name")}
+          )
+        FormField(name="email" label="Email" error={errors.email ?? null})
+          Input(
+            id="email"
+            type="email"
+            name="email"
+            autocomplete="email"
+            value={text("email", "ada@example.com")}
+            aria-invalid={errors.email === undefined ? null : "true"}
+            aria-describedby="email-message"
+          )
+        FormField(name="bio" label="Bio" description="At most 160 characters." error={errors.bio ?? null})
+          Textarea(id="bio" name="bio" value={text("bio", "")} aria-describedby={described("bio")})
+        FormField(name="role" label="Role" error={errors.role ?? null})
+          Select(id="role" name="role" aria-describedby="role-message")
+            @for role in ["developer", "designer", "manager"] key role
+              SelectItem(value={role} selected={text("role", "developer") === role}) {role[0]?.toUpperCase()}{role.slice(1)}
+        FormItem
+          span#plan-label(class="text-sm leading-none font-medium") Plan
+          RadioGroup(aria-labelledby="plan-label" class="sm:grid-cols-3")
+            @for plan in ["free", "pro", "team"] key plan
+              div(class="flex items-center gap-2")
+                RadioGroupItem(id="plan-{plan}" name="plan" value={plan} checked={text("plan", "pro") === plan})
+                Label(for="plan-{plan}") {plan[0]?.toUpperCase()}{plan.slice(1)}
+          FormMessage(for="plan" message={errors.plan ?? null})
+        div(class="flex items-center justify-between gap-4 rounded-lg border p-4")
+          div(class="grid gap-1")
+            Label(for="notifications") Email notifications
+            p(class="text-sm text-muted-foreground") News about your account.
+          Switch(id="notifications" name="notifications" checked={text("notifications", "on") === "on"})
+        FormItem
+          div(class="flex items-center gap-3")
+            Checkbox(
+              id="terms"
+              name="terms"
+              value="on"
+              checked={text("terms", "") === "on"}
+              aria-invalid={errors.terms === undefined ? null : "true"}
+              aria-describedby="terms-message"
+            )
+            Label(for="terms") Accept the terms
+          FormMessage(for="terms" message={errors.terms ?? null})
+        div
+          Button(type="submit") Save profile
+  div(class="grid content-start gap-6")
+    Card
+      CardHeader
+        CardTitle(level={2}) Invite a teammate
+        CardDescription A live form: the message and the toast come from an action.
+      CardContent
+        InviteForm
+    Card
+      CardHeader
+        CardTitle(level={2}) Danger zone
+      CardContent
+        DangerZone
+    Card
+      CardHeader
+        CardTitle(level={2}) Questions
+      CardContent
+        Accordion(id="faq" type="single")
+          AccordionItem(value="faq-export" title="Can I export my data?" open={true})
+            p Yes. Every table has an export in its menu.
+          AccordionItem(value="faq-delete" title="What happens when I archive a project?")
+            p Its pages go offline; you can restore it for 30 days.

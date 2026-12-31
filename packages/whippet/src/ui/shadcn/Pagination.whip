@@ -1,0 +1,10 @@
+@import { cn } from "whippet-lang/ui"
+
+// Pagination (decision 0655), shadcn/ui's pagination: a `nav` around PaginationContent.
+@props
+  label: string = "pagination"
+  class: string = ""
+  ...attrs
+
+nav(aria-label={label} class={cn("mx-auto flex w-full justify-center", className)} data-slot="pagination" {...attrs})
+  @children

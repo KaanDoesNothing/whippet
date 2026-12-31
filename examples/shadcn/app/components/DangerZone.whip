@@ -1,0 +1,30 @@
+@import AlertDialog from "./ui/AlertDialog.whip"
+@import AlertDialogAction from "./ui/AlertDialogAction.whip"
+@import AlertDialogCancel from "./ui/AlertDialogCancel.whip"
+@import AlertDialogDescription from "./ui/AlertDialogDescription.whip"
+@import AlertDialogFooter from "./ui/AlertDialogFooter.whip"
+@import AlertDialogHeader from "./ui/AlertDialogHeader.whip"
+@import AlertDialogTitle from "./ui/AlertDialogTitle.whip"
+@import AlertDialogTrigger from "./ui/AlertDialogTrigger.whip"
+
+// An alert dialog that runs a live action: its form uses `method="dialog"`, so submitting closes the dialog, and
+// the submit handler runs the action, which answers with a toast.
+@server
+  state archived = false
+
+  // eslint-disable-next-line whippet/require-guard -- a demo: the project is not real.
+  action archive()
+    archived = true
+    dispatch("toast", { message: "The project was archived.", tone: "warning" })
+
+div(class="flex items-center justify-between gap-4")
+  p#project-state(class="text-sm text-muted-foreground") {archived ? "Archived" : "Active"}
+  AlertDialogTrigger(for="archive" variant="destructive" disabled={archived}) Archive project
+  AlertDialog(id="archive")
+    form(method="dialog" class="contents" on:submit={archive()})
+      AlertDialogHeader
+        AlertDialogTitle(for="archive") Archive this project?
+        AlertDialogDescription(for="archive") Its pages go offline. You can bring it back later.
+      AlertDialogFooter
+        AlertDialogCancel(for="archive" type="button") Cancel
+        AlertDialogAction(for="archive" type="submit" variant="destructive") Archive

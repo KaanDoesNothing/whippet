@@ -1,0 +1,13 @@
+@import { cn } from "whippet-lang/ui"
+
+// TableCell (decision 0655), from shadcn/ui (MIT). One cell.
+@props
+  class: string = ""
+  ...attrs
+
+td(
+  class={cn("p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]", className)}
+  data-slot="table-cell"
+  {...attrs}
+)
+  @children

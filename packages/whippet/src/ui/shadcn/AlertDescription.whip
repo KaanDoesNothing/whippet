@@ -1,0 +1,13 @@
+@import { cn } from "whippet-lang/ui"
+
+// AlertDescription (decision 0655), from shadcn/ui (MIT). The alert's text.
+@props
+  class: string = ""
+  ...attrs
+
+div(
+  class={cn("col-start-2 grid justify-items-start gap-1 text-sm text-muted-foreground [&_p]:leading-relaxed", className)}
+  data-slot="alert-description"
+  {...attrs}
+)
+  @children

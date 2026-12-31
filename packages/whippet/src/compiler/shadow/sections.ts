@@ -13,6 +13,7 @@ import type { Code, Fetch, File, LocalComponent, Prop, RouteSchema, State } from
 import { failKeys } from "../live/errors";
 import { sourceOffset } from "../parse/code";
 import { splitParams, type Param } from "../codegen/scan";
+import { propLocal } from "../props";
 import { emit, emitCode, emitExpression, emitMapped, emitName, fresh, type Emitter } from "./emitter";
 
 /** Copies each `@import` statement, mapped, ending with a semicolon. */
@@ -31,6 +32,11 @@ export function emitPropsType(e: Emitter, props: readonly Prop[]): void {
   }
   emit(e, "{\n");
   for (const prop of props) {
+    // A rest prop (decision 0652) takes every other attribute of a call.
+    if (prop.rest === true) {
+      emit(e, "readonly [attribute: string]: unknown\n;\n");
+      continue;
+    }
     emit(e, "readonly ");
     emitMapped(e, prop.name, prop.span.start.offset, prop.span.start.offset + prop.name.length);
     emit(e, prop.defaultValue === null ? ": " : "?: ");
@@ -44,8 +50,18 @@ export function emitPropsType(e: Emitter, props: readonly Prop[]): void {
 export function emitPropsDestructure(e: Emitter, props: readonly Prop[]): void {
   if (props.length === 0) return;
   emit(e, "const {\n");
-  for (const prop of props) {
-    emitMapped(e, prop.name, prop.span.start.offset, prop.span.start.offset + prop.name.length);
+  // A rest element must come last in a destructuring, wherever its line is.
+  const ordered = [...props.filter((prop) => prop.rest !== true), ...props.filter((prop) => prop.rest === true)];
+  for (const prop of ordered) {
+    if (prop.rest === true) {
+      emit(e, "...");
+      emitMapped(e, prop.name, prop.type.span.start.offset, prop.type.span.end.offset);
+      emit(e, "\n");
+      continue;
+    }
+    // `class` is read as `className` (decision 0651).
+    if (propLocal(prop.name) !== prop.name) emit(e, `${prop.name}: `);
+    emitMapped(e, propLocal(prop.name), prop.span.start.offset, prop.span.start.offset + prop.name.length);
     if (prop.defaultValue !== null) {
       emit(e, " = ");
       emitExpression(e, prop.defaultValue);
