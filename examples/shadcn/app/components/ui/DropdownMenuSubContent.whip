@@ -1,0 +1,10 @@
+@import DropdownMenuItem from "./DropdownMenuItem.whip"
+@import DropdownMenuCheckboxItem from "./DropdownMenuCheckboxItem.whip"
+@import DropdownMenuRadioGroup from "./DropdownMenuRadioGroup.whip"
+@import DropdownMenuLabel from "./DropdownMenuLabel.whip"
+@import DropdownMenuSeparator from "./DropdownMenuSeparator.whip"
+
+// DropdownMenuSubContent (decision 0691), the items of a DropdownMenuSub. A DropdownMenuGroup may hold a submenu, so
+// a submenu's content lists items directly: parts that hold each other would be a type that refers to itself.
+@props
+  children: DropdownMenuItem | DropdownMenuCheckboxItem | DropdownMenuRadioGroup | DropdownMenuLabel | DropdownMenuSeparator

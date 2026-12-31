@@ -12,13 +12,30 @@
 @import Button from "./ui/Button.whip"
 @import { toast } from "whippet-lang/client"
 @import ToggleGroup from "./ui/ToggleGroup.whip"
+@import ToggleGroupItem from "./ui/ToggleGroupItem.whip"
+@import DropdownMenuItem from "./ui/DropdownMenuItem.whip"
+@import DropdownMenuCheckboxItem from "./ui/DropdownMenuCheckboxItem.whip"
+@import DropdownMenuRadioGroup from "./ui/DropdownMenuRadioGroup.whip"
+@import DropdownMenuRadioItem from "./ui/DropdownMenuRadioItem.whip"
+@import DropdownMenuLabel from "./ui/DropdownMenuLabel.whip"
+@import DropdownMenuSeparator from "./ui/DropdownMenuSeparator.whip"
+@import DropdownMenuSub from "./ui/DropdownMenuSub.whip"
+@import DropdownMenuSubTrigger from "./ui/DropdownMenuSubTrigger.whip"
+@import DropdownMenuSubContent from "./ui/DropdownMenuSubContent.whip"
+@import MenubarMenu from "./ui/MenubarMenu.whip"
+@import CommandGroup from "./ui/CommandGroup.whip"
+@import CommandItem from "./ui/CommandItem.whip"
 
-// The interactive components of decisions 0674 to 0677, each reporting what it sends through `on:` or `bind:` on
-// its call (decision 0671), so the browser tests can read the result.
+// The interactive components of decisions 0674 to 0677, written as nested parts (decisions 0690 and 0691), each
+// reporting what it sends through `on:` or `bind:` on its call or its parts (decision 0671), so the browser tests
+// can read the result.
 @client
   state bold = false
   state aligned: string[] = ["left"]
   state view = "nothing yet"
+  state statusBar = true
+  state activityBar = false
+  state panel = "top"
   state picked = "2026-12-15"
   state day = "2026-12-24"
   state code = ""
@@ -35,67 +52,55 @@ div(class="grid gap-8")
     div(class="flex flex-wrap items-center gap-4")
       Toggle(aria-label="Bold" variant="outline" bind:pressed={bold}) B
       p#bold-state(class="text-sm text-muted-foreground") Bold: {bold ? "on" : "off"}
-      ToggleGroup(
-        id="align"
-        label="Text alignment"
-        variant="outline"
-        items={[{ value: "left", label: "Left" }, { value: "center", label: "Center" }, { value: "right", label: "Right" }]}
-        bind:value={aligned}
-      )
+      ToggleGroup(id="align" label="Text alignment" variant="outline" bind:value={aligned})
+        ToggleGroupItem(value="left") Left
+        ToggleGroupItem(value="center") Center
+        ToggleGroupItem(value="right") Right
       p#align-state(class="text-sm text-muted-foreground") Aligned: {aligned.join(", ") || "none"}
   section(class="grid gap-3" aria-labelledby="menus-title")
     h2#menus-title(class="text-xl font-semibold") Menus
     div(class="flex flex-wrap items-center gap-4")
-      DropdownMenu(
-        id="view-menu"
-        label="View"
-        items={[
-          { type: "label", label: "Appearance" },
-          { type: "checkbox", label: "Status bar", value: "status", checked: true },
-          { type: "checkbox", label: "Activity bar", value: "activity" },
-          { type: "separator" },
-          { type: "radio", label: "Top", value: "top", group: "panel", checked: true },
-          { type: "radio", label: "Bottom", value: "bottom", group: "panel" },
-          { type: "separator" },
-          { type: "sub", label: "Share", items: [{ label: "Email", value: "email" }, { label: "Messages", value: "messages" }] },
-          { label: "Print", value: "print", shortcut: "Ctrl+P" },
-        ]}
-        on:menuselect={view = $event.detail}
-        on:checkedchange={view = `${$event.detail.value} ${$event.detail.checked ? "on" : "off"}`}
-        on:radiochange={view = `${$event.detail.group} ${$event.detail.value}`}
-      )
+      DropdownMenu(id="view-menu" label="View")
+        DropdownMenuLabel Appearance
+        DropdownMenuCheckboxItem(bind:checked={statusBar}) Status bar
+        DropdownMenuCheckboxItem(bind:checked={activityBar}) Activity bar
+        DropdownMenuSeparator
+        DropdownMenuRadioGroup(bind:value={panel})
+          DropdownMenuRadioItem(value="top") Top
+          DropdownMenuRadioItem(value="bottom") Bottom
+        DropdownMenuSeparator
+        DropdownMenuSub
+          DropdownMenuSubTrigger Share
+          DropdownMenuSubContent
+            DropdownMenuItem(value="email" on:select={view = $event.detail}) Email
+            DropdownMenuItem(value="messages" on:select={view = $event.detail}) Messages
+        DropdownMenuItem(value="print" shortcut="Ctrl+P" on:select={view = $event.detail}) Print
       p#view-state(class="text-sm text-muted-foreground") View: {view}
-    Menubar(
-      id="app-menubar"
-      label="Application"
-      menus={[
-        { label: "File", items: [{ label: "New tab", value: "new-tab" }, { label: "Close", value: "close" }] },
-        { label: "Edit", items: [{ label: "Undo", value: "undo" }, { label: "Redo", value: "redo" }] },
-        { label: "Help", items: [{ label: "Docs", value: "docs" }] },
-      ]}
-      on:menuselect={menu = $event.detail}
-    )
+      p#bars-state(class="text-sm text-muted-foreground") Status bar: {statusBar ? "on" : "off"}, panel: {panel}
+    Menubar(id="app-menubar" label="Application" on:menuselect={menu = $event.detail})
+      MenubarMenu(label="File")
+        DropdownMenuItem(value="new-tab") New tab
+        DropdownMenuItem(value="close") Close
+      MenubarMenu(label="Edit")
+        DropdownMenuItem(value="undo") Undo
+        DropdownMenuItem(value="redo") Redo
+      MenubarMenu(label="Help")
+        DropdownMenuItem(value="docs") Docs
     p#menubar-state(class="text-sm text-muted-foreground") Menubar: {menu}
-    ContextMenu(
-      id="canvas-menu"
-      label="Canvas actions"
-      items={[{ label: "Back", value: "back" }, { label: "Reload", value: "reload" }]}
-      on:menuselect={area = $event.detail}
-    )
+    ContextMenu(id="canvas-menu" label="Canvas actions" on:menuselect={area = $event.detail})
       div(class="flex h-24 items-center justify-center rounded-md border border-dashed text-sm") Right click here
+      DropdownMenuItem(value="back") Back
+      DropdownMenuItem(value="reload") Reload
     p#context-state(class="text-sm text-muted-foreground") Context menu: {area}
   section(class="grid gap-3" aria-labelledby="command-title")
     h2#command-title(class="text-xl font-semibold") Command
-    Command(
-      id="inline-command"
-      label="Commands"
-      class="max-w-md"
-      groups={[
-        { heading: "Suggestions", items: [{ value: "calendar", label: "Calendar" }, { value: "search", label: "Search emoji", keywords: "smiley" }] },
-        { heading: "Settings", items: [{ value: "profile", label: "Profile", shortcut: "Ctrl+P" }, { value: "billing", label: "Billing" }] },
-      ]}
-      on:commandselect={command = $event.detail}
-    )
+    Command(id="inline-command" label="Commands" class="max-w-md" on:commandselect={command = $event.detail})
+      CommandGroup(heading="Suggestions")
+        CommandItem(value="calendar") Calendar
+        CommandItem(value="search" keywords="smiley") Search emoji
+      CommandGroup(heading="Settings")
+        CommandItem(value="profile" shortcut="Ctrl+P") Profile
+        CommandItem(value="billing") Billing
     p#command-state(class="text-sm text-muted-foreground") Command: {command}
   section(class="grid gap-3" aria-labelledby="dates-title")
     h2#dates-title(class="text-xl font-semibold") Calendar and DatePicker

@@ -1,0 +1,5 @@
+@import Steps from "../reference/Steps.whip"
+@import Card from "../reference/Card.whip"
+
+Steps(label="Checkout")
+  Card(title="Cart")

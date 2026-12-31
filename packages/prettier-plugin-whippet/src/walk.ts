@@ -100,6 +100,9 @@ function markupCodes(node: ast.MarkupNode, visit: (code: ast.Code, role: Role) =
     case "RawHtml":
       visit(node.expression, "expression");
       return;
+    case "Children":
+      if (node.expression !== undefined) visit(node.expression, "expression");
+      return;
     case "If":
       for (const branch of node.branches) if (branch.test !== null) visit(branch.test, "expression");
       return;

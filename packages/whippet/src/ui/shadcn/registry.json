@@ -695,6 +695,56 @@
           "path": "menu-types.ts",
           "type": "registry:ui",
           "target": "@ui/menu-types.ts"
+        },
+        {
+          "path": "DropdownMenuItem.whip",
+          "type": "registry:ui",
+          "target": "@ui/DropdownMenuItem.whip"
+        },
+        {
+          "path": "DropdownMenuCheckboxItem.whip",
+          "type": "registry:ui",
+          "target": "@ui/DropdownMenuCheckboxItem.whip"
+        },
+        {
+          "path": "DropdownMenuRadioGroup.whip",
+          "type": "registry:ui",
+          "target": "@ui/DropdownMenuRadioGroup.whip"
+        },
+        {
+          "path": "DropdownMenuRadioItem.whip",
+          "type": "registry:ui",
+          "target": "@ui/DropdownMenuRadioItem.whip"
+        },
+        {
+          "path": "DropdownMenuLabel.whip",
+          "type": "registry:ui",
+          "target": "@ui/DropdownMenuLabel.whip"
+        },
+        {
+          "path": "DropdownMenuSeparator.whip",
+          "type": "registry:ui",
+          "target": "@ui/DropdownMenuSeparator.whip"
+        },
+        {
+          "path": "DropdownMenuGroup.whip",
+          "type": "registry:ui",
+          "target": "@ui/DropdownMenuGroup.whip"
+        },
+        {
+          "path": "DropdownMenuSub.whip",
+          "type": "registry:ui",
+          "target": "@ui/DropdownMenuSub.whip"
+        },
+        {
+          "path": "DropdownMenuSubTrigger.whip",
+          "type": "registry:ui",
+          "target": "@ui/DropdownMenuSubTrigger.whip"
+        },
+        {
+          "path": "DropdownMenuSubContent.whip",
+          "type": "registry:ui",
+          "target": "@ui/DropdownMenuSubContent.whip"
         }
       ],
       "registryDependencies": ["button", "lucide-icon"]
@@ -753,6 +803,26 @@
           "path": "Command.whip",
           "type": "registry:ui",
           "target": "@ui/Command.whip"
+        },
+        {
+          "path": "CommandGroup.whip",
+          "type": "registry:ui",
+          "target": "@ui/CommandGroup.whip"
+        },
+        {
+          "path": "CommandItem.whip",
+          "type": "registry:ui",
+          "target": "@ui/CommandItem.whip"
+        },
+        {
+          "path": "CommandSeparator.whip",
+          "type": "registry:ui",
+          "target": "@ui/CommandSeparator.whip"
+        },
+        {
+          "path": "command.ts",
+          "type": "registry:ui",
+          "target": "@ui/command.ts"
         }
       ],
       "registryDependencies": ["lucide-icon"]
@@ -846,6 +916,11 @@
           "path": "Menubar.whip",
           "type": "registry:ui",
           "target": "@ui/Menubar.whip"
+        },
+        {
+          "path": "MenubarMenu.whip",
+          "type": "registry:ui",
+          "target": "@ui/MenubarMenu.whip"
         }
       ]
     },
@@ -860,6 +935,16 @@
           "path": "NavigationMenu.whip",
           "type": "registry:ui",
           "target": "@ui/NavigationMenu.whip"
+        },
+        {
+          "path": "NavigationMenuItem.whip",
+          "type": "registry:ui",
+          "target": "@ui/NavigationMenuItem.whip"
+        },
+        {
+          "path": "NavigationMenuLink.whip",
+          "type": "registry:ui",
+          "target": "@ui/NavigationMenuLink.whip"
         }
       ]
     },
@@ -954,6 +1039,11 @@
           "path": "ToggleGroup.whip",
           "type": "registry:ui",
           "target": "@ui/ToggleGroup.whip"
+        },
+        {
+          "path": "ToggleGroupItem.whip",
+          "type": "registry:ui",
+          "target": "@ui/ToggleGroupItem.whip"
         }
       ]
     },

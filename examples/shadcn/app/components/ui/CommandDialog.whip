@@ -1,13 +1,29 @@
 @import KitCommandPalette from "whippet-lang/ui/CommandPalette.whip"
+@import CommandGroup from "./CommandGroup.whip"
+@import CommandItem from "./CommandItem.whip"
+@import CommandSeparator from "./CommandSeparator.whip"
+@import { commandGroups } from "./command"
 
-// CommandDialog (decision 0658), shadcn/ui's command menu in a dialog, on the UI kit's CommandPalette: Ctrl+K (Cmd+K)
-// or its button opens a search over `items`. Items with `href` navigate; others send a `paletteselect` event with
-// the item's id.
+// CommandDialog (decisions 0658 and 0691), shadcn/ui's command menu in a dialog, on the UI kit's CommandPalette:
+// Ctrl+K (Cmd+K) or its button opens a search over its items, written as CommandGroup, CommandItem and
+// CommandSeparator parts (decision 0690) or given as `items`. Items with `href` navigate; others send a
+// `paletteselect` event with the item's id (a part's `value`). The palette shows each part's text.
 @props
   id: string
-  items: readonly { id: string, label: string, href?: string, group?: string, keywords?: string }[]
+  items: readonly { id: string, label: string, href?: string, group?: string, keywords?: string }[] = []
+  children: CommandGroup | CommandItem | CommandSeparator
   label: string = "Search"
   placeholder: string = "Type a command or search..."
   button: boolean = true
 
-KitCommandPalette(id={id} items={items} label={label} placeholder={placeholder} button={button})
+@let parts = (await commandGroups(children)).flatMap((group) =>
+  group.items.map((item) => ({
+    id: item.value,
+    label: item.label,
+    ...(item.href === undefined ? {} : { href: item.href }),
+    ...(group.heading === "" ? {} : { group: group.heading }),
+    ...(item.keywords === undefined ? {} : { keywords: item.keywords }),
+  })),
+)
+
+KitCommandPalette(id={id} items={[...items, ...parts]} label={label} placeholder={placeholder} button={button})

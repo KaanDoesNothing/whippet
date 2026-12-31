@@ -1,18 +1,20 @@
 @import { cn } from "whippet-lang/ui"
 @import LucideIcon from "./LucideIcon.whip"
 
-// ResizableHandle (decision 0677), shadcn/ui's resize handle between two ResizablePanel calls: a focusable separator
-// (WAI-ARIA window splitter) that the pointer drags and the arrow keys move by 5% (10% with Shift); Home and End go
-// to `min` and `max`. `value` is the panel before it, in percent of the two panels, and bindable (decision 0671).
-// `label` names it; `withHandle` draws a grip. The handle itself is 9px wide (pulled back to 1px of layout by negative
-// margins) with the 1px line drawn inside it: a focusable element only 1px across is too thin to grab and to show a
-// focus ring on.
+// ResizableHandle (decisions 0677 and 0691), shadcn/ui's resize handle between two ResizablePanel calls: a focusable
+// separator (WAI-ARIA window splitter) that the pointer drags and the arrow keys move by 5% (10% with Shift); Home
+// and End go to `min` and `max`. `value` is the panel before it, in percent of the two panels, and bindable (decision
+// 0671). `label` names it; `withHandle` draws a grip. `orientation` is its line's: ResizablePanelGroup passes
+// "vertical" between panels side by side and "horizontal" between stacked ones. The handle itself is 9px wide (pulled
+// back to 1px of layout by negative margins) with the 1px line drawn inside it: a focusable element only 1px across is
+// too thin to grab and to show a focus ring on.
 @props
   label: string = "Resize"
   value: number = 50
   min: number = 10
   max: number = 90
   withHandle: boolean = false
+  orientation: "horizontal" | "vertical" = "vertical"
   class: string = ""
   on:valuechange: number
   ...attrs
@@ -27,6 +29,7 @@ div(
   aria-valuenow={Math.round(value)}
   aria-valuemin={min}
   aria-valuemax={max}
+  aria-orientation={orientation}
   class={cn("relative z-10 -mx-1 flex w-[9px] shrink-0 cursor-col-resize touch-none items-center justify-center outline-none before:absolute before:inset-y-0 before:left-1/2 before:w-px before:-translate-x-1/2 before:bg-border focus-visible:ring-[3px] focus-visible:ring-ring/50 in-data-[direction=vertical]:mx-0 in-data-[direction=vertical]:-my-1 in-data-[direction=vertical]:h-[9px] in-data-[direction=vertical]:w-full in-data-[direction=vertical]:cursor-row-resize in-data-[direction=vertical]:before:inset-x-0 in-data-[direction=vertical]:before:top-1/2 in-data-[direction=vertical]:before:bottom-auto in-data-[direction=vertical]:before:left-0 in-data-[direction=vertical]:before:h-px in-data-[direction=vertical]:before:w-full in-data-[direction=vertical]:before:translate-x-0 in-data-[direction=vertical]:before:-translate-y-1/2", className)}
   data-slot="resizable-handle"
   on:keydown={

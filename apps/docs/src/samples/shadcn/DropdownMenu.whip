@@ -1,8 +1,19 @@
 @import DropdownMenu from "whippet-lang/ui/shadcn/DropdownMenu.whip"
+@import DropdownMenuItem from "whippet-lang/ui/shadcn/DropdownMenuItem.whip"
+@import DropdownMenuCheckboxItem from "whippet-lang/ui/shadcn/DropdownMenuCheckboxItem.whip"
+@import DropdownMenuLabel from "whippet-lang/ui/shadcn/DropdownMenuLabel.whip"
+@import DropdownMenuSeparator from "whippet-lang/ui/shadcn/DropdownMenuSeparator.whip"
 
 @client
   state chosen = "nothing yet"
+  state compact = false
 
-div(class="flex items-center gap-4" on:menuselect={chosen = String($event.detail)})
-  DropdownMenu(id="sample-menu" label="Open" items={[{ label: "Profile", value: "profile" }, { label: "Billing", value: "billing" }, { label: "Docs", href: "/shadcn/overview" }]})
-  p(class="text-sm") Chosen: {chosen}
+div(class="flex items-center gap-4")
+  DropdownMenu(id="sample-menu" label="Open")
+    DropdownMenuLabel My account
+    DropdownMenuItem(value="profile" on:select={chosen = $event.detail}) Profile
+    DropdownMenuItem(value="billing" on:select={chosen = $event.detail}) Billing
+    DropdownMenuSeparator
+    DropdownMenuCheckboxItem(bind:checked={compact}) Compact view
+    DropdownMenuItem(href="/shadcn/overview") Docs
+  p(class="text-sm") Chosen: {chosen}, compact: {compact ? "on" : "off"}

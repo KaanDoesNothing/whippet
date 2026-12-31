@@ -1,0 +1,11 @@
+// DropdownMenuItem (decision 0691), a part of DropdownMenu, ContextMenu and MenubarMenu (decision 0690): an item whose
+// content is its label. With `href` it is a link; otherwise choosing it sends `select` with `value` to `on:select`,
+// and the menu's `menuselect` too. The menu renders it; on its own it renders nothing.
+@props
+  value: string = ""
+  href: string | null = null
+  shortcut: string | null = null
+  disabled: boolean = false
+  variant: "default" | "destructive" = "default"
+  on:select: string
+  ...attrs

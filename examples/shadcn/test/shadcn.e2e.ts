@@ -349,20 +349,21 @@ describe("more components (decisions 0674 to 0678)", () => {
     await poll(() => text("#align-state")).toBe("Aligned: none");
   });
 
-  test("the dropdown menu has checkbox and radio items and a submenu", async () => {
+  test("the dropdown menu's parts have checkbox and radio items and a submenu, each with its own events", async () => {
     await open("more");
     await page.focus("#view-menu-button");
     await page.keyboard.press("Enter");
     await poll(() => visible("#view-menu-menu")).toBe(true);
     await poll(activeText).toBe("Status bar");
+    // `bind:checked` and `bind:value` on the parts (decision 0691).
     await page.keyboard.press("Enter");
-    await poll(() => text("#view-state")).toBe("View: status off");
-    expect(await attr("#view-menu-menu [data-value=status]", "aria-checked")).toBe("false");
+    await poll(() => text("#bars-state")).toBe("Status bar: off, panel: top");
+    expect(await attr("#view-menu-menu [role=menuitemcheckbox]", "aria-checked")).toBe("false");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press(" ");
-    await poll(() => text("#view-state")).toBe("View: panel bottom");
+    await poll(() => text("#bars-state")).toBe("Status bar: off, panel: bottom");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowRight");
     await poll(() => visible("#view-menu-menu-sub-7")).toBe(true);
@@ -370,6 +371,7 @@ describe("more components (decisions 0674 to 0678)", () => {
     await page.keyboard.press("ArrowLeft");
     await poll(() => visible("#view-menu-menu-sub-7")).toBe(false);
     await page.keyboard.press("ArrowDown");
+    // `on:select` on the part.
     await page.keyboard.press("Enter");
     await poll(() => text("#view-state")).toBe("View: print");
     expect(await focusedId()).toBe("view-menu-button");
@@ -459,6 +461,8 @@ describe("more components (decisions 0674 to 0678)", () => {
     await poll(() => attr("[data-slot=collapsible]", "open")).not.toBeNull();
     await page.click("[data-slot=carousel-next]");
     await poll(() => attr("[data-slot=carousel-previous]", "disabled")).toBeNull();
+    // The group passes its handles the orientation of their line (decision 0691).
+    expect(await attr("[data-slot=resizable-handle]", "aria-orientation")).toBe("vertical");
     await page.focus("[data-slot=resizable-handle]");
     await page.keyboard.press("ArrowRight");
     await poll(() => attr("[data-slot=resizable-handle]", "aria-valuenow")).toBe("55");

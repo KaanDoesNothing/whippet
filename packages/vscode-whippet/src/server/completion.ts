@@ -49,7 +49,11 @@ const DIRECTIVES: readonly Directive[] = [
   { name: "@default", snippet: "@default", detail: "The fallback branch of @match" },
   { name: "@let", snippet: "@let ${1:name} = $2", detail: "Name a value" },
   { name: "@html", snippet: "@html $1", detail: "Write HTML without escaping" },
-  { name: "@children", snippet: "@children", detail: "The content a caller passed" },
+  {
+    name: "@children",
+    snippet: "@children",
+    detail: "The content a caller passed, or a part's: @children part.content",
+  },
   { name: "@slot", snippet: "@slot ${1:name}", detail: "Content for a named slot of a component" },
   { name: "@render", snippet: "@render ${1:name}", detail: "Render a named slot" },
   { name: "@component", snippet: "@component ${1:Name}($2)", detail: "A component local to this file" },
@@ -62,6 +66,8 @@ const SECTION_KEYWORDS = {
   server: ["state", "load", "action", "guard", "listen", "refresh"],
   client: ["state", "store", "fetch"],
   route: ["params", "query", "load"],
+  // The `children:` line of a compound component (decision 0690); prop names are the author's own.
+  props: ["children"],
 } as const;
 
 const KINDS: Partial<Record<string, CompletionItemKind>> = {

@@ -677,6 +677,11 @@ const RAW: ServerPlace = {
   instead: "Render the HTML on the server, and toggle it with `show={...}`.",
 };
 
+const CONTENT: ServerPlace = {
+  what: "`@children` is rendered by the server",
+  instead: "Render the content on the server, and toggle it with `show={...}`.",
+};
+
 /** Elements whose content model has no room for a wrapper `div` (decision 0593). */
 const RANGE_HOLDERS: ReadonlySet<string> = new Set([
   "ul",
@@ -885,6 +890,10 @@ function checkNode(
     }
     case "Children":
     case "Render":
+      // `@children part.content` (decision 0690): the value is read by the server, like `@html`'s.
+      if (node.kind === "Children" && node.expression !== undefined) {
+        checkServerCode(w, node.expression, place, CONTENT);
+      }
       if (place.live) {
         const what = node.kind === "Children" ? "@children" : `@render ${node.name}`;
         report(

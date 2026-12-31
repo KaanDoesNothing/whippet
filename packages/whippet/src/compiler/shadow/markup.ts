@@ -275,8 +275,40 @@ function emitComponentCall(e: Emitter, call: ComponentCall): void {
     if (attribute.kind === "Binding") emitBindingEvent(e, call, attribute);
     else if (!PROP_KINDS.has(attribute.kind)) emitElementAttribute(e, attribute);
   }
+  for (const part of contentCalls(call.children)) emitPartCheck(e, call, part);
   if (call.children.length > 0) emitBlock(e, call.children);
   for (const slot of call.slots) emitBlock(e, slot.children);
+}
+
+/** The calls written directly in content, through control flow: those a compound component collects (0690). */
+function contentCalls(nodes: readonly MarkupNode[]): ComponentCall[] {
+  return nodes.flatMap((node): ComponentCall[] => {
+    switch (node.kind) {
+      case "ComponentCall":
+        return [node];
+      case "If":
+        return node.branches.flatMap((branch) => contentCalls(branch.children));
+      case "For":
+        return [...contentCalls(node.children), ...contentCalls(node.empty ?? [])];
+      case "Match":
+        return [...node.cases.flatMap((each) => contentCalls(each.children)), ...contentCalls(node.defaultCase ?? [])];
+      default:
+        return [];
+    }
+  });
+}
+
+/** `$$part(Parent, Child)`: when `Parent` has a `children:` line, `Child` must be one of its parts (WHIP5007). */
+function emitPartCheck(e: Emitter, parent: ComponentCall, part: ComponentCall): void {
+  emit(e, "$$part(");
+  emitSource(e, parent.nameSpan.start.offset, parent.nameSpan.end.offset);
+  emit(e, ", ");
+  emitSource(e, part.nameSpan.start.offset, part.nameSpan.end.offset, {
+    kind: "part",
+    component: part.name,
+    parent: parent.name,
+  });
+  emit(e, ");\n");
 }
 
 function emitBlock(e: Emitter, nodes: readonly MarkupNode[]): void {
@@ -418,6 +450,13 @@ function emitNode(e: Emitter, node: MarkupNode): void {
       emitLet(e, node);
       return;
     case "Children":
+      // `@children part.content` (decision 0690) takes content or nothing.
+      if (node.expression !== undefined) {
+        emit(e, "$$content(");
+        emitExpression(e, node.expression);
+        emit(e, ");\n");
+      }
+      return;
     case "Render":
     case "Doctype":
     case "WhippetHead":

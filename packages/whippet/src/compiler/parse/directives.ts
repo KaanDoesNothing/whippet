@@ -118,12 +118,22 @@ export function parseDirective(ctx: Context, index: number, level: number): Mark
       rejectChildren(ctx, level, "`@html`");
       return { kind: "RawHtml", expression, span: where() };
     }
-    case "children":
+    case "children": {
+      // `@children part.content` renders content held in a value (decision 0690).
+      const [s, e] = trimRange(ctx.source, head.argStart, head.lineEnd);
+      if (s === e) {
+        rejectChildren(ctx, level, "`@children`");
+        return { kind: "Children", span: where() };
+      }
+      const expression = requiredCode(ctx, head, "an expression", "children part.content");
+      rejectChildren(ctx, level, "`@children`");
+      return { kind: "Children", expression, span: where() };
+    }
     case "doctype":
     case "whippetHead": {
       noArgument(ctx, head);
       rejectChildren(ctx, level, `\`@${head.name}\``);
-      const kind = head.name === "children" ? "Children" : head.name === "doctype" ? "Doctype" : "WhippetHead";
+      const kind = head.name === "doctype" ? "Doctype" : "WhippetHead";
       return { kind, span: where() };
     }
     case "render": {

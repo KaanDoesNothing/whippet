@@ -1,0 +1,7 @@
+// ToggleGroupItem (decision 0691), a part of ToggleGroup (decision 0690): one toggle, pressed when the group's `value`
+// lists its `value`. Its content is its label; give an icon-only one an `aria-label`. The group renders it; on its
+// own it renders nothing.
+@props
+  value: string
+  disabled: boolean = false
+  ...attrs

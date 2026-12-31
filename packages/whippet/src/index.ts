@@ -119,6 +119,20 @@ export type { SessionHandle, ResolvedContext } from "./session/types";
 export type { Component, Content, RenderOptions as ComponentRenderOptions } from "./server/component";
 
 /**
+ * A call found in the content of a compound component (decision 0690), and the parts a `children:` line gives.
+ * A TypeScript helper that reads a component's parts names them with these.
+ *
+ * @example
+ * ```ts
+ * import type { Part } from "whippet-lang";
+ *
+ * const values = (parts: readonly Part<"ToggleGroupItem", { readonly value: string }>[]) =>
+ *   parts.map((part) => part.props.value);
+ * ```
+ */
+export type { Part, PartOf, PartProps } from "./server/parts";
+
+/**
  * The `page` prop every layout of a file route receives (decision 0161): the page's title, URL path, and a
  * Markdown page's frontmatter and headings.
  *

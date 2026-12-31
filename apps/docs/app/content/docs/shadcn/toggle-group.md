@@ -7,7 +7,7 @@ imports:
   Example: ../../../../src/samples/shadcn/ToggleGroup.whip
 ---
 
-`ToggleGroup` is a toolbar of toggles: with `type="single"` at most one is pressed, with `multiple` any number.
+`ToggleGroup` is a toolbar of toggles, written as `ToggleGroupItem(value="...")` parts: with `type="single"` at most one is pressed, with `multiple` any number. An item's content is its label; give an icon-only item an `aria-label`.
 
 ::Sample(name="shadcn/ToggleGroup")
 
@@ -34,7 +34,7 @@ Add it to your app with `whippet ui add toggle-group`, or import it from `whippe
 | Prop | Type | Default | Example |
 | ---- | ---- | ------- | ------- |
 | `id`, `label` | `string` | required | `label="Alignment"` |
-| `items` | `{ value, label, ariaLabel?, disabled? }[]` | required | see above |
+| `items` | `{ value, label, ariaLabel?, disabled? }[]`, before the parts | `[]` | `items={[{ value: "b", label: "B" }]}` |
 | `type` | `"single" \| "multiple"` | `"single"` | `type="multiple"` |
 | `value` | `string[]` | `[]` | `bind:value={align}` |
 | `class` | `string` | `""` | `class="w-full"` |

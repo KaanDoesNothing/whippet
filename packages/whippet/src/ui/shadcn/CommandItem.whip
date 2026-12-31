@@ -1,0 +1,12 @@
+// CommandItem (decision 0691), a part of Command, CommandDialog and CommandGroup (decision 0690): one item, whose
+// content is its label. The search matches its text and `keywords`. With `href` it is a link; otherwise choosing it
+// sends `select` with `value` (its text when not given) to `on:select`, and the command's `commandselect` too. The
+// command renders it; on its own it renders nothing.
+@props
+  value: string = ""
+  keywords: string = ""
+  shortcut: string = ""
+  href: string = ""
+  disabled: boolean = false
+  on:select: string
+  ...attrs

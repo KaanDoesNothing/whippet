@@ -1,0 +1,11 @@
+@import DropdownMenuItem from "./DropdownMenuItem.whip"
+@import DropdownMenuCheckboxItem from "./DropdownMenuCheckboxItem.whip"
+@import DropdownMenuRadioGroup from "./DropdownMenuRadioGroup.whip"
+@import DropdownMenuLabel from "./DropdownMenuLabel.whip"
+@import DropdownMenuSeparator from "./DropdownMenuSeparator.whip"
+@import DropdownMenuSub from "./DropdownMenuSub.whip"
+
+// DropdownMenuGroup (decision 0691), a part of DropdownMenu, ContextMenu and MenubarMenu (decision 0690): items that
+// belong together, listed in its place.
+@props
+  children: DropdownMenuItem | DropdownMenuCheckboxItem | DropdownMenuRadioGroup | DropdownMenuLabel | DropdownMenuSeparator | DropdownMenuSub

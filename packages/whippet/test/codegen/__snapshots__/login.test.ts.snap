@@ -9,6 +9,10 @@ type $Props = { readonly error: string | null };
 export default $w.component<$Props>({
   name: "Login",
   id: "examples/admin/views/Login",
+  resolve($props: $Props) {
+    const { error, ...$$rest } = $props;
+    return { props: { error }, attrs: $$rest };
+  },
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { error } = $props;
     let $o = "";

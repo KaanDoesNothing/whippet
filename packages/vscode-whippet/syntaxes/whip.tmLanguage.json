@@ -57,6 +57,19 @@
           "end": "$",
           "patterns": [{ "include": "source.ts#type" }]
         },
+        {
+          "comment": "`children: A | B`: the components the content is made of (decision 0690).",
+          "begin": "^\\s+(children)\\s*(:)",
+          "beginCaptures": {
+            "1": { "name": "variable.language.children.whip" },
+            "2": { "name": "keyword.operator.type.annotation.ts" }
+          },
+          "end": "$",
+          "patterns": [
+            { "match": "\\|", "name": "keyword.operator.type.union.ts" },
+            { "match": "[A-Za-z_$][\\w$]*", "name": "entity.name.type.component.whip" }
+          ]
+        },
         { "include": "#prop" },
         {
           "comment": "A line without a type (an error) still shows its name.",
@@ -329,7 +342,7 @@
       ]
     },
     "directive-expression": {
-      "begin": "^\\s*(@(?:if|else\\s+if|match|case|html|await))(?![\\w$])",
+      "begin": "^\\s*(@(?:if|else\\s+if|match|case|html|children|await))(?![\\w$])",
       "beginCaptures": { "1": { "name": "keyword.control.directive.whip" } },
       "end": "$",
       "patterns": [{ "include": "source.ts#expression" }]

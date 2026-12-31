@@ -1,0 +1,5 @@
+@import Steps from "../reference/Steps.whip"
+@import Step from "../reference/Step.whip"
+
+Steps(label="Checkout")
+  Step Cart

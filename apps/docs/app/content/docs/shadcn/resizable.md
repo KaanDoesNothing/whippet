@@ -20,6 +20,7 @@ Add it to your app with `whippet ui add resizable`, or import it from `whippet-l
 
 - The handle is a focusable separator (WAI-ARIA window splitter); its `value` is the panel before it, in percent of the two panels, and bindable.
 - Sizes are classes on the server and CSSOM in the browser, so a strict `style-src` holds.
+- Panels and handles are the group's parts: it renders them, and gives each handle the `aria-orientation` of its line, `vertical` between panels side by side and `horizontal` between stacked ones ([decision 0691](/contributing/decisions)).
 
 ## Keyboard
 

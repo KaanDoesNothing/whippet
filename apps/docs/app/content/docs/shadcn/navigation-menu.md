@@ -7,7 +7,7 @@ imports:
   Example: ../../../../src/samples/shadcn/NavigationMenu.whip
 ---
 
-`NavigationMenu` is a site's main navigation. An item with `links` is a button that opens a panel of them (WAI-ARIA disclosure navigation).
+`NavigationMenu` is a site's main navigation, written as `NavigationMenuItem` and `NavigationMenuLink` parts. A `NavigationMenuItem` is a button that opens a panel of its links (WAI-ARIA disclosure navigation): its text is the button's label, and each link's `title` is its label with its content as a description.
 
 ::Sample(name="shadcn/NavigationMenu")
 
@@ -33,7 +33,7 @@ Add it to your app with `whippet ui add navigation-menu`, or import it from `whi
 | Prop | Type | Default | Example |
 | ---- | ---- | ------- | ------- |
 | `id`, `label` | `string` | required | `label="Product"` |
-| `items` | `{ label, href?, links? }[]` | required | see above |
+| `items` | `{ label, href?, links? }[]`, before the parts | `[]` | `items={[{ label: "Docs", href: "/docs" }]}` |
 | `current` | `string \| null` | `null` | `current="/docs"` |
 | `class` | `string` | `""` | `class="w-full"` |
 | other attributes | any | none | `aria-label="Save"` |

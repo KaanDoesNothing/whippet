@@ -7,6 +7,7 @@ import type {
   Fetch,
   Import,
   Load,
+  PartsDeclaration,
   Prop,
   RouteSchema,
   RouteSection,
@@ -61,6 +62,7 @@ export function parseSection(ctx: Context, index: number, level: number, head: D
       noArgument(ctx, head);
       const props: Prop[] = [];
       const events: EventDeclaration[] = [];
+      const parts: PartsDeclaration[] = [];
       eachLine(ctx, level + 1, (line) => {
         if (/^on:[a-z]/.test(ctx.source.slice(lineAt(ctx, line).contentStart, lineAt(ctx, line).contentStart + 4))) {
           const event = parseEvent(ctx, line);
@@ -77,6 +79,21 @@ export function parseSection(ctx: Context, index: number, level: number, head: D
           rejectIndented(ctx, level + 1, "An event");
           return;
         }
+        if (/^children\s*:/.test(ctx.source.slice(lineAt(ctx, line).contentStart, lineAt(ctx, line).end))) {
+          const declared = parseParts(ctx, line);
+          if (declared !== null && parts.length > 0) {
+            report(
+              ctx,
+              "WHIP2008",
+              declared.span.start.offset,
+              declared.span.end.offset,
+              "A component has one `children:` line.",
+              "List every part on one line, as in `children: TabsTrigger | TabsContent`.",
+            );
+          } else if (declared !== null) parts.push(declared);
+          rejectIndented(ctx, level + 1, "A `children:` line");
+          return;
+        }
         const prop = parseProp(ctx, line);
         if (prop?.rest === true && props.some((other) => other.rest === true)) {
           report(
@@ -90,7 +107,14 @@ export function parseSection(ctx: Context, index: number, level: number, head: D
         } else if (prop !== null) props.push(prop);
         rejectIndented(ctx, level + 1, "A prop");
       });
-      if (keep) ctx.sections.props = { kind: "PropsSection", props, events, span: sectionSpan(ctx, head) };
+      if (keep) {
+        const at = sectionSpan(ctx, head);
+        const [declared] = parts;
+        ctx.sections.props =
+          declared === undefined
+            ? { kind: "PropsSection", props, events, span: at }
+            : { kind: "PropsSection", props, events, parts: declared, span: at };
+      }
       return;
     }
     case "route": {
@@ -358,6 +382,42 @@ function parseEvent(ctx: Context, index: number): EventDeclaration | null {
     type,
     span: span(ctx, line.contentStart, type.span.end.offset),
   };
+}
+
+const PART_NAME = /^[A-Z][A-Za-z0-9_]*$/;
+
+/** `children: A | B`: the components the content is made of (decision 0690). */
+function parseParts(ctx: Context, index: number): PartsDeclaration | null {
+  const { source } = ctx;
+  const line = lineAt(ctx, index);
+  const { end } = codeLineEnd(ctx, line.contentStart);
+  consumeThrough(ctx, end);
+  const colon = source.indexOf(":", line.contentStart);
+  const components: { name: string; span: ReturnType<typeof span> }[] = [];
+  let at = colon + 1;
+  let valid = true;
+  while (at <= end) {
+    const bar = source.indexOf("|", at);
+    const stop = bar === -1 || bar > end ? end : bar;
+    const [s, e] = trimRange(source, at, stop);
+    const name = source.slice(s, e);
+    if (!PART_NAME.test(name)) valid = false;
+    else components.push({ name, span: span(ctx, s, e) });
+    at = stop + 1;
+  }
+  const [, lineEnd] = trimRange(source, line.contentStart, end);
+  if (!valid || components.length === 0) {
+    report(
+      ctx,
+      "WHIP2008",
+      line.contentStart,
+      lineEnd,
+      "`children:` lists the components the content is made of: component names joined by `|`, without a default.",
+      "Write `children: TabsTrigger | TabsContent`, with each component imported from its .whip file.",
+    );
+    return null;
+  }
+  return { kind: "Parts", components, span: span(ctx, line.contentStart, lineEnd) };
 }
 
 /** The type every rest prop has: the attributes are whatever the caller wrote (decision 0652). */

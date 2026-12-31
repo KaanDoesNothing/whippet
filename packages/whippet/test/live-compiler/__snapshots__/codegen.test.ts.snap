@@ -470,6 +470,10 @@ type $Props = { readonly title: string; readonly user: User };
 export default $w.component<$Props>({
   name: "AdminLayout",
   id: "examples/admin/views/AdminLayout",
+  resolve($props: $Props) {
+    const { title, user, ...$$rest } = $props;
+    return { props: { title, user }, attrs: $$rest };
+  },
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { title, user } = $props;
     const $$d = ($ctx.depth ?? 0) + 1;

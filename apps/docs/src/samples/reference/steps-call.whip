@@ -1,0 +1,11 @@
+@import Steps from "./Steps.whip"
+@import Step from "./Step.whip"
+
+@props
+  paid: boolean = false
+
+Steps(label="Checkout")
+  Step(done) Cart
+  Step(done) Address
+  @if !paid
+    Step(class="current") Payment

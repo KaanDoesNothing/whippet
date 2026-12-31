@@ -1,13 +1,16 @@
 @import { cn } from "whippet-lang/ui"
 @import { toggleVariants, type ToggleSize, type ToggleVariant } from "./toggle-variants"
+@import ToggleGroupItem from "./ToggleGroupItem.whip"
 
-// ToggleGroup (decision 0674), shadcn/ui's toggle group: a toolbar of toggles. With `type="single"` at most one is
-// pressed; with `multiple`, any number. `value` lists the pressed items and is bindable (decision 0671). Arrow keys,
-// Home and End move between the items, and only one of them is in the tab order (WAI-ARIA toolbar pattern).
+// ToggleGroup (decisions 0674 and 0691), shadcn/ui's toggle group: a toolbar of toggles, written as ToggleGroupItem
+// parts in its content (decision 0690) or given as `items`. With `type="single"` at most one is pressed; with
+// `multiple`, any number. `value` lists the pressed items and is bindable (decision 0671). Arrow keys, Home and End
+// move between the items, and only one of them is in the tab order (WAI-ARIA toolbar pattern).
 @props
   id: string
   label: string
-  items: readonly { value: string, label: string, ariaLabel?: string, disabled?: boolean }[]
+  items: readonly { value: string, label: string, ariaLabel?: string, disabled?: boolean }[] = []
+  children: ToggleGroupItem
   type: "single" | "multiple" = "single"
   value: string[] = []
   variant: ToggleVariant = "default"
@@ -17,7 +20,14 @@
   ...attrs
 
 @client
-  state focused = Math.max(0, items.findIndex((item) => value.includes(item.value)))
+  state focused = Math.max(0, [...items, ...children.map((part) => part.props)].findIndex((item) => value.includes(item.value)))
+
+// Listed items first, then the parts, each with its label or its content and the attributes of its call.
+@let listed = items.map((item) => ({ ...item, content: null, attrs: {} }))
+@let written = children.map((part) => ({ ...part.props, label: "", ariaLabel: undefined, content: part.content, attrs: part.attrs }))
+@let toggles = [...listed, ...written]
+// What the keyboard needs in the browser: only which toggles are disabled.
+@let disabled = toggles.map((toggle) => toggle.disabled === true)
 
 div(
   id={id}
@@ -27,7 +37,7 @@ div(
   data-slot="toggle-group"
   data-variant={variant}
   on:keydown={
-    const enabled = items.flatMap((item, index) => (item.disabled === true ? [] : [index]));
+    const enabled = disabled.flatMap((off, index) => (off ? [] : [index]));
     const at = Math.max(0, enabled.indexOf(focused));
     const rtl = getComputedStyle(document.getElementById(id) ?? document.body).direction === "rtl";
     const forward = rtl ? "ArrowLeft" : "ArrowRight";
@@ -45,7 +55,7 @@ div(
   }
   {...attrs}
 )
-  @for item, index in items key item.value
+  @for item, index in toggles key item.value
     button(
       type="button"
       id="{id}-{index}"
@@ -62,4 +72,9 @@ div(
         focused = index;
         dispatch("valuechange", value);
       }
-    ) {item.label}
+      {...item.attrs}
+    )
+      @if item.content
+        @children item.content
+      @else
+        | {item.label}

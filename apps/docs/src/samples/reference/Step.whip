@@ -1,0 +1,4 @@
+// A part of Steps: Steps renders it, so this file only declares its props.
+@props
+  done: boolean = false
+  ...attrs

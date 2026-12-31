@@ -1,0 +1,10 @@
+// DropdownMenuCheckboxItem (decision 0691), a part of DropdownMenu, ContextMenu and MenubarMenu (decision 0690): an
+// item that is checked or not. `checked` is bindable: `bind:checked={showBar}` follows its `checkedchange` event.
+// The menu renders it; on its own it renders nothing.
+@props
+  checked: boolean = false
+  value: string = ""
+  shortcut: string | null = null
+  disabled: boolean = false
+  on:checkedchange: boolean
+  ...attrs

@@ -17,7 +17,7 @@ export type CompletionContext =
       /** Offset of the head's first character, where a component call's name starts. */
       readonly headStart: number;
     }
-  | { readonly kind: "section"; readonly start: number; readonly section: "server" | "client" | "route" }
+  | { readonly kind: "section"; readonly start: number; readonly section: "server" | "client" | "route" | "props" }
   | { readonly kind: "code" }
   | { readonly kind: "none" };
 
@@ -61,11 +61,11 @@ function inProse(nodes: readonly ast.MarkupNode[], offset: number): boolean {
   return false;
 }
 
-function section(file: ast.File, offset: number): "server" | "client" | "route" | "other" | null {
+function section(file: ast.File, offset: number): "server" | "client" | "route" | "props" | "other" | null {
   if (file.server !== null && contains(file.server.span, offset)) return "server";
   if (file.client !== null && contains(file.client.span, offset)) return "client";
   if (file.route !== null && contains(file.route.span, offset)) return "route";
-  if (file.props !== null && contains(file.props.span, offset)) return "other";
+  if (file.props !== null && contains(file.props.span, offset)) return "props";
   if (file.style !== null && contains(file.style.span, offset)) return "other";
   if (file.imports.some((node) => contains(node.span, offset))) return "other";
   return null;

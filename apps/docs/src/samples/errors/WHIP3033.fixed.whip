@@ -1,0 +1,9 @@
+@import Step from "../reference/Step.whip"
+
+@props
+  children: Step
+
+ol
+  @for part in children
+    li
+      @children part.content

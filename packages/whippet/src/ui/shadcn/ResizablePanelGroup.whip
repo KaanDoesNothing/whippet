@@ -1,10 +1,14 @@
 @import { cn } from "whippet-lang/ui"
+@import ResizablePanel from "./ResizablePanel.whip"
+@import ResizableHandle from "./ResizableHandle.whip"
 
-// ResizablePanelGroup (decision 0677), from shadcn/ui (MIT): panels side by side (or stacked with
-// `direction="vertical"`) with a ResizableHandle between each pair. Panels and handles go in it as content.
+// ResizablePanelGroup (decisions 0677 and 0691), from shadcn/ui (MIT): panels side by side (or stacked with
+// `direction="vertical"`) with a ResizableHandle between each pair. Panels and handles are its parts (decision 0690):
+// it renders them itself, so each handle gets the orientation of its line, the cross of the group's direction.
 @props
   direction: "horizontal" | "vertical" = "horizontal"
   class: string = ""
+  children: ResizablePanel | ResizableHandle
   ...attrs
 
 div(
@@ -13,4 +17,14 @@ div(
   data-slot="resizable-panel-group"
   {...attrs}
 )
+  @for part in children
+    @if part.name === "ResizableHandle"
+      ResizableHandle(
+        {...part.props}
+        {...part.attrs}
+        orientation={direction === "horizontal" ? "vertical" : "horizontal"}
+      )
+    @else
+      ResizablePanel({...part.props} {...part.attrs})
+        @children part.content
   @children

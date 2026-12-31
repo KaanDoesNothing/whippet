@@ -1,0 +1,81 @@
+@import DropdownMenu from "../../../src/ui/shadcn/DropdownMenu.whip"
+@import DropdownMenuItem from "../../../src/ui/shadcn/DropdownMenuItem.whip"
+@import DropdownMenuCheckboxItem from "../../../src/ui/shadcn/DropdownMenuCheckboxItem.whip"
+@import DropdownMenuRadioGroup from "../../../src/ui/shadcn/DropdownMenuRadioGroup.whip"
+@import DropdownMenuRadioItem from "../../../src/ui/shadcn/DropdownMenuRadioItem.whip"
+@import DropdownMenuLabel from "../../../src/ui/shadcn/DropdownMenuLabel.whip"
+@import DropdownMenuSeparator from "../../../src/ui/shadcn/DropdownMenuSeparator.whip"
+@import DropdownMenuGroup from "../../../src/ui/shadcn/DropdownMenuGroup.whip"
+@import DropdownMenuSub from "../../../src/ui/shadcn/DropdownMenuSub.whip"
+@import DropdownMenuSubTrigger from "../../../src/ui/shadcn/DropdownMenuSubTrigger.whip"
+@import DropdownMenuSubContent from "../../../src/ui/shadcn/DropdownMenuSubContent.whip"
+@import ContextMenu from "../../../src/ui/shadcn/ContextMenu.whip"
+@import Menubar from "../../../src/ui/shadcn/Menubar.whip"
+@import MenubarMenu from "../../../src/ui/shadcn/MenubarMenu.whip"
+@import ToggleGroup from "../../../src/ui/shadcn/ToggleGroup.whip"
+@import ToggleGroupItem from "../../../src/ui/shadcn/ToggleGroupItem.whip"
+@import Command from "../../../src/ui/shadcn/Command.whip"
+@import CommandDialog from "../../../src/ui/shadcn/CommandDialog.whip"
+@import CommandGroup from "../../../src/ui/shadcn/CommandGroup.whip"
+@import CommandItem from "../../../src/ui/shadcn/CommandItem.whip"
+@import CommandSeparator from "../../../src/ui/shadcn/CommandSeparator.whip"
+@import NavigationMenu from "../../../src/ui/shadcn/NavigationMenu.whip"
+@import NavigationMenuItem from "../../../src/ui/shadcn/NavigationMenuItem.whip"
+@import NavigationMenuLink from "../../../src/ui/shadcn/NavigationMenuLink.whip"
+@import ResizablePanelGroup from "../../../src/ui/shadcn/ResizablePanelGroup.whip"
+@import ResizablePanel from "../../../src/ui/shadcn/ResizablePanel.whip"
+@import ResizableHandle from "../../../src/ui/shadcn/ResizableHandle.whip"
+
+// Every shadcn component that takes parts (decision 0691), written in the nested form, for shadcn-parts.test.ts.
+@client
+  state chosen = ""
+  state bar = true
+  state position = "top"
+  state formats: string[] = ["bold"]
+
+div
+  p#chosen {chosen}
+  DropdownMenu(id="dm" label="Open" items={[{ label: "Listed", value: "listed" }]})
+    DropdownMenuLabel My account
+    DropdownMenuGroup
+      DropdownMenuItem(value="profile" shortcut="P" on:select={chosen = $event.detail}) Profile
+      DropdownMenuItem(href="/billing") Billing
+    DropdownMenuSeparator
+    DropdownMenuCheckboxItem(bind:checked={bar}) Status bar
+    DropdownMenuRadioGroup(bind:value={position})
+      DropdownMenuRadioItem(value="top") Top
+      DropdownMenuRadioItem(value="bottom") Bottom
+    DropdownMenuSub
+      DropdownMenuSubTrigger Invite
+      DropdownMenuSubContent
+        DropdownMenuItem(value="email") Email
+    DropdownMenuItem(value="delete" variant="destructive" disabled) Delete
+  ContextMenu(id="cm" label="Area menu")
+    span Right click here
+    DropdownMenuItem(value="back") Back
+  Menubar(id="mb" label="App")
+    MenubarMenu(label="File")
+      DropdownMenuItem(value="new") New
+    MenubarMenu(label="Edit")
+      DropdownMenuItem(value="undo") Undo
+  ToggleGroup(id="tg" label="Formats" type="multiple" bind:value={formats})
+    ToggleGroupItem(value="bold" aria-label="Bold") B
+    ToggleGroupItem(value="italic" disabled) I
+  Command(id="cmd" label="Commands")
+    CommandGroup(heading="Suggestions")
+      CommandItem(keywords="date") Calendar
+      CommandItem(value="docs" href="/docs") Docs
+    CommandSeparator
+    CommandItem(value="profile" shortcut="P") Profile
+  CommandDialog(id="cd")
+    CommandGroup(heading="Pages")
+      CommandItem(value="home" href="/") Home
+  NavigationMenu(id="nm" label="Main" current="/docs")
+    NavigationMenuItem
+      | Getting started
+      NavigationMenuLink(href="/docs" title="Introduction") Read the docs.
+    NavigationMenuLink(href="/blog") Blog
+  ResizablePanelGroup(direction="vertical")
+    ResizablePanel(defaultSize={25}) Top
+    ResizableHandle(label="Resize rows")
+    ResizablePanel(defaultSize={75}) Bottom

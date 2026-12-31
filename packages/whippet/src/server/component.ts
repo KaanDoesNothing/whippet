@@ -3,6 +3,7 @@
  */
 
 import { noteRendered } from "./head";
+import { collected, type Collector, type PartMap } from "./parts";
 import type { StyleNode } from "./styles";
 import { traceComponent } from "../devtools/trace";
 import { registerLive } from "../live/registry";
@@ -11,9 +12,10 @@ import type { LiveDefinition } from "../live/types";
 
 /**
  * Rendered content passed to a component: default content (`@children`) or a named slot (`@render`). `depth` is the
- * number of browser roots around the place it is rendered (decision 0672).
+ * number of browser roots around the place it is rendered (decision 0672); `collect` is set while a compound
+ * component reads the parts in it (decision 0690).
  */
-export type Content = (depth?: number) => Promise<string>;
+export type Content = (depth?: number, collect?: Collector) => Promise<string>;
 
 /** What a component's `render` receives besides its props. */
 export interface RenderContext {
@@ -51,7 +53,7 @@ const BRAND: unique symbol = Symbol.for("whippet.component");
  * const html = await Login.render({ error: null }, { context: { user: null } });
  * ```
  */
-export interface Component<Props> {
+export interface Component<Props, Parts = unknown> {
   readonly [BRAND]: true;
   /** The component name, from the file name or the `@component` declaration. */
   readonly name: string;
@@ -63,6 +65,16 @@ export interface Component<Props> {
   readonly styles?: StyleNode;
   /** Present on a live component (`@server`, decision 0170); its `render` then runs through the live server. */
   readonly live?: LiveDefinition;
+  /** The components of its `children:` line (decision 0690), by name; absent without one. */
+  readonly parts?: () => Parts;
+  /** Its declared props with defaults applied, and the other attributes, for a parent that collects it (0690). */
+  readonly resolve?: (props: Props) => Resolved;
+}
+
+/** What {@link Component.resolve} returns: the declared props and the other attributes. */
+export interface Resolved {
+  readonly props: Readonly<Record<string, unknown>>;
+  readonly attrs: Readonly<Record<string, unknown>>;
 }
 
 /** What compiled code passes to {@link component}. */
@@ -74,6 +86,10 @@ export interface ComponentDefinition<Props> {
   readonly render: (props: Props, ctx: RenderContext) => Promise<string>;
   /** Makes the component live and registers it under `id`, so the action endpoint can find it. */
   readonly live?: LiveDefinition;
+  /** The components of its `children:` line (decision 0690). */
+  readonly parts?: () => PartMap;
+  /** Applies the defaults of its props and splits off the other attributes (decision 0690). */
+  readonly resolve?: (props: Props) => Resolved;
 }
 
 const NO_SLOTS: Readonly<Record<string, Content>> = Object.freeze({});
@@ -92,6 +108,11 @@ const NO_SLOTS: Readonly<Record<string, Content>> = Object.freeze({});
  */
 export function component<Props>(definition: ComponentDefinition<Props>): Component<Props> {
   const { live } = definition;
+  // Only a compound component and its parts use these (decision 0690).
+  const extra = {
+    ...(definition.parts === undefined ? {} : { parts: definition.parts }),
+    ...(definition.resolve === undefined ? {} : { resolve: definition.resolve }),
+  };
   if (live !== undefined) {
     const entry = { id: definition.id, name: definition.name, live };
     registerLive(entry);
@@ -100,6 +121,7 @@ export function component<Props>(definition: ComponentDefinition<Props>): Compon
       name: definition.name,
       id: definition.id,
       ...(definition.styles === undefined ? {} : { styles: definition.styles }),
+      ...extra,
       live,
       // Children and slots are ignored: an action re-renders without the caller, so they could not be repeated.
       render: (props: Props, options: RenderOptions = {}) =>
@@ -111,6 +133,7 @@ export function component<Props>(definition: ComponentDefinition<Props>): Compon
     name: definition.name,
     id: definition.id,
     ...(definition.styles === undefined ? {} : { styles: definition.styles }),
+    ...extra,
     // Recorded in the render tree of the DevTools panel under `whippet dev` only (decision 0441).
     render: (props: Props, options: RenderOptions = {}) =>
       traceComponent(definition, false, () => definition.render(props, renderContext(options))),
@@ -160,9 +183,29 @@ export function isComponent(value: unknown): value is Component<unknown> {
  * $o += await renderComponent(Card, { title: "Hi" }, { children: null, slots: {}, context: $ctx.context }, "Card");
  * ```
  */
-export function renderComponent(value: unknown, props: object, options: RenderOptions, name: string): Promise<string> {
+export function renderComponent(
+  value: unknown,
+  props: object,
+  options: RenderOptions,
+  name: string,
+  collect?: Collector,
+): Promise<string> {
   if (!isComponent(value)) return Promise.reject(notAComponent(value, name));
+  // A call in content that a compound component is reading (decision 0690).
+  if (collect !== undefined) return collectedOrRendered(collect, value, props, options);
   // A component rendered by value (a Markdown entry's `entry.load()`) brings its client modules (decision 0486).
+  noteRendered(value);
+  return value.render(props, options);
+}
+
+async function collectedOrRendered(
+  collect: Collector,
+  value: Component<unknown>,
+  props: object,
+  options: RenderOptions,
+): Promise<string> {
+  const handled = await collected(collect, value, props, options);
+  if (handled !== null) return handled;
   noteRendered(value);
   return value.render(props, options);
 }

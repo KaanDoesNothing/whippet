@@ -1,20 +1,51 @@
 @import { cn } from "whippet-lang/ui"
 @import LucideIcon from "./LucideIcon.whip"
+@import NavigationMenuItem from "./NavigationMenuItem.whip"
+@import NavigationMenuLink from "./NavigationMenuLink.whip"
 
-// NavigationMenu (decision 0675), shadcn/ui's navigation menu: a site's main links, where an item with `links` is a
-// button that shows a panel of them (WAI-ARIA disclosure navigation). Enter or Space opens a panel, Escape closes it
-// with focus back on its button, and moving focus or the pointer elsewhere closes it. `current` marks the page's
-// link with `aria-current="page"`.
+// NavigationMenu (decisions 0675 and 0691), shadcn/ui's navigation menu: a site's main links, where an item with
+// links is a button that shows a panel of them (WAI-ARIA disclosure navigation). The items are NavigationMenuItem
+// and NavigationMenuLink parts in its content (decision 0690), or `items`. Enter or Space opens a panel, Escape
+// closes it with focus back on its button, and moving focus or the pointer elsewhere closes it. `current` marks the
+// page's link with `aria-current="page"`.
 @props
   id: string
   label: string
-  items: readonly { label: string, href?: string, links?: readonly { title: string, href: string, description?: string }[] }[]
+  items: readonly { label: string, href?: string, links?: readonly { title: string, href: string, description?: string }[] }[] = []
+  children: NavigationMenuItem | NavigationMenuLink
   current: string | null = null
   class: string = ""
   ...attrs
 
 @client
   state open = -1
+
+// Listed items first, then the parts, each with its label or its content and the attributes of its call.
+@let entries = [
+  ...items.map((item) => ({
+    ...item,
+    links: item.links?.map((link) => ({ ...link, content: null, attrs: {} })),
+    content: null,
+    attrs: {},
+  })),
+  ...children.map((part) =>
+    part.name === "NavigationMenuItem"
+      ? {
+          label: "",
+          href: undefined,
+          links: part.children.map((link) => ({
+            title: link.props.title,
+            href: link.props.href,
+            description: undefined,
+            content: link.content,
+            attrs: link.attrs,
+          })),
+          content: part.content,
+          attrs: part.attrs,
+        }
+      : { label: "", href: part.props.href, links: undefined, content: part.content, attrs: part.attrs },
+  ),
+]
 
 nav(
   id={id}
@@ -36,7 +67,8 @@ nav(
   {...attrs}
 )
   ul(class="m-0 flex flex-1 list-none flex-wrap items-center justify-center gap-1 p-0" data-slot="navigation-menu-list")
-    @for item, index in items key item.label
+    // eslint-disable-next-line whippet/valid-key -- items written as parts have no label to key by; none moves.
+    @for item, index in entries key index
       li(class="relative" data-slot="navigation-menu-item")
         @if item.links
           button(
@@ -47,8 +79,12 @@ nav(
             aria-controls="{id}-{index}-panel"
             data-slot="navigation-menu-trigger"
             on:click={open = open === index ? -1 : index}
+            {...item.attrs}
           )
-            | {item.label}
+            @if item.content
+              @children item.content
+            @else
+              | {item.label}
             LucideIcon(
               name="chevron-down"
               class="size-3 transition-transform duration-300 group-aria-expanded:rotate-180 motion-reduce:transition-none"
@@ -67,9 +103,13 @@ nav(
                     aria-current={link.href === current ? "page" : null}
                     class="flex flex-col gap-1 rounded-sm p-2 text-sm transition-all outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-accent/50"
                     data-slot="navigation-menu-link"
+                    {...link.attrs}
                   )
                     span(class="font-medium leading-none") {link.title}
-                    @if link.description
+                    @if link.content
+                      span(class="line-clamp-2 text-muted-foreground")
+                        @children link.content
+                    @else if link.description
                       span(class="line-clamp-2 text-muted-foreground") {link.description}
         @else
           a(
@@ -77,4 +117,9 @@ nav(
             aria-current={item.href === current ? "page" : null}
             class="inline-flex h-9 w-max items-center justify-center rounded-md bg-background px-4 py-2 text-sm font-medium transition-[color,box-shadow] outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-accent/50"
             data-slot="navigation-menu-link"
-          ) {item.label}
+            {...item.attrs}
+          )
+            @if item.content
+              @children item.content
+            @else
+              | {item.label}

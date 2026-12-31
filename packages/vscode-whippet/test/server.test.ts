@@ -237,6 +237,11 @@ describe("completion", () => {
     expect(labels).toEqual(["state", "store", "fetch"]);
   });
 
+  test("offers the `children:` line in @props (decision 0690)", async () => {
+    const labels = await completion("views/C10c.whip", "@props\n  ch\n\np Hi\n", "  ch");
+    expect(labels).toEqual(["children"]);
+  });
+
   test("resolves the type of a completion item", async () => {
     const text = "@props\n  user: { name: string }\n\np Hi {user.}\n";
     const uri = await client.open("views/C11.whip", text);

@@ -18,6 +18,8 @@
 @import HoverCard from "../components/ui/HoverCard.whip"
 @import Input from "../components/ui/Input.whip"
 @import NavigationMenu from "../components/ui/NavigationMenu.whip"
+@import NavigationMenuItem from "../components/ui/NavigationMenuItem.whip"
+@import NavigationMenuLink from "../components/ui/NavigationMenuLink.whip"
 @import ResizableHandle from "../components/ui/ResizableHandle.whip"
 @import ResizablePanel from "../components/ui/ResizablePanel.whip"
 @import ResizablePanelGroup from "../components/ui/ResizablePanelGroup.whip"
@@ -39,16 +41,12 @@
 
 h1(class="mb-6 text-3xl font-semibold tracking-tight") More components
 
-NavigationMenu(
-  id="site-nav"
-  label="Product"
-  current="/more"
-  class="mb-8"
-  items={[
-    { label: "Getting started", links: [{ title: "Introduction", href: "/more", description: "Components you can copy and own." }, { title: "Settings", href: "/settings", description: "A form with live validation." }] },
-    { label: "Components", href: "/components" },
-  ]}
-)
+NavigationMenu(id="site-nav" label="Product" current="/more" class="mb-8")
+  NavigationMenuItem
+    | Getting started
+    NavigationMenuLink(href="/more" title="Introduction") Components you can copy and own.
+    NavigationMenuLink(href="/settings" title="Settings") A form with live validation.
+  NavigationMenuLink(href="/components") Components
 
 MoreDemo
 

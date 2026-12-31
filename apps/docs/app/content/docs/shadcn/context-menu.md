@@ -7,7 +7,7 @@ imports:
   Example: ../../../../src/samples/shadcn/ContextMenu.whip
 ---
 
-`ContextMenu` opens a menu where the pointer is when the area is right-clicked or long-pressed. Its entries and events are the [dropdown menu](/shadcn/dropdown-menu)'s.
+`ContextMenu` opens a menu where the pointer is when the area is right-clicked or long-pressed. The area is its content; its entries are the [dropdown menu](/shadcn/dropdown-menu)'s parts, written in the same content, and its events are the dropdown menu's.
 
 ::Sample(name="shadcn/ContextMenu")
 
@@ -33,6 +33,6 @@ Add it to your app with `whippet ui add context-menu`, or import it from `whippe
 | Prop | Type | Default | Example |
 | ---- | ---- | ------- | ------- |
 | `id`, `label` | `string` | required | `label="Canvas"` |
-| `items` | menu entries | required | see the dropdown menu |
+| `items` | menu entries | `[]` | see the dropdown menu |
 | `class` | `string` | `""` | `class="w-full"` |
 | other attributes | any | none | `aria-label="Save"` |

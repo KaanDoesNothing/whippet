@@ -1,10 +1,16 @@
 @import Menubar from "whippet-lang/ui/shadcn/Menubar.whip"
+@import MenubarMenu from "whippet-lang/ui/shadcn/MenubarMenu.whip"
+@import DropdownMenuItem from "whippet-lang/ui/shadcn/DropdownMenuItem.whip"
+@import DropdownMenuCheckboxItem from "whippet-lang/ui/shadcn/DropdownMenuCheckboxItem.whip"
+@import DropdownMenuSeparator from "whippet-lang/ui/shadcn/DropdownMenuSeparator.whip"
 
-Menubar(
-  id="sample-menubar"
-  label="Application"
-  menus={[
-    { label: "File", items: [{ label: "New tab", value: "new-tab", shortcut: "Ctrl+T" }, { type: "separator" }, { label: "Print", value: "print" }] },
-    { label: "View", items: [{ type: "checkbox", label: "Show bookmarks", value: "bookmarks", checked: true }] },
-  ]}
-)
+@client
+  state bookmarks = true
+
+Menubar(id="sample-menubar" label="Application")
+  MenubarMenu(label="File")
+    DropdownMenuItem(value="new-tab" shortcut="Ctrl+T") New tab
+    DropdownMenuSeparator
+    DropdownMenuItem(value="print") Print
+  MenubarMenu(label="View")
+    DropdownMenuCheckboxItem(bind:checked={bookmarks}) Show bookmarks

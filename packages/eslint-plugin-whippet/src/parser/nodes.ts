@@ -244,9 +244,10 @@ export interface WhipLet extends Base {
   init: EsNode;
 }
 
-/** `@children`. */
+/** `@children`, or `@children expr` for content held in a value (decision 0690). */
 export interface WhipChildren extends Base {
   type: "WhipChildren";
+  expression: EsNode | null;
 }
 
 /** `@render name`. */
@@ -444,7 +445,7 @@ export const WHIP_VISITOR_KEYS: Readonly<Record<keyof WhipNodes, readonly string
   WhipMatch: ["subject", "cases", "defaultCase"],
   WhipMatchCase: ["test", "children"],
   WhipLet: ["id", "init"],
-  WhipChildren: [],
+  WhipChildren: ["expression"],
   WhipRender: [],
   WhipDoctype: [],
   WhipHead: [],

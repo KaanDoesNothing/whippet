@@ -131,6 +131,13 @@ export function mapShadowDiagnostic(diagnostic: ts.Diagnostic, file: ShadowFile)
       suggestion: `Declare it in a TypeScript module: \`export const ${role.name} = store("${role.name}", { ... });\`.`,
     };
   }
+  if (role?.kind === "part") {
+    described = {
+      code: "WHIP5007",
+      message: `${role.component} is not a part of ${role.parent}: ${role.parent} has a \`children:\` line, and its content is made of the components listed there.`,
+      suggestion: `Use one of ${role.parent}'s parts, or put ${role.component} inside one of them.`,
+    };
+  }
   if (role?.kind === "transition") {
     described = {
       code: "WHIP5006",
