@@ -1,6 +1,6 @@
 ---
 title: Performance
-description: What the benchmarks measure and their numbers, response compression, ETags and Cache-Control.
+description: What the benchmarks measure and their numbers, load testing with whippet bench, response compression, ETags and Cache-Control.
 imports:
   Callout: ../../../components/Callout.whip
   Snippet: ../../../components/Snippet.whip
@@ -59,6 +59,36 @@ Measured on an AMD Ryzen 7 5800 (8 cores) with Windows 11 and Bun 1.5.0, on 30 D
 
 Compile time matters in development only: `whippet build` compiles every template once, and the built server compiles nothing.
 
+### Load testing
+
+`whippet bench` sends load to a running app from the outside, as browsers would, and fails when the numbers miss your limits. Build and start the app, then point it at a page:
+
+```sh
+whippet build && whippet start &
+whippet bench http://localhost:3000/ --duration 10s --concurrency 20 --max-p99 200ms --max-errors 0
+```
+
+Against `examples/site` on the machine above:
+
+```text
+whippet bench: GET http://localhost:4321/, 10.00 s with 20 connections after 1.00 s of warm-up.
+            min      avg      p50      p90      p99      max
+Latency     399 µs   3.81 ms  3.60 ms  5.21 ms  7.53 ms  13.3 ms
+Requests    52,545 in 10.00 s, 5,252/s
+Transfer    134.6 MB, 13.5 MB/s
+Status      200: 52,545
+Failures    none
+whippet bench: 5,252 requests per second, p99 7.53 ms, 0 errors.
+```
+
+- Each connection sends its next request once the last response has been read to the end, timed on the monotonic clock. The warm-up (`--warmup`, 1 s by default) is not counted.
+- Latencies go into a histogram of fixed size, so a long run uses no more memory, and percentiles are within 0.1%.
+- Responses are not compressed unless you ask, as browsers do, with `--header "Accept-Encoding: br"`. Bytes are counted as they were sent.
+- `--path` (repeatable) or `--paths-file` rotate through several pages. `--json` prints the report for CI, and each limit that was missed is one line on stderr with exit code 1. Every flag is in the [CLI reference](/reference/cli#whippet-bench).
+- It refuses anything but `http://` and `https://`, and a server that is not on this machine needs `--yes`: load only servers you run or are allowed to test.
+
+The latencies are not corrected for coordinated omission: when the server stalls, the requests a connection would have sent meanwhile are never sent, so under overload the percentiles look better than what users see. Compare runs at the same concurrency, and treat a falling requests per second as the sign of overload.
+
 ## Options
 
 Both are set with `http` in `whippet.config.ts` or in the plugin's options.
@@ -77,5 +107,6 @@ Both are set with `http` in `whippet.config.ts` or in the plugin's options.
 ## Limits
 
 - The numbers come from one desktop machine, not from production traffic.
+- `whippet bench` runs in one process. Above 64 connections Bun reopens some connections, and one client may saturate before a server with several workers does: run several `whippet bench` processes and add the numbers. There is no fixed-rate mode yet.
 - Responses that are small, binary, already encoded, partial (`Range`), event streams, or marked `Cache-Control: no-transform` are not compressed.
 - Files from `public/` keep their names when their content changes, so they are not cached for long by default.

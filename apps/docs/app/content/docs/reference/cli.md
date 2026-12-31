@@ -1,6 +1,6 @@
 ---
 title: The whippet command
-description: "whippet dev, build, start, check, types, fmt, make, ui, console, down and up: options, exit codes and environment variables."
+description: "whippet dev, build, start, check, types, fmt, make, ui, console, down, up and bench: options, exit codes and environment variables."
 imports:
   Snippet: ../../../components/Snippet.whip
 ---
@@ -96,6 +96,21 @@ Opens a REPL with the app loaded: config, storage, the logger, `db`, the models 
 `whippet down [--secret <s>] [--retry <seconds>] [--message <text>] [--root <dir>]` and `whippet up [--root <dir>]`
 
 Take every server process of the app down for maintenance, answering 503 with `Retry-After`, and bring it back. Health checks, static and prerendered files keep working; `/<secret>` sets a cookie that lets you through. See [maintenance mode](/guides/maintenance-mode).
+
+## whippet bench
+
+`whippet bench <url> [options]`
+
+Sends HTTP load to a running app and prints requests per second, latency (min, avg, p50, p90, p99, max), status codes, failures and bytes per second. Each connection sends its next request once the last response has been read. See [load testing](/guides/performance#load-testing).
+
+- `--duration <time>` measures for that long (default `10s`); `--requests <n>` measures exactly n requests instead.
+- `--concurrency <n>` is the number of connections, 1 to 1000 (default 10). Above 64, Bun reopens some connections.
+- `--warmup <time>` sends load first without counting it (default `1s`, `0` for none).
+- `--method <name>`, `--header "Name: value"` (repeatable), `--body <text>` or `--body-file <path>` shape the request.
+- `--path <path>` (repeatable) or `--paths-file <path>` (one path or URL per line) rotate through several URLs, resolved against `<url>`.
+- `--follow-redirects` follows redirects; by default a 3xx is the response. `--timeout <time>` limits one request, body included (default `10s`).
+- `--json` prints the report as JSON. `--max-p50`, `--max-p90`, `--max-p99`, `--max-avg` (a time with a unit, such as `200ms`), `--max-errors <n>` and `--min-rps <n>` exit with 1 when the run misses them. An error is a request without a response or a 4xx or 5xx status.
+- Only `http://` and `https://` URLs are accepted. A server that is not on this machine needs `--yes`, or an answer when run in a terminal: the command exits with 2 in a script without it. Nothing is retried.
 
 ## Environment variables
 
