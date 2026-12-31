@@ -1,4 +1,4 @@
-# 0805: Streaming polish: tests, measurements and gaps
+# 0809: Streaming polish: tests, measurements and gaps
 
 **Status:** accepted, 2026-12-31. Closes item 2 of [0022](0022-loop-wave-four.md) (records 0800 to 0804).
 

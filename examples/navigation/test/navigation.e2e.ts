@@ -385,7 +385,7 @@ describe("streamed pages (decision 0775)", () => {
   });
 });
 
-describe("streamed pages: landing, prefetch and chunks (decisions 0800 to 0805)", () => {
+describe("streamed pages: landing, prefetch and chunks (decisions 0800 to 0804 and 0809)", () => {
   const chapters = () => page.locator("section.tall h2").allTextContents();
   const where = () => page.evaluate(() => ({ y: Math.round(scrollY), focused: document.activeElement?.id ?? "" }));
 
