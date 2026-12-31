@@ -73,6 +73,7 @@ import type { ResolvedContext, SessionHandle, SessionOptions } from "./session/t
 import type { ContentConfig } from "./content/config";
 import { configureContent } from "./content/registry";
 import type { PrerenderOptions } from "./prerender/options";
+import { claimPrerendered } from "./prerender/serve";
 import type { MarkdownConfig } from "./settings";
 import { isApiPath, scanApi } from "./router/api-scan";
 import { handleApi, jsonError, METHODS, routeMaxBody } from "./router/api-route";
@@ -869,6 +870,10 @@ export function whippet(options: WhippetOptions) {
   if (crossSite) plugin.onRequest(({ request }) => early(request, crossSite(request), "refused"));
   // A form post states its length and stays under `uploads.maxRequestSize`, before Elysia reads it (decision 0453).
   plugin.onRequest(({ request }) => early(request, formPostGuard(request, forms.maxRequestSize), "refused"));
+  // A build's prerendered pages (decision 0165), here rather than before the plugin so they carry the security
+  // headers, route rules and telemetry of a rendered page (decision 0785).
+  const prerendered = production ? claimPrerendered() : null;
+  if (prerendered) plugin.onRequest(async ({ request }) => early(request, await prerendered(request), "static"));
   if (serveStatic) plugin.onRequest(async ({ request }) => early(request, await serveStatic(request), "static"));
   // Only a production build has extracted stylesheets to serve.
   if (production) plugin.onRequest(async ({ request }) => early(request, await pageStyles.serve(request), "asset"));

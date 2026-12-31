@@ -27,6 +27,8 @@ the build extracts (0152) can share.
 `whippet start` (the built app) answers `GET` and `HEAD` requests **without a query string** from
 `public/<path>/index.html` before any route runs (`prerenderedFiles`, reusing the path checks of 0113). Requests
 with a query reach the app, because a page may read its query. Development never serves prerendered files.
+[0785](0785-headers-on-prerendered-pages.md) moved this into the plugin, after its security headers and route rules,
+so a prerendered page carries the same headers as a rendered one.
 
 ## Limits
 

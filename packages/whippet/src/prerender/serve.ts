@@ -59,3 +59,50 @@ export function prerenderedFiles(
     return fileResponse(request, file, { ...options, contentType: "text/html; charset=utf-8" });
   };
 }
+
+/** The prerendered pages a build output offers to the next `whippet()` plugin created, and whether one took them. */
+interface Offer {
+  readonly dir: string;
+  claimed: boolean;
+}
+
+let offer: Offer | null = null;
+
+/**
+ * Offers the prerendered pages in `dir` to the `whippet()` plugin the built app is about to create (decision 0785).
+ * The plugin serves them right after its security headers and route rules, so a prerendered page leaves with the
+ * same headers as a rendered one. Call the returned function once the app exists: it withdraws the offer and says
+ * whether a plugin took it, so an app made without `whippet()` can still serve them itself.
+ *
+ * @example
+ * ```ts
+ * const settle = offerPrerendered("/srv/site/dist/public");
+ * const app = await buildApp(framework, root, false);
+ * if (!settle()) app.onRequest(async ({ request }) => (await prerenderedFiles(dir)(request)) ?? undefined);
+ * ```
+ */
+export function offerPrerendered(dir: string): () => boolean {
+  const current: Offer = { dir, claimed: false };
+  offer = current;
+  return () => {
+    if (offer === current) offer = null;
+    return current.claimed;
+  };
+}
+
+/**
+ * Takes the prerendered pages offered by {@link offerPrerendered}, if any: the server that answers them, or `null`.
+ * Only the first plugin created during the offer gets them.
+ *
+ * @example
+ * ```ts
+ * const prerendered = production ? claimPrerendered() : null;
+ * ```
+ */
+export function claimPrerendered(): ((request: Request) => Promise<Response | null>) | null {
+  const current = offer;
+  if (current === null) return null;
+  current.claimed = true;
+  offer = null;
+  return prerenderedFiles(current.dir);
+}

@@ -9,7 +9,7 @@ import { plugin } from "bun";
 import { Elysia, type AnyElysia } from "elysia";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { prerenderedFiles } from "../prerender/serve";
+import { offerPrerendered, prerenderedFiles } from "../prerender/serve";
 import { buildApp, defaultFramework, type Framework } from "./framework";
 import { extractEmbedded } from "./embedded";
 import { prerenderBuilt, prerenderMode } from "./prerender";
@@ -86,10 +86,15 @@ export async function createBuiltApp<Config>(built: BuiltApp, framework: Framewo
   // that reads `Bun.env` must see the same. An empty value counts as unset.
   if (Bun.env.NODE_ENV === undefined || Bun.env.NODE_ENV === "") Bun.env.NODE_ENV = "production";
   registerBuiltModules(built);
-  const app = await buildApp(framework, built.root, false);
-  // Prerendered pages are answered before any route runs (decision 0165). Not while prerendering itself.
+  // Prerendered pages are answered before any route runs (decision 0165), but after the plugin's security headers
+  // and route rules, so they carry the same headers as rendered pages (decision 0785). Not while prerendering.
   const pages = join(built.root, "public");
-  if (prerenderMode(Bun.env) !== null || !existsSync(pages)) return app;
+  if (prerenderMode(Bun.env) !== null || !existsSync(pages)) return buildApp(framework, built.root, false);
+  const settle = offerPrerendered(pages);
+  // Withdrawn even when the app fails to start, so a later app never takes a stale offer.
+  const app = await buildApp(framework, built.root, false).finally(settle);
+  if (settle()) return app;
+  // An app made without `whippet()` (a framework of its own) has no plugin to take them; it owns its headers.
   const serve = prerenderedFiles(pages);
   return new Elysia().onRequest(async ({ request }) => (await serve(request)) ?? undefined).use(app);
 }
