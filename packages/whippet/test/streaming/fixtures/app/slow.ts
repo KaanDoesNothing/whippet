@@ -17,3 +17,11 @@ export function failing(ms: number): Promise<string> {
     }, ms);
   });
 }
+
+let renders = 0;
+
+/** A number that goes up on every call, so a fresh render never matches a cached one (a clock can repeat). */
+export function renderCount(): number {
+  renders += 1;
+  return renders;
+}
