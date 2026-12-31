@@ -3,19 +3,7 @@
  * `@slot`, `@render`, `@doctype`, `@whippetHead` and `@component`. Section directives are passed on
  * to `sections.ts`.
  */
-import type {
-  Await,
-  Code,
-  For,
-  If,
-  IfBranch,
-  Let,
-  LocalComponent,
-  Match,
-  MatchCase,
-  MarkupNode,
-  Slot,
-} from "../ast";
+import type { Await, Code, For, If, IfBranch, Let, LocalComponent, Match, MatchCase, MarkupNode, Slot } from "../ast";
 import { findTopLevel, isSpacedWord, matchBracket } from "./scan";
 import { markMarkup, parseBlock, parseNode, rejectChildren } from "./block";
 import { codeAt, codeLineEnd, reportUnclosed } from "./code";
@@ -357,7 +345,7 @@ function parseAwait(ctx: Context, head: DirectiveHead, level: number): Await {
   };
 }
 
-const EMPTY_CODE_FOR =(ctx: Context, at: number): Code => codeAt(ctx, at, at, "expression", false);
+const EMPTY_CODE_FOR = (ctx: Context, at: number): Code => codeAt(ctx, at, at, "expression", false);
 
 function parseForHeader(
   ctx: Context,

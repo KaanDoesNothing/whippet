@@ -150,10 +150,7 @@ function headerValue(tags: readonly string[], separator: string): string {
  * const response = await withCacheTags(["blog"], () => answerPage(entry, input));
  * ```
  */
-export async function withCacheTags(
-  ruleTags: readonly string[],
-  compute: () => Promise<Response>,
-): Promise<Response> {
+export async function withCacheTags(ruleTags: readonly string[], compute: () => Promise<Response>): Promise<Response> {
   const found = new Set<string>(ruleTags);
   const response = await reads.run(found, compute);
   if (found.size === 0) return response;

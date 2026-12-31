@@ -38,7 +38,11 @@ export function childBlocks(node: ast.MarkupNode): (readonly ast.MarkupNode[])[]
     case "For":
       return node.empty === null ? [node.children] : [node.children, node.empty];
     case "Await":
-      return [node.children, ...(node.pending === null ? [] : [node.pending]), ...(node.catch === null ? [] : [node.catch.children])];
+      return [
+        node.children,
+        ...(node.pending === null ? [] : [node.pending]),
+        ...(node.catch === null ? [] : [node.catch.children]),
+      ];
     case "Match":
       return [...node.cases.map((arm) => arm.children), ...(node.defaultCase === null ? [] : [node.defaultCase])];
     default:

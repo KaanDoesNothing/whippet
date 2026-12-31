@@ -351,4 +351,3 @@ export async function renderWithHead(
   // Without `stream` nothing registers deferred content, so the body is the whole page as text.
   return typeof body === "string" ? body : new Response(body).text();
 }
-

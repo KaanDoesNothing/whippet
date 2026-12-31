@@ -118,6 +118,10 @@ describe("directives", () => {
       "@for { id, name }, i in items key id\n  li {name}\n@empty\n  li none\n",
     );
     await formatsTo(
+      "@await   posts\n  p {posts}\n@pending\n  p wait\n@catch   error\n  p {error}\n@await page.more   as   more\n  p {more}\n",
+      "@await posts\n  p {posts}\n@pending\n  p wait\n@catch error\n  p {error}\n@await page.more as more\n  p {more}\n",
+    );
+    await formatsTo(
       "@match status\n  @default\n    | other\n  @case 'a'\n    | A\n",
       '@match status\n  @default\n    | other\n  @case "a"\n    | A\n',
     );

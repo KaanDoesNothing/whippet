@@ -27,7 +27,12 @@ describe("parsing @await", () => {
       "error",
     ]);
     const named = first("@await page.posts as list\n  p {list}\n@catch\n  p Failed", "Await");
-    expect([named.value.code, named.name, named.pending, named.catch?.error]).toEqual(["page.posts", "list", null, null]);
+    expect([named.value.code, named.name, named.pending, named.catch?.error]).toEqual([
+      "page.posts",
+      "list",
+      null,
+      null,
+    ]);
   });
 
   test("errors", () => {
@@ -44,10 +49,10 @@ describe("parsing @await", () => {
   test("WHIP3032 in a live component, WHIP3026 in a client block", () => {
     const live = compile("@server\n  state n = 1\n\n@await x\n  p {x}", { filename: "Live.whip", id: "Live" });
     expect(live.diagnostics.map((d) => d.code)).toContain("WHIP3032");
-    const client = compile(
-      '@client\n  fetch data: string[] = "/api"\n\n@if data.data\n  @await x\n    p {x}',
-      { filename: "Client.whip", id: "Client" },
-    );
+    const client = compile('@client\n  fetch data: string[] = "/api"\n\n@if data.data\n  @await x\n    p {x}', {
+      filename: "Client.whip",
+      id: "Client",
+    });
     expect(client.diagnostics.map((d) => d.code)).toContain("WHIP3026");
   });
 
@@ -57,7 +62,8 @@ describe("parsing @await", () => {
   });
 
   test("the shadow declares the loaded value and the error", () => {
-    const source = "@route\n  load posts = defer(Promise.resolve([1]))\n\n@await posts\n  p {posts}\n@pending\n  p\n@catch e\n  p";
+    const source =
+      "@route\n  load posts = defer(Promise.resolve([1]))\n\n@await posts\n  p {posts}\n@pending\n  p\n@catch e\n  p";
     const { file } = parse(source, "pages/x.whip");
     const { code } = shadow(file, source, { filename: "pages/x.whip" });
     expect(code).toContain("const posts = $$awaited($$a");
@@ -97,7 +103,7 @@ describe("rendering @await without a stream", () => {
 
   test("a template error in the content is thrown, since the page has not been sent yet", async () => {
     const then = () => Promise.reject(new Error("bug"));
-    expect(awaitBlock(1, then, null, null)).rejects.toThrow("bug");
+    await expect(awaitBlock(1, then, null, null)).rejects.toThrow("bug");
   });
 
   test("defer() marks a value and handles its rejection", () => {
@@ -120,7 +126,8 @@ describe("streamed pages", () => {
       [],
       null,
       STYLES,
-      async () => `<main>${await awaitBlock(defer(Promise.resolve("late")), async (v) => `<b>${String(v)}</b>`, null, null)}</main>`,
+      async () =>
+        `<main>${await awaitBlock(defer(Promise.resolve("late")), (v) => Promise.resolve(`<b>${String(v)}</b>`), null, null)}</main>`,
       "",
       true,
     );
@@ -133,7 +140,12 @@ describe("streamed pages", () => {
       null,
       STYLES,
       async () => {
-        const live = await awaitBlock(defer(Promise.resolve(1)), () => Promise.resolve('<div data-w-client="a/B"></div>'), null, null);
+        const live = await awaitBlock(
+          defer(Promise.resolve(1)),
+          () => Promise.resolve('<div data-w-client="a/B"></div>'),
+          null,
+          null,
+        );
         const broken = await awaitBlock(defer(Promise.resolve(1)), () => Promise.reject(new Error("bug")), null, null);
         return `<html><head>${head()}</head><body>${live}${broken}</body></html>`;
       },
@@ -141,15 +153,19 @@ describe("streamed pages", () => {
       true,
     );
     const text = typeof output.body === "string" ? output.body : await new Response(output.body).text();
-    expect(output.links).toBe("</_whippet/styles/a.css>; rel=preload; as=style, </_whippet/stream/x.js>; rel=preload; as=script");
+    expect(output.links).toBe(
+      "</_whippet/styles/a.css>; rel=preload; as=style, </_whippet/stream/x.js>; rel=preload; as=script",
+    );
     expect(text).toContain(DEFER_ERROR);
-    expect(text).toContain('<script type="module" src="/_whippet/runtime.js"></script><script type="module" src="/c.js"></script></body></html>');
+    expect(text).toContain(
+      '<script type="module" src="/_whippet/runtime.js"></script><script type="module" src="/c.js"></script></body></html>',
+    );
   });
 
   test("renderWithHead never streams", async () => {
     const html = await renderWithHead([], null, STYLES, async () => {
       expect(streamRegistry()).toBeNull();
-      return `<head>${head()}</head>${await awaitBlock(defer(Promise.resolve("x")), async (v) => String(v), null, null)}`;
+      return `<head>${head()}</head>${await awaitBlock(defer(Promise.resolve("x")), (v) => Promise.resolve(String(v)), null, null)}`;
     });
     expect(html).toContain("</head>x");
   });
@@ -167,7 +183,9 @@ describe("streamed pages", () => {
   test("who may get a stream", () => {
     expect(mayStream(new Request("http://x/"))).toBe(true);
     expect(mayStream(new Request("http://x/", { method: "HEAD" }))).toBe(false);
-    expect(mayStream(new Request("http://x/", { headers: { "user-agent": "Mozilla/5.0 (compatible; bingbot/2.0)" } }))).toBe(false);
+    expect(
+      mayStream(new Request("http://x/", { headers: { "user-agent": "Mozilla/5.0 (compatible; bingbot/2.0)" } })),
+    ).toBe(false);
   });
 
   test("the stream script's tag and URL", () => {

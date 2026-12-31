@@ -663,7 +663,8 @@ function awaitNode(c: Context, node: Extract<MarkupNode, { kind: "Await" }>): Bu
   if (node.name !== "") {
     emit(c.e, "const ");
     emitMapped(c.e, node.name, node.nameSpan.start.offset);
-    emit(c.e, ` = ${temp};\n`);
+    // The name is part of the syntax, not a choice, so content that does not read it is no unused variable.
+    emit(c.e, ` = ${temp};\nvoid ${node.name};\n`);
   }
   const list = markupList(c, node.children);
   emit(c.e, "}\n");
@@ -678,7 +679,8 @@ function awaitNode(c: Context, node: Extract<MarkupNode, { kind: "Await" }>): Bu
       // The `@catch` line follows the last line of the content or the `@pending` branch.
       const before = (node.pending ?? node.children).at(-1)?.span.end.offset ?? node.span.start.offset;
       emitMapped(c.e, error, c.source.indexOf(error, c.source.indexOf("@catch", before) + "@catch".length));
-      emit(c.e, `: unknown = ${temp};\n`);
+      // As the loaded value's name: a declaration ESLint must not offer to remove, since it has no line of its own.
+      emit(c.e, `: unknown = ${temp};\nvoid ${error};\n`);
     }
     caught = markupList(c, node.catch.children);
     emit(c.e, "}\n");

@@ -1,0 +1,21 @@
+@import { t, translate } from "whippet-lang/i18n"
+@import { checkServices } from "../status"
+
+@route
+  load title = translate("status.title")
+  load description = translate("status.description")
+  // Started now, shown when ready: the page streams while the check runs (decision 0740).
+  load services = defer(checkServices())
+
+h1 {title}
+p {t("status.intro")}
+@await services
+  section#services(aria-labelledby="services-title")
+    h2#services-title {t("status.healthy", { count: services.length })}
+    ul
+      @for service in services key service.name
+        li {service.name}
+@pending
+  p#checking(role="status") {t("status.checking")}
+@catch
+  p(role="alert") {t("status.failed")}

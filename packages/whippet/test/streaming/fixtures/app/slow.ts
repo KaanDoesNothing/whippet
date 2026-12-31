@@ -2,10 +2,18 @@
 
 /** Resolves with `value` after `ms` milliseconds. */
 export function slow<T>(value: T, ms: number): Promise<T> {
-  return new Promise((resolve) => setTimeout(() => resolve(value), ms));
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve(value);
+    }, ms);
+  });
 }
 
 /** Rejects after `ms` milliseconds. */
 export function failing(ms: number): Promise<string> {
-  return new Promise((_, reject) => setTimeout(() => reject(new Error("the slow service is down")), ms));
+  return new Promise((_, reject) => {
+    setTimeout(() => {
+      reject(new Error("the slow service is down"));
+    }, ms);
+  });
 }

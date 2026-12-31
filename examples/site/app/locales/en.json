@@ -38,6 +38,14 @@
     "photo": "A harbour at dusk, drawn as a gradient",
     "logo": "The Whippet logo"
   },
+  "status": {
+    "title": "Status",
+    "description": "The status of the example's services, streamed while a slow check runs.",
+    "intro": "The page arrives at once; the slow check below follows in the same response.",
+    "checking": "Checking the services…",
+    "healthy": "{count} services are healthy.",
+    "failed": "The services could not be checked."
+  },
   "form": {
     "required": "This field is required."
   },

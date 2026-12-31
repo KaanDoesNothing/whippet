@@ -191,8 +191,7 @@ function emitAwait(w: Writer, node: Await, options: GenerateOptions): void {
   location(w, options, node);
   const then = branchClosure(w, node.name, node.children, options);
   const pending = node.pending === null ? "null" : branchClosure(w, "", node.pending, options);
-  const caught =
-    node.catch === null ? "null" : branchClosure(w, node.catch.error ?? "", node.catch.children, options);
+  const caught = node.catch === null ? "null" : branchClosure(w, node.catch.error ?? "", node.catch.children, options);
   line(w, `$o += await $w.awaitBlock(${js(node.value)}, ${then}, ${pending}, ${caught});`);
 }
 
