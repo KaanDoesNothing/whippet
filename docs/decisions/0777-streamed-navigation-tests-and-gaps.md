@@ -1,6 +1,7 @@
 # 0777: Streamed navigation: tests, measurements and gaps
 
-**Status:** accepted, 2026-12-31. Closes item 3 of [0021](0021-loop-wave-three.md) (records 0775 and 0776).
+**Status:** accepted, 2026-12-31. Closes item 3 of [0021](0021-loop-wave-three.md) (records 0775 and 0776). Its
+gaps are closed by records 0800 to 0804; see [0809](0809-streaming-polish-tests-and-gaps.md) for what is left.
 
 ## Measurements
 

@@ -385,6 +385,151 @@ describe("streamed pages (decision 0775)", () => {
   });
 });
 
+describe("streamed pages: landing, prefetch and chunks (decisions 0800 to 0804 and 0809)", () => {
+  const chapters = () => page.locator("section.tall h2").allTextContents();
+  const where = () => page.evaluate(() => ({ y: Math.round(scrollY), focused: document.activeElement?.id ?? "" }));
+
+  beforeEach(async () => {
+    // A short window, so the late content is far below the shell.
+    await page.setViewportSize({ width: 800, height: 400 });
+    await page.locator("#about-link").click();
+    await poll(heading).toBe("About");
+  });
+
+  test("a #hash target in late content is scrolled to and focused when it arrives", async () => {
+    await page.locator("#chapters-end-link").click();
+    await poll(heading).toBe("Chapters");
+    // The shell has no such element: focus goes to the heading meanwhile.
+    expect(await page.locator("#chapters-pending").isVisible()).toBe(true);
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Chapters");
+    await poll(chapters).toEqual(["Chapter one", "Chapter two"]);
+    await poll(where).toMatchObject({ focused: "chapters-end" });
+    expect((await where()).y).toBeGreaterThan(4000);
+    expect(page.url()).toBe(`${server.url}chapters#chapters-end`);
+    expect(await marked()).toBe(true);
+  });
+
+  test("…but not after the visitor scrolled meanwhile", async () => {
+    await page.locator("#chapters-end-link").click();
+    await poll(heading).toBe("Chapters");
+    // Navigation scrolled to the heading, as the target is missing; the visitor scrolls on from there.
+    const start = (await where()).y;
+    await page.mouse.move(200, 200);
+    await page.mouse.wheel(0, 300);
+    await poll(async () => (await where()).y).toBe(start + 300);
+    await poll(chapters).toHaveLength(2);
+    await page.waitForTimeout(300);
+    expect(await where()).toMatchObject({ y: start + 300, focused: "" });
+  });
+
+  test("on a full load the browser goes to the target, unless the visitor scrolled meanwhile", async () => {
+    await page.goto(`${server.url}chapters#chapters-end`);
+    await poll(() => page.evaluate(() => document.querySelector(":target")?.id)).toBe("chapters-end");
+    expect((await where()).y).toBeGreaterThan(4000);
+
+    await page.goto(`${server.url}chapters?delay=1000#chapters-end`, { waitUntil: "commit" });
+    await page.locator("#chapters-pending").waitFor();
+    await page.mouse.move(200, 200);
+    await page.mouse.wheel(0, 300);
+    await page.waitForLoadState("load");
+    expect(await chapters()).toHaveLength(2);
+    await page.waitForTimeout(300);
+    expect((await where()).y).toBe(300);
+    // The target keeps its id; only the browser's jump to it was skipped.
+    expect(await page.locator("#chapters-end").count()).toBe(1);
+  });
+
+  test("back to a page fetched again restores its scroll position once the late content is tall enough", async () => {
+    await page.locator("#chapters-link").click();
+    await poll(chapters).toHaveLength(2);
+    await page.locator("#chapters-about").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    const left = await page.evaluate(() => scrollY);
+    expect(left).toBeGreaterThan(4000);
+    await page.locator("#chapters-about").click();
+    await poll(heading).toBe("About");
+    // A full load empties navigation's cache: the way back fetches the page again, streamed.
+    await page.reload();
+    await page.goBack();
+    await poll(heading).toBe("Chapters");
+    expect(await page.locator("#chapters-pending").count()).toBe(1);
+    await poll(chapters).toHaveLength(2);
+    await poll(() => page.evaluate(() => scrollY)).toBe(left);
+
+    // The same, but the visitor scrolls before the chapters arrive: their position wins.
+    await page.locator("#chapters-about").click();
+    await poll(heading).toBe("About");
+    await page.reload();
+    await page.goBack();
+    await poll(heading).toBe("Chapters");
+    await page.mouse.move(200, 200);
+    await page.mouse.wheel(0, -200);
+    const scrolled = await page.evaluate(() => scrollY);
+    await poll(chapters).toHaveLength(2);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY)).toBeLessThan(left);
+    expect(await page.evaluate(() => scrollY)).toBeLessThanOrEqual(scrolled);
+  });
+
+  test("an unclicked prefetch of a streamed page lets its response go; a click then fetches it again", async () => {
+    const slow = "/chapters?delay=6000";
+    await page.locator("#chapters-slow-link").hover();
+    await poll(() => requestsFor(slow).length).toBe(1);
+    await page.mouse.move(0, 0);
+    // Released a few seconds after its shell, long before the chapters are ready; the server sees the client go.
+    await expect.poll(() => server.aborted.includes(slow), { timeout: 6000 }).toBe(true);
+    await page.locator("#chapters-slow-link").click();
+    await poll(heading).toBe("Chapters");
+    expect(requestsFor(slow).length).toBe(2);
+    expect(await marked()).toBe(true);
+
+    // Clicked soon after the hover, the prefetched response is used, late content and all.
+    await page.locator("#about-link").click();
+    await poll(heading).toBe("About");
+    const before = requestsFor("/chapters").length;
+    await page.locator("#chapters-link").hover();
+    await poll(() => requestsFor("/chapters").length).toBe(before + 1);
+    await page.locator("#chapters-link").click();
+    await poll(chapters).toHaveLength(2);
+    expect(requestsFor("/chapters").length).toBe(before + 1);
+  });
+
+  test("the late chunk is loaded by a prefetch, never after the click, and preloaded by streamed pages", async () => {
+    const chunkRequests = (from: number) =>
+      server.requests
+        .slice(from)
+        .map((request) => request.path)
+        .filter((path) => path.startsWith("/_whippet/navigate/"));
+    // The About page does not stream and has not loaded the chunk; hovering a link to a streamed page does.
+    expect(await page.locator('link[rel="modulepreload"]').count()).toBe(0);
+    const hovered = server.requests.length;
+    await page.locator("#chapters-link").hover();
+    await poll(() => chunkRequests(hovered).length).toBe(1);
+    const late = chunkRequests(hovered)[0] ?? "";
+    expect(await (await fetch(new URL(late, server.url))).text()).toContain("<!--w:s-->");
+    const clicked = server.requests.length;
+    await page.locator("#chapters-link").click();
+    await poll(chapters).toHaveLength(2);
+    expect(chunkRequests(clicked)).toEqual([]);
+
+    // A streamed page links it as a module preload: its links likely lead to streamed pages too.
+    await page.goto(`${server.url}chapters`);
+    expect(await page.locator(`link[rel="modulepreload"][href="${late}"]`).count()).toBe(1);
+  });
+
+  test("an author's script inside late content runs once, on a full load and after a navigation", async () => {
+    const runs = () => page.locator("html").getAttribute("data-late-runs");
+    await page.locator("#chapters-link").click();
+    await poll(chapters).toHaveLength(2);
+    await poll(runs).toBe("1");
+    await page.goto(`${server.url}chapters`);
+    await poll(chapters).toHaveLength(2);
+    await poll(runs).toBe("1");
+    await page.waitForTimeout(300);
+    expect(await runs()).toBe("1");
+  });
+});
+
 describe("without JavaScript", () => {
   test("links and forms work as plain HTML", async () => {
     const plain = await browser.newContext({ javaScriptEnabled: false });

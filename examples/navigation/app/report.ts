@@ -11,3 +11,9 @@ export async function failingFigures(ms: number): Promise<string[]> {
   await Bun.sleep(ms);
   throw new Error("the analytics service is down");
 }
+
+/** Two chapter titles after `ms` milliseconds. */
+export async function slowChapters(ms: number): Promise<string[]> {
+  await Bun.sleep(ms);
+  return ["Chapter one", "Chapter two"];
+}

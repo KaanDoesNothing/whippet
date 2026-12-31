@@ -168,7 +168,7 @@ export function swapBody(next: Document): void {
 
 /**
  * A copy of the current page to show again on back or forward: the whole document, without the elements
- * navigation adds itself. Values typed into fields are written into the copy so they come back too.
+ * navigation adds itself. Values typed into fields are written into it by `copyFields` (`./fields.ts`), a chunk.
  *
  * @example
  * ```ts
@@ -179,21 +179,5 @@ export function snapshotPage(): Document {
   const copy = document.implementation.createHTMLDocument("");
   copy.replaceChild(copy.importNode(document.documentElement, true), copy.documentElement);
   for (const own of copy.querySelectorAll(OWN)) own.remove();
-  const fields = document.querySelectorAll("input, textarea, select");
-  const copies = copy.querySelectorAll("input, textarea, select");
-  fields.forEach((field, index) => {
-    const target = copies[index];
-    if (field instanceof HTMLInputElement && target instanceof HTMLInputElement) {
-      if (field.type === "password" || field.type === "file") return;
-      if (field.type === "checkbox" || field.type === "radio") target.toggleAttribute("checked", field.checked);
-      else target.setAttribute("value", field.value);
-    } else if (field instanceof HTMLTextAreaElement && target instanceof HTMLTextAreaElement) {
-      target.textContent = field.value;
-    } else if (field instanceof HTMLSelectElement && target instanceof HTMLSelectElement) {
-      [...target.options].forEach((option, i) =>
-        option.toggleAttribute("selected", field.options[i]?.selected === true),
-      );
-    }
-  });
   return copy;
 }

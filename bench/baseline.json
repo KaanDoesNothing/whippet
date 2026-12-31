@@ -255,6 +255,14 @@
     "navigation chunk progress (gzip)": {
       "unit": "bytes",
       "value": 423
+    },
+    "navigation chunk late (gzip)": {
+      "unit": "bytes",
+      "value": 1799
+    },
+    "navigation chunk fields (gzip)": {
+      "unit": "bytes",
+      "value": 324
     }
   }
 }

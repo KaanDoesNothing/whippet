@@ -11,12 +11,36 @@
  * Watches `doc` and moves every complete chunk into place, now and as more of the page arrives. A chunk whose
  * markers are not in the page yet (content inside content that has not arrived) waits for the next one.
  *
+ * On a full load the browser scrolls to a `#hash` target in late content itself when the page finishes parsing,
+ * even after the visitor scrolled. A target that arrives after the visitor scrolled, typed, touched or clicked
+ * keeps its id only from the `load` event on, so the browser leaves them where they are (decision 0800).
+ *
  * @example
  * ```ts
  * placeStreamed(document);
  * ```
  */
 export function placeStreamed(doc: Document): void {
+  let target = "";
+  let tookOver = false;
+  // Only on a full load: smooth navigation places a late target itself (`navigate/late.ts`).
+  if (doc.readyState === "loading" && location.hash.length > 1) {
+    target = location.hash.slice(1);
+    try {
+      target = decodeURIComponent(target);
+    } catch {
+      // A malformed escape is looked up as written, as the browser does.
+    }
+    for (const type of ["wheel", "keydown", "touchstart", "pointerdown"]) {
+      addEventListener(
+        type,
+        () => {
+          tookOver = true;
+        },
+        { capture: true, passive: true, once: true },
+      );
+    }
+  }
   const markers = (id: string): [Comment, Comment] | null => {
     const walker = doc.createTreeWalker(doc.documentElement, 128);
     let open: Comment | null = null;
@@ -59,6 +83,17 @@ export function placeStreamed(doc: Document): void {
       } catch {
         // A payload that does not parse is ignored, as the runtime ignores it: the components fetch for themselves.
       }
+    }
+    const late = tookOver ? template.content.getElementById(target) : null;
+    if (late !== null) {
+      late.removeAttribute("id");
+      addEventListener(
+        "load",
+        () => {
+          late.id = target;
+        },
+        { once: true },
+      );
     }
     while (open.nextSibling !== null && open.nextSibling !== close) parent.removeChild(open.nextSibling);
     parent.insertBefore(template.content, close);
