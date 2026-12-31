@@ -147,7 +147,8 @@ export function answeredEarly(
   const status = response.status;
   const start = arrived.get(request) ?? now();
   const end = now();
-  const failed = status >= 500 ? { "error.type": String(status) } : {};
+  // Typed so the spreads stay plain attributes when compiled without exactOptionalPropertyTypes.
+  const failed: Attributes = status >= 500 ? { "error.type": String(status) } : {};
   if (kind !== "health") {
     const span = serverSpan(request, `${method} ${kind}`, method, start, {
       "http.response.status_code": status,
