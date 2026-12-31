@@ -5,10 +5,28 @@
 import type { Rule } from "eslint";
 import type { WhipNodes } from "../parser/nodes";
 
-/** The level a rule has in `configs.recommended`. */
+/**
+ * The level a rule has in `configs.recommended`.
+ *
+ * @example
+ * ```ts
+ * const level: RecommendedLevel = "warn";
+ * ```
+ */
 export type RecommendedLevel = "error" | "warn" | "off";
 
-/** Rule metadata with the recommended level as `docs.recommended`, which the docs read to build rule tables. */
+/**
+ * Rule metadata with the recommended level as `docs.recommended`, which the docs read to build rule tables.
+ *
+ * @example
+ * ```ts
+ * const meta: WhipRuleMeta = {
+ *   type: "problem",
+ *   docs: { description: "Requires a guard on actions.", recommended: "error" },
+ *   schema: [],
+ * };
+ * ```
+ */
 export interface WhipRuleMeta extends Rule.RuleMetaData {
   readonly docs: {
     readonly description: string;
@@ -16,18 +34,46 @@ export interface WhipRuleMeta extends Rule.RuleMetaData {
   };
 }
 
-/** Visitors for template nodes, plus `Program:exit` for rules that report at the end. */
+/**
+ * Visitors for template nodes, plus `Program:exit` for rules that report at the end.
+ *
+ * @example
+ * ```ts
+ * const listener: WhipListener = {
+ *   WhipRawHtml: (node) => console.log(node.expression),
+ *   "Program:exit": () => console.log("done"),
+ * };
+ * ```
+ */
 export type WhipListener = { [K in keyof WhipNodes]?: (node: WhipNodes[K]) => void } & {
   "Program:exit"?: () => void;
 };
 
-/** A rule written against template nodes. */
+/**
+ * A rule written against template nodes.
+ *
+ * @example
+ * ```ts
+ * const rule: WhipRule = {
+ *   meta: { type: "suggestion", docs: { description: "No @html.", recommended: "warn" }, messages: { raw: "Avoid @html." }, schema: [] },
+ *   create: (context) => ({ WhipRawHtml: (node) => context.report({ node, messageId: "raw" }) }),
+ * };
+ * ```
+ */
 export interface WhipRule {
   readonly meta: WhipRuleMeta;
   create(context: Rule.RuleContext): WhipListener;
 }
 
-/** An ESLint rule whose metadata carries the recommended level. */
+/**
+ * An ESLint rule whose metadata carries the recommended level.
+ *
+ * @example
+ * ```ts
+ * const module: WhipRuleModule = defineRule(rule);
+ * module.meta.docs.recommended; // "warn"
+ * ```
+ */
 export interface WhipRuleModule extends Rule.RuleModule {
   readonly meta: WhipRuleMeta;
 }

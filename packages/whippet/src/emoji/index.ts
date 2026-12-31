@@ -86,7 +86,7 @@ for (const [char, label, shortcodes, names] of ROWS) {
 /**
  * Every emoji by camelCase name: the GitHub shortcode (`joy`, `thumbsup`, `smileyCat`) and the Unicode
  * description (`faceWithTearsOfJoy`, `thumbsUp`, `flagUnitedStates`). A misspelled name is a type error in
- * `whippet check` and a compile error (WHIP3022) with the closest name.
+ * `whippet check` and a compile error (WHIP3030) with the closest name.
  *
  * @example
  * ```whip

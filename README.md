@@ -45,7 +45,8 @@ p.note(title="Greeting for {name}") Plain HTML from the server. No JavaScript on
 - **A framework on Elysia.** File routes under `app/pages`, nested layouts, `@route` loads with validated params,
   encrypted sessions, sign-in helpers, cross-site request checks, and `whippet dev`, `build` and `start`. Or drop
   it into an existing Elysia app with `app.use(whippet({ ... }))`.
-- **Tooling.** An ESLint plugin with template rules, a Prettier plugin behind `whippet fmt`, and a TextMate grammar.
+- **Tooling.** An ESLint plugin with template rules, a Prettier plugin behind `whippet fmt`, and a VS Code
+  extension with highlighting, diagnostics, types, completion and formatting.
 - **Live components.** `@server` state kept in a signed snapshot, actions called from the browser with validated
   arguments, and DOM morphing that keeps focus and typed text. See `examples/todo`.
 - **Content and styles.** Markdown pages and typed content collections, `@markdown` blocks, scoped `@style` with
@@ -63,6 +64,10 @@ p.note(title="Greeting for {name}") Plain HTML from the server. No JavaScript on
 - **A small runtime of its own.** Signals, a deep reactive proxy and a keyed DOM morph, about 10 kB gzipped with no
   dependencies. Nothing is evaluated from strings, so every page works under `script-src 'self'` without
   `'unsafe-eval'`, and every browser test runs under such a policy.
+- **Since milestone 9.** Streamed pages with `@await` and deferred loads, compound components, models and
+  migrations with N+1 warnings, Postgres pools and read replicas, jobs, events and notifications, OpenTelemetry
+  traces, metrics and logs (OTLP JSON or protobuf), request limits, CDN cache tags, `whippet build --preset vercel`
+  and `whippet bench` for load tests. The [docs](apps/docs/app/content/docs/guides) have a guide for each.
 - **Next:** the production-readiness list in
   [docs/plans/after-milestone-9.md](docs/plans/after-milestone-9.md).
 
@@ -194,9 +199,12 @@ packages/
   whippet/                  whippet-lang: compiler, runtime, Elysia plugin, Bun loader, CLI
   eslint-plugin-whippet/    ESLint parser and rules for .whip files
   prettier-plugin-whippet/  the formatter behind `whippet fmt`
-  vscode-whippet/           TextMate grammar (the full extension comes later)
+  vscode-whippet/           VS Code extension: grammar and language server
+  create-whippet/           `bun create whippet` starters
+  whippet-lang-oauth/       sign-in with GitHub, Google or any OpenID Connect provider
 apps/docs/                  documentation site: a Whippet project, Markdown content and Tailwind CSS
-examples/                   site, dropin, admin
+apps/playground/            the playground: compiles templates on the server (`bun run playground`)
+examples/                   site, dropin, admin, todo, navigation, realtime, blog-api, spa, ui, shadcn and more
 docs/
   brief.md                  the original design brief, the source of truth for syntax
   decisions/                one record per design decision

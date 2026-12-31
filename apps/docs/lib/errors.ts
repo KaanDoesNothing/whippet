@@ -188,7 +188,7 @@ export const errorDocs: readonly ErrorDoc[] = [
       "@slot name provides content to a component, and the component prints it with @render name. A name used on one side only is almost always a typo.",
     ],
     fix: ["Use the same slot name in the component and in the call."],
-    unchecked: "Slot names are not checked across files yet. whippet check will report this in a later milestone.",
+    unchecked: "No check reports this code yet: slot names are not compared across files.",
   },
   {
     code: "WHIP3004",
@@ -659,6 +659,7 @@ export const errorDocs: readonly ErrorDoc[] = [
       "A feature that is part of the design but not built yet reports this code, with the milestone that brings it. Milestone 6 built the last client features that used it (@client, show, dialog(modal), $event and handlers that do more than call one action), so no feature reports it now; the code stays reserved for future features.",
     ],
     fix: ["Remove the feature until the milestone the message names, or follow the message's suggestion."],
-    unchecked: "No feature reports this code at the moment: everything the brief designs up to milestone 6 is built.",
+    unchecked:
+      "No feature reports this code at the moment; it stays reserved for features that are designed but not built.",
   },
 ];

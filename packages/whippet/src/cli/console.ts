@@ -10,8 +10,9 @@ import repl from "node:repl";
 import { pathToFileURL } from "node:url";
 import type { CliIo } from "../cli";
 import { parseServeArgs } from "./commands";
+import { COMMAND_USAGE } from "./usage";
 
-const USAGE = "Usage: whippet console [--env <name>] [--force] [--root <dir>]";
+const USAGE = COMMAND_USAGE.console;
 
 /** Where the history goes, relative to the project root. */
 export const HISTORY_FILE = ".whippet/console_history";

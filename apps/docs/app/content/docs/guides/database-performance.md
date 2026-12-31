@@ -5,7 +5,7 @@ imports:
   Snippet: ../../../components/Snippet.whip
 ---
 
-Three things decide how a database-backed page performs as traffic grows: how many queries a request runs, how many connections each process keeps, and which server answers the reads. Whippet warns in development when a request runs one query per row, sizes each worker's Postgres pool for you, and sends reads to replicas while writes stay on the primary.
+Three things decide how a database-backed page performs as traffic grows: how many queries a request runs, how many connections each process keeps, and which server answers the reads. Whippet warns in development when a request runs one query per row, sizes each worker's Postgres pool for you, and sends reads to replicas while writes stay on the primary. It builds on [models](/guides/models) and [queries](/guides/queries).
 
 ::Snippet(file="framework/data-replicas.ts")
 

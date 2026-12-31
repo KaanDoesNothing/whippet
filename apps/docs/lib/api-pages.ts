@@ -28,15 +28,44 @@ const PACKAGE = join(REPO_ROOT, "packages/whippet");
 const INTERNAL = new Set(["./runtime", "./register"]);
 
 /**
- * The public entry points of `whippet-lang`, in the order of its `exports` map.
+ * The other published packages whose entry point is code an application imports. `vscode-whippet` exports only its
+ * grammar files and `create-whippet` is a command (documented on the CLI page), so they have no page here.
+ */
+const COMPANION_PACKAGES = ["eslint-plugin-whippet", "prettier-plugin-whippet", "whippet-lang-oauth"] as const;
+
+/** The `exports` map of a package of this repository. */
+function exportsOf(directory: string): object {
+  const manifest: unknown = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
+  const exports: unknown = typeof manifest === "object" && manifest !== null ? Reflect.get(manifest, "exports") : null;
+  if (typeof exports !== "object" || exports === null) throw new Error(`${directory} has no exports map`);
+  return exports;
+}
+
+/** The `.` entry of each companion package: its page is named after the package. */
+function companionEntries(): ApiEntry[] {
+  return COMPANION_PACKAGES.map((name): ApiEntry => {
+    const directory = join(REPO_ROOT, "packages", name);
+    const target: unknown = Reflect.get(exportsOf(directory), ".");
+    if (typeof target !== "string") throw new Error(`${name} has no "." entry in its exports map`);
+    const file = join(directory, target);
+    return { specifier: name, slug: name, file, source: relative(REPO_ROOT, file).replaceAll("\\", "/") };
+  });
+}
+
+/**
+ * The public entry points of `whippet-lang`, in the order of its `exports` map, then the companion packages
+ * (`eslint-plugin-whippet`, `prettier-plugin-whippet`, `whippet-lang-oauth`).
  *
  * @example
  * apiEntries()[1]?.specifier; // "whippet-lang/elysia"
  */
 export function apiEntries(): ApiEntry[] {
-  const manifest: unknown = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
-  const exports: unknown = typeof manifest === "object" && manifest !== null ? Reflect.get(manifest, "exports") : null;
-  if (typeof exports !== "object" || exports === null) throw new Error("whippet-lang has no exports map");
+  return [...whippetEntries(), ...companionEntries()];
+}
+
+/** The entry points of `whippet-lang` itself. */
+function whippetEntries(): ApiEntry[] {
+  const exports = exportsOf(PACKAGE);
   return Object.entries(exports).flatMap(([key, target]): ApiEntry[] => {
     // A pattern (`./ui/*.whip`, decision 0520) maps files, not one module; their docs are the UI components pages.
     if (INTERNAL.has(key) || key.includes("*") || typeof target !== "string") return [];

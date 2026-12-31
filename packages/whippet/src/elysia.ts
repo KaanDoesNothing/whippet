@@ -266,11 +266,13 @@ export interface BaseOptions extends EngineOptions {
    * `/users/:id`, `_layout.whip` wraps the pages below it and `404.whip` answers unknown paths (decision 0111).
    * It must be named `pages`. Relative to `root`. A list merges several folders by path, later ones winning, and
    * may place single files at a route (`{ path: "/stats", file }`); layers and modules use it (decision 0433).
+   * Default with `whippet.config.ts`: `app/pages` when that folder exists.
    */
   readonly pages?: string | readonly RouteSource[];
   /**
    * A directory of static files served as they are, for example `"./public"` (decision 0113). Relative to `root`.
-   * A list (layers, decision 0433) serves the same path from the last folder that has it.
+   * A list (layers, decision 0433) serves the same path from the last folder that has it. Default with
+   * `whippet.config.ts`: `public` when that folder exists.
    */
   readonly public?: string | readonly string[];
   /** The directory `pages` and `public` are relative to. Defaults to the working directory. */
@@ -313,6 +315,7 @@ export interface BaseOptions extends EngineOptions {
   /**
    * A directory of server routes, for example `"./app/api"`: `users/[id].ts` is `/api/users/:id` and exports
    * `GET`, `POST`, ... handlers that answer JSON (decision 0210). It must be named `api`. Relative to `root`.
+   * Default with `whippet.config.ts`: `app/api` when that folder exists.
    */
   readonly api?: string | readonly RouteSource[];
   /**
@@ -323,7 +326,7 @@ export interface BaseOptions extends EngineOptions {
   /**
    * A directory of middleware that runs before every page and server route, in file name order, for example
    * `"./app/middleware"` (decision 0212). Relative to `root`. A list holds folders and single files, run in its
-   * order (decision 0432).
+   * order (decision 0432). Default with `whippet.config.ts`: `app/middleware` when that folder exists.
    */
   readonly middleware?: string | readonly string[];
   /**

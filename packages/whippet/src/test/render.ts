@@ -17,7 +17,14 @@ import type { ResolvedContext, SessionHandle } from "../session/types";
 import { queryHtml, type QueryableHtml } from "./query";
 import { attachSignal } from "../server/cancel";
 
-/** The secret tests sign with when neither the options nor `WHIPPET_SECRET` give one. */
+/**
+ * The secret tests sign with when neither the options nor `WHIPPET_SECRET` give one.
+ *
+ * @example
+ * ```ts
+ * const html = await render(Page, {}, { secret: TEST_SECRET });
+ * ```
+ */
 export const TEST_SECRET = "whippet-test-secret-not-for-production-0123456789";
 
 /**

@@ -147,7 +147,9 @@ export interface BlueprintPlan {
  * ```
  */
 export interface Blueprints {
+  /** Always `"blueprints"`: marks the value `defineBlueprints` returned. Not written by hand. */
   readonly kind: "blueprints";
+  /** One plan per model that opted in, checked by `defineBlueprints`. Not written by hand. */
   readonly plans: readonly BlueprintPlan[];
 }
 

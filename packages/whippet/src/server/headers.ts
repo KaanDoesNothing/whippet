@@ -86,7 +86,7 @@ export interface ContentSecurityPolicy {
  * ```
  */
 export interface SecurityHeadersOptions {
-  /** `X-Content-Type-Options: nosniff`, so browsers never guess a script or a page from a file's bytes. */
+  /** `X-Content-Type-Options: nosniff`, so browsers never guess a script or a page from a file's bytes. Default on. */
   readonly contentTypeOptions?: boolean;
   /** `Referrer-Policy`. Defaults to `strict-origin-when-cross-origin`: other sites see the origin, never the path. */
   readonly referrerPolicy?: ReferrerPolicyValue | false;

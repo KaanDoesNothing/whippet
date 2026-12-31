@@ -50,6 +50,7 @@ export interface FontFamily {
  * ```
  */
 export interface FontsOptions {
+  /** The families to self-host, such as `{ name: "Inter", weights: [400, 700], source: "google" }`. Required. */
   readonly families: readonly FontFamily[];
 }
 

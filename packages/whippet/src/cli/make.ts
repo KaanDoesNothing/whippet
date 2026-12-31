@@ -8,6 +8,7 @@ import { newMigration } from "../db/migrations";
 import { migrationText, readSnapshot, snapshotOf, writeSnapshot } from "../data/schema";
 import { isData } from "../data/data";
 import { loadDatabase } from "./db";
+import { COMMAND_USAGE } from "./usage";
 
 /** Where the command writes, as `CliIo` in cli.ts. */
 interface Io {
@@ -16,10 +17,7 @@ interface Io {
   readonly stderr: (text: string) => void;
 }
 
-export const MAKE_MIGRATION_USAGE = `Usage: whippet make:migration [name] [--root <dir>]
-
-Compares the models of app/db.ts (export default defineData({ ... })) with app/db/migrations/.snapshot.json and
-writes the next migration, with a down part, for you to read before whippet db migrate.`;
+const MAKE_MIGRATION_USAGE = COMMAND_USAGE["make:migration"];
 
 /** A file name from the changes: `create-users-posts` for new tables only, else the first, `add-column-users-bio`. */
 function nameFrom(summary: readonly string[]): string {

@@ -62,7 +62,10 @@ export interface EngineOptions {
    * `ctx.config`; the `public` part also reaches the browser.
    */
   readonly runtimeConfig?: RuntimeConfigOption;
-  /** The folder of tasks (decision 0417), for example `"./app/tasks"`. Relative to `root`. */
+  /**
+   * The folder of tasks (decision 0417), for example `"./app/tasks"`. Relative to `root`. Default with
+   * `whippet.config.ts`: `app/tasks` when that folder exists.
+   */
   readonly tasks?: string;
   /** Cron expressions and the tasks they start (decision 0418): `{ "0 * * * *": ["cleanup"] }`. */
   readonly scheduledTasks?: ScheduledTasks;

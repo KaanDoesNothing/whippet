@@ -50,7 +50,14 @@ export type Attributes = Record<string, AttributeValue>;
  */
 export const SpanKind = { internal: 1, server: 2, client: 3, producer: 4, consumer: 5 } as const;
 
-/** One of {@link SpanKind}. */
+/**
+ * One of {@link SpanKind}.
+ *
+ * @example
+ * ```ts
+ * const kind: SpanKindValue = SpanKind.client; // 3
+ * ```
+ */
 export type SpanKindValue = (typeof SpanKind)[keyof typeof SpanKind];
 
 /**

@@ -46,8 +46,8 @@ This config sets the core options, most to their defaults. The [configuration re
 | `production` | `false` in `whippet dev`, `true` in `whippet start` | Hides error details from responses and uses the `__Host-` cookie with `Secure`. In an existing app the default is `NODE_ENV === "production"`. |
 | `onError` | an `error` record through `logging` | Receives each server error in production, with the id shown to the visitor, so a report can be matched to the log. In development it receives the errors that `error.whip` or a server route answers. To choose where errors are written, set `logging` instead. |
 | `context` | an empty object | Builds the per-request `Context` that templates see as `ctx`. It receives the request, cookies, headers and `session`. Required once you add required fields to `Context`. |
-| `identity` | the session's id | Names who a live component's state belongs to, so it cannot be replayed from another account. Used from milestone 5. |
-| `path` | `"/_whippet"` | Where the browser will send live component actions, from milestone 5. |
+| `identity` | the session's id | Names who a live component's state belongs to, so it cannot be replayed from another account. |
+| `path` | `"/_whippet"` | Where the browser sends live component actions. |
 
 ## Security
 

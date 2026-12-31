@@ -20,7 +20,7 @@ imports:
 
 In a route, `ctx`, `t`, `params`, `query`, `redirect(url)`, `notFound()` and `defer(value)` are available. `redirect` and `notFound` throw, so `find(...) ?? notFound()` never leaves `undefined` in the load. `defer` starts a slow load without waiting for it; the template shows it with `@await`, and the page [streams](/guides/streaming). A load may not take the name of one of these.
 
-## Behavior
+## Behaviour
 
 - Params that fail their schema answer 404: the address names no page. A query that fails its schema answers 400.
 - Every load is typed: the template above knows that `entry.data.date` is a `Date`.

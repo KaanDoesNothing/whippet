@@ -46,13 +46,29 @@ function implicitNames(file: File): string[] {
   ];
 }
 
-/** Parser services: those of `@typescript-eslint/parser` plus the Whippet syntax tree. */
+/**
+ * Parser services: those of `@typescript-eslint/parser` plus the Whippet syntax tree.
+ *
+ * @example
+ * ```ts
+ * const services = context.sourceCode.parserServices as WhipParserServices;
+ * services.whippet.file.body.length;
+ * ```
+ */
 export interface WhipParserServices {
   readonly whippet: { readonly file: File };
   readonly [key: string]: unknown;
 }
 
-/** The result ESLint expects from a custom parser. */
+/**
+ * The result ESLint expects from a custom parser.
+ *
+ * @example
+ * ```ts
+ * const result: WhipParseResult = parser.parseForESLint(source, { filePath: "app/pages/index.whip" });
+ * result.services.whippet.file; // the Whippet syntax tree
+ * ```
+ */
 export interface WhipParseResult {
   readonly ast: EsNode;
   readonly scopeManager: ScopeManager;

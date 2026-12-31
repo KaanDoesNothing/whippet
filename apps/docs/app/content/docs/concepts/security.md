@@ -1,12 +1,12 @@
 ---
 title: Security model
-description: "The threat model so far: escaping, cross-site checks, keys, session cookies, rate limits and replay."
+description: "The threat model: escaping, cross-site checks, security headers, keys, session cookies, request limits, rate limits and replay."
 imports:
   Callout: ../../../components/Callout.whip
 ---
 
 ::Callout(title="A start, for an experiment" tone="warning")
-This is Whippet's threat model as it stands while milestone 5 of 9 is built, now including live components, whose state travels through the browser. Whippet has had no independent security review. Do not rely on it to protect anything real.
+This is Whippet's threat model as it stands today, including live components, whose state travels through the browser. Whippet has had no independent security review. Do not rely on it to protect anything real.
 
 Each defence below has tests in the repository. The page says what Whippet does, what it assumes, and what is left to your code.
 

@@ -27,13 +27,29 @@ export type { MappedRange, MappingRole, ShadowMapping };
 export { mapShadowOffset, mapShadowRange };
 export { declaration } from "./shadow/declaration";
 
-/** Options for {@link shadow}. */
+/**
+ * Options for {@link shadow}.
+ *
+ * @example
+ * ```ts
+ * const options: ShadowOptions = { filename: "views/Login.whip" };
+ * const { code } = shadow(parse(source, options.filename).file, source, options);
+ * ```
+ */
 export interface ShadowOptions {
   /** Path shown in the header comment, for example `views/Login.whip`. */
   readonly filename: string;
 }
 
-/** Result of {@link shadow}. */
+/**
+ * Result of {@link shadow}.
+ *
+ * @example
+ * ```ts
+ * const result: ShadowResult = shadow(file, source, { filename: "Card.whip" });
+ * result.mappings.length; // ranges that map type errors back to the .whip file
+ * ```
+ */
 export interface ShadowResult {
   /** A TypeScript module. Its default export has the component's exact type. */
   readonly code: string;

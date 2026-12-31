@@ -8,9 +8,9 @@ import { loadConfig } from "../config";
 import { createEngine } from "../engine";
 import { runTask, taskNames } from "../tasks/task";
 import { parseServeArgs } from "./commands";
+import { COMMAND_USAGE } from "./usage";
 
-const USAGE =
-  "Usage: whippet task run <name> [--payload <json>] [--root <dir>]\n       whippet task list [--root <dir>]";
+const USAGE = COMMAND_USAGE.task;
 
 function usage(io: CliIo, message: string): number {
   io.stderr(`whippet task: ${message}\n\n${USAGE}`);

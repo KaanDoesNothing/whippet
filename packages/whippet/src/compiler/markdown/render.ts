@@ -14,10 +14,25 @@ import type { Directive, Fence, Region, Scanned } from "./directives";
 import { markShortcodes, plainShortcodes, resolveShortcodes, unmarkShortcodes, type ShortcodeCursor } from "./emoji";
 import { report, type MarkdownState } from "./state";
 
-/** Highlights code at compile time. Returns HTML, which is inserted as is. */
+/**
+ * Highlights code at compile time. Returns HTML, which is inserted as is.
+ *
+ * @example
+ * ```ts
+ * const highlight: Highlight = (code, lang) => shiki.codeToHtml(code, { lang, theme: "github-dark" });
+ * compileMarkdown(source, { filename: "a.md", id: "a", highlight });
+ * ```
+ */
 export type Highlight = (code: string, lang: string) => string;
 
-/** One heading, for the table of contents. */
+/**
+ * One heading, for the table of contents.
+ *
+ * @example
+ * ```ts
+ * const heading: MarkdownHeading = { depth: 2, text: "Install", id: "install" };
+ * ```
+ */
 export interface MarkdownHeading {
   /** 1 for `#`, up to 6. */
   readonly depth: number;

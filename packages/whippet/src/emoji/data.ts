@@ -1875,7 +1875,15 @@ export const ROWS: readonly EmojiRow[] = [
   ["🏴󠁧󠁢󠁷󠁬󠁳󠁿","flag: Wales","wales","wales flagWales"],
 ];
 
-/** The camelCase name of every emoji, the keys of `emoji`. */
+/**
+ * The camelCase name of every emoji, the keys of `emoji`.
+ *
+ * @example
+ * ```ts
+ * const name: EmojiName = "smile";
+ * emoji[name]; // "😄"
+ * ```
+ */
 export type EmojiName =
   | "grinning"
   | "grinningFace"

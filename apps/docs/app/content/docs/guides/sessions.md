@@ -85,7 +85,7 @@ A role stored in the session is a copy from the moment of sign-in. With the cook
 
 ::Snippet(file="framework/app/server.ts")
 
-- When the loader returns `null` or `undefined` (the user was deleted or disabled), the session is cleared and the visitor is sent to the login page.
+- When that function returns `null` or `undefined` (the user was deleted or disabled), the session is cleared and the visitor is sent to the login page.
 - A signed-in user without the role gets a 403 page.
 - A demotion takes effect on the very next request, with either store.
 

@@ -6,7 +6,7 @@ imports:
   Snippet: ../../../components/Snippet.whip
 ---
 
-Route rules set behavior by path in `whippet.config.ts`: cache whole pages, redirect old addresses, add headers, open an API to other sites, or prerender a folder. `cached()` from `whippet-lang/storage` caches one function or server route. Both keep their entries in [storage](/guides/storage), under the `cache` mount.
+Route rules set behaviour by path in `whippet.config.ts`: cache whole pages, redirect old addresses, add headers, open an API to other sites, or prerender a folder. `cached()` from `whippet-lang/storage` caches one function or server route. Both keep their entries in [storage](/guides/storage), under the `cache` mount.
 
 ::Snippet(file="framework/config-route-rules.ts")
 

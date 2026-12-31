@@ -20,7 +20,15 @@ import { report, type MarkdownState } from "./state";
 export type { Highlight, MarkdownHeading } from "./render";
 export { slugify } from "./slug";
 
-/** Options for {@link compileMarkdown}. */
+/**
+ * Options for {@link compileMarkdown}.
+ *
+ * @example
+ * ```ts
+ * const options: MarkdownOptions = { filename: "content/blog/hello.md", id: "blog/hello", emoji: true };
+ * const { code, headings } = compileMarkdown(source, options);
+ * ```
+ */
 export interface MarkdownOptions {
   /** Path shown in diagnostics, for example `content/blog/hello.md`. */
   readonly filename: string;
@@ -40,7 +48,15 @@ export interface MarkdownOptions {
   readonly emoji?: boolean;
 }
 
-/** Result of {@link compileMarkdown}. */
+/**
+ * Result of {@link compileMarkdown}.
+ *
+ * @example
+ * ```ts
+ * const result: MarkdownResult = compileMarkdown("# Hello\n\nWorld", { filename: "hello.md", id: "hello" });
+ * result.headings[0]?.text; // "Hello"
+ * ```
+ */
 export interface MarkdownResult {
   /** An ES module in TypeScript, like a compiled `.whip` file. Empty when any error occurred. */
   readonly code: string;

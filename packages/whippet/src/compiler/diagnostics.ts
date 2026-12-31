@@ -5,14 +5,30 @@
  * TypeScript source maps use. `offset` is the 0-based UTF-16 index into the source text.
  */
 
-/** A point in a `.whip` source file. */
+/**
+ * A point in a `.whip` source file.
+ *
+ * @example
+ * ```ts
+ * const { line, column }: Position = diagnostic.span.start;
+ * console.log(`${filename}:${line}:${column}`);
+ * ```
+ */
 export interface Position {
   readonly offset: number;
   readonly line: number;
   readonly column: number;
 }
 
-/** A half-open range `[start, end)` in a `.whip` source file. */
+/**
+ * A half-open range `[start, end)` in a `.whip` source file.
+ *
+ * @example
+ * ```ts
+ * const span: Span = diagnostic.span;
+ * source.slice(span.start.offset, span.end.offset); // the text the diagnostic points at
+ * ```
+ */
 export interface Span {
   readonly start: Position;
   readonly end: Position;
@@ -35,7 +51,7 @@ export type Severity = "error" | "warning";
  * ```
  */
 export interface Diagnostic {
-  /** Stable code such as `WHIP1001`. Each code has its own page under `apps/docs/errors/`. */
+  /** Stable code such as `WHIP1001`. Each code has a docs page, `/errors/whip1001` (`apps/docs/lib/errors.ts`). */
   readonly code: DiagnosticCode;
   readonly severity: Severity;
   readonly message: string;

@@ -9,7 +9,7 @@ imports:
 ---
 
 ::Callout(title="Not published yet" tone="warning")
-  `whippet check` works in this repository but whippet-lang is not on npm. The example output on this page is real: the site runs the checker on every example when it is built. Live sections (`@server`, `@client`) are only loosely typed until milestones 5 and 6.
+  `whippet check` works in this repository but whippet-lang is not on npm. The example output on this page is real: the site runs the checker on every example when it is built.
 
 `whippet check` type-checks your templates. It reads the project's `tsconfig.json`, checks every expression in every .whip file in its real scope, and reports each problem at its line and column in the .whip file.
 

@@ -37,7 +37,19 @@ export interface FetchSpec {
   readonly options: number | null;
 }
 
-/** The result object the template reads. */
+/**
+ * The result object the template reads.
+ *
+ * @example
+ * ```ts
+ * // fetch user: User = "/api/me", then in the template:
+ * // @if user.pending
+ * //   p Loading...
+ * // @else
+ * //   p Hello {user.data?.name}
+ * await user.refresh();
+ * ```
+ */
 export interface FetchResult<T = unknown> {
   data: T | null;
   pending: boolean;

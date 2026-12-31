@@ -48,7 +48,14 @@ export interface ApiContext<Params = RawParams, Query = RawQuery, Body = unknown
   readonly notFound: () => never;
 }
 
-/** What a handler may return: a `Response`, nothing (204), or a value sent as JSON. */
+/**
+ * What a handler may return: a `Response`, nothing (204), or a value sent as JSON.
+ *
+ * @example
+ * ```ts
+ * const result: ApiResult = { ok: true }; // a server route returning this sends it as JSON
+ * ```
+ */
 export type ApiResult = Response | object | string | number | boolean | null | undefined;
 
 /**

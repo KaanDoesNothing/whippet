@@ -28,7 +28,14 @@ export type AccountsRoute =
   | "magicLink"
   | "code";
 
-/** Where each page lives unless the config moves it. */
+/**
+ * Where each page lives unless the config moves it.
+ *
+ * @example
+ * ```ts
+ * DEFAULT_ROUTES.signIn; // "/auth/sign-in"
+ * ```
+ */
 export const DEFAULT_ROUTES: Readonly<Record<AccountsRoute, string>> = {
   signIn: "/auth/sign-in",
   signUp: "/auth/sign-up",

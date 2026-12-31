@@ -40,7 +40,14 @@ export type CollectionData<Name extends string> = Name extends keyof ContentColl
   ? ContentCollections[Name]
   : Readonly<Record<string, unknown>>;
 
-/** What the plugin records for {@link content}. */
+/**
+ * What the plugin records for {@link content}.
+ *
+ * @example
+ * ```ts
+ * const setup: ContentSetup = { root: process.cwd(), content: {}, markdown: {} };
+ * ```
+ */
 export interface ContentSetup {
   /** The project root; the content directory is relative to it. */
   readonly root: string;
