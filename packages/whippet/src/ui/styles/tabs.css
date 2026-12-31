@@ -1,71 +1,76 @@
-/* Tabs (decision 0521). Each rule is wrapped in :where(), so app classes win. */
-:where(.ui-tablist) {
-  display: flex;
-  gap: 0.25rem;
-  overflow-x: auto;
-  border-block-end: 1px solid var(--ui-border);
-}
+/* Tabs (decision 0521). Each rule is wrapped in :where() and sits in the `components` cascade layer (decision 0670), so app classes and Tailwind utilities win. */
 
-:where(.ui-tabs-vertical) {
-  display: flex;
-  gap: 1rem;
-}
+@layer theme, base, components, utilities;
 
-:where(.ui-tabs-vertical .ui-tablist) {
-  flex-direction: column;
-  border-block-end: 0;
-  border-inline-end: 1px solid var(--ui-border);
-}
+@layer components {
+  :where(.ui-tablist) {
+    display: flex;
+    gap: 0.25rem;
+    overflow-x: auto;
+    border-block-end: 1px solid var(--ui-border);
+  }
 
-:where(.ui-tab) {
-  flex: none;
-  padding: 0.5rem 0.875rem;
-  font: inherit;
-  color: var(--ui-muted);
-  background: none;
-  border: 0;
-  border-block-end: 2px solid transparent;
-  cursor: pointer;
-}
+  :where(.ui-tabs-vertical) {
+    display: flex;
+    gap: 1rem;
+  }
 
-:where(.ui-tab:hover) {
-  color: var(--ui-fg);
-}
+  :where(.ui-tabs-vertical .ui-tablist) {
+    flex-direction: column;
+    border-block-end: 0;
+    border-inline-end: 1px solid var(--ui-border);
+  }
 
-:where(.ui-tab[aria-selected="true"]) {
-  color: var(--ui-fg);
-  border-block-end-color: var(--ui-accent);
-}
+  :where(.ui-tab) {
+    flex: none;
+    padding: 0.5rem 0.875rem;
+    font: inherit;
+    color: var(--ui-muted);
+    background: none;
+    border: 0;
+    border-block-end: 2px solid transparent;
+    cursor: pointer;
+  }
 
-:where(.ui-tabs-vertical .ui-tab) {
-  text-align: start;
-  border-block-end: 0;
-  border-inline-end: 2px solid transparent;
-}
+  :where(.ui-tab:hover) {
+    color: var(--ui-fg);
+  }
 
-:where(.ui-tabs-vertical .ui-tab[aria-selected="true"]) {
-  border-inline-end-color: var(--ui-accent);
-}
+  :where(.ui-tab[aria-selected="true"]) {
+    color: var(--ui-fg);
+    border-block-end-color: var(--ui-accent);
+  }
 
-:where(.ui-tabpanel) {
-  display: none;
-  padding-block: 1rem;
-}
+  :where(.ui-tabs-vertical .ui-tab) {
+    text-align: start;
+    border-block-end: 0;
+    border-inline-end: 2px solid transparent;
+  }
 
-/* The panel in the selected tab's position shows; twelve tabs is the documented limit (decision 0521). */
-:where(
-  .ui-tabs:has(> .ui-tablist > :nth-child(1)[aria-selected="true"]) > .ui-tabpanels > :nth-child(1),
-  .ui-tabs:has(> .ui-tablist > :nth-child(2)[aria-selected="true"]) > .ui-tabpanels > :nth-child(2),
-  .ui-tabs:has(> .ui-tablist > :nth-child(3)[aria-selected="true"]) > .ui-tabpanels > :nth-child(3),
-  .ui-tabs:has(> .ui-tablist > :nth-child(4)[aria-selected="true"]) > .ui-tabpanels > :nth-child(4),
-  .ui-tabs:has(> .ui-tablist > :nth-child(5)[aria-selected="true"]) > .ui-tabpanels > :nth-child(5),
-  .ui-tabs:has(> .ui-tablist > :nth-child(6)[aria-selected="true"]) > .ui-tabpanels > :nth-child(6),
-  .ui-tabs:has(> .ui-tablist > :nth-child(7)[aria-selected="true"]) > .ui-tabpanels > :nth-child(7),
-  .ui-tabs:has(> .ui-tablist > :nth-child(8)[aria-selected="true"]) > .ui-tabpanels > :nth-child(8),
-  .ui-tabs:has(> .ui-tablist > :nth-child(9)[aria-selected="true"]) > .ui-tabpanels > :nth-child(9),
-  .ui-tabs:has(> .ui-tablist > :nth-child(10)[aria-selected="true"]) > .ui-tabpanels > :nth-child(10),
-  .ui-tabs:has(> .ui-tablist > :nth-child(11)[aria-selected="true"]) > .ui-tabpanels > :nth-child(11),
-  .ui-tabs:has(> .ui-tablist > :nth-child(12)[aria-selected="true"]) > .ui-tabpanels > :nth-child(12)
-) {
-  display: block;
+  :where(.ui-tabs-vertical .ui-tab[aria-selected="true"]) {
+    border-inline-end-color: var(--ui-accent);
+  }
+
+  :where(.ui-tabpanel) {
+    display: none;
+    padding-block: 1rem;
+  }
+
+  /* The panel in the selected tab's position shows; twelve tabs is the documented limit (decision 0521). */
+  :where(
+    .ui-tabs:has(> .ui-tablist > :nth-child(1)[aria-selected="true"]) > .ui-tabpanels > :nth-child(1),
+    .ui-tabs:has(> .ui-tablist > :nth-child(2)[aria-selected="true"]) > .ui-tabpanels > :nth-child(2),
+    .ui-tabs:has(> .ui-tablist > :nth-child(3)[aria-selected="true"]) > .ui-tabpanels > :nth-child(3),
+    .ui-tabs:has(> .ui-tablist > :nth-child(4)[aria-selected="true"]) > .ui-tabpanels > :nth-child(4),
+    .ui-tabs:has(> .ui-tablist > :nth-child(5)[aria-selected="true"]) > .ui-tabpanels > :nth-child(5),
+    .ui-tabs:has(> .ui-tablist > :nth-child(6)[aria-selected="true"]) > .ui-tabpanels > :nth-child(6),
+    .ui-tabs:has(> .ui-tablist > :nth-child(7)[aria-selected="true"]) > .ui-tabpanels > :nth-child(7),
+    .ui-tabs:has(> .ui-tablist > :nth-child(8)[aria-selected="true"]) > .ui-tabpanels > :nth-child(8),
+    .ui-tabs:has(> .ui-tablist > :nth-child(9)[aria-selected="true"]) > .ui-tabpanels > :nth-child(9),
+    .ui-tabs:has(> .ui-tablist > :nth-child(10)[aria-selected="true"]) > .ui-tabpanels > :nth-child(10),
+    .ui-tabs:has(> .ui-tablist > :nth-child(11)[aria-selected="true"]) > .ui-tabpanels > :nth-child(11),
+    .ui-tabs:has(> .ui-tablist > :nth-child(12)[aria-selected="true"]) > .ui-tabpanels > :nth-child(12)
+  ) {
+    display: block;
+  }
 }

@@ -69,4 +69,4 @@ The port is themed by shadcn/ui's CSS variables: `--background`, `--foreground`,
 ## Limits
 
 - Tailwind CSS v4 only, through `tailwind` in `whippet.config.ts` ([styles](/guides/styles)).
-- The UI kit's own rules have no specificity (decision 0523) but are not in a cascade layer, so a Tailwind utility on a kit component's inner part does not beat them; `kit.css` uses plain class rules for the same reason ([decision 0669](/contributing/decisions)).
+- The UI kit's stylesheets and `kit.css` sit in the `components` cascade layer, their tokens in `theme` (decision 0670), so a Tailwind utility on a kit component always wins.

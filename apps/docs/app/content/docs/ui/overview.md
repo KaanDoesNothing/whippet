@@ -38,7 +38,7 @@ Colors, radius and motion come from custom properties with light and dark defaul
 | `--ui-duration`                           | Every transition; `0ms` under reduced motion     |
 | `--ui-font`, `--ui-gap`                   | The font and the gap between controls            |
 
-Dark values apply when the system prefers dark, unless the [color mode](/guides/color-mode) chose light, and whenever `<html>` has the `dark` class. Every rule of the kit has zero specificity, so your own classes and Tailwind utilities always win. Class names start with `ui-`, such as `ui-button` and `ui-input`, which you can reuse.
+Dark values apply when the system prefers dark, unless the [color mode](/guides/color-mode) chose light, and whenever `<html>` has the `dark` class. Every rule of the kit has zero specificity and sits in the `components` cascade layer (its tokens in `theme`), so your own classes and Tailwind utilities always win. Class names start with `ui-`, such as `ui-button` and `ui-input`, which you can reuse.
 
 ::Callout(title="Browser support" tone="note")
   Dialogs, drawers and popovers use the browser's own `<dialog>`, invoker commands and popovers, so they need no script. They work in current Chrome, Edge, Firefox and Safari. Older browsers show the buttons but do not open the dialog.

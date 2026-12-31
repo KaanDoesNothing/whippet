@@ -286,3 +286,19 @@ describe("data", () => {
     expect(await page.locator("[data-slot=table] tbody tr").count()).toBe(5);
   });
 });
+
+describe("styles", () => {
+  test("Tailwind utilities override the UI kit's stylesheets, which sit in a cascade layer", async () => {
+    await open("components");
+    const sizes = await page.evaluate(() => {
+      const button = document.createElement("button");
+      button.className = "ui-button px-3";
+      const list = document.createElement("ul");
+      list.className = "ui-menu-list px-3";
+      document.body.append(button, list);
+      return [getComputedStyle(button).paddingInlineStart, getComputedStyle(list).paddingInlineStart];
+    });
+    // kit.css pads the button by 1rem and menu.css the list by 0.25rem; the utilities win.
+    expect(sizes).toEqual(["12px", "12px"]);
+  });
+});
