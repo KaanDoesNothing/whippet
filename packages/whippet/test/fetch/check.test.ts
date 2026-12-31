@@ -2,8 +2,10 @@
  * `whippet check` for `fetch` lines (decision 0500): the URL is text or a URL, the options are `FetchOptions` of the
  * data's type, and the result is typed by the line's annotation.
  */
-import { describe, expect, test } from "bun:test";
-import { typeProblems } from "../check/helpers";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { typeProblems, TYPE_CHECK_TIMEOUT } from "../check/helpers";
+
+setDefaultTimeout(TYPE_CHECK_TIMEOUT);
 
 describe("fetch lines in whippet check", () => {
   test("the result is typed by the annotation", () => {

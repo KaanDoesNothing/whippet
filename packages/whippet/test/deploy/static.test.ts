@@ -94,6 +94,12 @@ describe("whippet build --static", () => {
     expect(file("about/index.html")).toContain("<h1>About</h1>");
     expect(file("notes/first/index.html")).toContain("<h1>Note first</h1>");
     expect(file("404.html")).toContain("<h1>Nothing here</h1>");
+    // The security headers whippet start would send, for hosts that read `_headers` (decision 0785).
+    expect(log).toContain("wrote _headers");
+    expect(file("_headers")).toContain(
+      "/*\n  x-content-type-options: nosniff\n  referrer-policy: strict-origin-when-cross-origin\n" +
+        "  x-frame-options: SAMEORIGIN\n  cross-origin-opener-policy: same-origin\n",
+    );
     expect(file("robots.txt")).toBe("User-agent: *\n");
     // Every stylesheet a page links is in the folder, at the URL it is linked from.
     const links = [...file("index.html").matchAll(/href="(\/_whippet\/styles\/[^"]+)"/g)].map((m) => m[1] ?? "");

@@ -3,11 +3,12 @@
  * the plugin produces, including the ones answered before routing.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Elysia } from "elysia";
 import { whippet, type WhippetOptions } from "../../src/elysia";
+import { claimPrerendered, offerPrerendered } from "../../src/prerender/serve";
 import type { Context } from "../../src/index";
 import { securityHeaders, type ContentSecurityPolicy } from "../../src/server/headers";
 
@@ -135,5 +136,46 @@ describe("security headers through the plugin", () => {
     const securityHeaders = { contentSecurityPolicy: { directives: { "default-src": ["'self'"] } } };
     const response = await app({ securityHeaders }).handle(new Request("http://localhost/"));
     expect(response.headers.get("content-security-policy")).toBe("default-src 'self'; frame-ancestors 'self'");
+  });
+});
+
+describe("prerendered pages through the plugin (decision 0785)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "whippet-prerendered-"));
+  mkdirSync(join(dir, "about"));
+  writeFileSync(join(dir, "about", "index.html"), "<p>prerendered</p>");
+  mkdirSync(join(dir, "old"));
+  writeFileSync(join(dir, "old", "index.html"), "<p>old</p>");
+  // These tests read no Context field; see elysia.test.ts.
+  const emptyContext = (): Context => Object.create(null) as Context;
+  const create = (production: boolean) =>
+    new Elysia()
+      .use(
+        whippet({
+          secret: "x".repeat(32),
+          context: emptyContext,
+          production,
+          routeRules: { "/about": { headers: { "x-section": "about" } }, "/old": { redirect: "/about" } },
+        }),
+      )
+      .get("/about", () => "rendered");
+
+  test("a production plugin takes the offer and answers with its headers and route rules", async () => {
+    const settle = offerPrerendered(dir);
+    const app = create(true);
+    expect(settle()).toBe(true);
+    const response = await app.handle(new Request("http://localhost/about"));
+    expect(await response.text()).toBe("<p>prerendered</p>");
+    expect(Object.fromEntries(response.headers)).toMatchObject({ ...DEFAULTS, "x-section": "about" });
+    // A redirect rule added after the build wins over the page written before it.
+    const moved = await app.handle(new Request("http://localhost/old"));
+    expect([moved.status, moved.headers.get("location")]).toEqual([307, "/about"]);
+  });
+
+  test("a development plugin leaves the offer, and a settled offer is gone", async () => {
+    const settle = offerPrerendered(dir);
+    const app = create(false);
+    expect(settle()).toBe(false);
+    expect(await (await app.handle(new Request("http://localhost/about"))).text()).toBe("rendered");
+    expect(claimPrerendered()).toBeNull();
   });
 });

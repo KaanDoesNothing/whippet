@@ -130,6 +130,68 @@ async function storageLock(name: string, ttl: number): Promise<SchedulerLock | n
 }
 
 /**
+ * Options of {@link runScheduled}: those of the scheduler, and whether the caller began to stop.
+ *
+ * @example
+ * ```ts
+ * const options: RunScheduledOptions = { stopped: () => false };
+ * ```
+ */
+export interface RunScheduledOptions extends Omit<SchedulerOptions, "error" | "now" | "maxDelay"> {
+  /** True once the caller is stopping: a run whose locks were just taken is left to another process. */
+  readonly stopped?: () => boolean;
+}
+
+/**
+ * Runs the scheduled time `at` of task `name` unless this or another process already runs it (decision 0704): takes
+ * the run's lock (kept afterwards) and the task's running lock (released afterwards). Resolves `"ran"` or
+ * `"skipped"`; a failing task rejects. The scheduler calls it for each timer, and `whippet build --preset vercel`'s
+ * function for each Vercel Cron request (decision 0780).
+ *
+ * @example
+ * ```ts
+ * await runScheduled("cleanup", new Date("2026-12-31T03:00:00Z")); // "ran"
+ * ```
+ */
+export async function runScheduled(
+  name: string,
+  at: Date,
+  options: RunScheduledOptions = {},
+): Promise<"ran" | "skipped"> {
+  const log =
+    options.log ??
+    ((text: string) => {
+      console.log(text);
+    });
+  const takeLock = options.lock ?? storageLock;
+  if (isTaskRunning(name)) {
+    log(`whippet: task ${name} is still running; skipped the run of ${at.toISOString()}.`);
+    return "skipped";
+  }
+  // Another process took this run: nothing to do here.
+  const runLock = await takeLock(`tasks:${name}:run:${at.toISOString()}`, RUN_LOCK_TTL);
+  if (runLock === null) return "skipped";
+  const running = await takeLock(`tasks:${name}:running`, RUNNING_LOCK_TTL);
+  if (running === null) {
+    runLock.stopRenewing();
+    log(`whippet: task ${name} is still running in another process; skipped the run of ${at.toISOString()}.`);
+    return "skipped";
+  }
+  if (options.stopped?.() === true) {
+    // The server began to stop while the locks were taken: leave this run to a process that keeps running.
+    await Promise.all([runLock.release(), running.release()]);
+    return "skipped";
+  }
+  try {
+    await (options.run ?? runTask)(name, { scheduledTime: at });
+    return "ran";
+  } finally {
+    runLock.stopRenewing();
+    await running.release();
+  }
+}
+
+/**
  * Starts timers for every cron of `plan`. Each fires at its next time, starts its tasks that are not already
  * running, and re-arms.
  *
@@ -150,36 +212,11 @@ export function startScheduler(plan: SchedulePlan, options: SchedulerOptions = {
     ((reason: unknown, task: string) => {
       logger().error("task failed", { task, error: reason });
     });
-  const run = options.run ?? runTask;
   const now = options.now ?? (() => new Date());
   const maxDelay = options.maxDelay ?? MAX_DELAY;
-  const takeLock = options.lock ?? storageLock;
   let stopped = false;
   const fire = async (name: string, at: Date): Promise<void> => {
-    if (isTaskRunning(name)) {
-      log(`whippet: task ${name} is still running; skipped the run of ${at.toISOString()}.`);
-      return;
-    }
-    // Another process took this run: nothing to do here.
-    const runLock = await takeLock(`tasks:${name}:run:${at.toISOString()}`, RUN_LOCK_TTL);
-    if (runLock === null) return;
-    const running = await takeLock(`tasks:${name}:running`, RUNNING_LOCK_TTL);
-    if (running === null) {
-      runLock.stopRenewing();
-      log(`whippet: task ${name} is still running in another process; skipped the run of ${at.toISOString()}.`);
-      return;
-    }
-    if (stopped) {
-      // The server began to stop while the locks were taken: leave this run to a process that keeps running.
-      await Promise.all([runLock.release(), running.release()]);
-      return;
-    }
-    try {
-      await run(name, { scheduledTime: at });
-    } finally {
-      runLock.stopRenewing();
-      await running.release();
-    }
+    await runScheduled(name, at, { ...options, log, stopped: () => stopped });
   };
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const arm = (cron: Cron, tasks: readonly string[], at: Date | null): void => {

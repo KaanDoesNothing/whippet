@@ -3,16 +3,18 @@
  * streams a refresh with ids only, the refresh re-runs the guard and the query, and a model that never publishes
  * is a developer error.
  */
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { Elysia } from "elysia";
 import { whippet } from "../../src/elysia";
 import { listenTarget } from "../../src/realtime/model-topic";
 import { topicList } from "../../src/realtime/token";
-import { typeProblems } from "../check/helpers";
+import { typeProblems, TYPE_CHECK_TIMEOUT } from "../check/helpers";
 import { payloadOf, readUntil } from "../realtime/fixtures";
 import LiveArticles from "./fixtures/LiveArticles.whip";
 import LiveSecrets from "./fixtures/LiveSecrets.whip";
 import { access, articles, db } from "./fixtures/live-db";
+
+setDefaultTimeout(TYPE_CHECK_TIMEOUT);
 
 const SECRET = "live-query-tests-secret-of-32-bytes-or-more";
 

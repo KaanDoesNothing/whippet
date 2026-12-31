@@ -37,7 +37,7 @@ A failed build leaves the previous `dist/` as it was.
 
 ### Serving
 
-`whippet start` answers a `GET` or `HEAD` request from `dist/public/<path>/index.html` when the file exists and the URL has no query string, before any route or `@route` load runs. Every other request reaches the app, so forms, sessions and pages that were not prerendered work as before. A static host serves the same files from `dist/public`; pages that need the server then need `whippet start`.
+`whippet start` answers a `GET` or `HEAD` request from `dist/public/<path>/index.html` when the file exists and the URL has no query string, before any route or `@route` load runs. It sends the file with the same [security headers](/concepts/security#security-headers), Content Security Policy and route rule `headers` as the rendered page, and a route rule redirect still applies. Every other request reaches the app, so forms, sessions and pages that were not prerendered work as before. A static host serves the same files from `dist/public`; pages that need the server then need `whippet start`.
 
 ## Options
 

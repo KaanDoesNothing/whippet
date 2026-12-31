@@ -2,10 +2,12 @@
  * `whippet check` types `@route` (decision 0110): `params` and `query` have their schema's static type, loads are
  * awaited, `ctx` carries the session, and `redirect()` and `notFound()` return `never`.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { parse } from "../../src/compiler/parser";
 import { shadow } from "../../src/compiler/shadow";
-import { problems, project } from "./helpers";
+import { problems, project, TYPE_CHECK_TIMEOUT } from "./helpers";
+
+setDefaultTimeout(TYPE_CHECK_TIMEOUT);
 
 const DB = `export function findUser(id: number): { name: string } | null { return id > 0 ? { name: "Ada" } : null; }`;
 

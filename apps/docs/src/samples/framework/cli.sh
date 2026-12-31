@@ -7,3 +7,4 @@ whippet start               # serve dist/ in production mode
 whippet make page about     # write app/pages/about.whip from a checked template (whippet make list)
 whippet console             # a REPL with the app loaded
 whippet down --retry 60     # answer 503 for maintenance; whippet up brings the app back
+whippet bench http://localhost:3000/ --max-p99 200ms  # load test a running app; exits 1 above the limit

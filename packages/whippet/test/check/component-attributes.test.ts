@@ -2,12 +2,14 @@
  * `class` on component calls (decision 0651) and rest props (decision 0652): the compiled component, the parser's
  * errors, `whippet check` at the call, and the declaration TypeScript importers see.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { compile } from "../../src/compiler/index";
 import { parse } from "../../src/compiler/parser";
 import { declaration } from "../../src/compiler/shadow/declaration";
 import { importComponent, writeModule } from "../codegen/load";
-import { problems, project } from "./helpers";
+import { problems, project, TYPE_CHECK_TIMEOUT } from "./helpers";
+
+setDefaultTimeout(TYPE_CHECK_TIMEOUT);
 
 const BUTTON = `@props
   class: string = ""

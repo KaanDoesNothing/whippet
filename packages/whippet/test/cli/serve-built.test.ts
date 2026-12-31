@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Framework } from "../../src/cli/framework";
 import { createBuiltApp, listenOptions, registerBuiltModules, serveBuilt } from "../../src/cli/serve-built";
+import { claimPrerendered } from "../../src/prerender/serve";
 import { removeProject, tempProject } from "./helpers";
 
 const roots: string[] = [];
@@ -95,6 +96,38 @@ describe("createBuiltApp", () => {
     expect(await (await app.handle(new Request("http://x/about"))).text()).toBe("<p>prerendered</p>");
     expect(await (await app.handle(new Request("http://x/about?q=1"))).text()).toBe("live");
     expect(await (await app.handle(new Request("http://x/x"))).text()).toBe("app");
+  });
+
+  test("leaves prerendered pages to a plugin that takes them (decision 0785)", async () => {
+    const root = tempProject({ "public/about/index.html": "<p>prerendered</p>" });
+    roots.push(root);
+    const framework: Framework<null> = {
+      loadConfig: () => Promise.resolve(null),
+      // Stands in for `whippet()`, which takes the offer and serves the pages after its own headers.
+      createApp: () => {
+        const serve = claimPrerendered();
+        const app = new Elysia().onRequest(({ set }) => {
+          set.headers["x-plugin"] = "yes";
+        });
+        if (serve !== null) app.onRequest(async ({ request }) => (await serve(request)) ?? undefined);
+        return Promise.resolve(app.get("/about", () => "live"));
+      },
+    };
+    const app = await createBuiltApp({ root, modules: {} }, framework);
+    const response = await app.handle(new Request("http://x/about"));
+    expect(await response.text()).toBe("<p>prerendered</p>");
+    expect(response.headers.get("x-plugin")).toBe("yes");
+  });
+
+  test("withdraws the offer when the app fails to start", async () => {
+    const root = tempProject({ "public/about/index.html": "<p>prerendered</p>" });
+    roots.push(root);
+    const framework: Framework<null> = {
+      loadConfig: () => Promise.resolve(null),
+      createApp: () => Promise.reject(new Error("no start")),
+    };
+    await expect(createBuiltApp({ root, modules: {} }, framework)).rejects.toThrow("no start");
+    expect(claimPrerendered()).toBeNull();
   });
 
   test("prerenders instead of listening when the build asks for it", async () => {

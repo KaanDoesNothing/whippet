@@ -45,7 +45,7 @@ A refusal is 403 with a plain-text body. No token is needed, so plain HTML forms
 
 ## Security headers
 
-Every response of the app gets these headers, including static files, refusals and error pages. Change one or turn it off with `false` in the plugin's `securityHeaders` option, or turn them all off with `securityHeaders: false`. A route that sets one of them itself keeps its own value.
+Every response of the app gets these headers, including static files, prerendered pages, refusals, 404 and error pages. A prerendered page also gets the same Content Security Policy and route rule `headers` as the page rendered for that path. A `whippet build --static` folder has no server: the build writes the same headers to `_headers`, which Netlify and Cloudflare Pages read; on other hosts, set them in the host's config. Change one or turn it off with `false` in the plugin's `securityHeaders` option, or turn them all off with `securityHeaders: false`. A route that sets one of them itself keeps its own value.
 
 | Header                       | Default                                                                                                                                      |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |

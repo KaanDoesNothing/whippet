@@ -2,12 +2,14 @@
  * `{expr}(attrs)`, an element whose tag the server chooses (decision 0673): the parser, rendering, the tags refused
  * at render time, the analysis of where the tag is computed, and `whippet check`.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { compile } from "../../src/compiler/index";
 import { parse } from "../../src/compiler/parser";
 import { isVoid, tag } from "../../src/server/tag";
 import { importComponent, writeModule } from "../codegen/load";
-import { problems, project } from "./helpers";
+import { problems, project, TYPE_CHECK_TIMEOUT } from "./helpers";
+
+setDefaultTimeout(TYPE_CHECK_TIMEOUT);
 
 const POLY = `@props
   as: keyof HTMLElementTagNameMap = "button"

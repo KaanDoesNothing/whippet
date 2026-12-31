@@ -34,7 +34,7 @@ export interface ProjectOptions {
   readonly paths: readonly string[];
 }
 
-const SKIPPED_DIRECTORIES = new Set(["node_modules", ".git", ".whippet", "dist", "coverage"]);
+const SKIPPED_DIRECTORIES = new Set(["node_modules", ".git", ".whippet", ".vercel", "dist", "coverage"]);
 
 const DEFAULT_OPTIONS: ts.CompilerOptions = {
   target: ts.ScriptTarget.ES2024,

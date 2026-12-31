@@ -25,6 +25,7 @@ Commands:
   build [--prerender] [--root <dir>]  Bundle the project into dist/; --prerender also writes static HTML
     --compile [--target <t>]          Also compile dist/server (server.exe), one executable with everything
     --static                          Only dist/public: every page prerendered, for a static host
+    --preset vercel                   Vercel's Build Output API in .vercel/output: static files and one Bun function
   start [--port <n>] [--root <dir>]   Serve the build in dist/ in production mode (PORT, HOST)
     --workers <n|auto>                Run n server processes sharing the port (Linux), restarted on crash
   init docker [--force] [--root <dir>]  Write a Dockerfile and .dockerignore for the project
@@ -40,6 +41,7 @@ Commands:
   ui init | add <names...> | list     Set up the shadcn/ui port and copy its components into the project
   console [--env <name>] [--force]    A REPL with the app loaded: config, storage, models, jobs
   down [--secret <s>] [--retry <n>]   Answer every route with 503 for maintenance; up brings the app back
+  bench <url> [--duration <t>] [--concurrency <n>] [--max-p99 <t>]  Load-test a running app (bench --help)
 
 Options of check and types:
   -p, --project <tsconfig.json>       TypeScript config to use (default: nearest to the first path)
@@ -204,6 +206,10 @@ export async function main(args: readonly string[], io: CliIo): Promise<number> 
   if (command === "jobs") {
     const { runJobsCommand } = await import("./cli/jobs");
     return runJobsCommand(rest, io);
+  }
+  if (command === "bench") {
+    const { runBenchCommand } = await import("./cli/bench/run");
+    return runBenchCommand(rest, io);
   }
   if (command === "flags") {
     const { runFlagsCommand } = await import("./cli/flags");

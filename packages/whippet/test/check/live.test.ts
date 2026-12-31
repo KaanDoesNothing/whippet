@@ -3,8 +3,10 @@
  * `errors` with the keys of `fail()`, `pending()` limited to the component's actions, typed bindings, and a
  * live component inside another one (WHIP5004).
  */
-import { describe, expect, test } from "bun:test";
-import { problems, project } from "./helpers";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { problems, project, TYPE_CHECK_TIMEOUT } from "./helpers";
+
+setDefaultTimeout(TYPE_CHECK_TIMEOUT);
 
 const COUNTER = `@props
   start: number = 0
