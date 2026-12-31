@@ -6,6 +6,12 @@ h1 About
 p.about-marker This text is green, from a stylesheet only this page links.
 p
   a#team-link(href="/about#team") The team
+p
+  a#chapters-link(href="/chapters") Chapters
+  |
+  a#chapters-end-link(href="/chapters#chapters-end") The end of the chapters
+  |
+  a#chapters-slow-link(href="/chapters?delay=6000") Chapters, slowly
 div.tall
   p Scroll down.
 h2#team Team

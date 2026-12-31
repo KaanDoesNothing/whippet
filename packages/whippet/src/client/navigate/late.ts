@@ -13,6 +13,33 @@ const SHELL_END = "<!--w:s-->";
 const CHUNK_END = "<!--w:c-->";
 /** The body's attribute while late content arrives; `keep` in `./navigate.ts` reads it. */
 const STREAMING = "data-w-streaming";
+/**
+ * Input that shows the visitor took over the page: scrolling, a key (Tab, arrows, typing), a touch or a click.
+ * After it, late content moves neither scroll nor focus (decision 0800). `placeStreamed` lists the same events.
+ */
+const TAKE_OVER = ["wheel", "keydown", "touchstart", "pointerdown"];
+
+/** Where a history entry was scrolled to, as navigation keeps it for back and forward. */
+export interface Position {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Where the page should be once its late content arrives (decision 0800): the URL's `#hash`, when its target is
+ * not in the shell, and the saved scroll position on back and forward. `focus` is navigation's `moveFocus`,
+ * passed in because a chunk shares no module with the script.
+ *
+ * @example
+ * ```ts
+ * const landing: Landing = { hash: url.hash, scroll: null, focus: moveFocus };
+ * ```
+ */
+export interface Landing {
+  readonly hash: string;
+  readonly scroll: Position | null;
+  readonly focus: (element: HTMLElement) => void;
+}
 
 /**
  * The part of a streamed page after its shell: the text read so far, the reader for the rest, and {@link streamLate}
@@ -20,7 +47,7 @@ const STREAMING = "data-w-streaming";
  *
  * @example
  * ```ts
- * await rest.place(() => controller === owner, owner.signal, runnable);
+ * await rest.place(() => controller === owner, owner.signal, runnable, { hash: url.hash, scroll, focus: moveFocus });
  * ```
  */
 export interface Rest {
@@ -31,7 +58,27 @@ export interface Rest {
     current: () => boolean,
     signal: AbortSignal,
     runnable: (script: HTMLScriptElement) => HTMLScriptElement,
+    landing: Landing,
   ) => Promise<void>;
+}
+
+/**
+ * The element id a URL's `#hash` names, decoded as navigation's `focusTarget` decodes it, or `""` for none.
+ *
+ * @example
+ * ```ts
+ * hashId("#caf%C3%A9"); // "café"
+ * hashId("#"); // ""
+ * ```
+ */
+export function hashId(hash: string): string {
+  const id = hash.slice(1);
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    // A malformed escape is looked up as written.
+    return id;
+  }
 }
 
 /**
@@ -59,7 +106,7 @@ export async function readShell(response: Response): Promise<{ html: string; res
         text: text.slice(at + SHELL_END.length),
         reader,
         decoder,
-        place: (current, signal, runnable) => streamLate(rest, current, signal, runnable),
+        place: (current, signal, runnable, landing) => streamLate(rest, current, signal, runnable, landing),
       };
       return { html: text.slice(0, at), rest };
     }
@@ -98,9 +145,14 @@ function add(html: string, runnable: (script: HTMLScriptElement) => HTMLScriptEl
  * as `current()` is false or `signal` aborts: a newer navigation owns the page then, and a chunk of this one must
  * never land in it. `runnable` makes a parsed script run when inserted (the swap's own helper).
  *
+ * After each piece of content, the page lands where `landing` says (decision 0800): a `#hash` target that was not
+ * in the shell is scrolled to and focused once it arrives, and a saved scroll position is applied again until the
+ * content is whole, as the page grows tall enough to reach it. Once the visitor scrolls, presses a key, touches or
+ * clicks, or focus moved elsewhere, the page stays where they put it.
+ *
  * @example
  * ```ts
- * await streamLate(outcome.rest, () => controller === owner, owner.signal, runnable);
+ * await streamLate(outcome.rest, () => controller === owner, owner.signal, runnable, { hash, scroll, focus });
  * ```
  */
 export async function streamLate(
@@ -108,6 +160,7 @@ export async function streamLate(
   current: () => boolean,
   signal: AbortSignal,
   runnable: (script: HTMLScriptElement) => HTMLScriptElement,
+  landing: Landing,
 ): Promise<void> {
   const { reader, decoder } = rest;
   const stop = () => {
@@ -115,6 +168,28 @@ export async function streamLate(
   };
   // A prefetched response was fetched without the navigation's signal; it is cancelled here instead.
   signal.addEventListener("abort", stop, { once: true });
+  const { scroll, focus } = landing;
+  // The hash only counts when its target is not on screen yet; navigation already went to one in the shell.
+  let target = scroll === null ? hashId(landing.hash) : "";
+  if (target !== "" && document.getElementById(target) !== null) target = "";
+  const focused = document.activeElement;
+  let tookOver = false;
+  const takeOver = () => {
+    tookOver = true;
+  };
+  for (const type of TAKE_OVER) addEventListener(type, takeOver, { capture: true, passive: true });
+  const land = () => {
+    if (tookOver || document.activeElement !== focused) return;
+    if (scroll !== null) {
+      scrollTo(scroll.x, scroll.y);
+      return;
+    }
+    const element = target === "" ? null : document.getElementById(target);
+    if (!(element instanceof HTMLElement)) return;
+    target = "";
+    element.scrollIntoView();
+    focus(element);
+  };
   let text = rest.text;
   // Marks the body until the end: navigation keeps no copy of it for back and forward meanwhile. A page left
   // before its end keeps the mark until the next page's body replaces it.
@@ -128,6 +203,7 @@ export async function streamLate(
         return;
       }
       add(complete, runnable);
+      if (complete !== "") land();
       text = after;
       const { done, value } = await reader.read();
       if (done) {
@@ -135,6 +211,7 @@ export async function streamLate(
         if (current()) {
           add(text + decoder.decode(), runnable);
           body.removeAttribute(STREAMING);
+          land();
         }
         return;
       }
@@ -148,5 +225,6 @@ export async function streamLate(
     location.reload();
   } finally {
     signal.removeEventListener("abort", stop);
+    for (const type of TAKE_OVER) removeEventListener(type, takeOver, { capture: true });
   }
 }

@@ -13,19 +13,10 @@ function liveRegion(): HTMLElement {
     region.setAttribute("data-whippet-announcer", "");
     region.setAttribute("aria-live", "polite");
     region.setAttribute("aria-atomic", "true");
-    // Visually hidden, still read: the usual clip pattern, set through the CSSOM for strict CSP.
-    Object.assign(region.style, {
-      position: "absolute",
-      width: "1px",
-      height: "1px",
-      margin: "-1px",
-      padding: "0",
-      overflow: "hidden",
-      clip: "rect(0 0 0 0)",
-      clipPath: "inset(50%)",
-      whiteSpace: "nowrap",
-      border: "0",
-    });
+    // Visually hidden, still read: the usual clip pattern, set through the CSSOM (`cssText`), which a strict
+    // `style-src` allows, unlike a `style` attribute.
+    region.style.cssText =
+      "position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0";
   }
   if (region.parentElement !== document.body) document.body.append(region);
   return region;

@@ -3,11 +3,11 @@
  * swap it in place, with history, scroll, focus, prefetch and a progress bar. Anything unexpected falls back to a
  * full load, so the worst case is the behaviour without JavaScript.
  */
-import { PageCache } from "./cache";
+import { pageCache } from "./cache";
 import { formTarget, linkTarget, samePage } from "./eligible";
 import { NAVIGATE, NAVIGATED, type NavigationDetail } from "./events";
 import { fetchPage, type Fetched } from "./fetch";
-import type { Rest } from "./late";
+import type { Position, Rest } from "./late";
 import { announce, focusTarget, moveFocus } from "./focus";
 import { clickFacts, formFacts, linkFacts, linkOf } from "./links";
 import { startPrefetch } from "./prefetch";
@@ -18,16 +18,12 @@ import { prepareHead, runnable, snapshotPage, swapBody } from "./swap";
 
 /** How long a prefetched page may wait for its click. */
 const PREFETCH_MAX_AGE_MS = 30_000;
+/** How long a prefetched streamed page keeps its response open after its shell arrived (decision 0802). */
+const PREFETCH_HOLD_MS = 3000;
 /** How long a page kept for back and forward is shown without asking the server again. */
 const RESTORE_MAX_AGE_MS = 5 * 60_000;
 /** How long scrolling must pause before the position is written to `history.state` (browsers limit writes). */
 const SCROLL_SAVE_MS = 150;
-
-/** Where a history entry was scrolled to. */
-interface Position {
-  readonly x: number;
-  readonly y: number;
-}
 
 /** What navigation keeps in `history.state`, next to whatever the app keeps there. */
 interface EntryState extends Position {
@@ -39,6 +35,8 @@ const STATE_KEY = "whippet";
 const SPA_TABLE = "whippet-spa";
 /** Elements that pair across a view transition (decision 0355). */
 const NAMED = "[data-transition-name]";
+/** The fields whose typed values the copy for back and forward keeps; `FIELDS` in `./fields.ts`. */
+const FIELDS = "input, textarea, select";
 
 function entryOf(state: unknown): EntryState | null {
   if (typeof state !== "object" || state === null) return null;
@@ -74,20 +72,36 @@ function settingsOf(root: Document): NavigationSettings | null {
  * ```
  */
 export function startNavigation(settings: NavigationSettings): void {
-  const prefetched = new PageCache<Promise<Fetched>>(settings.cache, PREFETCH_MAX_AGE_MS, () => Date.now());
-  const restorable = new PageCache<Document>(settings.cache, RESTORE_MAX_AGE_MS, () => Date.now());
+  const prefetched = pageCache<Promise<Fetched>>(settings.cache, PREFETCH_MAX_AGE_MS, () => Date.now());
+  const restorable = pageCache<Document>(settings.cache, RESTORE_MAX_AGE_MS, () => Date.now());
   /** Scroll positions by entry id, kept in memory on every scroll; `history.state` gets them when scrolling pauses. */
   const positions = new Map<string, Position>();
   let entry: EntryState = entryOf(history.state) ?? { ...newEntry(), x: scrollX, y: scrollY };
   /** The URL of the page on screen, which differs from `location` for a moment during back and forward. */
   let shown = new URL(location.href);
   let controller: AbortController | null = null;
+  /** The copy {@link keep} is still completing; a swap waits for it, so it holds the page that was left. */
+  let kept: Promise<void> | undefined;
+  /** The prefetch the latest click took, which a streamed page's hold must not let go (decision 0802). */
+  let claimed: Promise<Fetched> | undefined;
   /**
    * Keeps the page on screen for the way back, unless it is a streamed page whose late content is still arriving
    * (`STREAMING` in `./late.ts`): its copy would keep the pending content for good.
    */
   const keep = () => {
-    if (!document.body.hasAttribute("data-w-streaming")) restorable.set(entry.id, snapshotPage());
+    if (document.body.hasAttribute("data-w-streaming")) return;
+    const copy = snapshotPage();
+    restorable.set(entry.id, copy);
+    // Typed values are copied by a chunk, on pages with fields only (decision 0804); the swap waits for it.
+    if (document.querySelector(FIELDS) !== null) {
+      kept = chunks.fields().then(
+        (module) => {
+          module.copyFields(document, copy);
+        },
+        // Offline: the copy shows the fields as the server sent them, as a full load would.
+        () => undefined,
+      );
+    }
   };
 
   history.scrollRestoration = "manual";
@@ -164,12 +178,13 @@ export function startNavigation(settings: NavigationSettings): void {
     const animate =
       typeof document.startViewTransition === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     // Pairing named elements is a chunk (decision 0647); without names, or if it cannot load, the browser's own
-    // cross-fade runs, which needs no code.
+    // cross-fade runs, which needs no code. The copy of the page left must be complete first (decision 0804).
     const [, named] = await Promise.all([
       head.before(),
       animate && (document.querySelector(NAMED) ?? next.querySelector(NAMED)) !== null
         ? chunks.transition().catch(() => null)
         : null,
+      kept,
     ]);
     if (controller !== owner) return;
     // Scroll and focus belong to the new page's picture, so they are placed inside the transition (decision 0355).
@@ -191,7 +206,12 @@ export function startNavigation(settings: NavigationSettings): void {
     document.dispatchEvent(new CustomEvent<NavigationDetail>(NAVIGATED, { detail: { url: url.href } }));
     if (rest) {
       done?.();
-      await rest.place(() => controller === owner, owner.signal, runnable);
+      // A `#hash` target or a saved position the shell is too short for is reached as the content arrives (0800).
+      await rest.place(() => controller === owner, owner.signal, runnable, {
+        hash: url.hash,
+        scroll,
+        focus: moveFocus,
+      });
       // Links in the late content are prefetched too.
       prefetch.refresh();
     }
@@ -217,7 +237,7 @@ export function startNavigation(settings: NavigationSettings): void {
     const done = startProgress(settings.progress);
     try {
       const key = withoutHash(url);
-      const outcome = await (prefetched.take(key) ?? fetchPage(key, owner.signal));
+      const outcome = await ((claimed = prefetched.take(key)) ?? fetchPage(key, owner.signal));
       if (controller !== owner) return;
       if (outcome.kind === "reload") {
         fullLoad(outcome.url, mode === "replace");
@@ -325,10 +345,25 @@ export function startNavigation(settings: NavigationSettings): void {
   const prefetch = startPrefetch(settings, {
     has: (url) => prefetched.get(url) !== undefined || url === withoutHash(shown),
     fetch: (url) => {
-      const pending = fetchPage(url, new AbortController().signal);
-      // A failed prefetch is forgotten; the click then fetches (or loads fully) on its own.
-      pending.catch(() => undefined);
+      const request = new AbortController();
+      const pending = fetchPage(url, request.signal);
       prefetched.set(url, pending);
+      // A streamed page keeps its response open for the late content. Not clicked soon after its shell, it is let
+      // go (the request too, so the server stops writing) and a later click fetches it again (decision 0802).
+      // A failed prefetch is forgotten; the click then fetches (or loads fully) on its own.
+      pending.then(
+        (outcome) => {
+          if (outcome.kind !== "page" || outcome.rest === null) return;
+          setTimeout(() => {
+            // Taken by the latest click: that navigation reads it (and cancels it when a newer one starts).
+            if (claimed === pending) return;
+            // Still waiting in the cache, or already dropped from it as the oldest: either way it is let go.
+            if (prefetched.get(url) === pending) void prefetched.take(url);
+            request.abort();
+          }, PREFETCH_HOLD_MS);
+        },
+        () => undefined,
+      );
     },
   });
 

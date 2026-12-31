@@ -129,8 +129,8 @@ export function markStreamed(body: ReadableStream<Uint8Array>): ReadableStream<U
 
 /**
  * The body of a streamed page: `head` (the shell up to its `</body>`), each chunk as it is ready, then `tail()`
- * (the scripts the chunks need and the end of the document). A visitor who leaves stops the stream; their chunks
- * are dropped.
+ * (the scripts the chunks need and the end of the document). A visitor who leaves (or a prefetch that is let go)
+ * stops the stream; their chunks are dropped.
  *
  * @example
  * ```ts
@@ -144,6 +144,7 @@ export function streamBody(
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   const sent: StreamChunk[] = [];
+  let cancelled = false;
   return markStreamed(
     new ReadableStream<Uint8Array>({
       start(controller) {
@@ -151,6 +152,8 @@ export function streamBody(
       },
       async pull(controller) {
         const next = await chunks.next();
+        // The visitor left while this chunk rendered: nothing more is written, not even the tail (decision 0802).
+        if (cancelled) return;
         if (next.done === true) {
           controller.enqueue(encoder.encode(await tail(sent)));
           controller.close();
@@ -160,7 +163,9 @@ export function streamBody(
         controller.enqueue(encoder.encode(chunkHtml(next.value)));
       },
       cancel() {
-        // Ends the generator once its pending chunk settles; nothing waits for that, the visitor is gone.
+        // Ends the generator once its pending chunk settles; nothing waits for that, the visitor is gone. Loads
+        // still running finish on their own (a promise cannot be stopped) and their content is dropped (0802).
+        cancelled = true;
         void chunks.return(undefined);
       },
     }),
