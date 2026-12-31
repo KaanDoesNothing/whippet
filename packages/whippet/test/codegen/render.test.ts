@@ -461,6 +461,37 @@ describe("decision 0007", () => {
     expect(await render([interpolated], { v: "a" }, list)).toBe(`<a class="a b c"></a>`);
   });
 
+  test("§2: toggles render without a runtime call exactly as $w.classAttr does (decision 0810)", async () => {
+    const list = props(prop("a", "boolean"), prop("b", "boolean"));
+    const options = { name: "T", id: "t", filename: "T.whip", dev: false };
+    const cases = [
+      // Inlined: literal classes with distinct toggles, and a single toggle alone.
+      { classes: ["card", "big"], toggles: [toggleOf("on", "a"), toggleOf("off", "b")], inline: true },
+      { classes: [], toggles: [toggleOf("on", "a")], inline: true },
+      // Left to the runtime: a toggle repeating a literal class, two toggles alone, and a repeated toggle.
+      { classes: ["card"], toggles: [toggleOf("card", "a"), toggleOf("x", "b")], inline: false },
+      { classes: [], toggles: [toggleOf("on", "a"), toggleOf("off", "b")], inline: false },
+      { classes: ["card"], toggles: [toggleOf("x", "a"), toggleOf("x", "b")], inline: false },
+    ];
+    const expected = (classes: string[], toggles: { className: string; expression: { code: string } }[], v: object) => {
+      const on = toggles.filter((item) => Reflect.get(v, item.expression.code) === true).map((item) => item.className);
+      const names = [...new Set([...classes, ...on])];
+      return names.length === 0 ? `<a></a>` : `<a class="${names.join(" ")}"></a>`;
+    };
+    for (const { classes, toggles, inline } of cases) {
+      const element = el("a", { classes, attrs: toggles });
+      expect(generate(file([element], { props: list }), options).includes("$w.classAttr")).toBe(!inline);
+      for (const values of [
+        { a: false, b: false },
+        { a: true, b: false },
+        { a: false, b: true },
+        { a: true, b: true },
+      ]) {
+        expect(await render([element], values, list)).toBe(expected(classes, toggles, values));
+      }
+    }
+  });
+
   test("§2: shorthand alone is unchanged, and literal duplicates are removed at compile time", async () => {
     expect(await render([el("p", { classes: ["x", "y"] })])).toBe(`<p class="x y"></p>`);
     const code1 = generate(file([el("p", { classes: ["x"], attrs: [attr("class", "x  y")] })]), {

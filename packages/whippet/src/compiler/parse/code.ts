@@ -20,6 +20,14 @@ import { lineEndAt, report, span, trimRange, type Context } from "./context";
  */
 export function buildCode(ctx: Context, start: number, end: number, verbatim = false): Code {
   const { source } = ctx;
+  const firstAtLineStart = start === 0 || source[start - 1] === "\n";
+  const lineBreak = source.indexOf("\n", start);
+  if (lineBreak === -1 || lineBreak >= end) {
+    // Code on one line, the usual case, gives what the general path below gives, without its arrays and scan.
+    const line = source.slice(start, end);
+    const removable = firstAtLineStart && line.trim() !== "" ? leadingSpace(line) : 0;
+    return { kind: "Code", code: line.slice(removable), span: span(ctx, start, end), lineStarts: [start + removable] };
+  }
   const raw = source.slice(start, end).split("\n");
   const offsets: number[] = [];
   let offset = start;
@@ -28,7 +36,6 @@ export function buildCode(ctx: Context, start: number, end: number, verbatim = f
     offset += line.length + 1;
   }
   const codeBreaks = verbatim ? null : lineBreaksInCode(source, start, end);
-  const firstAtLineStart = start === 0 || source[start - 1] === "\n";
   const dedents = (i: number): boolean => {
     if (i === 0) return firstAtLineStart;
     return codeBreaks === null || codeBreaks.has((offsets[i] ?? 0) - 1);

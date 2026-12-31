@@ -14,6 +14,9 @@ export const HELPERS_FILE = "_whippet/helpers.js";
 
 const ENTRY = join(import.meta.dir, "entry.ts");
 
+/** What {@link usesHelpers} looks for, as one pattern. */
+const HELPER_MARKERS = / data-(?:w-poll=|autosave=|load-more|offline)|&quot;(?:undo|queue)/;
+
 /**
  * Attributes in a page's HTML that ask for the helpers script at once. Escaped text cannot hold `="` or a quote
  * that starts a JSON string, so only real attributes (or raw HTML) match; a false match only loads the script.
@@ -24,14 +27,8 @@ const ENTRY = join(import.meta.dir, "entry.ts");
  * ```
  */
 export function usesHelpers(html: string): boolean {
-  return (
-    html.includes(" data-w-poll=") ||
-    html.includes(" data-autosave=") ||
-    html.includes(" data-load-more") ||
-    html.includes(" data-offline") ||
-    html.includes("&quot;undo") ||
-    html.includes("&quot;queue")
-  );
+  // One pass over the page instead of six: about 4 µs rather than 18 µs on a 20 KB page (decision 0810).
+  return HELPER_MARKERS.test(html);
 }
 
 /**

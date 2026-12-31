@@ -50,6 +50,8 @@ const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
 // eslint-disable-next-line no-control-regex -- tabs and line breaks anywhere, controls and spaces at the start.
 const NEEDS_CLEANING = /[\t\n\r]|^[\u0000- ]/;
 
+const isAsciiLetter = (code: number): boolean => (code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a);
+
 /**
  * Whether a URL is safe to put in a URL attribute, judged the way a browser parses it: tabs and line breaks
  * anywhere are removed, and leading control characters and spaces are ignored. A URL without a scheme is
@@ -62,6 +64,12 @@ const NEEDS_CLEANING = /[\t\n\r]|^[\u0000- ]/;
  * ```
  */
 export function isSafeUrl(url: string): boolean {
+  // A first character that is printable and not a letter stays first after cleaning, and a scheme must start with a
+  // letter, so such a URL (`/path`, `#id`, `?q`) is relative; `http:` and `https:` as written are safe as they stand.
+  // Both answers are what the full check below gives, without its regexes (decision 0810).
+  const first = url.charCodeAt(0);
+  if (first > 0x20 && !isAsciiLetter(first)) return true;
+  if (url.startsWith("https:") || url.startsWith("http:")) return true;
   // Most URLs have nothing to clean; testing first skips two string copies (decision 0251).
   // eslint-disable-next-line no-control-regex -- the same characters the two replaces below remove.
   const cleaned = NEEDS_CLEANING.test(url) ? url.replace(/[\t\n\r]/g, "").replace(/^[\u0000- ]+/, "") : url;

@@ -1,11 +1,12 @@
 /**
- * The fast paths of decision 0251 must give exactly what the slow paths gave: escaping through `Bun.escapeHTML`,
- * class names without a split, URLs without cleaning, and TypeScript checks without oxc for plain names.
+ * The fast paths of decisions 0251 and 0810 must give exactly what the slow paths gave: escaping through
+ * `Bun.escapeHTML`, class names without a split, URLs without cleaning or a regex, attribute names checked once, and
+ * TypeScript checks without oxc for plain names.
  */
 import { describe, expect, test } from "bun:test";
 import { parseSync } from "oxc-parser";
 import { checkCode } from "../../src/compiler/ts";
-import { classAttr } from "../../src/server/attributes";
+import { attr, classAttr } from "../../src/server/attributes";
 import { escape, escapeReference } from "../../src/server/escape";
 import { isSafeUrl } from "../../src/server/url";
 
@@ -54,7 +55,8 @@ describe("escape", () => {
   });
 
   test("matches on values that are not strings", () => {
-    for (const value of [null, undefined, 0, -1.5, true, 10n, { toString: () => "<x>'" }, ["a'", "<"]]) {
+    const numbers = [0, -0, -1.5, 1e21, 1e-7, NaN, Infinity, -Infinity, Number.MAX_VALUE];
+    for (const value of [null, undefined, ...numbers, true, 10n, { toString: () => "<x>'" }, ["a'", "<"]]) {
       expect(escape(value)).toBe(escapeReference(value));
     }
   });
@@ -62,6 +64,7 @@ describe("escape", () => {
   test("writes the apostrophe as &#39;", () => {
     expect(escape("it's")).toBe("it&#39;s");
     expect(escape("&#x27;'")).toBe("&amp;#x27;&#39;");
+    expect(escape("''a'<'")).toBe("&#39;&#39;a&#39;&lt;&#39;");
   });
 });
 
@@ -79,6 +82,55 @@ describe("isSafeUrl", () => {
     expect(isSafeUrl("java\tscript:alert(1)")).toBe(false);
     expect(isSafeUrl("\u0001 javascript:alert(1)")).toBe(false);
     expect(isSafeUrl("https://example.com/a\nb")).toBe(true);
+  });
+
+  /** The check without the fast paths of decision 0810, as it stood before them. */
+  function slowIsSafeUrl(url: string): boolean {
+    // eslint-disable-next-line no-control-regex -- the characters a browser strips, as in the module under test.
+    const cleaned = url.replace(/[\t\n\r]/g, "").replace(/^[\u0000- ]+/, "");
+    const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(cleaned)?.[1]?.toLowerCase();
+    if (scheme === undefined) return true;
+    if (["http", "https", "mailto", "tel", "sms"].includes(scheme)) return true;
+    return (
+      scheme === "data" &&
+      /^data:image\/(?:png|gif|jpeg|jpg|webp|avif|bmp|x-icon);base64,[a-z0-9+/]*={0,2}$/i.test(
+        cleaned.replace(/\s/g, ""),
+      )
+    );
+  }
+
+  test("the first-character and http(s) fast paths answer as the full check does (decision 0810)", () => {
+    const pieces = ["/", "#", "?", ".", "h", "t", "p", "s", ":", "j", "a", "v", "\t", "\n", " ", "\u0001", "ſ", "K"];
+    const words = ["https:", "http:", "javascript:", "data:", "HTTPS:", "mailto:", "//x", "", "ftp:"];
+    const next = random(7);
+    for (let i = 0; i < 20000; i++) {
+      let url = "";
+      const length = Math.floor(next() * 6);
+      for (let j = 0; j < length; j++) {
+        url +=
+          next() < 0.3
+            ? (words[Math.floor(next() * words.length)] ?? "")
+            : (pieces[Math.floor(next() * pieces.length)] ?? "");
+      }
+      expect({ url, safe: isSafeUrl(url) }).toEqual({ url, safe: slowIsSafeUrl(url) });
+    }
+  });
+});
+
+describe("attr", () => {
+  test("checks every name, also once it has seen it valid (decision 0810)", () => {
+    expect(attr("data-id", 7)).toBe(' data-id="7"');
+    expect(attr("data-id", 8)).toBe(' data-id="8"');
+    for (let i = 0; i < 2; i++) expect(() => attr("bad name", 1)).toThrow(TypeError);
+    for (let i = 0; i < 2; i++) expect(() => attr("onclick", "x")).toThrow(TypeError);
+    expect(attr("onclick", null)).toBe("");
+    expect(attr("HREF", "javascript:x")).toBe(' HREF="about:invalid#whippet-unsafe-url"');
+  });
+
+  test("gives the same answers past the limit of names it keeps", () => {
+    for (let i = 0; i < 1100; i++)
+      expect(attr(`data-n${String(i)}`, i % 2 === 0)).toBe(` data-n${String(i)}="${String(i % 2 === 0)}"`);
+    expect(attr("data-n1099", "<")).toBe(' data-n1099="&lt;"');
   });
 });
 
