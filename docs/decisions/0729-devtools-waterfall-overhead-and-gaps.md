@@ -55,3 +55,8 @@ coverage of `src/telemetry/` is 98 to 100% per file.
 7. Postgres queries were not run against a real server in these tests; the SQLite driver path is tested.
 8. The docs site build and its accessibility checks were not run with this change (shared resources); the panel's new
    table was not checked with axe.
+
+**Update (0760 to 0765):** gaps 1 (protobuf; gRPC stays out), 2, 3, 4 and 5 are closed by
+[0760](0760-otlp-protobuf.md), [0761](0761-logs-signal.md), [0762](0762-requests-answered-before-routing.md),
+[0763](0763-active-requests-without-leaks.md) and [0764](0764-publish-links.md); see
+[0765](0765-telemetry-follow-ups-tests-and-gaps.md) for what remains.

@@ -181,6 +181,8 @@ export function connect(root: Element, endpoint: string, hooks: LiveHooks): Live
     return detail.wait;
   };
 
+  /** The id of the last push event that asked for a refresh not yet sent. */
+  let pushed: string | null = null;
   /**
    * Runs one action, or a refresh (decision 0424) when `action` is `null`. An action the helpers hold after the
    * server could not be reached (`.queue`, decision 0536) is tried again when they say, holding back the calls
@@ -203,11 +205,16 @@ export function connect(root: Element, endpoint: string, hooks: LiveHooks): Live
       Object.fromEntries(
         await Promise.all(sending.map(async ([path, value]): Promise<[string, unknown]> => [path, await value])),
       );
+    // A refresh the push stream asked for names its event, so the server links it to the publish (decision 0764).
+    const event = action === null ? pushed : null;
+    if (action === null) pushed = null;
     // The view chunk (decision 0612) loads alongside the request, so an answer never waits for it on its own.
     const [outcome, view] = await Promise.all([
       sendAction(
         endpoint,
-        action === null ? { snapshot, bindings, refresh: true } : { snapshot, bindings, action, args },
+        action === null
+          ? { snapshot, bindings, refresh: true, ...(event === null ? {} : { event }) }
+          : { snapshot, bindings, action, args },
       ),
       chunks.view().catch(() => null),
     ]);
@@ -291,7 +298,9 @@ export function connect(root: Element, endpoint: string, hooks: LiveHooks): Live
 
   // A refresh waiting in the queue already covers every later publish (decision 0424).
   let refreshQueued = false;
-  const refresh = () => {
+  const refresh = (event: Event) => {
+    // The newest event id wins: one refresh covers every publish before it.
+    if (event instanceof CustomEvent && typeof event.detail === "string") pushed = event.detail;
     if (refreshQueued || leaving) return;
     refreshQueued = true;
     queue = queue

@@ -5,6 +5,7 @@
  */
 import { SQL } from "bun";
 import { logger } from "../log/index";
+import { parseTraceparent } from "../telemetry/context";
 import { isTopic, type PushBroker, type PushMessage } from "./hub";
 
 /**
@@ -50,13 +51,18 @@ function decode(text: string): PushMessage | null {
     const topic: unknown = Reflect.get(value, "topic");
     if (!isTopic(topic)) return null;
     const detail: unknown = Reflect.get(value, "detail");
-    return { topic, detail: detail ?? null };
+    // The publisher's trace context (decision 0764), kept only when it is a valid `traceparent`.
+    const trace: unknown = Reflect.get(value, "trace");
+    return typeof trace === "string" && parseTraceparent(trace) !== null
+      ? { topic, detail: detail ?? null, trace }
+      : { topic, detail: detail ?? null };
   } catch {
     return null;
   }
 }
 
-const encode = (message: PushMessage): string => JSON.stringify({ topic: message.topic, detail: message.detail });
+const encode = (message: PushMessage): string =>
+  JSON.stringify({ topic: message.topic, detail: message.detail, trace: message.trace });
 
 /**
  * A broker over Redis pub/sub: one connection publishes, a second subscribes. Messages published while the

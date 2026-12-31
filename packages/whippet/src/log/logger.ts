@@ -105,6 +105,35 @@ export interface CreateLoggerOptions {
 const rank = (level: LogLevel): number => LOG_LEVELS.indexOf(level);
 
 /**
+ * Receives every record from `level` up of every logger in the process, whatever its channels: the OpenTelemetry
+ * logs signal (decision 0761). Called synchronously, so it sees the async context (the current span) of the code
+ * that logged.
+ *
+ * @example
+ * ```ts
+ * const tap: LogTap = { level: "info", write: (record) => exporter.add(record) };
+ * ```
+ */
+export interface LogTap {
+  readonly level: LogLevel;
+  write(record: LogRecord): void;
+}
+
+let tap: LogTap | null = null;
+
+/**
+ * Installs the process's log tap; `null` removes it. The plugin installs one when telemetry exports logs.
+ *
+ * @example
+ * ```ts
+ * setLogTap({ level: "info", write: (record) => logs.add(toOtlp(record)) });
+ * ```
+ */
+export function setLogTap(next: LogTap | null): void {
+  tap = next;
+}
+
+/**
  * Whether `value` names a level.
  *
  * @example
@@ -144,7 +173,9 @@ export function createLogger(options: CreateLoggerOptions): Logger & { close(): 
   const make = (channels: readonly LogChannel[], bound: LogFields): Logger => {
     const write = (level: LogLevel, message: string, fields: LogFields | undefined): void => {
       const targets = channels.filter((channel) => rank(level) >= rank(channel.level));
-      if (targets.length === 0) return;
+      const observer = tap;
+      const tapped = observer !== null && rank(level) >= rank(observer.level);
+      if (targets.length === 0 && !tapped) return;
       // `redact` returns an object for an object; the cast only restores the record type it walked.
       const all = redact({ ...bound, ...fields }, isSecret) as Record<string, unknown>;
       const { requestId, ...rest } = all;
@@ -161,6 +192,13 @@ export function createLogger(options: CreateLoggerOptions): Logger & { close(): 
         } catch (error) {
           // A broken channel must not break the request that logged; the console still hears about it.
           console.error("[whippet] a log channel failed:", error);
+        }
+      }
+      if (tapped) {
+        try {
+          observer.write(record);
+        } catch (error) {
+          console.error("[whippet] the log export failed:", error);
         }
       }
     };

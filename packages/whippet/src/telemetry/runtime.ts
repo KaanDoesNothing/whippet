@@ -1,13 +1,18 @@
 /**
  * Starting and stopping telemetry in a process (decision 0724): the span pipeline (sampling, exporter, the
- * DevTools' recent spans), the traced global `fetch`, and the periodic OTLP metrics export.
+ * DevTools' recent spans), the traced global `fetch`, the periodic OTLP metrics export and the export of log
+ * records (decision 0761).
  */
-import { batchExporter, type BatchExporter } from "./exporter";
+import { setLogTap, type LogLevel } from "../log/logger";
+import { batchExporter, type BatchExporter, type BatchExporterOptions } from "./exporter";
+import { encodeLogs, exportedLog, type ExportedLog } from "./logs";
 import { collectMetrics, setMetricsEnabled } from "./metrics";
 import { encodeMetrics, encodeSpans } from "./otlp";
+import { LOGS_REQUEST, METRICS_REQUEST, TRACES_REQUEST } from "./otlp-proto";
 import { instrumentFetch } from "./outgoing";
-import { setPipeline, type Attributes, type FinishedSpan } from "./tracer";
-import type { TelemetryConfig } from "./config";
+import type { ProtoMessage } from "./protobuf";
+import { activeSpan, setPipeline, type Attributes, type FinishedSpan } from "./tracer";
+import type { SignalConfig, TelemetryConfig } from "./config";
 
 /**
  * A running telemetry setup.
@@ -41,6 +46,8 @@ export interface StartTelemetryOptions {
   readonly devtools?: boolean;
   /** Field names to hide next to the built-in ones, from `logging.redact`. */
   readonly redact?: readonly string[];
+  /** The lowest level of exported log records: `logging.level`, else `debug` in development, `info` in production. */
+  readonly logLevel?: LogLevel;
   /** For tests: where exports are sent. */
   readonly fetch?: (url: string, init: RequestInit) => Promise<Response>;
 }
@@ -107,15 +114,41 @@ export function startTelemetry(
   if (config === null && options.devtools !== true) return null;
   for (const warning of config?.warnings ?? []) options.warn(warning);
   const resource = processResource(config?.resource ?? { "service.name": "whippet-app" });
-  let spans: BatchExporter<FinishedSpan> | null = null;
-  if (config?.exporter === "otlp") {
-    spans = batchExporter<FinishedSpan>({
-      url: config.tracesUrl,
-      headers: config.tracesHeaders,
-      timeout: config.timeout,
-      encode: (items) => encodeSpans(items, resource),
+  // One exporter per signal, sharing the batching, retries and backoff of `batchExporter`.
+  const exporterFor = <T>(
+    signal: SignalConfig,
+    message: ProtoMessage,
+    timeout: number,
+    rest: Pick<BatchExporterOptions<T>, "encode"> & Partial<BatchExporterOptions<T>>,
+  ): BatchExporter<T> =>
+    batchExporter<T>({
+      url: signal.url,
+      headers: signal.headers,
+      protocol: signal.protocol,
+      compression: signal.compression,
+      message,
+      timeout,
       warn: options.warn,
       ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
+      ...rest,
+    });
+  let spans: BatchExporter<FinishedSpan> | null = null;
+  if (config?.exporter === "otlp") {
+    spans = exporterFor<FinishedSpan>(config.signals.traces, TRACES_REQUEST, config.timeout, {
+      encode: (items) => encodeSpans(items, resource),
+    });
+  }
+  let logs: BatchExporter<ExportedLog> | null = null;
+  if (config?.logs === true) {
+    const logExporter = exporterFor<ExportedLog>(config.signals.logs, LOGS_REQUEST, config.timeout, {
+      encode: (items) => encodeLogs(items, resource),
+    });
+    logs = logExporter;
+    setLogTap({
+      level: options.logLevel ?? "info",
+      write(record) {
+        logExporter.add(exportedLog(record, activeSpan()?.context));
+      },
     });
   }
   const toConsole = config?.exporter === "console";
@@ -145,16 +178,11 @@ export function startTelemetry(
   if (config?.metricsExport === true) {
     // One item per export: the time it was asked for; the body is the totals collected then.
     let snapshot: Awaited<ReturnType<typeof collectMetrics>> = [];
-    metrics = batchExporter<number>({
-      url: config.metricsUrl,
-      headers: config.metricsHeaders,
-      timeout: config.timeout,
+    metrics = exporterFor<number>(config.signals.metrics, METRICS_REQUEST, config.timeout, {
       maxQueue: 4,
       maxBatch: 1,
       delay: 2 ** 30,
       encode: (times) => encodeMetrics(snapshot, resource, times[0] ?? Date.now()),
-      warn: options.warn,
-      ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
     });
     const exportNow = async (): Promise<void> => {
       snapshot = await collectMetrics();
@@ -174,15 +202,16 @@ export function startTelemetry(
   }
   const runtime: TelemetryRuntime = {
     async flush() {
-      await spans?.flush();
+      await Promise.all([spans?.flush(), logs?.flush()]);
     },
     async stop() {
       if (running === runtime) running = null;
       if (timer !== null) clearInterval(timer);
       setPipeline(null);
       setMetricsEnabled(false);
+      if (logs !== null) setLogTap(null);
       restoreFetch();
-      await Promise.all([spans?.shutdown(), metrics?.shutdown()]);
+      await Promise.all([spans?.shutdown(), metrics?.shutdown(), logs?.shutdown()]);
     },
   };
   running = runtime;

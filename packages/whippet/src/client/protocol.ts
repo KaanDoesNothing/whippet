@@ -20,7 +20,13 @@ export type ActionRequest =
       readonly args: readonly unknown[];
     }
   // A refresh after the server published a topic the component listens to (decision 0424).
-  | { readonly snapshot: string; readonly bindings: Readonly<Record<string, unknown>>; readonly refresh: true };
+  | {
+      readonly snapshot: string;
+      readonly bindings: Readonly<Record<string, unknown>>;
+      readonly refresh: true;
+      /** The push event that asked for it, linked to its publish in traces (decision 0764). */
+      readonly event?: string;
+    };
 
 /** An event from `dispatch(name, detail)` in an action. */
 export interface DispatchedEvent {
