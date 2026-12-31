@@ -55,6 +55,11 @@ export interface TelemetryOptions {
   readonly compression?: "gzip" | "none";
   /** Sends `log` and `ctx.log` records as OTLP log records when the exporter is `"otlp"`. Default on (decision 0761). */
   readonly logs?: boolean;
+  /**
+   * Records spans made with `@opentelemetry/api` (libraries, instrumentations, the app's own) in Whippet's traces,
+   * as children of the current request's span. Needs `@opentelemetry/api` installed. Default off (decision 0830).
+   */
+  readonly otelApi?: boolean;
 }
 
 /**
@@ -111,6 +116,8 @@ export interface TelemetryConfig {
   /** Milliseconds one export may take. */
   readonly timeout: number;
   readonly resource: Attributes;
+  /** Spans of `@opentelemetry/api` join Whippet's traces (decision 0830). */
+  readonly otelApi: boolean;
   /** Problems worth a warning at startup, such as a protocol other than JSON. */
   readonly warnings: readonly string[];
 }
@@ -268,6 +275,10 @@ export function telemetryConfig(
   const logsOption: unknown = options.logs ?? true;
   if (typeof logsOption !== "boolean")
     fail("logs", "must be true or false", "Use logs: false to keep log records local");
+  const otelApi: unknown = options.otelApi ?? false;
+  if (typeof otelApi !== "boolean") {
+    fail("otelApi", "must be true or false", "Use otelApi: true to record spans made with @opentelemetry/api");
+  }
   const base = env.OTEL_EXPORTER_OTLP_ENDPOINT ?? options.endpoint ?? DEFAULT_ENDPOINT;
   checkUrl(base, "endpoint");
   const headers = { ...options.headers, ...parseHeaderList(env.OTEL_EXPORTER_OTLP_HEADERS) };
@@ -327,6 +338,7 @@ export function telemetryConfig(
     interval,
     timeout: Number.isFinite(timeoutEnv) && timeoutEnv > 0 ? timeoutEnv : 10_000,
     resource: { ...resourceFromEnv(env), "service.name": serviceName },
+    otelApi,
     warnings,
   };
 }

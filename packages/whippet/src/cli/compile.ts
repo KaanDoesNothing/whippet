@@ -7,6 +7,7 @@
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { EXTERNAL } from "./build";
+import { optionalPeersPlugin } from "./externals";
 import { EMBED_MANIFEST, filesUnder, type EmbedManifest } from "./embedded";
 
 /**
@@ -87,6 +88,8 @@ export async function compileExecutable(options: CompileOptions): Promise<number
       autoloadTsconfig: false,
       autoloadPackageJson: false,
     },
+    // A bare optional peer left by the build (not installed) stays bare, like the externals (decision 0830).
+    plugins: [optionalPeersPlugin(options.root)],
     external: EXTERNAL,
     sourcemap: "linked",
     throw: false,

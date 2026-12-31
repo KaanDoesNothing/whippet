@@ -194,6 +194,7 @@ describe("telemetry option", () => {
       interval: 60_000,
       timeout: 10_000,
       resource: { "service.name": "whippet-app" },
+      otelApi: false,
       warnings: [],
       logs: true,
       signals: {

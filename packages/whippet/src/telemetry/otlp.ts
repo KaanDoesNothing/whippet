@@ -4,7 +4,7 @@
  * as numbers, 64-bit integers (times, counts) as decimal strings.
  */
 import type { MetricSnapshot } from "./metrics";
-import type { Attributes, FinishedSpan } from "./tracer";
+import type { Attributes, FinishedSpan, SpanScope } from "./tracer";
 
 /** The instrumentation scope of every span and metric. */
 export const SCOPE = { name: "whippet-lang", version: "0.0.0" } as const;
@@ -90,40 +90,56 @@ export function encodeSpans(spans: readonly FinishedSpan[], resource: Attributes
     resourceSpans: [
       {
         resource: resourceOf(resource),
-        scopeSpans: [
-          {
-            scope: SCOPE,
-            spans: spans.map((span) => ({
-              traceId: span.traceId,
-              spanId: span.spanId,
-              ...(span.parentSpanId === null ? {} : { parentSpanId: span.parentSpanId }),
-              ...(span.traceState === null ? {} : { traceState: span.traceState }),
-              // W3C trace flags in the low byte: these spans are sampled.
-              flags: 1,
-              name: span.name,
-              kind: span.kind,
-              startTimeUnixNano: nanos(span.startTime),
-              endTimeUnixNano: nanos(span.endTime),
-              attributes: keyValues(span.attributes),
-              events: span.events.map((event) => ({
-                timeUnixNano: nanos(event.time),
-                name: event.name,
-                attributes: keyValues(event.attributes),
-              })),
-              links: span.links.map((link) => ({
-                traceId: link.context.traceId,
-                spanId: link.context.spanId,
-                ...(link.context.traceState === null ? {} : { traceState: link.context.traceState }),
-                flags: link.context.sampled ? 1 : 0,
-                attributes: keyValues(link.attributes),
-              })),
-              status: span.status.message === undefined ? { code: span.status.code } : span.status,
+        scopeSpans: byScope(spans).map(([scope, scoped]) => ({
+          scope,
+          spans: scoped.map((span) => ({
+            traceId: span.traceId,
+            spanId: span.spanId,
+            ...(span.parentSpanId === null ? {} : { parentSpanId: span.parentSpanId }),
+            ...(span.traceState === null ? {} : { traceState: span.traceState }),
+            // W3C trace flags in the low byte: these spans are sampled.
+            flags: 1,
+            name: span.name,
+            kind: span.kind,
+            startTimeUnixNano: nanos(span.startTime),
+            endTimeUnixNano: nanos(span.endTime),
+            attributes: keyValues(span.attributes),
+            events: span.events.map((event) => ({
+              timeUnixNano: nanos(event.time),
+              name: event.name,
+              attributes: keyValues(event.attributes),
             })),
-          },
-        ],
+            links: span.links.map((link) => ({
+              traceId: link.context.traceId,
+              spanId: link.context.spanId,
+              ...(link.context.traceState === null ? {} : { traceState: link.context.traceState }),
+              flags: link.context.sampled ? 1 : 0,
+              attributes: keyValues(link.attributes),
+            })),
+            status: span.status.message === undefined ? { code: span.status.code } : span.status,
+          })),
+        })),
       },
     ],
   };
+}
+
+/**
+ * Spans grouped by instrumentation scope, Whippet's own first: a library tracing through `@opentelemetry/api` keeps
+ * its name and version (decision 0831).
+ */
+function byScope(spans: readonly FinishedSpan[]): [SpanScope, FinishedSpan[]][] {
+  const groups = new Map<string, [SpanScope, FinishedSpan[]]>([["", [SCOPE, []]]]);
+  for (const span of spans) {
+    const key = span.scope === undefined ? "" : `${span.scope.name}\n${span.scope.version ?? ""}`;
+    let group = groups.get(key);
+    if (group === undefined) {
+      group = [span.scope ?? SCOPE, []];
+      groups.set(key, group);
+    }
+    group[1].push(span);
+  }
+  return [...groups.values()].filter(([, scoped]) => scoped.length > 0);
 }
 
 /** OTLP's `AGGREGATION_TEMPORALITY_CUMULATIVE`. */

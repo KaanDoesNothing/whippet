@@ -11,6 +11,7 @@ import { decodeSnapshot, encodeSnapshot, instanceId, nowSeconds } from "../../sr
 import { failure, isFailure, type LiveDefinition } from "../../src/live/types";
 import { hmacKeys, sign } from "../../src/server/keys";
 import type { ResolvedContext } from "../../src/session/types";
+import { load } from "../live-compiler/load";
 import { calls, firstSnapshot, liveApp, Outer, readSnapshot, SECRET, Todos, todosLive } from "./fixtures";
 
 beforeEach(() => {
@@ -99,6 +100,14 @@ describe("registry", () => {
     registerLive(replacement);
     expect(findLive("test/live/Replaced")?.name).toBe("Replaced");
     expect(findLive("test/live/Nothing")).toBeUndefined();
+  });
+
+  test("a compiled fixture from another test directory does not take over these ids (decision 0820)", async () => {
+    // Bun runs every test file in one process with one registry: the live-compiler Todos fixture once registered
+    // under test/live/Todos too, and these tests then ran against it whenever Bun ordered that file first.
+    const compiled = await load("Todos");
+    expect(compiled.id).not.toBe("test/live/Todos");
+    expect(findLive("test/live/Todos")?.live).toBe(todosLive);
   });
 });
 
