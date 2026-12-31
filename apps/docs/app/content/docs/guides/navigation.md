@@ -25,7 +25,11 @@ GET forms work the same way, with their fields in the query string. POST forms a
 
 ### Pages that stream
 
-A page with [deferred loads](/guides/streaming) shows as soon as its first part arrives, with each `@await` block's `@pending` content, as on a full load. Steps 2 to 4 happen then, and the progress bar ends. Each block's content takes its place when its load finishes, and live and client components inside it start. Clicking another link before then stops the page's response: none of its late content lands on the next page.
+A page with [deferred loads](/guides/streaming) shows as soon as its first part arrives, with each `@await` block's `@pending` content, as on a full load. Steps 2 to 4 happen then, and the progress bar ends. Each block's content takes its place when its load finishes, and live and client components inside it start, as do scripts written inside it. Clicking another link before then stops the page's response: none of its late content lands on the next page.
+
+When the `#hash` target is inside late content, focus goes to the main heading first; when the target arrives, the page scrolls to it and focus moves to it. Back and forward to a streamed page that is fetched again restore the scroll position as the content arrives, once the page is tall enough to reach it. In both cases, once the visitor scrolls, presses a key, touches or clicks, the page stays where they put it.
+
+A prefetched streamed page keeps its response open for 3 seconds after its first part arrived. Clicked later, it is fetched again, so a page that is only hovered never ties up a connection.
 
 ### Keep an element across pages
 
@@ -77,6 +81,6 @@ A page rendered by another build of your app, or served from another origin, is 
 
 ## Limits
 
-- The script (about 5 kB gzipped) is linked on every page, including pages without live components.
+- The script (about 5.5 kB gzipped) is linked on every page, including pages without live components. Code few pages need (view transitions with named elements, the color mode, SPA shells, the progress bar, streamed pages, typed values kept for back and forward) comes in small files loaded only when a page needs them.
 - POST forms always submit normally.
 - Links with `target` or `download`, links to other sites, files such as `.pdf`, and links clicked with a modifier key are left to the browser.

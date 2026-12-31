@@ -103,36 +103,65 @@ function isExecutable(lower: string): boolean {
   return lower.startsWith("on") || lower === "srcdoc";
 }
 
-function blockedOrChecked(name: string, lower: string, value: string, html: string): string {
-  if (isUrlAttribute(lower) && !isSafeUrlValue(lower, value)) return ` ${name}="${BLOCKED_URL}"`;
-  if (lower === "style" && !isSafeStyle(value)) return "";
+/** What the value rules need to know about an attribute name. */
+interface NameRules {
+  readonly lower: string;
+  readonly enumerated: boolean;
+  readonly executable: boolean;
+  readonly url: boolean;
+}
+
+function rulesOf(name: string): NameRules {
+  const lower = name.toLowerCase();
+  return { lower, enumerated: isEnumerated(lower), executable: isExecutable(lower), url: isUrlAttribute(lower) };
+}
+
+/**
+ * The rules of names {@link attr} was called with, which are the template's own names, so the name check and the
+ * lookups run once per name rather than once per attribute written (decision 0810). Only names that passed the check
+ * are kept, and no more than `KNOWN_LIMIT`, so a caller passing names from data cannot grow it without bound.
+ */
+const known = new Map<string, NameRules>();
+const KNOWN_LIMIT = 1024;
+
+function knownRules(name: string): NameRules {
+  let rules = known.get(name);
+  if (rules === undefined) {
+    checkName(name);
+    rules = rulesOf(name);
+    if (known.size < KNOWN_LIMIT) known.set(name, rules);
+  }
+  return rules;
+}
+
+function blockedOrChecked(name: string, rules: NameRules, value: string, html: string): string {
+  if (rules.url && !isSafeUrlValue(rules.lower, value)) return ` ${name}="${BLOCKED_URL}"`;
+  if (rules.lower === "style" && !isSafeStyle(value)) return "";
   return ` ${name}="${html}"`;
 }
 
-function render(name: string, value: unknown): string {
-  const lower = name.toLowerCase();
+function render(name: string, rules: NameRules, value: unknown): string {
   if (value instanceof AttrText) {
-    return value.literal ? ` ${name}="${value.html}"` : blockedOrChecked(name, lower, value.value, value.html);
+    return value.literal ? ` ${name}="${value.html}"` : blockedOrChecked(name, rules, value.value, value.html);
   }
   if (value === null || value === undefined) return "";
-  if (value === false) return isEnumerated(lower) ? ` ${name}="false"` : "";
-  if (value === true) return isEnumerated(lower) ? ` ${name}="true"` : ` ${name}`;
+  if (value === false) return rules.enumerated ? ` ${name}="false"` : "";
+  if (value === true) return rules.enumerated ? ` ${name}="true"` : ` ${name}`;
   const str = toText(value);
-  return blockedOrChecked(name, lower, str, escape(str));
+  return blockedOrChecked(name, rules, str, escape(str));
 }
 
 function checkName(name: string): void {
   if (!VALID_NAME.test(name)) throw new TypeError(`Invalid attribute name ${JSON.stringify(name)}.`);
 }
 
-function checkExecutable(name: string, value: unknown): void {
+function checkExecutable(name: string, rules: NameRules, value: unknown): void {
+  if (!rules.executable) return;
   if (value === null || value === undefined || value === false) return;
   if (value instanceof AttrText && value.literal) return;
-  if (isExecutable(name.toLowerCase())) {
-    throw new TypeError(
-      `The attribute "${name}" cannot have a dynamic value: it would run as code. Use on: handlers instead.`,
-    );
-  }
+  throw new TypeError(
+    `The attribute "${name}" cannot have a dynamic value: it would run as code. Use on: handlers instead.`,
+  );
 }
 
 /**
@@ -146,9 +175,9 @@ function checkExecutable(name: string, value: unknown): void {
  * ```
  */
 export function attr(name: string, value: unknown): string {
-  checkName(name);
-  checkExecutable(name, value);
-  return render(name, value);
+  const rules = knownRules(name);
+  checkExecutable(name, rules, value);
+  return render(name, rules, value);
 }
 
 function classPart(value: unknown): string {
@@ -302,8 +331,9 @@ export function spreadAttrs(entries: readonly AttrEntry[], join?: JoinRuntime): 
     if (lower === "class") out += classAttr("", classes);
     else if (lower === "style") out += styleAttr("", styles);
     else {
-      checkExecutable(name, value);
-      out += render(name, value);
+      const rules = rulesOf(name);
+      checkExecutable(name, rules, value);
+      out += render(name, rules, value);
     }
   }
   return out;

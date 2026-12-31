@@ -1,0 +1,24 @@
+@import { slowChapters } from "../report"
+
+@route
+  load title = "Chapters"
+  load description = "A long page whose chapters arrive after it shows."
+  // Late content much taller than its pending message: a `#hash` target and the scroll position of back and
+  // forward wait for it (decision 0800).
+  load chapters = defer(slowChapters(Number(query.delay ?? "600")))
+
+h1 Chapters
+p#chapters-intro The chapters take a while; the rest of the page shows at once.
+@await chapters
+  @for chapter in chapters key chapter
+    section.tall
+      h2 {chapter}
+  p#chapters-end The end of the chapters.
+  // An author's script inside late content runs when the content is placed, on a full load and after a
+  // navigation alike (decision 0801).
+  script(src="/late.js")
+@pending
+  // As tall as a chapter, as a skeleton would be, so the visitor can scroll before the chapters arrive.
+  p#chapters-pending.tall(role="status") Loading the chapters…
+p
+  a#chapters-about(href="/about") About

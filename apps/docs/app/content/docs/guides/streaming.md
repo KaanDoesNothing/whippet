@@ -40,7 +40,16 @@ The response is compressed piece by piece, so the browser can show the first par
 
 ### Smooth navigation
 
-With [smooth navigation](/guides/navigation) on, moving to a page that streams works like a full load of it. The page shows as soon as its first part has arrived, with each block's `@pending` content, and focus, scroll and the title announcement happen then. Each block's content takes its place when it arrives, and live and client components inside it start. Navigating elsewhere before the content has arrived stops the response, so nothing of the old page lands on the new one. The code that reads a streamed page is loaded the first time a navigation meets one.
+With [smooth navigation](/guides/navigation) on, moving to a page that streams works like a full load of it. The page shows as soon as its first part has arrived, with each block's `@pending` content, and focus, scroll and the title announcement happen then. Each block's content takes its place when it arrives, and live and client components inside it start. Navigating elsewhere before the content has arrived stops the response, so nothing of the old page lands on the new one. The code that reads a streamed page is a small file: a page that streams preloads it, and so does hovering a link to one, so the click never waits for it.
+
+### Scroll, focus and scripts in late content
+
+- **A `#hash` target inside late content.** On a full load the browser scrolls to it when it arrives. After a smooth navigation the page scrolls to it and focus moves to it, as for a target that was there at once.
+- **Back and forward.** A streamed page fetched again gets its scroll position back as its content arrives, once the page is tall enough.
+- **The visitor comes first.** Once they scroll, press a key, touch or click before the content arrives, neither the target nor the saved position moves the page.
+- **Scripts inside an `@await` block** run once, when the content is placed, on a full load and after a navigation alike. Under a Content Security Policy they are files (`script(src="/chart.js")`), like any other script.
+
+A visitor who leaves, or a prefetch nobody clicked, stops the response: the server writes nothing more. Loads that are still running finish, and their result is dropped.
 
 ### When the page is sent whole
 
@@ -72,6 +81,8 @@ Once the first part is sent, the status code cannot change. A deferred load that
 
 - `@await` cannot be used in a live component (WHIP3032): it renders again after each action, all at once. Load its data in `@server` instead, or put the `@await` around it in the page.
 - `@await` cannot be used inside a block that renders in the browser (WHIP3026).
-- After a smooth navigation back or forward to a page that was left before its late content arrived, the page is loaded again. The saved scroll position is applied when the first part shows, so it may stop short of where it was until the rest arrives.
+- After a smooth navigation back or forward to a page that was left before its late content arrived, the page is loaded again, with the `@pending` content until the rest arrives.
+- A deferred load is not cancelled when the visitor leaves: it runs to its end on the server. Give slow calls a timeout of their own.
+- On a full load, a `#hash` target that arrives after the visitor scrolled gets its `id` back only at the `load` event, so the browser does not jump to it; `:target` does not match it then.
 - Content placed late is not part of the response's cache tags, which is why pages with `tags` are sent whole.
 - `whippet:streamed` is dispatched on the document after each block is placed, with the block's id as `detail.id`.

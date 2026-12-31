@@ -54,10 +54,15 @@ const LOADER = join(import.meta.dir, "chunks.ts");
 
 /**
  * Chunks a page loads as soon as it shows when its HTML has the marker (decision 0647). Escaped text cannot hold
- * the quote, so only a real attribute matches. The color mode and SPA chunks are preloaded from the config instead.
+ * a quote or `<`, so only real markup matches. The color mode and SPA chunks are preloaded from the config instead.
  */
-const PRELOAD: Readonly<Record<string, string>> = {
-  transition: ' data-transition-name="',
+const PRELOAD: Readonly<Record<string, RegExp>> = {
+  transition: / data-transition-name="/,
+  // A streamed page (its block markers, which escaped text cannot hold): its links likely lead to streamed pages
+  // too, and the first navigation to one then needs no request after the response headers (decision 0803).
+  late: /<!--w:d:/,
+  // A page with fields: leaving it copies their values for the way back (decision 0804).
+  fields: /<(?:input|textarea|select)\b/,
 };
 const PREFETCH_MODES: readonly unknown[] = ["hover", "viewport", false];
 
@@ -186,7 +191,7 @@ export function createNavigationAsset(options: NavigationAssetOptions): Navigati
       const preloads = chunks
         .filter((chunk) => {
           const marker = PRELOAD[chunk.name];
-          return options.preload?.includes(chunk.name) === true || (marker !== undefined && html.includes(marker));
+          return options.preload?.includes(chunk.name) === true || marker?.test(html) === true;
         })
         .map((chunk) => `<link rel="modulepreload" href="${prefix}${chunk.file}">`)
         .join("");

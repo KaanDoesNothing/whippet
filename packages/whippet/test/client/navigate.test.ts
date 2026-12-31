@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PageCache } from "../../src/client/navigate/cache";
+import { pageCache } from "../../src/client/navigate/cache";
 import {
   formTarget,
   linkTarget,
@@ -20,7 +20,7 @@ import {
 } from "../../src/client/navigate/eligible";
 import { NAVIGATE_HEADER, classify, fetchPage } from "../../src/client/navigate/fetch";
 import { describeItem, planHead, type ElementFacts } from "../../src/client/navigate/head";
-import { completeChunks } from "../../src/client/navigate/late";
+import { completeChunks, hashId } from "../../src/client/navigate/late";
 import {
   NAVIGATION_CHUNKS_FILE,
   NAVIGATION_FILE,
@@ -208,10 +208,10 @@ describe("head", () => {
   });
 });
 
-describe("PageCache", () => {
+describe("pageCache", () => {
   test("keeps at most `size` entries, oldest out first, each for `maxAge`", () => {
     let now = 0;
-    const cache = new PageCache<string>(2, 100, () => now);
+    const cache = pageCache<string>(2, 100, () => now);
     cache.set("a", "A");
     cache.set("b", "B");
     cache.set("a", "A2");
@@ -223,13 +223,22 @@ describe("PageCache", () => {
     cache.set("d", "D");
     expect(cache.take("d")).toBe("D");
     expect(cache.take("d")).toBeUndefined();
+    // Exactly `maxAge` old is still fresh.
     cache.set("e", "E");
-    cache.clear();
-    expect(cache.get("e")).toBeUndefined();
+    now = 201;
+    expect(cache.get("e")).toBe("E");
+    now = 202;
+    expect(cache.take("e")).toBeUndefined();
+  });
+
+  test("after a size's worth of new entries the oldest ones are gone", () => {
+    const cache = pageCache<number>(3, 100, () => 0);
+    for (let i = 0; i < 10; i += 1) cache.set(String(i), i);
+    expect(["6", "7", "8", "9"].map((key) => cache.get(key))).toEqual([undefined, 7, 8, 9]);
   });
 
   test("a size of 0 keeps nothing", () => {
-    const cache = new PageCache<string>(0, 100, () => 0);
+    const cache = pageCache<string>(0, 100, () => 0);
     cache.set("a", "A");
     expect(cache.get("a")).toBeUndefined();
   });
@@ -334,7 +343,14 @@ describe("the navigation asset", () => {
   test("keeps code most pages never run in chunks, served next to the script and preloaded when needed", async () => {
     const root = await mkdtemp(join(tmpdir(), "whippet-nav-"));
     const { code, chunks } = await bundleNavigationFiles();
-    expect(chunks.map((chunk) => chunk.name).sort()).toEqual(["colorMode", "late", "progress", "spa", "transition"]);
+    expect(chunks.map((chunk) => chunk.name).sort()).toEqual([
+      "colorMode",
+      "fields",
+      "late",
+      "progress",
+      "spa",
+      "transition",
+    ]);
     for (const chunk of chunks) {
       expect(chunk.file).toMatch(/^[0-9a-f]{16}\.js$/);
       expect(code).toContain(`import("./${chunk.file}")`);
@@ -347,6 +363,17 @@ describe("the navigation asset", () => {
 
     const plain = createNavigationAsset({ root, production: false, path: "/_w", config, buildId: () => "b" });
     expect(await plain.head("<main><h1>Hi</h1></main>")).not.toContain("modulepreload");
+    // A streamed page preloads the late chunk; a page with a field the one that copies its value (0803, 0804).
+    const href = (name: string) =>
+      `<link rel="modulepreload" href="/_w/navigate/${chunks.find((chunk) => chunk.name === name)?.file ?? ""}">`;
+    const streamed = await plain.head("<main><!--w:d:1--><p>Loading</p><!--/w:d:1--></main>");
+    expect(streamed).toContain(href("late"));
+    expect(streamed).not.toContain(href("fields"));
+    for (const field of ['<input name="q">', "<textarea></textarea>", "<select></select>"]) {
+      expect(await plain.head(`<form>${field}</form>`)).toContain(href("fields"));
+    }
+    expect(await plain.head("<p>&lt;input&gt; and &lt;!--w:d:1--&gt;</p>")).not.toContain("modulepreload");
+    expect(await plain.head("<inputs></inputs>")).not.toContain("modulepreload");
     const named = await plain.head('<img data-transition-name="hero">');
     const transition = chunks.find((chunk) => chunk.name === "transition");
     expect(named).toContain(`<link rel="modulepreload" href="/_w/navigate/${transition?.file ?? ""}">`);
@@ -529,5 +556,16 @@ describe("completeChunks", () => {
       "<template>a</template><!--w:c--><template>b</template><!--w:c-->",
       "<temp",
     ]);
+  });
+});
+
+describe("hashId", () => {
+  test("decodes the id a hash names, as focusTarget does", () => {
+    expect(hashId("")).toBe("");
+    expect(hashId("#")).toBe("");
+    expect(hashId("#end")).toBe("end");
+    expect(hashId("#caf%C3%A9")).toBe("café");
+    // A malformed escape is looked up as written.
+    expect(hashId("#100%")).toBe("100%");
   });
 });

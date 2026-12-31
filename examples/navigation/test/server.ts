@@ -21,6 +21,8 @@ export interface NavigationServer {
   readonly url: string;
   /** Every request path (with query) and whether it came from navigation, in order. */
   readonly requests: { readonly path: string; readonly navigate: boolean }[];
+  /** The paths (with query) of requests whose client went away before the answer ended, in order. */
+  readonly aborted: string[];
   /** Replaces the app behind the port with a fresh one built with `buildId`, as a deploy would. */
   deploy(buildId: string): Promise<void>;
   stop(): Promise<void>;
@@ -43,11 +45,16 @@ async function build(buildId: string): Promise<App> {
 export async function startNavigationExample(): Promise<NavigationServer> {
   let app = await build("first");
   const requests: { path: string; navigate: boolean }[] = [];
+  const aborted: string[] = [];
   const server = Bun.serve({
     port: 0,
     async fetch(request) {
       const url = new URL(request.url);
       requests.push({ path: url.pathname + url.search, navigate: request.headers.has("x-whippet-navigate") });
+      // Bun aborts the request's signal when its client disconnects, also while a streamed answer is still open.
+      request.signal.addEventListener("abort", () => {
+        aborted.push(url.pathname + url.search);
+      });
       if (url.pathname === "/old-about") return Response.redirect(new URL("/about", url), 302);
       if (url.pathname === "/data") return Response.json({ ok: true });
       if (url.pathname === "/about.css") await Bun.sleep(400);
@@ -57,6 +64,7 @@ export async function startNavigationExample(): Promise<NavigationServer> {
   return {
     url: `http://127.0.0.1:${String(server.port)}/`,
     requests,
+    aborted,
     async deploy(buildId) {
       app = await build(buildId);
     },

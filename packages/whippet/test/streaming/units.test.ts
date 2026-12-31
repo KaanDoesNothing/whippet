@@ -224,6 +224,34 @@ describe("streamed pages", () => {
     expect(chunkHtml({ id: "3", html: "x" })).toBe('<template data-w-chunk="3">x</template><!--w:c-->');
   });
 
+  test("a load still running when the visitor leaves finishes, and nothing more is written (decision 0802)", async () => {
+    const { registry, drain } = streamCollector();
+    const load = Promise.withResolvers<string>();
+    let finished = false;
+    registry.add(
+      load.promise.then((html) => {
+        finished = true;
+        return html;
+      }),
+    );
+    let tails = 0;
+    const body = streamBody("<p>", drain(), () => {
+      tails += 1;
+      return Promise.resolve("</p>");
+    });
+    const reader = body.getReader();
+    await reader.read();
+    // The stream is waiting for the load when the visitor leaves.
+    const pending = reader.read();
+    await Bun.sleep(5);
+    await reader.cancel();
+    expect((await pending).done).toBe(true);
+    load.resolve("late");
+    await Bun.sleep(5);
+    expect(finished).toBe(true);
+    expect(tails).toBe(0);
+  });
+
   test("who may get a stream", () => {
     expect(mayStream(new Request("http://x/"))).toBe(true);
     expect(mayStream(new Request("http://x/", { method: "HEAD" }))).toBe(false);

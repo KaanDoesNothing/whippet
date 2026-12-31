@@ -46,6 +46,8 @@ const native = typeof Bun === "undefined" ? null : Bun.escapeHTML;
  * ```
  */
 export function escape(value: unknown): string {
+  // A number's text is digits, signs, `.`, `e`, `NaN` or `Infinity`: nothing to escape (decision 0810).
+  if (typeof value === "number") return String(value);
   // A value may carry its own markup for text (an emoji's accessible span, decision 0510). Only template text calls
   // `escape` with the value itself; attributes convert to text first, so there the value is its plain string.
   if (typeof value === "object" && value !== null) {
