@@ -11,7 +11,7 @@ import { join } from "node:path";
 export const STATIC_ENV = "WHIPPET_STATIC";
 
 /** A path no file route can have: a page file whose name starts with `_` is never a route (decision 0111). */
-const PROBE = "/__whippet.not-found";
+export const PROBE = "/__whippet.not-found";
 
 /**
  * Requests a path no page answers and writes the response to `<outDir>/404.html` when it is a `404` HTML page.

@@ -6,6 +6,7 @@
 import type { AnyElysia } from "elysia";
 import { join } from "node:path";
 import { STATIC_ENV, writeNotFoundPage } from "../prerender/not-found";
+import { writeHeadersFile } from "../prerender/headers-file";
 import { spaRoutes, writeSpaFallback } from "../prerender/spa";
 import { SPA_ENV } from "../fetch-config";
 import { planPrerender, prerender, type PrerenderMode } from "../prerender/run";
@@ -64,6 +65,10 @@ export async function prerenderBuilt<Config>(
   // A static site needs its not-found page as a file (decision 0302).
   if (Bun.env[STATIC_ENV] === "1" && (await writeNotFoundPage((request) => app.handle(request), join(root, "public"))))
     console.log("wrote 404.html");
+  // A static host sends no security headers of its own; Netlify and Cloudflare Pages read them from `_headers`
+  // (decision 0785).
+  if (Bun.env[STATIC_ENV] === "1" && (await writeHeadersFile((request) => app.handle(request), join(root, "public"))))
+    console.log("wrote _headers");
   if (Bun.env[SPA_ENV] === "1" && (await writeSpaFallback(join(root, "public"), spa))) console.log("wrote 200.html");
   // The prerendered pages, crawled links included, become the static site's sitemap (decision 0215).
   if ((await writeSitemap(config, join(root, "public"), result.written)) !== null) console.log("wrote sitemap.xml");

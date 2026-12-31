@@ -45,7 +45,8 @@ Serve `dist/public`. The host must answer a path it has no file for with `200.ht
 
 ## Security
 
-- The pages are files, so the host sends the headers. Copy the policy you use under `whippet start`, and add your API's origin to `connect-src`.
+- The pages are files, so the host sends the headers. The build writes the security headers and policy `whippet start` would send to `dist/public/_headers`, one block for every path, which Netlify and Cloudflare Pages read. Other hosts ignore it (and serve it as a file, which is harmless): copy those headers into their config. Route rule `headers` and the `sandbox` policy `whippet start` sends with SVG files are not in it. Add your API's origin to `connect-src`.
+- A `_headers` file of your own in `public/` is kept as it is.
 - In a `--static` build the payload holds what the API returned at build time, visible to anyone. Use `pick`, as for any `fetch` line.
 
 ## Limits
