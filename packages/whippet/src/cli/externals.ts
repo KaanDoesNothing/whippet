@@ -42,3 +42,38 @@ export function externalsPlugin(root: string, packages: readonly string[]): BunP
     },
   };
 }
+
+/**
+ * Optional peers whippet-lang imports only when a feature asks for them: `@opentelemetry/api` for
+ * `telemetry.otelApi` (decision 0830).
+ *
+ * @example
+ * ```ts
+ * OPTIONAL_PEERS.includes("@opentelemetry/api"); // true
+ * ```
+ */
+export const OPTIONAL_PEERS = ["@opentelemetry/api"];
+
+/**
+ * A `Bun.build` plugin for {@link OPTIONAL_PEERS}: bundled from the project's copy when it has one, so the app, its
+ * libraries and whippet-lang share one module, and left as a bare import otherwise, which runs only when the feature
+ * is turned on and then reports the missing package (decision 0830).
+ *
+ * @example
+ * ```ts
+ * await Bun.build({ entrypoints, plugins: [optionalPeersPlugin(root)] });
+ * ```
+ */
+export function optionalPeersPlugin(root: string): BunPlugin {
+  return {
+    name: "whippet-optional-peers",
+    setup(build) {
+      build.onResolve({ filter: filterFor(OPTIONAL_PEERS) }, (args) => {
+        // The importer's own resolution when it has one; else the project's copy, as one isolated install needs.
+        if (args.importer !== "" && resolves(args.path, dirname(args.importer)) !== null) return undefined;
+        const found = resolves(args.path, root);
+        return found === null ? { path: args.path, external: true } : { path: found };
+      });
+    },
+  };
+}

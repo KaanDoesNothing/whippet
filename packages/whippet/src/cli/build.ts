@@ -37,7 +37,7 @@ import { buildPrerenderMode, runPrerender } from "./prerender";
 import { precompressDir } from "./precompress";
 import { STYLES_DIR } from "../styles/manifest";
 import { extractStyles, readStyleConfig } from "../styles/extract";
-import { externalsPlugin } from "./externals";
+import { externalsPlugin, optionalPeersPlugin } from "./externals";
 import { listFiles, serverEntry } from "./project";
 import { builtFiles, builtSource, writeBuiltProject } from "../modules/build";
 import { callHooks, projectConfigAt } from "../modules/project";
@@ -339,7 +339,11 @@ export async function runBuild(options: BuildOptions): Promise<number> {
     // and the linked source map still points errors at the source (decision 0645).
     minify: { whitespace: true, syntax: true, identifiers: false },
     sourcemap: "linked",
-    plugins: [externalsPlugin(root, EXTERNAL), whippetPlugin({ root, dev: false, styles, settings, clients, assets })],
+    plugins: [
+      externalsPlugin(root, EXTERNAL),
+      optionalPeersPlugin(root),
+      whippetPlugin({ root, dev: false, styles, settings, clients, assets }),
+    ],
     external: EXTERNAL,
     throw: false,
   });

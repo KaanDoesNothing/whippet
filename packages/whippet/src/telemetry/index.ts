@@ -23,7 +23,7 @@ import { activeSpan, withSpan, type Attributes, type Span } from "./tracer";
 export { counter, gauge, histogram, upDownCounter } from "./metrics";
 export type { InstrumentOptions, MetricObservation, MetricSnapshot } from "./metrics";
 export { SpanKind, activeSpan } from "./tracer";
-export type { AttributeValue, Attributes, FinishedSpan, Span, SpanKindValue } from "./tracer";
+export type { AttributeValue, Attributes, FinishedSpan, Span, SpanKindValue, SpanScope } from "./tracer";
 export { extractContext, formatTraceparent, injectContext, parseTraceparent, parseTracestate } from "./context";
 export type { SpanContext } from "./context";
 export type { MetricsOptions, TelemetryOptions } from "./config";
