@@ -197,6 +197,9 @@ export function listen(root: Element, invoke: Invoke): { refresh: () => void; st
   // caught on their way down and run the target's own handlers only.
   // Two listeners, because at the target itself (a root with its own handlers) both phases fire.
   const handle = (event: Event) => {
+    // The browser fires a dialog's `close` in a task of its own. When the dialog opened again before that task
+    // ran, the event is stale: `on:close={open = false}` would close it again (decision 0681).
+    if (event.type === "close" && event.target instanceof HTMLDialogElement && event.target.open) return;
     const start = event.target instanceof Element ? event.target : null;
     for (let element = start; element !== null && root.contains(element); element = element.parentElement) {
       let stop = false;
