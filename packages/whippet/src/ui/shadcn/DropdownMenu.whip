@@ -47,7 +47,7 @@ div(
     id="{id}-button"
     role={trigger === "menubar" ? "menuitem" : null}
     tabindex={trigger === "menubar" ? (tabstop ? "0" : "-1") : null}
-    class={trigger === "menubar" ? "flex items-center rounded-sm px-2 py-1 text-sm font-medium outline-hidden select-none hover:bg-accent focus:bg-accent focus:text-accent-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground" : buttonVariants({ variant })}
+    class={trigger === "menubar" ? "flex items-center rounded-sm px-2 py-1 text-sm font-medium outline-hidden select-none hover:bg-accent focus:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus:text-accent-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground" : buttonVariants({ variant })}
     aria-haspopup="menu"
     aria-expanded={open}
     aria-controls="{id}-menu"
