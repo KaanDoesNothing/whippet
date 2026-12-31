@@ -16,6 +16,7 @@ import type { Component, Context } from "../packages/whippet/src/index";
 import { whippetPlugin } from "../packages/whippet/src/bun";
 import { compile } from "../packages/whippet/src/compiler/index";
 import { bundleRuntimeFiles } from "../packages/whippet/src/client/asset";
+import { resolvePageModules } from "../packages/whippet/src/client/bundle";
 import { bundleNavigationFiles } from "../packages/whippet/src/client/navigate/server";
 import { bundlePush } from "../packages/whippet/src/realtime/push-asset";
 import { bundleHelper } from "../packages/whippet/src/client/ui/asset";
@@ -184,13 +185,24 @@ async function timedEntries(): Promise<TimedEntry[]> {
   return entries;
 }
 
-/** A module that page bundles carry only when a component needs it (`whippet:fetch`, `whippet:template`), minified. */
+/**
+ * A module that page bundles carry only when a component needs it (`whippet:fetch`, `whippet:template` and its
+ * pieces), minified, resolved as page bundles resolve it: what the runtime exports is not counted (decision 0682).
+ */
 async function bundlePageModule(file: string): Promise<string> {
   const result = await Bun.build({
     entrypoints: [join(import.meta.dir, "../packages/whippet/src/client", file)],
     target: "browser",
     format: "esm",
     minify: true,
+    plugins: [
+      {
+        name: "whippet-page",
+        setup: (build) => {
+          resolvePageModules(build, "./runtime.js");
+        },
+      },
+    ],
   });
   const output = result.outputs[0];
   if (output === undefined) throw new Error(`bench: could not bundle ${file}.`);
@@ -231,6 +243,15 @@ async function sizes(): Promise<Record<string, SizeResult>> {
     // What a page bundle adds for `fetch` lines and for client-rendered @if/@for blocks (decision 0505).
     "fetch helpers (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundlePageModule("fetch.ts")).length },
     "client block helpers (gzip)": { unit: "bytes", value: Bun.gzipSync(await bundlePageModule("template.ts")).length },
+    // Pieces of the block helpers, imported only by modules whose blocks need them (decision 0682).
+    "client block dynamic tags (gzip)": {
+      unit: "bytes",
+      value: Bun.gzipSync(await bundlePageModule("template-tag.ts")).length,
+    },
+    "client block spread joins (gzip)": {
+      unit: "bytes",
+      value: Bun.gzipSync(await bundlePageModule("template-spread.ts")).length,
+    },
   };
 }
 

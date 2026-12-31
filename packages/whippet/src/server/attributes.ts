@@ -9,7 +9,7 @@
 import { isSafeStyle, isSafeStyleValue } from "./css";
 import { decodeForCheck } from "./entities";
 import { escape, toText } from "./escape";
-import { Forward, mergeRuntime } from "./forward";
+import { joinRuntime, type JoinRuntime } from "./forward";
 import { BLOCKED_URL, isSafeUrlValue, isUrlAttribute } from "./url";
 
 /**
@@ -87,13 +87,6 @@ export function lit(html: string): AttrText {
  */
 export function spread(value: unknown, depth = 0): Spread {
   return new Spread(value, depth);
-}
-
-/** Runtime attributes whose values join when a spread brings more of them (decision 0671). */
-const RUNTIME: ReadonlySet<string> = new Set(["data-w-on", "data-w-bind", "data-w-cap"]);
-
-function isRuntime(lower: string): lower is "data-w-on" | "data-w-bind" | "data-w-cap" {
-  return RUNTIME.has(lower);
 }
 
 // Stricter than HTML requires: a name may not contain whitespace, quotes, `<`, `>`, `/`, `=` or controls.
@@ -249,6 +242,20 @@ export type AttrEntry = readonly [name: string, value: unknown] | Spread;
  * ```
  */
 export function attrs(entries: readonly AttrEntry[]): string {
+  return spreadAttrs(entries, joinRuntime);
+}
+
+/**
+ * {@link attrs} with the joining of runtime attributes passed in (decision 0671). Client blocks call it from
+ * `whippet:template` with `joinRuntime` from a piece of its own, so pages whose blocks have no spread never
+ * download that code (decision 0682). Without `join`, runtime attributes follow the usual rules.
+ *
+ * @example
+ * ```ts
+ * spreadAttrs([spread({ title: "Hi" })]); // ' title="Hi"'
+ * ```
+ */
+export function spreadAttrs(entries: readonly AttrEntry[], join?: JoinRuntime): string {
   const classes: unknown[] = [];
   const styles: (readonly [string | null, unknown])[] = [];
   // Keyed by lower-case name, because HTML attribute names are case-insensitive. Updating a key keeps its
@@ -257,9 +264,10 @@ export function attrs(entries: readonly AttrEntry[]): string {
 
   const add = (name: string, value: unknown, depth = 0): void => {
     const lower = name.toLowerCase();
-    if (isRuntime(lower) && (named.has(lower) || value instanceof Forward)) {
-      // The element's own handlers and those of its caller both run (decision 0671).
-      named.set(lower, [name, mergeRuntime(lower, named.get(lower)?.[1], value, depth)]);
+    // The element's own handlers and those of its caller both run (decision 0671).
+    const joined = join?.(lower, named.get(lower), value, depth);
+    if (joined !== undefined) {
+      named.set(lower, [name, joined]);
     } else if (lower === "class") {
       classes.push(value);
       if (!named.has(lower)) named.set(lower, [name, null]);

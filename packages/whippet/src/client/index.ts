@@ -62,3 +62,6 @@ document.addEventListener(NAVIGATED, () => {
 });
 
 export { register };
+// The URL checks, which the core holds anyway: page bundles import them from here instead of carrying a second
+// copy (decision 0682).
+export * from "../server/url";

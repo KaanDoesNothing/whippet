@@ -79,6 +79,39 @@ export function up(roots: number): number | null {
   return roots > 0 ? roots : null;
 }
 
+/** Runtime attributes whose values join when a spread brings more of them (decision 0671). */
+const RUNTIME: ReadonlySet<string> = new Set(["data-w-on", "data-w-bind", "data-w-cap"]);
+
+function isRuntime(lower: string): lower is "data-w-on" | "data-w-bind" | "data-w-cap" {
+  return RUNTIME.has(lower);
+}
+
+/**
+ * How an element with a spread writes a runtime attribute: `lower` is the name in lower case, `before` the
+ * element's entry of that name so far. Returns the joined value, or `undefined` to follow the usual rules.
+ */
+export type JoinRuntime = (
+  lower: string,
+  before: readonly [string, unknown] | undefined,
+  next: unknown,
+  depth: number,
+) => string | undefined;
+
+/**
+ * Joins a runtime attribute the element already has, or a forwarded one, with the next value (decision 0671),
+ * for `spreadAttrs`. Any other attribute gets `undefined`.
+ *
+ * @example
+ * ```ts
+ * joinRuntime("data-w-bind", ["data-w-bind", "value:a"], "value:b", 0); // "value:a value:b"
+ * joinRuntime("title", undefined, "Hi", 0); // undefined
+ * ```
+ */
+export const joinRuntime: JoinRuntime = (lower, before, next, depth) =>
+  isRuntime(lower) && (before !== undefined || next instanceof Forward)
+    ? mergeRuntime(lower, before?.[1], next, depth)
+    : undefined;
+
 /**
  * Merges the runtime attributes a spread may bring onto an element that has its own: `data-w-on` lists join,
  * `data-w-bind` lists join, `data-w-cap` objects merge. Returns the merged value, as text.

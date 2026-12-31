@@ -15,7 +15,15 @@ export interface Writer {
   readonly counter: { next: number };
   /** Writes content passed to a component, which may render inside another browser root (decision 0672). */
   closure: boolean;
+  /**
+   * Writes a client-rendered block (decision 0501) when set: collects the pieces of the block helpers its code
+   * uses beyond `whippet:template`, which the client module then imports (decision 0682).
+   */
+  pieces: Set<TemplatePiece> | null;
 }
+
+/** A piece of the block helpers of its own: `tag` is `whippet:template-tag`, `spread` `whippet:template-spread`. */
+export type TemplatePiece = "tag" | "spread";
 
 /**
  * A writer starting at `indent`, sharing `counter` with its parent when given.
@@ -26,7 +34,7 @@ export interface Writer {
  * ```
  */
 export function createWriter(indent: number, counter: { next: number } = { next: 0 }): Writer {
-  return { lines: [], indent, parts: [], html: "", counter, closure: false };
+  return { lines: [], indent, parts: [], html: "", counter, closure: false, pieces: null };
 }
 
 /** Appends literal HTML. */

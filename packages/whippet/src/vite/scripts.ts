@@ -3,7 +3,7 @@
  * config: the same entries as the `Bun.build` path (`client/scripts.ts`), through the project's Vite config and its
  * plugins, one minified ES module each. Vite is imported only when a build asks for it, so it stays optional.
  */
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, Rolldown } from "vite";
 import type { ClientSource } from "../client/bundle";
@@ -14,7 +14,9 @@ const RUNTIME_ENTRY = `${CLIENT_DIR}index.ts`;
 const PUSH_ENTRY = `${CLIENT_DIR}push/entry.ts`;
 const NAVIGATION_ENTRY = `${CLIENT_DIR}navigate/entry.ts`;
 const ANIMATOR = `${CLIENT_DIR}animate/index.ts`;
-const TEMPLATE = `${CLIENT_DIR}template.ts`;
+/** The URL checks, which page bundles import from the runtime (decision 0682). */
+const URL_CHECKS = fileURLToPath(new URL("../server/url", import.meta.url));
+const CORE_URL = "\0whippet-core-url.js";
 const FETCH = `${CLIENT_DIR}fetch.ts`;
 
 const ENTRY_ID = "\0whippet-client-entry.js";
@@ -67,15 +69,25 @@ function clientPlugin(sources: readonly ClientSource[], runtimeImport: string): 
       // Kept as written: the runtime is a separate, shared file next to the bundles (decision 0271).
       if (source === "whippet:runtime") return { id: runtimeImport, external: true };
       if (source === "whippet:animate") return ANIMATOR;
-      if (source === "whippet:template") return TEMPLATE;
+      // The block helpers and their pieces (decision 0682): `whippet:template-tag` is `client/template-tag.ts`.
+      if (/^whippet:template(?:-tag|-spread)?$/.test(source))
+        return `${CLIENT_DIR}${source.slice("whippet:".length)}.ts`;
+      // The runtime holds the URL checks and exports them, so the bundle does not carry a second copy.
+      if (importer !== undefined && /(?:^|\/)url$/.test(source) && resolve(dirname(importer), source) === URL_CHECKS) {
+        return CORE_URL;
+      }
       if (source === "whippet:fetch") return FETCH;
       const from = importer?.startsWith(MODULE_PREFIX) === true ? sourceOf(importer) : undefined;
       // A client module's own imports (stores) resolve from its template's folder.
       if (from !== undefined) return this.resolve(source, `${dirname(from.file)}/_.ts`, { skipSelf: true });
       return null;
     },
-    load(id) {
+    async load(id) {
       if (id === ENTRY_ID) return entry;
+      if (id === CORE_URL) {
+        const names = Object.keys(await import("../server/url"));
+        return `export { ${names.join(", ")} } from "whippet:runtime";`;
+      }
       if (!id.startsWith(MODULE_PREFIX)) return null;
       const source = sourceOf(id);
       if (source === undefined) throw new Error(`whippet: no client module ${id}.`);

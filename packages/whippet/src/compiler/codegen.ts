@@ -36,7 +36,18 @@ import { fileNames } from "./live/names";
 import type { MarkdownBlockParts } from "./markdown/template-block";
 import { splitParams, type Param } from "./codegen/scan";
 import { propPattern } from "./props";
-import { block, createWriter, expr, flush, fresh, html, js, line, type Writer } from "./codegen/writer";
+import {
+  block,
+  createWriter,
+  expr,
+  flush,
+  fresh,
+  html,
+  js,
+  line,
+  type TemplatePiece,
+  type Writer,
+} from "./codegen/writer";
 
 /** Options for {@link generate}. */
 export interface GenerateOptions {
@@ -102,6 +113,7 @@ function emitText(w: Writer, text: Text): void {
 function contentClosure(w: Writer, nodes: readonly MarkupNode[], options: GenerateOptions): string {
   const inner = createWriter(w.indent + 1, w.counter);
   inner.closure = true;
+  inner.pieces = w.pieces;
   line(inner, `let $o = "";`);
   emitNodes(inner, nodes, options);
   line(inner, "return $o;");
@@ -261,11 +273,14 @@ function emitNode(w: Writer, node: MarkupNode, options: GenerateOptions): void {
 
 /**
  * `{expr}(attrs)` (decision 0673): the tag is checked when the server renders (`$w.tag` refuses names that are not
- * elements, and elements whose content is not text), and a void tag gets no content or closing tag.
+ * elements, and elements whose content is not text), and a void tag gets no content or closing tag. A client block
+ * has the checks from their own piece, `$wt` (decision 0682).
  */
 function emitDynamicElement(w: Writer, node: Element, tag: Code, options: GenerateOptions): void {
   const name = fresh(w, "$t");
-  line(w, `const ${name} = $w.tag(${js(tag)});`);
+  w.pieces?.add("tag");
+  const helpers = w.pieces === null ? "$w" : "$wt";
+  line(w, `const ${name} = ${helpers}.tag(${js(tag)});`);
   html(w, "<");
   expr(w, name);
   const attribute = options.style?.attribute ?? null;
@@ -273,7 +288,7 @@ function emitDynamicElement(w: Writer, node: Element, tag: Code, options: Genera
   const rewritten = options.live === true && needsRewrite(node) ? liveElement(node, null) : node;
   emitAttributes(w, w.closure ? withOwner(rewritten) : rewritten);
   html(w, ">");
-  block(w, `if (!$w.isVoid(${name}))`, () => {
+  block(w, `if (!${helpers}.isVoid(${name}))`, () => {
     emitNodes(w, node.children, options);
     html(w, "</");
     expr(w, name);
@@ -547,14 +562,20 @@ function fetchStatements(file: File, id: string): string[] {
  * The render function of a client-rendered block (decision 0501), for the client module: the block's browser copy
  * written with the server's own code generation, so escaping and the value rules are the same. `$w` is the
  * browser-safe part of the runtime (`whippet:template`), and `styleAttribute` the component's scope attribute.
+ * `pieces` collects the pieces of the block helpers the function needs besides (decision 0682).
  *
  * @example
  * ```ts
  * browserTemplate(block.browser, null); // '($$s) => { let $o = ""; ... return $o; }'
  * ```
  */
-export function browserTemplate(node: MarkupNode, styleAttribute: string | null): string {
+export function browserTemplate(
+  node: MarkupNode,
+  styleAttribute: string | null,
+  pieces = new Set<TemplatePiece>(),
+): string {
   const w = createWriter(3);
+  w.pieces = pieces;
   line(w, `let $o = "";`);
   // The block renders inside its own root: nothing in it belongs further out (decision 0672).
   line(w, "const $$d = 0, $$p = 0;");
