@@ -118,6 +118,27 @@ describe("the request queue", () => {
     expect(await page.locator("#count").textContent()).toBe("4");
   });
 
+  test("a queued action sends the values it was called with, not what was typed while it waited", async () => {
+    // A chat message sent while a push refresh was in flight went out with the next message's text, and the next
+    // send was empty (decision 0766).
+    fixture.script.delay = 300;
+    const draft = page.locator("#draft");
+    await page.locator("#inc").click();
+    await draft.fill("first");
+    await draft.press("Enter");
+    // Typed while `add` waits behind `inc`.
+    await draft.fill("second");
+    await settle(2);
+    expect(fixture.received[1]).toMatchObject({ action: "add", bindings: { draft: "first" } });
+    await poll(() => page.locator("#items li").allTextContents()).toEqual(["first"]);
+    // Typed after the call, so the answer that cleared the field it knew about keeps it.
+    expect(await draft.inputValue()).toBe("second");
+    await draft.press("Enter");
+    await settle(3);
+    expect(fixture.received[2]?.bindings).toEqual({ draft: "second" });
+    await poll(() => page.locator("#items li").allTextContents()).toEqual(["first", "second"]);
+  });
+
   test("pending attributes are set while an action is queued or running", async () => {
     fixture.script.delay = 300;
     const add = page.locator("#add");
