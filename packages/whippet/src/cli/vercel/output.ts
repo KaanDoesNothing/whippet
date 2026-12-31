@@ -117,8 +117,9 @@ export async function runVercelBuild(options: BuildOptions): Promise<number> {
   const built = join(root, VERCEL_BUILD_DIR);
   const output = join(root, VERCEL_OUTPUT_DIR);
   const stage = join(root, ".vercel", ".output-build");
-  await rm(stage, { recursive: true, force: true });
   try {
+    // Inside the try: when `.vercel` is a file, Linux answers ENOTDIR here, which `force` does not ignore.
+    await rm(stage, { recursive: true, force: true });
     const fn = join(stage, "functions", `${FUNCTION_NAME}.func`);
     await copyTree(built, fn);
     await writeFile(join(fn, "index.mjs"), HANDLER);
@@ -147,7 +148,8 @@ export async function runVercelBuild(options: BuildOptions): Promise<number> {
     await rm(output, { recursive: true, force: true });
     await rename(stage, output);
   } catch (error) {
-    await rm(stage, { recursive: true, force: true });
+    // Best effort: the stage may be what could not be written, and the original error is the one to report.
+    await rm(stage, { recursive: true, force: true }).catch(() => undefined);
     options.error(`whippet build: ${error instanceof Error ? error.message : String(error)}`);
     options.error(`whippet build: failed; ${VERCEL_OUTPUT_DIR}/ was not changed.`);
     return 1;
