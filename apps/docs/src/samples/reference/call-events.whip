@@ -1,0 +1,8 @@
+@import Rating from "./Rating.whip"
+
+@client
+  state stars = 3
+  state last = 0
+
+Rating(bind:value={stars} on:valuechange={last = $event.detail})
+p {stars} stars, last click {last}

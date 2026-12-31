@@ -32,6 +32,8 @@ imports:
 
 A plain `onclick="..."` attribute with a dynamic value is [WHIP4001](/errors/whip4001). Use `on:click`.
 
+`on:` also works on a component call, and `dispatch("name", detail)` in a handler sends an event from the component: see [events and bindings on calls](/reference/composition#events-and-bindings-on-calls).
+
 ## bind:
 
 ::Sample(name="reference/bind")
@@ -41,6 +43,7 @@ A plain `onclick="..."` attribute with a dynamic value is [WHIP4001](/errors/whi
 - On **client state**, every input updates the state at once.
 - On **server state**, the state needs a `t` schema ([WHIP3011](/errors/whip3011)). The value is sent with the next action, not on every key press, and the server checks it against the schema. A value that does not match answers 422.
 - Fields of an object state can be bound, as in `bind:value={form.name}`, when the schema describes them.
+- On a **component call**, `bind:prop` passes the prop and follows the component's `propchange` event: see [events and bindings on calls](/reference/composition#events-and-bindings-on-calls).
 
 ## pending
 

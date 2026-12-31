@@ -37,7 +37,7 @@ Lines indented below a component call are its default content, which the compone
 
 ::Sample(name="reference/Rating")
 
-::Sample(name="reference/events")
+::Sample(name="reference/call-events")
 
 - `on:name: Type` in `@props` declares an event the component sends, with the type of `$event.detail`. In a handler, `dispatch("name", detail)` sends it from the component's root; it bubbles.
 - `on:name={...}` on a call passes the handler to the component in its rest prop, so the component's `{...attrs}` puts it on an element. Events the component sends, and DOM events from inside it such as `click`, reach it. `$event` is a `CustomEvent` of the declared type, or the DOM's event.
