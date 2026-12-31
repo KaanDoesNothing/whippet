@@ -404,6 +404,7 @@ function renderMethod(
   const { destructure } = propsCode(params);
   if (destructure !== null) line(w, destructure);
   // Browser roots around this render, its own included, and around the current place (decision 0672).
+  const depthAt = w.lines.length;
   line(w, `const $$d = ($ctx.depth ?? 0) + ${options.root === true ? "1" : "0"};`);
   line(w, "const $$p = $$d;");
   if (route !== null) {
@@ -417,6 +418,9 @@ function renderMethod(
   emitNodes(w, body, options);
   line(w, "return $o;");
   flush(w);
+  // A render that passes no content, calls no component and places no browser code never reads the depth: a static
+  // component pays nothing for it (decision 0683). `$$` names are reserved for generated code.
+  if (!w.lines.slice(depthAt + 2).some((text) => /\$\$[dp]\b/.test(text))) w.lines.splice(depthAt, 2);
   return [`  async render($props: ${typeName}, $ctx: $w.RenderContext): Promise<string> {`, ...w.lines, "  },"];
 }
 

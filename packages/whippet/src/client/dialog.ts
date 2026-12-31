@@ -85,8 +85,12 @@ function toggle(element: Element, shown: boolean): void {
     if (element.hasAttribute("hidden") === shown) element.toggleAttribute("hidden", !shown);
     return;
   }
-  if (shown) openModal(element);
-  else if (element.open) element.close();
+  if (shown) {
+    // Markup from before decision 0671, or written by hand, may still carry `hidden`, which would keep the open
+    // dialog out of the layout and so unable to take focus (decision 0683).
+    element.removeAttribute("hidden");
+    openModal(element);
+  } else if (element.open) element.close();
 }
 
 /**

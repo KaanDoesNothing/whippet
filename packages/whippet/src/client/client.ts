@@ -250,17 +250,24 @@ function pushBound(el: Element, root: Element, connected: Connected): void {
   }
 }
 
-/** The server's values of each root's state when it last rendered, to notice what a live update changed. */
-const served = new WeakMap<Element, Record<string, unknown>>();
+/**
+ * The `data-w-state` text of each root when the server last rendered it, to notice what a live update changed. The
+ * text, not the parsed object: the parsed object becomes the root's reactive state and changes with it, so comparing
+ * against it would take every value the visitor changed for one the server changed (decision 0683).
+ */
+const served = new WeakMap<Element, string>();
 
 /**
  * After a live update: state whose value the server now renders differently takes the new value, so a prop a live
  * component passes again (an open dialog, a chosen value) reaches the client component (decision 0671).
  */
 function syncState(root: Element, connected: Connected): void {
-  const next = parseObject(root.getAttribute("data-w-state")) ?? {};
-  const last = served.get(root) ?? {};
-  served.set(root, next);
+  const text = root.getAttribute("data-w-state") ?? "";
+  const before = served.get(root) ?? "";
+  if (text === before) return;
+  served.set(root, text);
+  const next = parseObject(text) ?? {};
+  const last = parseObject(before) ?? {};
   for (const [name, value] of Object.entries(next)) {
     if (Object.hasOwn(connected.state, name) && JSON.stringify(value) !== JSON.stringify(last[name])) {
       connected.state[name] = value;
@@ -269,8 +276,9 @@ function syncState(root: Element, connected: Connected): void {
 }
 
 function connectRoot(root: Element, module: ClientModule): Connected {
-  const init = parseObject(root.getAttribute("data-w-state")) ?? {};
-  served.set(root, init);
+  const text = root.getAttribute("data-w-state") ?? "";
+  served.set(root, text);
+  const init = parseObject(text) ?? {};
   const state = reactive(module.state === undefined ? init : module.state(init));
   const stores: Record<string, Record<string, unknown>> = {};
   for (const [name, handle] of Object.entries(module.stores ?? {})) {

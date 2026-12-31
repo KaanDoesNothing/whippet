@@ -113,16 +113,30 @@ export function component<Props>(definition: ComponentDefinition<Props>): Compon
     ...(definition.styles === undefined ? {} : { styles: definition.styles }),
     // Recorded in the render tree of the DevTools panel under `whippet dev` only (decision 0441).
     render: (props: Props, options: RenderOptions = {}) =>
-      traceComponent(definition, false, () =>
-        definition.render(props, {
-          children: options.children ?? null,
-          slots: options.slots ?? NO_SLOTS,
-          context: options.context,
-          ...(options.route === undefined ? {} : { route: options.route }),
-          ...(options.depth === undefined ? {} : { depth: options.depth }),
-        }),
-      ),
+      traceComponent(definition, false, () => definition.render(props, renderContext(options))),
   });
+}
+
+/**
+ * The context a component renders with. Every render of every component builds one, so the usual cases (a component
+ * called from another, which passes its depth, or rendered on its own) are plain object literals: spreading the
+ * optional parts made a small page's render about 60% slower (decision 0683). Only a page has a route.
+ */
+function renderContext(options: RenderOptions): RenderContext {
+  const children = options.children ?? null;
+  const slots = options.slots ?? NO_SLOTS;
+  if (options.route === undefined) {
+    return options.depth === undefined
+      ? { children, slots, context: options.context }
+      : { children, slots, context: options.context, depth: options.depth };
+  }
+  return {
+    children,
+    slots,
+    context: options.context,
+    route: options.route,
+    ...(options.depth === undefined ? {} : { depth: options.depth }),
+  };
 }
 
 /**

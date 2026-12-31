@@ -11,8 +11,6 @@ export default $w.component<$Props>({
   id: "examples/admin/views/Login",
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { error } = $props;
-    const $$d = ($ctx.depth ?? 0) + 0;
-    const $$p = $$d;
     let $o = "";
     $o += "<!DOCTYPE html><html lang=\\"en\\"><head><meta charset=\\"utf-8\\"><meta name=\\"viewport\\" content=\\"width=device-width, initial-scale=1\\"><title>Log in · Admin</title><link rel=\\"stylesheet\\" href=\\"/admin.css\\"></head><body class=\\"login\\"><form class=\\"panel\\" method=\\"post\\" action=\\"/login\\"><h1>Log in</h1>";
     if (error) {

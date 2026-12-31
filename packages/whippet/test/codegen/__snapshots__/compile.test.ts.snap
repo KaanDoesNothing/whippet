@@ -11,8 +11,6 @@ export default $w.component<$Props>({
   id: "test/fixtures/Login",
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { error } = $props;
-    const $$d = ($ctx.depth ?? 0) + 0;
-    const $$p = $$d;
     let $o = "";
     $o += "<!DOCTYPE html><html lang=\\"en\\"><head><meta charset=\\"utf-8\\"><meta name=\\"viewport\\" content=\\"width=device-width, initial-scale=1\\"><title>Log in · Admin</title><link rel=\\"stylesheet\\" href=\\"/admin.css\\"></head><body class=\\"login\\"><form class=\\"panel\\" method=\\"post\\" action=\\"/login\\"><h1>Log in</h1>";
     if (error) {
@@ -36,8 +34,6 @@ export default $w.component<$Props>({
   id: "test/fixtures/StatTile",
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { label, value, href = (null) } = $props;
-    const $$d = ($ctx.depth ?? 0) + 0;
-    const $$p = $$d;
     let $o = "";
     $o += "<div class=\\"tile\\"><span class=\\"label\\">" + $w.escape((label)) + "</span><strong>" + $w.escape((value)) + "</strong>";
     if (href) {
@@ -62,8 +58,6 @@ export default $w.component<$Props>({
   id: "test/fixtures/StatusBadge",
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { status } = $props;
-    const $$d = ($ctx.depth ?? 0) + 0;
-    const $$p = $$d;
     let $o = "";
     switch (status) {
       case ("pending"): {

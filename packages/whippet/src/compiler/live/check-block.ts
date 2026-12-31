@@ -191,6 +191,8 @@ function walkNode(w: Walk, node: MarkupNode, locals: Set<string>): MarkupNode {
     case "Element": {
       // Plans are keyed by the element the copies are made from, which is this new one.
       const next = { ...node, children: walkNodes(w, node.children, locals) };
+      // `{expr}(attrs)`: the tag is browser code like any attribute value (decisions 0673 and 0683).
+      if (next.tag !== undefined) piece(w, next.tag, locals, "value", null);
       attributes(w, next, locals);
       return next;
     }

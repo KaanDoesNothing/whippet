@@ -32,7 +32,7 @@ A server value used in browser code is **captured** while the page renders, as J
 
 ### Modal dialogs
 
-`dialog(modal ...)` opens with the browser's own `showModal()` when it is inserted or shown, so focus moves into it, the rest of the page is inert, and Escape closes it. When it closes or is removed, focus goes back to the element that opened it.
+`dialog(modal ...)` opens with the browser's own `showModal()` when it is inserted or shown, so focus moves into it, the rest of the page is inert, and Escape closes it. When it closes or is removed, focus goes back to the element that opened it. `show` on a modal dialog opens and closes it instead of writing `hidden`, since the browser already hides a closed dialog.
 
 ::Sample(name="reference/dialog")
 

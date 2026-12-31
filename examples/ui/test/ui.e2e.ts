@@ -384,6 +384,8 @@ describe("Skeleton", () => {
     await page.click("#toggle");
     expect(await visible("#placeholder")).toBe(false);
     expect(await visible("#content")).toBe(true);
+    // A tag chosen by client state, in a block the browser renders (decision 0683).
+    expect(await page.locator("#loaded").evaluate((element) => element.localName)).toBe("aside");
   });
 });
 

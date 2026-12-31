@@ -33,6 +33,22 @@ describe("a client module imports the pieces its blocks use", () => {
     expect(code).not.toContain("whippet:template-spread");
   });
 
+  test("a dynamic tag reads client state through the scope (decision 0683)", () => {
+    const source = `@client
+  state open = true
+  state el = "section"
+
+@if open
+  {el}(title="x") text
+`;
+    const { client: code, code: server, diagnostics } = compile(source, { filename: "Tag.whip", id: "test/Tag" });
+    expect(diagnostics).toEqual([]);
+    expect(code).toContain("$wt.tag(($$s.state.el))");
+    expect(code).not.toContain("$wt.tag((el))");
+    // The server renders the block first, with the initial client values.
+    expect(server).toContain("$w.tag((el))");
+  });
+
   test("a spread joins runtime attributes with the spread piece", () => {
     const code = client("  p({...extra} on:click={open = false}) text\n");
     expect(code).toContain('import { joinRuntime as $wj } from "whippet:template-spread";');

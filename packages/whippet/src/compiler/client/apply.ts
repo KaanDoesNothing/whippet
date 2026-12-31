@@ -264,7 +264,9 @@ function markup(plan: ClientPlan, node: MarkupNode): MarkupNode {
     case "Element": {
       const ep = plan.elements.get(node);
       const children = nodes(plan, node.children);
-      return ep === undefined ? { ...node, children } : { ...node, attributes: planned(plan, node, ep), children };
+      // `{expr}(attrs)` in a client block reads the client scope like any other piece (decision 0683).
+      const tagged = node.tag === undefined ? node : { ...node, tag: serverCode(plan, node.tag) };
+      return ep === undefined ? { ...tagged, children } : { ...tagged, attributes: planned(plan, node, ep), children };
     }
     case "Text":
       return text(plan, node);
