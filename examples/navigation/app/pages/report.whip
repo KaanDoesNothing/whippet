@@ -1,0 +1,29 @@
+@import { failingFigures, slowFigures } from "../report"
+@import Greeting from "../components/Greeting.whip"
+@import Likes from "../components/Likes.whip"
+
+@route
+  load title = "Report"
+  load description = "A page whose figures arrive after it shows."
+  // Started now, shown when ready: the page streams, and so does a navigation to it (decisions 0741 and 0775).
+  load figures = defer(slowFigures(Number(query.delay ?? "800")))
+  load extra = defer(failingFigures(100))
+
+h1 Report
+p#intro The figures take a while; the rest of the page shows at once.
+@await figures
+  section#figures(aria-labelledby="figures-title")
+    h2#figures-title Figures
+    ul
+      @for figure in figures key figure
+        li {figure}
+    Greeting()
+    Likes()
+@pending
+  p#figures-pending(role="status") Loading the figures…
+@await extra
+  p Never shown
+@catch
+  p#extra-failed(role="alert") The extra figures are unavailable.
+p
+  a#report-fast(href="/report?delay=100") The same report, quicker

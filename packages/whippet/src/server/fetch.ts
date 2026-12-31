@@ -54,6 +54,8 @@ export interface FetchScope {
 
 interface Running extends FetchScope {
   readonly payload: Map<string, PayloadEntry>;
+  /** Keys already written into the page, by its payload tag or an earlier chunk (decision 0776). */
+  readonly written: Set<string>;
 }
 
 const scope = new AsyncLocalStorage<Running>();
@@ -67,7 +69,7 @@ const scope = new AsyncLocalStorage<Running>();
  * ```
  */
 export function withFetchScope<T>(fetchScope: FetchScope, render: () => Promise<T>): Promise<T> {
-  return scope.run({ ...fetchScope, payload: new Map() }, render);
+  return scope.run({ ...fetchScope, payload: new Map(), written: new Set() }, render);
 }
 
 /** Whether the page being rendered is rendered for the browser only. */
@@ -87,11 +89,38 @@ export function isClientOnly(): boolean {
 export function payloadTag(): string {
   const running = scope.getStore();
   if (running === undefined || (running.payload.size === 0 && running.origins.length === 0)) return "";
-  const json = JSON.stringify({ origins: running.origins, data: Object.fromEntries(running.payload) }).replace(
-    /[<>&]/g,
-    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
-  );
+  for (const key of running.payload.keys()) running.written.add(key);
+  const json = safeJson({ origins: running.origins, data: Object.fromEntries(running.payload) });
   return `<script type="application/json" id="${PAYLOAD_ID}">${json}</script>`;
+}
+
+/** JSON that cannot end a script element or open a comment. */
+function safeJson(value: unknown): string {
+  return JSON.stringify(value).replace(/[<>&]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
+
+/**
+ * The payload entries added since the page's payload tag or the last call, as JSON, or `""` when there are none.
+ * A streamed page's late content calls it once it is ready, so `fetch` lines inside it hydrate from the server like
+ * those in the shell (decision 0776).
+ *
+ * @example
+ * ```ts
+ * registry.add(content, latePayload); // the chunk carries `{"app/pages/index#posts#/api/posts":{"data":[]}}`
+ * ```
+ */
+export function latePayload(): string {
+  const running = scope.getStore();
+  if (running === undefined) return "";
+  const data: Record<string, PayloadEntry> = {};
+  let found = false;
+  for (const [key, entry] of running.payload) {
+    if (running.written.has(key)) continue;
+    running.written.add(key);
+    data[key] = entry;
+    found = true;
+  }
+  return found ? safeJson(data) : "";
 }
 
 const IDLE = { data: null, pending: false, error: null };

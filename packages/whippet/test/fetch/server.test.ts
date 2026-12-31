@@ -121,6 +121,34 @@ file(
   p Loaded
 `,
 );
+// Late content of a streamed page (decision 0776): a component with a fetch line, in the shell and in a block.
+file(
+  "app/components/Posts.whip",
+  `@props
+  page: number
+
+@client
+  fetch posts: { id: number }[] = \`/api/posts?page=\${String(page)}\`, { pick: ["id"] }
+
+@if !posts.pending
+  p.posts {posts.data?.length ?? 0} posts
+`,
+);
+file(
+  "app/pages/late.whip",
+  `@import Posts from "../components/Posts.whip"
+
+@route
+  load ready = defer(new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 30)))
+
+Posts(page={1})
+@await ready
+  Posts(page={1})
+  Posts(page={2})
+@pending
+  p Waiting
+`,
+);
 let calls = 0;
 file(
   "app/api/posts.ts",
@@ -243,5 +271,17 @@ describe("fetch lines on the server", () => {
     const response = await listed.handle(new Request("http://localhost/idle"));
     expect(response.headers.get("content-security-policy")).toContain("connect-src 'self' https://api.example.com");
     expect(payload(await response.text())).toEqual({ origins: ["https://api.example.com"], data: {} });
+  });
+
+  test("late content of a streamed page carries the payload entries the shell did not have", async () => {
+    const html = await get("/late");
+    const shell = html.slice(0, html.indexOf("<!--w:s-->"));
+    const key = (page: number) => `${id}/app/components/Posts#posts#/api/posts?page=${String(page)}`;
+    expect(payload(shell)).toEqual({ origins: [], data: { [key(1)]: { data: [{ id: 11 }] } } });
+    const chunk = /<template data-w-chunk="1" data-w-data="([^"]*)">/.exec(html)?.[1] ?? "";
+    // Only the entry for page 2: page 1 was in the shell's payload already, and was not fetched twice.
+    expect(JSON.parse(chunk.replaceAll("&quot;", '"'))).toEqual({ [key(2)]: { data: [{ id: 21 }] } });
+    expect(counted()).toBe(2);
+    expect(html).not.toContain("hunter2");
   });
 });

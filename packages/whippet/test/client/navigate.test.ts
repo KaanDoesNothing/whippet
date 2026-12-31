@@ -20,6 +20,7 @@ import {
 } from "../../src/client/navigate/eligible";
 import { NAVIGATE_HEADER, classify, fetchPage } from "../../src/client/navigate/fetch";
 import { describeItem, planHead, type ElementFacts } from "../../src/client/navigate/head";
+import { completeChunks } from "../../src/client/navigate/late";
 import {
   NAVIGATION_CHUNKS_FILE,
   NAVIGATION_FILE,
@@ -333,7 +334,7 @@ describe("the navigation asset", () => {
   test("keeps code most pages never run in chunks, served next to the script and preloaded when needed", async () => {
     const root = await mkdtemp(join(tmpdir(), "whippet-nav-"));
     const { code, chunks } = await bundleNavigationFiles();
-    expect(chunks.map((chunk) => chunk.name).sort()).toEqual(["colorMode", "progress", "spa", "transition"]);
+    expect(chunks.map((chunk) => chunk.name).sort()).toEqual(["colorMode", "late", "progress", "spa", "transition"]);
     for (const chunk of chunks) {
       expect(chunk.file).toMatch(/^[0-9a-f]{16}\.js$/);
       expect(code).toContain(`import("./${chunk.file}")`);
@@ -462,6 +463,7 @@ describe("fetchPage", () => {
         url: `${base}/page`,
         status: 404,
         html: "<p>1</p>",
+        rest: null,
       });
       expect(await fetchPage(`${base}/old`, signal)).toMatchObject({ kind: "page", url: `${base}/page` });
       expect(await fetchPage(`${base}/data`, signal)).toEqual({ kind: "reload", url: `${base}/data` });
@@ -476,5 +478,56 @@ describe("fetchPage", () => {
       kind: "reload",
       url: `${base}/page`,
     });
+  });
+
+  test("a streamed page resolves at the end of its shell, the comment split across pieces, the rest still open", async () => {
+    let release: () => void = () => undefined;
+    const late = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const server = Bun.serve({
+      port: 0,
+      fetch() {
+        const encoder = new TextEncoder();
+        const body = new ReadableStream<Uint8Array>({
+          async start(controller) {
+            controller.enqueue(encoder.encode("<p>shell</p><!--w:"));
+            await Bun.sleep(20);
+            controller.enqueue(encoder.encode('s--><template data-w-chunk="1">'));
+            await late;
+            controller.enqueue(encoder.encode("late</template><!--w:c--></body>"));
+            controller.close();
+          },
+        });
+        return new Response(body, { headers: { "content-type": "text/html", "x-whippet-stream": "1" } });
+      },
+    });
+    try {
+      const outcome = await fetchPage(`http://127.0.0.1:${String(server.port)}/`, new AbortController().signal);
+      if (outcome.kind !== "page" || outcome.rest === null) throw new Error("expected a streamed page");
+      expect(outcome.html).toBe("<p>shell</p>");
+      expect(outcome.rest.text).toBe('<template data-w-chunk="1">');
+      release();
+      let text = outcome.rest.text;
+      for (;;) {
+        const { done, value } = await outcome.rest.reader.read();
+        if (done) break;
+        text += outcome.rest.decoder.decode(value, { stream: true });
+      }
+      expect(completeChunks(text)).toEqual(['<template data-w-chunk="1">late</template><!--w:c-->', "</body>"]);
+    } finally {
+      await server.stop(true);
+    }
+  });
+});
+
+describe("completeChunks", () => {
+  test("splits after the last complete chunk", () => {
+    expect(completeChunks("")).toEqual(["", ""]);
+    expect(completeChunks('<template data-w-chunk="1">a')).toEqual(["", '<template data-w-chunk="1">a']);
+    expect(completeChunks("<template>a</template><!--w:c--><template>b</template><!--w:c--><temp")).toEqual([
+      "<template>a</template><!--w:c--><template>b</template><!--w:c-->",
+      "<temp",
+    ]);
   });
 });

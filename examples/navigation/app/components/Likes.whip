@@ -1,0 +1,11 @@
+@server
+  state likes: t.Integer() = 0
+
+  // eslint-disable-next-line whippet/require-guard -- a public demo button: anyone may like the report.
+  action like()
+    likes += 1
+
+p
+  | Likes:
+  output#likes(aria-live="polite") {likes}
+button#like(type="button" on:click={like()}) Like the report

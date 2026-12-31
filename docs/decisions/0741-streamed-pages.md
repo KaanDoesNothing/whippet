@@ -41,7 +41,8 @@ Every `@await` waits, and the page is one string as before, for:
 
 - **prerendering** (`whippet build` sends `x-whippet-prerender`, and the plugin streams nothing while
   `WHIPPET_PRERENDER` is set) and SPA builds;
-- **smooth navigation**, which reads the whole response before it swaps (`x-whippet-navigate`);
+- **smooth navigation**, which reads the whole response before it swaps (`x-whippet-navigate`). _Changed by
+  [0775](0775-streamed-navigation.md): navigation gets the stream and shows the shell at once._
 - **crawlers and link previews**, by `User-Agent` (`bot`, `crawl`, `spider`, `slurp`, `facebookexternalhit`,
   `embedly`, `preview`), so they index the content and not the pending message;
 - **`HEAD`**, and **routes with a cache rule or `tags`** (0413, 0743): the page cache and CDNs keep whole pages;
@@ -59,7 +60,8 @@ a template error still fails the page as before.
 Late content may hold a live or client component or a helper the shell did not need. After the last chunk the
 server works out the head again for the whole page and appends what is new (runtime, push, helpers, client bundle)
 before `</body>`. Module scripts and stylesheets load once however often they appear. The fetch payload of `@client`
-`fetch` lines is placed when the shell is made; fetches inside late content run on the server only (gap).
+`fetch` lines is placed when the shell is made; fetches inside late content run on the server only (gap, closed by
+[0776](0776-fetch-payload-in-late-content.md): each chunk carries its entries).
 
 ## Not chosen
 

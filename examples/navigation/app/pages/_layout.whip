@@ -23,6 +23,8 @@ html(lang="en")
         |
         a#slow-link(href="/slow") Slow page
         |
+        a#report-link(href="/report") Report
+        |
         a#reload-link(href="/about" data-reload) About (full load)
         |
         a#prefetch-link(href="/fast" data-prefetch="hover") Fast page

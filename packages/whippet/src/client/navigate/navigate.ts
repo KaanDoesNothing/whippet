@@ -7,13 +7,14 @@ import { PageCache } from "./cache";
 import { formTarget, linkTarget, samePage } from "./eligible";
 import { NAVIGATE, NAVIGATED, type NavigationDetail } from "./events";
 import { fetchPage, type Fetched } from "./fetch";
+import type { Rest } from "./late";
 import { announce, focusTarget, moveFocus } from "./focus";
 import { clickFacts, formFacts, linkFacts, linkOf } from "./links";
 import { startPrefetch } from "./prefetch";
 import { startProgress } from "./busy";
 import { parseSettings, SETTINGS_META, type NavigationSettings } from "./settings";
 import { chunks } from "./chunks";
-import { prepareHead, snapshotPage, swapBody } from "./swap";
+import { prepareHead, runnable, snapshotPage, swapBody } from "./swap";
 
 /** How long a prefetched page may wait for its click. */
 const PREFETCH_MAX_AGE_MS = 30_000;
@@ -81,6 +82,13 @@ export function startNavigation(settings: NavigationSettings): void {
   /** The URL of the page on screen, which differs from `location` for a moment during back and forward. */
   let shown = new URL(location.href);
   let controller: AbortController | null = null;
+  /**
+   * Keeps the page on screen for the way back, unless it is a streamed page whose late content is still arriving
+   * (`STREAMING` in `./late.ts`): its copy would keep the pending content for good.
+   */
+  const keep = () => {
+    if (!document.body.hasAttribute("data-w-streaming")) restorable.set(entry.id, snapshotPage());
+  };
 
   history.scrollRestoration = "manual";
   history.replaceState(withEntry(history.state, entry), "");
@@ -141,9 +149,17 @@ export function startNavigation(settings: NavigationSettings): void {
 
   /**
    * Swaps `next` in, then places scroll and focus. Changes nothing when a newer navigation started while the new
-   * stylesheets loaded.
+   * stylesheets loaded. For a streamed page, `rest` is its late content: the navigation's progress ends (`done`)
+   * and the content is placed as it arrives (decision 0775), until a newer navigation starts.
    */
-  const show = async (next: Document, url: URL, scroll: Position | null, owner: AbortController) => {
+  const show = async (
+    next: Document,
+    url: URL,
+    scroll: Position | null,
+    owner: AbortController,
+    rest?: Rest | null,
+    done?: () => void,
+  ) => {
     const head = prepareHead(next);
     const animate =
       typeof document.startViewTransition === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -173,6 +189,12 @@ export function startNavigation(settings: NavigationSettings): void {
     announce(document.title);
     prefetch.refresh();
     document.dispatchEvent(new CustomEvent<NavigationDetail>(NAVIGATED, { detail: { url: url.href } }));
+    if (rest) {
+      done?.();
+      await rest.place(() => controller === owner, owner.signal, runnable);
+      // Links in the late content are prefetched too.
+      prefetch.refresh();
+    }
   };
 
   /** Starts a navigation, aborting the one in flight. */
@@ -214,11 +236,11 @@ export function startNavigation(settings: NavigationSettings): void {
       }
       // Leaving: keep this page and its scroll position for the way back.
       writeScroll();
-      restorable.set(entry.id, snapshotPage());
+      keep();
       entry = newEntry();
       if (mode === "push") history.pushState(withEntry(null, entry), "", finalUrl.href);
       else history.replaceState(withEntry(history.state, entry), "", finalUrl.href);
-      await show(next, finalUrl, null, owner);
+      await show(next, finalUrl, null, owner, outcome.rest, done);
     } catch (error) {
       failed(error, owner, () => {
         fullLoad(url.href, mode === "replace");
@@ -233,10 +255,12 @@ export function startNavigation(settings: NavigationSettings): void {
     const done = startProgress(settings.progress && cached === undefined);
     try {
       let next = cached ?? null;
+      let rest: Rest | null = null;
       if (next === null) {
         const outcome = await fetchPage(withoutHash(url), owner.signal);
         if (controller !== owner) return;
         const parsed = outcome.kind === "page" ? parse(outcome.html) : null;
+        if (outcome.kind === "page") rest = outcome.rest;
         next = parsed === null ? null : await asShell(parsed, url, owner.signal);
         if (controller !== owner) return;
       }
@@ -245,7 +269,7 @@ export function startNavigation(settings: NavigationSettings): void {
         location.reload();
         return;
       }
-      await show(next, url, positions.get(target.id) ?? target, owner);
+      await show(next, url, positions.get(target.id) ?? target, owner, rest, done);
     } catch (error) {
       failed(error, owner, () => {
         location.reload();
@@ -271,7 +295,7 @@ export function startNavigation(settings: NavigationSettings): void {
       return;
     }
     // Leaving the page on screen, which `entry` still describes: keep it for the way back.
-    restorable.set(entry.id, snapshotPage());
+    keep();
     const cached = restorable.take(target.id);
     entry = target;
     void restore(url, target, cached, begin());

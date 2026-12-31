@@ -23,6 +23,10 @@ With `navigation` on, links and GET forms on your site change pages without a fu
 
 GET forms work the same way, with their fields in the query string. POST forms always submit normally.
 
+### Pages that stream
+
+A page with [deferred loads](/guides/streaming) shows as soon as its first part arrives, with each `@await` block's `@pending` content, as on a full load. Steps 2 to 4 happen then, and the progress bar ends. Each block's content takes its place when its load finishes, and live and client components inside it start. Clicking another link before then stops the page's response: none of its late content lands on the next page.
+
 ### Keep an element across pages
 
 Mark it with `data-persist` and a name. When the next page has an element with the same name, the current one is kept, with its state: a playing audio element, an open sidebar, a live component that keeps counting.
@@ -35,7 +39,7 @@ Navigation falls back to a normal load when the answer is not HTML, is a `409`, 
 
 ### Back, forward and scroll
 
-Back and forward show the page as you left it, from a small in-memory cache, and restore its scroll position. A page that left the cache is fetched again.
+Back and forward show the page as you left it, from a small in-memory cache, and restore its scroll position. A page that left the cache is fetched again, and so is a streamed page left before all its content arrived.
 
 ### Events
 

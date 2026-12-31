@@ -35,6 +35,8 @@ export function startProgress(show: boolean): ProgressDone {
     });
   }, PROGRESS_DELAY_MS);
   return () => {
+    // A streamed page finishes its bar when its shell shows, before the navigation ends (decision 0775).
+    if (done) return;
     done = true;
     clearTimeout(timer);
     html.removeAttribute("aria-busy");

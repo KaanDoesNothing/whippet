@@ -11,7 +11,16 @@ import { defer, isDeferred } from "../../src/index";
 import { awaitBlock, DEFER_ERROR } from "../../src/server/defer";
 import { compressPieces, compressResponse } from "../../src/server/compress";
 import { renderPageOutput, renderWithHead, head, streamRegistry, type PageStyles } from "../../src/server/head";
-import { chunkHtml, linkHeader, markStreamed, mayStream, streamBody, streamCollector } from "../../src/server/stream";
+import { fetchData, latePayload, withFetchScope } from "../../src/server/fetch";
+import {
+  SHELL_END,
+  chunkHtml,
+  linkHeader,
+  markStreamed,
+  mayStream,
+  streamBody,
+  streamCollector,
+} from "../../src/server/stream";
 import { streamScript } from "../../src/server/stream-script";
 import { errors, first } from "../parser/helpers";
 import { writeModule } from "../codegen/load";
@@ -162,6 +171,41 @@ describe("streamed pages", () => {
     );
   });
 
+  test("fetch lines in late content: a chunk carries what is new, a page without @whippetHead one payload", async () => {
+    const scope = {
+      request: new Request("http://x/"),
+      dispatch: (request: Request) => Promise.resolve(Response.json({ path: new URL(request.url).pathname })),
+      origins: [],
+      apiBase: undefined,
+      clientOnly: false,
+    };
+    const fetched = (path: string) => async () => {
+      const result = await fetchData<{ path: string }>({ id: "c", name: "n", url: () => path });
+      return `<i>${String(result.data?.path)}</i>`;
+    };
+    const page = (withHead: boolean) => async () => {
+      const shell = await fetched("/a")();
+      const late = await awaitBlock(defer(Promise.resolve(1)), fetched("/b"), null, null);
+      const again = await awaitBlock(defer(Promise.resolve(1)), fetched("/a"), null, null);
+      return `<html><head>${withHead ? head() : ""}</head><body>${shell}${late}${again}</body></html>`;
+    };
+    const streamed = await withFetchScope(scope, () => renderPageOutput([], null, STYLES, page(true), "", true));
+    const text = typeof streamed.body === "string" ? "" : await new Response(streamed.body).text();
+    expect(text.indexOf('id="whippet-data"')).toBeLessThan(text.indexOf(SHELL_END));
+    expect(text).toContain(
+      'data-w-data="{&quot;c#n#/b&quot;:{&quot;data&quot;:{&quot;path&quot;:&quot;/b&quot;}}}"><i>/b</i>',
+    );
+    // `/a` was in the shell's payload: its second use adds nothing.
+    expect(text).toMatch(/<template data-w-chunk="\d"><i>\/a<\/i>/);
+
+    const whole = await withFetchScope(scope, () => renderPageOutput([], null, STYLES, page(false), "", true));
+    const html = typeof whole.body === "string" ? whole.body : "";
+    expect(html).not.toContain("data-w-chunk");
+    expect(html).toContain('"c#n#/a"');
+    expect(html).toContain('"c#n#/b"');
+    expect(latePayload()).toBe("");
+  });
+
   test("renderWithHead never streams", async () => {
     const html = await renderWithHead([], null, STYLES, async () => {
       expect(streamRegistry()).toBeNull();
@@ -183,6 +227,8 @@ describe("streamed pages", () => {
   test("who may get a stream", () => {
     expect(mayStream(new Request("http://x/"))).toBe(true);
     expect(mayStream(new Request("http://x/", { method: "HEAD" }))).toBe(false);
+    expect(mayStream(new Request("http://x/", { headers: { "x-whippet-navigate": "1" } }))).toBe(true);
+    expect(mayStream(new Request("http://x/", { headers: { "x-whippet-prerender": "1" } }))).toBe(false);
     expect(
       mayStream(new Request("http://x/", { headers: { "user-agent": "Mozilla/5.0 (compatible; bingbot/2.0)" } })),
     ).toBe(false);

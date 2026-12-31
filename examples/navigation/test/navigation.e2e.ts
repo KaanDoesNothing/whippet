@@ -279,6 +279,112 @@ describe("prefetch", () => {
   });
 });
 
+describe("streamed pages (decision 0775)", () => {
+  const figures = () => page.locator("#figures li").allTextContents();
+  const chunksLeft = () => page.locator("template[data-w-chunk]").count();
+
+  test("the pending content shows at once, then the late content swaps in, components and all", async () => {
+    const start = Date.now();
+    await page.locator("#report-link").click();
+    await poll(heading).toBe("Report");
+    const shown = Date.now() - start;
+    // The figures take 800 ms; the shell is on screen long before.
+    expect(shown).toBeLessThan(600);
+    expect(await page.locator("main > #figures-pending").isVisible()).toBe(true);
+    expect(await page.locator("#figures").count()).toBe(0);
+    expect(await page.locator("html").getAttribute("aria-busy")).toBeNull();
+    // Focus and announcement follow the shell, as for any page.
+    await poll(() => page.evaluate(() => document.activeElement?.textContent)).toBe("Report");
+    await poll(() => page.locator("[data-whippet-announcer]").textContent()).toBe("Report · Navigation example");
+    // A failed load shows its @catch branch.
+    await poll(() => page.locator("main > #extra-failed").isVisible()).toBe(true);
+    await poll(figures).toEqual(["Visitors: 1,204", "Sign-ups: 37", "Took 800 ms"]);
+    expect(await page.locator("#figures-pending").count()).toBe(0);
+    expect(await chunksLeft()).toBe(0);
+    // In the place the template wrote it: between the intro and the failed load.
+    const order = await page.locator("main > *").evaluateAll((nodes) => nodes.map((node) => node.id));
+    expect(order.slice(0, 4)).toEqual(["", "intro", "figures", "extra-failed"]);
+    expect(await page.locator("body").getAttribute("data-w-streaming")).toBeNull();
+    expect(await marked()).toBe(true);
+    // The client component in the late content hydrated from the server's fetch: the browser never asked.
+    expect(await page.locator("#greeting").textContent()).toBe("Hello from the server");
+    expect(requestsFor("/api/greeting")).toEqual([]);
+    // The live component in the late content connected.
+    await page.locator("#like").click();
+    await poll(() => page.locator("#likes").textContent()).toBe("1");
+  });
+
+  test("a navigation while late content arrives applies none of it to the next page", async () => {
+    await page.locator("#report-link").click();
+    await poll(heading).toBe("Report");
+    await page.locator("#about-link").click();
+    await poll(heading).toBe("About");
+    await page.waitForTimeout(1000);
+    expect(await page.locator("#figures, #extra-failed, #figures-pending").count()).toBe(0);
+    expect(await chunksLeft()).toBe(0);
+    expect(await heading()).toBe("About");
+
+    // Two streamed pages with the same block ids: only the second one's content lands.
+    await page.locator("#report-link").click();
+    await poll(heading).toBe("Report");
+    await page.locator("#report-fast").click();
+    await poll(() => page.url()).toBe(`${server.url}report?delay=100`);
+    await poll(figures).toEqual(["Visitors: 1,204", "Sign-ups: 37", "Took 100 ms"]);
+    await page.waitForTimeout(1000);
+    expect(await figures()).toEqual(["Visitors: 1,204", "Sign-ups: 37", "Took 100 ms"]);
+    expect(await page.locator("#figures").count()).toBe(1);
+    expect(await marked()).toBe(true);
+  });
+
+  test("back and forward: a whole page comes from the cache, one left early is fetched again", async () => {
+    await page.locator("#report-link").click();
+    await poll(figures).toHaveLength(3);
+    await page.locator("#about-link").click();
+    await poll(heading).toBe("About");
+    const fetched = requestsFor("/report").length;
+    await page.goBack();
+    await poll(heading).toBe("Report");
+    expect(await figures()).toHaveLength(3);
+    expect(requestsFor("/report").length).toBe(fetched);
+    await page.goForward();
+    await poll(heading).toBe("About");
+
+    // Left before its figures arrived: the copy would keep the pending message, so the way back asks again.
+    await page.locator("#report-link").click();
+    await poll(heading).toBe("Report");
+    await page.locator("#home-link").click();
+    await poll(heading).toBe("Home");
+    const before = requestsFor("/report").length;
+    await page.goBack();
+    await poll(heading).toBe("Report");
+    await poll(figures).toHaveLength(3);
+    expect(requestsFor("/report").length).toBe(before + 1);
+    expect(await marked()).toBe(true);
+  });
+
+  test("navigated streamed pages pass axe", async () => {
+    await page.locator("#report-link").click();
+    await poll(figures).toHaveLength(3);
+    const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+    expect(results.violations.map((violation) => violation.id)).toEqual([]);
+  });
+
+  test("without JavaScript the shell shows with the pending message", async () => {
+    const plain = await browser.newContext({ javaScriptEnabled: false });
+    try {
+      const tab = await plain.newPage();
+      await tab.goto(server.url);
+      await tab.locator("#report-link").click();
+      await poll(() => tab.locator("main h1").textContent()).toBe("Report");
+      await tab.waitForLoadState("load");
+      expect(await tab.locator("main > #figures-pending").isVisible()).toBe(true);
+      expect(await tab.locator("#figures").count()).toBe(0);
+    } finally {
+      await plain.close();
+    }
+  });
+});
+
 describe("without JavaScript", () => {
   test("links and forms work as plain HTML", async () => {
     const plain = await browser.newContext({ javaScriptEnabled: false });

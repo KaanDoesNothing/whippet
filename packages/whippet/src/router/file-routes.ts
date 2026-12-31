@@ -8,6 +8,7 @@ import { inFormScope } from "../forms/flash";
 import { isForbidden, isUnauthorized } from "../server/forbidden";
 import type { PageStyles } from "../server/head";
 import { htmlResponse } from "../server/render";
+import { STREAM_HEADER } from "../server/stream";
 import type { ResolvedContext } from "../session/types";
 import { isNotFound } from "../index";
 import { API_PREFIX, isApiPath, type ApiTable } from "./api-scan";
@@ -86,7 +87,8 @@ async function answerUntraced(entry: PageEntry, input: PageInput): Promise<Respo
   const response =
     typeof output.body === "string"
       ? htmlResponse(output.body)
-      : new Response(output.body, { headers: { "content-type": "text/html; charset=utf-8" } });
+      : // Smooth navigation reads a streamed page piece by piece only when it says so (decision 0775).
+        new Response(output.body, { headers: { "content-type": "text/html; charset=utf-8", [STREAM_HEADER]: "1" } });
   // What the head loads, announced before the body (decision 0742); a CDN may turn it into 103 Early Hints.
   if (output.links !== "") response.headers.set("link", output.links);
   return withHeaders(response, headers);

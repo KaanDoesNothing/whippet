@@ -1,7 +1,7 @@
 /**
  * Streamed pages through the Elysia plugin (decisions 0740 to 0742): the shell first, each `@await` block's content
- * later in the same response, errors without a broken stream, compression piece by piece, whole pages for
- * navigation, crawlers, prerendering and cached routes, and `Link` headers for the head.
+ * later in the same response, errors without a broken stream, compression piece by piece, the same stream for
+ * smooth navigation, whole pages for crawlers, prerendering and cached routes, and `Link` headers for the head.
  */
 import { describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
@@ -113,8 +113,22 @@ describe("a page with deferred loads", () => {
     expect(html.trimEnd().endsWith("</html>")).toBe(true);
   });
 
+  test("smooth navigation gets the same stream, its shell ending in the comment navigation waits for", async () => {
+    const start = performance.now();
+    const response = await server.handle(new Request("http://localhost/", { headers: { "x-whippet-navigate": "1" } }));
+    const all = await pieces(response, start);
+    const first = all[0]?.text ?? "";
+    expect(first.endsWith("<!--w:s-->")).toBe(true);
+    expect(response.headers.get("x-whippet-stream")).toBe("1");
+    expect(first).toContain('<p class="loading">Loading posts…</p>');
+    expect(all[0]?.at ?? Infinity).toBeLessThan(120);
+    const text = all.map((piece) => piece.text).join("");
+    // Once, after the shell and before every chunk.
+    expect(text.split("<!--w:s-->").length).toBe(2);
+    expect(text.indexOf("<!--w:s-->")).toBeLessThan(text.indexOf("<template data-w-chunk"));
+  });
+
   for (const [name, headers] of [
-    ["smooth navigation", { "x-whippet-navigate": "1" }],
     ["a crawler", { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" }],
     ["prerendering", { "x-whippet-prerender": "1" }],
   ] as const) {
