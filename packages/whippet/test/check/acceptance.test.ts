@@ -2,12 +2,14 @@
  * Milestone 2 acceptance: a misspelled prop fails with the right line and column, both in a `.whip`
  * component call (`whippet check`) and in a TypeScript `render` call (generated `.d.whip.ts` + `tsc`).
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { cpSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { check, loadProject, writeTypes } from "../../src/check/index";
-import { PACKAGE_ENTRY, OPTIONS, problems, project } from "./helpers";
+import { PACKAGE_ENTRY, OPTIONS, problems, project, TYPE_CHECK_TIMEOUT } from "./helpers";
+
+setDefaultTimeout(TYPE_CHECK_TIMEOUT);
 
 const FIXTURE = join(import.meta.dir, "fixtures/typed");
 

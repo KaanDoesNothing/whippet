@@ -2,9 +2,11 @@
  * `whippet check` for client code (decisions 0009 and 0262): `$event` typed per event, client state, bindings
  * and `store` lines proven to name a store (WHIP5005).
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
-import { OPTIONS, problems, project, typeProblems } from "./helpers";
+import { OPTIONS, problems, project, typeProblems, TYPE_CHECK_TIMEOUT } from "./helpers";
+
+setDefaultTimeout(TYPE_CHECK_TIMEOUT);
 
 /** `whippet-lang/client` for TypeScript files of a fixture project, which do not resolve the package itself. */
 const CLIENT = {

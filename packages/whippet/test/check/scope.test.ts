@@ -3,8 +3,10 @@
  * variables, `@if` and `@match` narrowing, `@component` parameters, content passed to components, and the
  * `@server` and `@client` names.
  */
-import { describe, expect, test } from "bun:test";
-import { typeProblems } from "./helpers";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { typeProblems, TYPE_CHECK_TIMEOUT } from "./helpers";
+
+setDefaultTimeout(TYPE_CHECK_TIMEOUT);
 
 const STAT_TILE = `@props
   label: string

@@ -36,7 +36,9 @@ test("the page's spans come back with its DevTools trace", async () => {
     }),
   );
   const response = await app.handle(new Request("http://localhost/"));
-  expect(await response.text()).toContain("hi");
+  // The status and the element, not just "hi": an error page naming "Whippet" contains that too.
+  expect(response.status).toBe(200);
+  expect(await response.text()).toContain("<p>hi</p>");
   const id = /trace;desc="([^"]+)"/.exec(response.headers.get("server-timing") ?? "")?.[1] ?? "";
   await Bun.sleep(30);
   const answer = await devtoolsData(

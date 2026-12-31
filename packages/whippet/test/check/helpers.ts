@@ -14,6 +14,13 @@ let counter = 0;
 /** Path of this package's public entry, for `paths` in fixture configs. */
 export const PACKAGE_ENTRY = join(import.meta.dir, "../../src/index.ts").replaceAll("\\", "/");
 
+/**
+ * Default test timeout for files that run `whippet check`, passed to `setDefaultTimeout` (which applies per file).
+ * Every check builds a TypeScript program from files just written to the temp folder: 2.4 to 3.5 s each on Windows
+ * (decision 0767), so a test with two or three checks passes Bun's 5 s default there.
+ */
+export const TYPE_CHECK_TIMEOUT = 30_000;
+
 /** Compiler options shared by fixture projects: strict, and no ambient `@types` so programs stay small. */
 export const OPTIONS = {
   strict: true,
