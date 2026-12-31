@@ -132,6 +132,20 @@ export type { Component, Content, RenderOptions as ComponentRenderOptions } from
 export type { PageInfo } from "./router/page-info";
 
 /**
+ * A value still loading, made by `defer()` in `@route` and shown with `@await` (decision 0740). A component that
+ * receives one as a prop renders it with its own `@await`.
+ *
+ * @example
+ * ```ts
+ * import type { Deferred } from "whippet-lang";
+ *
+ * type Props = { readonly posts: Deferred<readonly Post[]> };
+ * ```
+ */
+export type { Deferred } from "./server/defer";
+export { defer, isDeferred } from "./server/defer";
+
+/**
  * Props type of a `.whip` import until `whippet check` (milestone 2) generates exact types per file.
  *
  * @example

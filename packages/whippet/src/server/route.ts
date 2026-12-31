@@ -9,6 +9,7 @@
 import type { t as ElysiaT } from "elysia";
 import type { ResolvedContext } from "../session/types";
 import type { RenderContext } from "./component";
+import type { Deferred } from "./defer";
 
 /** Elysia's schema builder, as `t` in `@route`. */
 export type SchemaBuilder = typeof ElysiaT;
@@ -25,7 +26,7 @@ export interface RouteSchemas {
  *
  * @example
  * ```ts
- * const input: RouteInput = { params: { id: 1 }, query: {}, ctx, t, redirect, notFound };
+ * const input: RouteInput = { params: { id: 1 }, query: {}, ctx, t, redirect, notFound, defer };
  * ```
  */
 export interface RouteInput {
@@ -35,6 +36,8 @@ export interface RouteInput {
   readonly t: SchemaBuilder;
   readonly redirect: (url: string) => never;
   readonly notFound: () => never;
+  /** Starts a slow load without waiting for it; the template shows it with `@await` (decision 0740). */
+  readonly defer: <T>(value: T | PromiseLike<T>) => Deferred<T>;
 }
 
 /** What compiled code passes to {@link route}. */

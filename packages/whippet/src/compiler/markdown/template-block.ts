@@ -53,6 +53,11 @@ export function markdownBlocks(nodes: readonly MarkupNode[], found: MarkdownBloc
         markdownBlocks(node.children, found);
         if (node.empty !== null) markdownBlocks(node.empty, found);
         break;
+      case "Await":
+        markdownBlocks(node.children, found);
+        if (node.pending !== null) markdownBlocks(node.pending, found);
+        if (node.catch !== null) markdownBlocks(node.catch.children, found);
+        break;
       case "Match":
         for (const matchCase of node.cases) markdownBlocks(matchCase.children, found);
         if (node.defaultCase !== null) markdownBlocks(node.defaultCase, found);

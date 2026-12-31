@@ -50,6 +50,10 @@ function inProse(nodes: readonly ast.MarkupNode[], offset: number): boolean {
     if (node.kind === "ComponentCall" && node.slots.some((slot) => inProse(slot.children, offset))) return true;
     if (node.kind === "If" && node.branches.some((branch) => inProse(branch.children, offset))) return true;
     if (node.kind === "For" && (inProse(node.children, offset) || inProse(node.empty ?? [], offset))) return true;
+    if (node.kind === "Await") {
+      const branches = [node.children, node.pending ?? [], node.catch?.children ?? []];
+      if (branches.some((branch) => inProse(branch, offset))) return true;
+    }
     if (node.kind === "Match") {
       if (node.cases.some((c) => inProse(c.children, offset)) || inProse(node.defaultCase ?? [], offset)) return true;
     }

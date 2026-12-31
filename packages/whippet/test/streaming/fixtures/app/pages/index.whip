@@ -1,0 +1,24 @@
+@import { failing, slow } from "../slow"
+
+@route
+  load title = "Dashboard"
+  load posts = defer(slow(["First", "Second"], 150))
+  load broken = defer(failing(50))
+  load quiet = defer(failing(20))
+
+h1 {title}
+@await posts
+  ul
+    @for post in posts
+      li {post}
+@pending
+  p.loading Loading posts…
+@await broken
+  p Never shown
+@pending
+  p Loading stats…
+@catch error
+  p.failed Stats are unavailable: {error instanceof Error ? error.message : "unknown"}
+@await quiet
+  p Never shown either
+footer Footer

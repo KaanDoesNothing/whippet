@@ -855,6 +855,15 @@ function checkNode(
     case "For":
       checkFor(w, node, place);
       return;
+    case "Await":
+      // Rendered by the server, maybe after the page's shell went out (decision 0740).
+      checkServerCode(w, node.value, place);
+      checkNodes(w, node.children, nested(place, node.name === "" ? [] : [node.name]));
+      if (node.pending !== null) checkNodes(w, node.pending, nested(place));
+      if (node.catch !== null) {
+        checkNodes(w, node.catch.children, nested(place, node.catch.error === null ? [] : [node.catch.error]));
+      }
+      return;
     case "Match":
       checkServerCode(w, node.subject, place);
       for (const matchCase of node.cases) {

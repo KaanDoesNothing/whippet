@@ -37,6 +37,8 @@ export function childBlocks(node: ast.MarkupNode): (readonly ast.MarkupNode[])[]
       return node.branches.map((branch) => branch.children);
     case "For":
       return node.empty === null ? [node.children] : [node.children, node.empty];
+    case "Await":
+      return [node.children, ...(node.pending === null ? [] : [node.pending]), ...(node.catch === null ? [] : [node.catch.children])];
     case "Match":
       return [...node.cases.map((arm) => arm.children), ...(node.defaultCase === null ? [] : [node.defaultCase])];
     default:
@@ -101,6 +103,9 @@ function markupCodes(node: ast.MarkupNode, visit: (code: ast.Code, role: Role) =
       visit(node.item, "pattern");
       visit(node.iterable, "expression");
       if (node.key !== null) visit(node.key, "expression");
+      return;
+    case "Await":
+      visit(node.value, "expression");
       return;
     case "Match":
       visit(node.subject, "expression");

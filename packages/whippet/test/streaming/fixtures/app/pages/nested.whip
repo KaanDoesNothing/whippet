@@ -1,0 +1,14 @@
+@import { slow } from "../slow"
+
+@route
+  load outer = defer(slow({ name: "outer", inner: slow("inner", 5) }, 60))
+
+@await outer
+  section
+    h2 {outer.name}
+    @await outer.inner as inner
+      p {inner}
+    @pending
+      p Loading inner…
+@pending
+  p Loading outer…

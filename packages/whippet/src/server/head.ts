@@ -6,6 +6,7 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { payloadTag } from "./fetch";
+import { linkHeader, streamBody, streamCollector, type StreamChunk, type StreamRegistry } from "./stream";
 import { collectStyles, styleElement } from "./styles";
 
 /** The page being rendered: its marker, and whether a live component rendered in it (decision 0192). */
@@ -14,9 +15,24 @@ interface PageRender {
   live: boolean;
   /** Components rendered by value, such as a Markdown entry's `entry.load()` (decision 0486). */
   readonly rendered: Set<unknown>;
+  /** Collects the content of `@await` blocks when the page may stream (decision 0741); `null` waits for it. */
+  readonly stream: StreamRegistry | null;
 }
 
 const marker = new AsyncLocalStorage<PageRender>();
+
+/**
+ * Where `@await` blocks of the page being rendered register their content, or `null` when they must wait for it:
+ * outside a page renderer, and on pages that do not stream (prerendering, cached pages, navigation fetches).
+ *
+ * @example
+ * ```ts
+ * const registry = streamRegistry();
+ * ```
+ */
+export function streamRegistry(): StreamRegistry | null {
+  return marker.getStore()?.stream ?? null;
+}
 
 /**
  * Output of `@whippetHead`: the current page's marker, or nothing outside a page renderer.
@@ -131,6 +147,11 @@ export interface PageStyles {
    * cannot be linked (decision 0485).
    */
   readonly missingHead?: (page: string | null) => void;
+  /**
+   * The tag of the script that moves streamed content into place (decision 0741). Pages stream only when it is
+   * set; without it every `@await` block waits.
+   */
+  readonly stream?: string;
 }
 
 /**
@@ -151,40 +172,23 @@ export function inlineStyles(roots: readonly unknown[]): string {
 
 const INLINE: PageStyles = { head: (roots) => Promise.resolve(inlineStyles(roots)) };
 
-/**
- * Renders a page and fills its `@whippetHead` with `tags` (a file route's description, canonical link and Open
- * Graph tags, decision 0214) and the page's styles. Only the first marker is filled; a second `@whippetHead`
- * writes nothing.
- *
- * @example
- * ```ts
- * const html = await renderWithHead([Layout, Page], null, undefined, () => Page.render({}, { context }));
- * ```
- */
-export async function renderWithHead(
+/** The per-page parts of the head that depend on what the page rendered, in the order they are written. */
+type HeadParts = readonly [
+  navigation: string,
+  runtime: string,
+  push: string,
+  helpers: string,
+  appHelpers: string,
+  client: string,
+];
+
+/** The parts of the head a page's `html` needs, from what rendered into `state`. */
+async function headParts(
+  html: string,
+  state: PageRender,
   roots: readonly unknown[],
-  page: string | null,
   styles: PageStyles | undefined,
-  render: () => Promise<string>,
-  tags = "",
-): Promise<string> {
-  const token = `<!--whippet-head-${crypto.randomUUID()}-->`;
-  const state: PageRender = { token, live: false, rendered: new Set() };
-  const rendered = await marker.run(state, render);
-  // The fetch payload goes at the end of the body, which smooth navigation replaces (decision 0503).
-  const payload = payloadTag();
-  const end = payload === "" ? -1 : rendered.lastIndexOf("</body>");
-  const html =
-    payload === ""
-      ? rendered
-      : end === -1
-        ? rendered + payload
-        : rendered.slice(0, end) + payload + rendered.slice(end);
-  const at = html.indexOf(token);
-  if (at === -1) {
-    if (state.live || html.includes(' data-w-client="')) styles?.missingHead?.(page);
-    return html;
-  }
+): Promise<HeadParts> {
   // A live component may show a client one after an action, so its page gets the bundle too. Escaped text cannot
   // hold `data-w-client="` (quotes are escaped), so only a real attribute (or raw HTML) asks for the bundle.
   // With the components rendered by value, which no static import of the page reaches (decision 0486).
@@ -200,15 +204,151 @@ export async function renderWithHead(
     runtime !== "" && html.includes(' data-w-listen="') && styles?.push !== undefined ? await styles.push() : "";
   const helpers = styles?.helpers === undefined ? "" : await styles.helpers(html);
   const appHelpers = styles?.appHelpers === undefined ? "" : await styles.appHelpers(html);
+  return [navigation, runtime, push, helpers, appHelpers, client];
+}
+
+/**
+ * A rendered page: the whole HTML, or a stream of it, and the `Link` header announcing what its head loads
+ * (decision 0742).
+ *
+ * @example
+ * ```ts
+ * const { body, links } = await renderPageOutput([Page], null, styles, render, "", true);
+ * ```
+ */
+export interface PageOutput {
+  /** The page; a stream when it has `@await` blocks still loading and may stream. */
+  readonly body: string | ReadableStream<Uint8Array>;
+  /** The `Link` header value, or `""`. */
+  readonly links: string;
+}
+
+/** Puts each chunk's content between its block's markers, for a page that cannot stream after all. */
+function inlineChunks(html: string, chunks: readonly StreamChunk[]): string {
+  let out = html;
+  for (const chunk of chunks) {
+    const open = `<!--w:d:${chunk.id}-->`;
+    const close = `<!--/w:d:${chunk.id}-->`;
+    const start = out.indexOf(open);
+    const end = out.indexOf(close, start);
+    // `inOrder` only yields a chunk whose markers are already in the page.
+    out = out.slice(0, start) + chunk.html + out.slice(end + close.length);
+  }
+  return out;
+}
+
+/**
+ * Chunks in an order the browser can place: a chunk waits until the markers it fills have been sent, in the shell
+ * or in an earlier chunk, because an `@await` inside deferred content may finish before the content around it.
+ */
+async function* inOrder(shell: string, chunks: AsyncGenerator<StreamChunk>): AsyncGenerator<StreamChunk> {
+  let known = shell;
+  let held: StreamChunk[] = [];
+  for await (const chunk of chunks) {
+    held.push(chunk);
+    let placed = true;
+    while (placed) {
+      placed = false;
+      const waiting: StreamChunk[] = [];
+      for (const candidate of held) {
+        if (known.includes(`<!--w:d:${candidate.id}-->`)) {
+          known += candidate.html;
+          placed = true;
+          yield candidate;
+        } else waiting.push(candidate);
+      }
+      held = waiting;
+    }
+  }
+}
+
+/**
+ * Renders a page and fills its `@whippetHead`, like {@link renderWithHead}. With `stream` and a `stream` script in
+ * `styles`, `@await` blocks render their `@pending` content and the page comes back as a stream: the shell first,
+ * then each block's content as it is ready, then the scripts the late content needs and the end of the document
+ * (decision 0741). A page without `@whippetHead` cannot link the script, so its blocks are filled in before it is
+ * sent.
+ *
+ * @example
+ * ```ts
+ * const output = await renderPageOutput([Layout, Page], file, styles, render, tags, true);
+ * ```
+ */
+export async function renderPageOutput(
+  roots: readonly unknown[],
+  page: string | null,
+  styles: PageStyles | undefined,
+  render: () => Promise<string>,
+  tags: string,
+  stream: boolean,
+): Promise<PageOutput> {
+  const token = `<!--whippet-head-${crypto.randomUUID()}-->`;
+  const collector = stream && styles?.stream !== undefined ? streamCollector() : null;
+  const state: PageRender = { token, live: false, rendered: new Set(), stream: collector?.registry ?? null };
+  const rendered = await marker.run(state, render);
+  // The fetch payload goes at the end of the body, which smooth navigation replaces (decision 0503).
+  const payload = payloadTag();
+  const end = payload === "" ? -1 : rendered.lastIndexOf("</body>");
+  let html =
+    payload === ""
+      ? rendered
+      : end === -1
+        ? rendered + payload
+        : rendered.slice(0, end) + payload + rendered.slice(end);
+  const at = html.indexOf(token);
+  const streaming = collector !== null && collector.size() > 0;
+  if (at === -1) {
+    if (streaming) {
+      const chunks: StreamChunk[] = [];
+      for await (const chunk of inOrder(html, collector.drain())) chunks.push(chunk);
+      html = inlineChunks(html, chunks);
+    }
+    if (state.live || html.includes(' data-w-client="')) styles?.missingHead?.(page);
+    return { body: html, links: "" };
+  }
+  const parts = await headParts(html, state, roots, styles);
   const content =
     tags +
     (styles?.tags ?? "") +
     (await (styles ?? INLINE).head(roots, page)) +
-    navigation +
-    runtime +
-    push +
-    helpers +
-    appHelpers +
-    client;
-  return html.slice(0, at) + content + html.slice(at + token.length).replaceAll(token, "");
+    (streaming ? (styles?.stream ?? "") : "") +
+    parts.join("");
+  const filled = html.slice(0, at) + content + html.slice(at + token.length).replaceAll(token, "");
+  const links = linkHeader(content);
+  if (!streaming) return { body: filled, links };
+  const bodyEnd = filled.lastIndexOf("</body>");
+  const split = bodyEnd === -1 ? filled.length : bodyEnd;
+  const shell = filled.slice(0, split);
+  const tail = async (sent: readonly StreamChunk[]): Promise<string> => {
+    // The late content may hold a live or client component or a helper the shell did not have. Their tags are
+    // module scripts and stylesheets, which the browser loads once however often they appear. The navigation part
+    // is left alone: it holds the navigation settings, which must stay one element.
+    const after = await headParts(html + sent.map((chunk) => chunk.html).join(""), state, roots, styles);
+    const extra = after.filter((part, index) => index > 0 && part !== "" && part !== parts[index]).join("");
+    return extra + filled.slice(split);
+  };
+  return { body: streamBody(shell, inOrder(shell, collector.drain()), tail), links };
 }
+
+/**
+ * Renders a page and fills its `@whippetHead` with `tags` (a file route's description, canonical link and Open
+ * Graph tags, decision 0214) and the page's styles. Only the first marker is filled; a second `@whippetHead`
+ * writes nothing. `@await` blocks wait for their content.
+ *
+ * @example
+ * ```ts
+ * const html = await renderWithHead([Layout, Page], null, undefined, () => Page.render({}, { context }));
+ * ```
+ */
+export async function renderWithHead(
+  roots: readonly unknown[],
+  page: string | null,
+  styles: PageStyles | undefined,
+  render: () => Promise<string>,
+  tags = "",
+): Promise<string> {
+  const { body } = await renderPageOutput(roots, page, styles, render, tags, false);
+  // Without `stream` nothing registers deferred content, so the body is the whole page as text.
+  return typeof body === "string" ? body : new Response(body).text();
+}
+

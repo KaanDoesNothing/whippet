@@ -56,6 +56,7 @@ const NOT_IN_BLOCK: Partial<Record<MarkupNode["kind"], string>> = {
   Children: "`@children`",
   Render: "`@render`",
   LocalComponent: "`@component`",
+  Await: "`@await`",
 };
 
 function rootName(path: string): string {

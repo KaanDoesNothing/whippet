@@ -10,7 +10,8 @@ import { traceLoad, traceRender } from "../devtools/trace";
 import { sourceFile, traced } from "../telemetry/instrument";
 import { notFound, redirect, type Component } from "../index";
 import { isComponent, notAComponent } from "../server/component";
-import { renderWithHead, type PageStyles } from "../server/head";
+import { renderPageOutput, type PageOutput, type PageStyles } from "../server/head";
+import { defer } from "../server/defer";
 import { isPageRoute, type PageRoute, type RouteInput } from "../server/route";
 import type { ResolvedContext } from "../session/types";
 import { pageExports, pageInfo, type PageExports, type PageLocale } from "./page-info";
@@ -42,6 +43,11 @@ export interface PageRequest {
   readonly site?: string | null;
   /** The page's locale and alternates when the config has `i18n` (decision 0294). */
   readonly locale?: PageLocale | null;
+  /**
+   * Send the shell at once and the content of `@await` blocks as it is ready (decision 0741). Off by default:
+   * every `@await` block waits, as prerendering, cached pages and navigation fetches need.
+   */
+  readonly stream?: boolean;
 }
 
 /**
@@ -139,6 +145,7 @@ async function runRoute(
     t,
     redirect: throwRedirect,
     notFound: throwNotFound,
+    defer,
   };
   return route.load(input);
 }
@@ -215,6 +222,21 @@ function namedParams(entry: PageEntry, params: PageRequest["params"]): Readonly<
  * ```
  */
 export async function renderEntry(entry: PageEntry, request: PageRequest): Promise<string> {
+  const { body } = await renderEntryOutput(entry, { ...request, stream: false });
+  // Without `stream` the page is always text.
+  return typeof body === "string" ? body : new Response(body).text();
+}
+
+/**
+ * Renders a page like {@link renderEntry}, as a stream when `request.stream` is set and the page has `@await`
+ * blocks still loading, with the `Link` header for its head (decisions 0741 and 0742).
+ *
+ * @example
+ * ```ts
+ * const { body, links } = await renderEntryOutput(entry, { params: {}, query: {}, context, stream: true });
+ * ```
+ */
+export async function renderEntryOutput(entry: PageEntry, request: PageRequest): Promise<PageOutput> {
   const modules = await Promise.all([...entry.layouts, entry.file].map(loadPage));
   const params = namedParams(entry, request.params);
   const data: (Readonly<Record<string, unknown>> | undefined)[] = [];
@@ -260,11 +282,12 @@ export async function renderEntry(entry: PageEntry, request: PageRequest): Promi
   };
   const roots = modules.map((module) => module.component);
   // The page's description, canonical link and Open Graph tags go into `@whippetHead` (decision 0214).
-  return renderWithHead(
+  return renderPageOutput(
     roots,
     entry.file,
     request.styles,
     () => traced("render", { "code.file.path": sourceFile(entry.file) }, () => traceRender(render)),
     headTags(page),
+    request.stream === true,
   );
 }

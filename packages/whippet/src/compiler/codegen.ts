@@ -7,6 +7,7 @@
  */
 import type {
   AttributeNode,
+  Await,
   Code,
   ComponentCall,
   Element,
@@ -171,6 +172,30 @@ function emitFor(w: Writer, node: For, options: GenerateOptions): void {
   else loop();
 }
 
+/** A branch of an `@await` block as an async closure with `param` (or none) that returns its HTML. */
+function branchClosure(w: Writer, param: string, nodes: readonly MarkupNode[], options: GenerateOptions): string {
+  const inner = createWriter(w.indent + 1, w.counter);
+  inner.closure = w.closure;
+  inner.pieces = w.pieces;
+  line(inner, `let $o = "";`);
+  emitNodes(inner, nodes, options);
+  line(inner, "return $o;");
+  return `async (${param}) => {\n${inner.lines.join("\n")}\n${"  ".repeat(w.indent)}}`;
+}
+
+/**
+ * `@await` (decision 0740): the runtime waits for the value, or, on a streamed page, writes the `@pending` branch
+ * now and the content later. The content's closure takes the loaded value under the block's name.
+ */
+function emitAwait(w: Writer, node: Await, options: GenerateOptions): void {
+  location(w, options, node);
+  const then = branchClosure(w, node.name, node.children, options);
+  const pending = node.pending === null ? "null" : branchClosure(w, "", node.pending, options);
+  const caught =
+    node.catch === null ? "null" : branchClosure(w, node.catch.error ?? "", node.catch.children, options);
+  line(w, `$o += await $w.awaitBlock(${js(node.value)}, ${then}, ${pending}, ${caught});`);
+}
+
 function emitMatch(w: Writer, node: Match, options: GenerateOptions): void {
   location(w, options, node);
   block(w, `switch ${js(node.subject)}`, () => {
@@ -241,6 +266,9 @@ function emitNode(w: Writer, node: MarkupNode, options: GenerateOptions): void {
         w.indent -= 1;
       });
       line(w, "}");
+      return;
+    case "Await":
+      emitAwait(w, node, options);
       return;
     case "For":
       emitFor(w, node, options);
@@ -380,7 +408,7 @@ function routeExport(route: RouteSection): string[] {
   return [
     "const $route = $w.route({",
     `  schemas: (t) => ({ params: ${schema(route.params)}, query: ${schema(route.query)} }),`,
-    "  async load({ params, query, ctx, t, redirect, notFound }) {",
+    "  async load({ params, query, ctx, t, redirect, notFound, defer }) {",
     ...route.loads.map((load) => `    const ${load.name} = await (${endable(load.expression.code)});`),
     `    return { ${routeNames(route).join(", ")} };`,
     "  },",

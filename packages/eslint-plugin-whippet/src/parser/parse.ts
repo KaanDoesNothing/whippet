@@ -30,13 +30,17 @@ type Keys = Readonly<Record<string, readonly string[] | undefined>>;
  */
 const IMPLICIT_NAMES = ["ctx", "t", "fail", "dispatch", "redirect", "errors", "pending"];
 
-/** Implicit names of a file: `@route` adds `notFound`, and `params` and `query` when it gives them no schema. */
+/**
+ * Implicit names of a file: `@route` adds `notFound` and `defer` (decision 0740), and `params` and `query` when it
+ * gives them no schema.
+ */
 function implicitNames(file: File): string[] {
   const { route } = file;
   if (route === null) return IMPLICIT_NAMES;
   return [
     ...IMPLICIT_NAMES,
     "notFound",
+    "defer",
     ...(route.params === null ? ["params"] : []),
     ...(route.query === null ? ["query"] : []),
   ];

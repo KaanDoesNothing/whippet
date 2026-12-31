@@ -107,6 +107,8 @@ export interface Engine {
   onRequest(request: Request, headers: Record<string, unknown>): Response | null;
   /** Answers a page or server route through the rules' cache when one applies. */
   answer(request: Request, wroteCookie: () => boolean, compute: () => Promise<Response>): Promise<Response>;
+  /** Whether a cache rule applies to the request's path: such pages are rendered whole, never streamed (0741). */
+  caches(request: Request): boolean;
   /**
    * The `navigation` head option of the page styles, with the public config tag in front: the one head slot
    * filled on every page. Empty when there is neither.
@@ -241,6 +243,11 @@ export function createEngine(
         buildId: context.buildId(),
         wroteCookie,
       });
+    },
+    caches(request) {
+      if (rules.empty) return false;
+      const cache = matchRule(rules, new URL(request.url).pathname, pathOf).cache;
+      return cache !== null && cache !== undefined;
     },
     headOptions(other) {
       if (tag === "") return other === undefined ? {} : { navigation: other };

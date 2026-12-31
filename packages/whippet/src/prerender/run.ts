@@ -130,7 +130,8 @@ export async function prerender(
       problems.push(`${path}: this path cannot be written as a file.`);
       continue;
     }
-    const response = await handle(new Request(`${ORIGIN}${path}`));
+    // Prerendered pages are written whole, never streamed (decision 0741).
+    const response = await handle(new Request(`${ORIGIN}${path}`, { headers: { "x-whippet-prerender": "1" } }));
     const type = response.headers.get("content-type") ?? "";
     if (response.status !== 200 || !type.startsWith("text/html")) {
       const link = from === null ? "" : ` (linked from ${from})`;
