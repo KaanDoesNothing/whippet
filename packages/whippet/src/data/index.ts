@@ -31,6 +31,8 @@ export type {
 export type { Column, ColumnKind } from "./columns";
 export { defineData, isData } from "./data";
 export type { AllOptions, Data, DataCalls, DataOptions, ModelMap, Query, Table } from "./data";
+export type { PoolOptions } from "./pool";
+export type { QueryProblem } from "./scope";
 export type { Operators, OrderBy, Page, Where } from "./query";
 export { ident, sql } from "./sql";
 export type { Dialect, Fragment } from "./sql";

@@ -4,7 +4,12 @@
  */
 import { defineDatabase, type AppDatabase, type MigrationStatus } from "../db/index";
 import { MIGRATIONS_DIR } from "../db/migrations";
+import { parseDuration, type DurationString } from "../session/duration";
+import { checking, noteReplicated } from "./scope";
+import { noteQuery } from "./checks";
 import { postgresDriver, sqliteDriver, type Driver, type RawRow } from "./driver";
+import { poolSettings, type PoolOptions } from "./pool";
+import { replicatedDriver } from "./replicas";
 import { dispatch, listen, type Listeners, type ModelChange, type ModelEvent, type ModelListener } from "./events";
 import { postgresMigrator, type Migrator } from "./migrator";
 import type { AnyModel, InsertOf, Relation, RowOf } from "./model";
@@ -153,6 +158,11 @@ export interface Table<M extends ModelMap, Mo extends AnyModel> {
 export interface DataCalls<M extends ModelMap> {
   readonly dialect: Dialect;
   readonly models: M;
+  /**
+   * The same tables and calls, always on the primary: for a read that must see a write made elsewhere (another
+   * request, a job). Without replicas it is the same database as `db`.
+   */
+  readonly primary: Data<M>;
   /** Runs a parameterized query: every `${value}` is a parameter. Rows come back as the database sends them. */
   sql<Row = RawRow>(strings: TemplateStringsArray, ...values: readonly unknown[]): Promise<Row[]>;
   /** Runs a fragment made with `sql` from `whippet-lang/data`. */
@@ -204,12 +214,25 @@ export interface DataOptions<M extends ModelMap> {
   readonly migrations?: string;
   /** The project root paths are relative to. Default: the working directory. */
   readonly root?: string;
+  /** Postgres only: the connection pool of the primary and of each replica (decision 0752). */
+  readonly pool?: PoolOptions;
+  /**
+   * Postgres only: `postgres://` URLs of read replicas. Reads go to them in turn; writes, transactions and
+   * migrations go to `url`, and so do a request's reads after it wrote (decision 0753).
+   */
+  readonly replicas?: readonly string[];
+  /**
+   * How far a replica may trail the primary. When set, each replica's lag is measured every 5 seconds and a replica
+   * further behind is skipped until it catches up. Default: not measured.
+   */
+  readonly replicaLag?: number | DurationString;
 }
 
 /** Names the calls use, which a model key would hide. */
 const RESERVED = new Set([
   "dialect",
   "models",
+  "primary",
   "sql",
   "query",
   "table",
@@ -239,9 +262,28 @@ export function isData(value: unknown): value is Data<ModelMap> {
 
 interface Source {
   readonly dialect: Dialect;
+  /** Reads to replicas when there are any, everything else to the primary. */
   readonly driver: () => Driver;
+  /** The primary only. */
+  readonly primary: () => Driver;
   readonly migrator: () => Migrator;
   readonly migrations: string;
+}
+
+const POSTGRES = /^postgres(ql)?:\/\//;
+
+/** A URL without its password, for messages. */
+function redact(url: string): string {
+  return url.replace(/\/\/([^:/@]*):[^@/]*@/, "//$1:***@");
+}
+
+/** The host of a URL, for the name of a replica in log lines. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return redact(url);
+  }
 }
 
 function source(options: DataOptions<ModelMap>): Source {
@@ -250,17 +292,50 @@ function source(options: DataOptions<ModelMap>): Source {
   if (options.database !== undefined && url !== undefined) {
     throw new TypeError("defineData: give a database or a url, not both.");
   }
-  if (url !== undefined && /^postgres(ql)?:\/\//.test(url)) {
+  const replicas = options.replicas ?? [];
+  if (url !== undefined && POSTGRES.test(url)) {
     const dir = options.migrations ?? MIGRATIONS_DIR;
     const migrations = isAbsolute(dir) ? dir : resolve(root, dir);
-    let driver: Driver | null = null;
-    const connect = () => (driver ??= postgresDriver(url));
+    const pool = poolSettings(options.pool, Bun.env);
+    for (const replica of replicas) {
+      if (!POSTGRES.test(replica)) {
+        throw new TypeError(
+          `whippet: defineData.replicas: ${redact(replica)} is not a postgres:// URL. Give each replica's URL.`,
+        );
+      }
+    }
+    const maxLag = options.replicaLag === undefined ? null : parseDuration(options.replicaLag, "defineData.replicaLag");
+    if (replicas.length > 0) noteReplicated();
+    let primary: Driver | null = null;
+    let routed: Driver | null = null;
+    const connectPrimary = () => (primary ??= postgresDriver(url, { pool, node: "primary" }));
+    const names = replicas.map((replica, index) => `replica ${String(index + 1)} (${hostOf(replica)})`);
+    const connect = () =>
+      (routed ??=
+        replicas.length === 0
+          ? connectPrimary()
+          : replicatedDriver(
+              connectPrimary(),
+              replicas.map((replica, index) => postgresDriver(replica, { pool, node: `replica ${String(index + 1)}` })),
+              { maxLag, names },
+            ));
     return {
       dialect: "postgres",
       driver: connect,
-      migrator: () => postgresMigrator(connect(), migrations),
+      primary: replicas.length === 0 ? connect : connectPrimary,
+      // Migrations read their own table, so they always run on the primary.
+      migrator: () => postgresMigrator(connectPrimary(), migrations),
       migrations,
     };
+  }
+  for (const [key, value] of [
+    ["pool", options.pool],
+    ["replicas", options.replicas],
+    ["replicaLag", options.replicaLag],
+  ] as const) {
+    if (value !== undefined) {
+      throw new TypeError(`whippet: defineData.${key}: applies to Postgres only. Use a postgres:// url, or remove it.`);
+    }
   }
   let database = options.database;
   if (database === undefined) {
@@ -277,9 +352,11 @@ function source(options: DataOptions<ModelMap>): Source {
   }
   const sqlite = database;
   let driver: Driver | null = null;
+  const connect = () => (driver ??= sqliteDriver(sqlite));
   return {
     dialect: "sqlite",
-    driver: () => (driver ??= sqliteDriver(sqlite)),
+    driver: connect,
+    primary: connect,
     migrator: () => ({
       migrate: () => Promise.resolve(sqlite.migrate()),
       rollback: (steps) => Promise.resolve(sqlite.rollback(steps)),
@@ -338,8 +415,12 @@ export function defineData<const M extends ModelMap>(options: DataOptions<M>): D
   const deliver = async (changes: readonly ModelChange[]) => {
     for (const change of changes) await dispatch(listeners, change, publishes(change.model));
   };
-  // The root delivers at once; a transaction collects until it commits.
-  return build(options.models, from, model, listeners, from.driver, deliver);
+  // The root delivers at once; a transaction collects until it commits. `db.primary` is a data object of its own
+  // over the primary when there are replicas; otherwise it is `db`.
+  const root: Data<M> = build(options.models, from, model, listeners, from.driver, deliver, () => primary);
+  const primary: Data<M> =
+    from.primary === from.driver ? root : build(options.models, from, model, listeners, from.primary, deliver, null);
+  return root;
 }
 
 function build<M extends ModelMap>(
@@ -349,15 +430,18 @@ function build<M extends ModelMap>(
   listeners: Listeners,
   driver: () => Driver,
   changed: (changes: readonly ModelChange[]) => Promise<void>,
+  /** The data object on the primary, or `null` when this one is (a transaction, or `db.primary` itself). */
+  primaryOf: (() => Data<M>) | null,
 ): Data<M> {
   const context: QueryContext = {
     get driver() {
       return driver();
     },
     model,
+    models,
     changed: (change) => changed([change]),
   };
-  const calls: DataCalls<M> & { readonly [DATA]: true } = {
+  const calls: Omit<DataCalls<M>, "primary"> & { readonly [DATA]: true } = {
     [DATA]: true,
     dialect: from.dialect,
     models,
@@ -378,6 +462,7 @@ function build<M extends ModelMap>(
               pending.push(...changes);
               return Promise.resolve();
             },
+            null,
           ),
         ),
       );
@@ -395,13 +480,16 @@ function build<M extends ModelMap>(
   };
   async function run<Row>(fragment: Fragment): Promise<Row[]> {
     const { text, params } = render(fragment, from.dialect);
+    if (checking()) noteQuery(text, params, null);
     // Raw rows are what the caller says they are, as with `db.all<Row>` of whippet-lang/db.
     return (await driver().all(text, params)) as Row[];
   }
   const tables: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(models)) tables[key] = table(context, entry, listeners);
   // One object: the tables keyed as the app named them, next to the calls; the keys were checked not to collide.
-  return Object.freeze(Object.assign(tables, calls)) as unknown as Data<M>;
+  const data = Object.assign(tables, calls);
+  Object.defineProperty(data, "primary", { enumerable: true, get: () => (primaryOf === null ? data : primaryOf()) });
+  return Object.freeze(data) as unknown as Data<M>;
 }
 
 const FIRST: QueryState["order"] = [];

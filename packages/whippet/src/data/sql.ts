@@ -49,6 +49,18 @@ export function isIdentifier(value: string): boolean {
 }
 
 /**
+ * The names a fragment quotes with `ident`, in order: the columns a `where` compares, for the N+1 check.
+ *
+ * @example
+ * ```ts
+ * identsOf(sql`${ident("userId")} = ${7}`); // ["userId"]
+ * ```
+ */
+export function identsOf(fragment: Fragment): string[] {
+  return fragment[FRAGMENT].flatMap((part) => ("ident" in part ? [part.ident] : []));
+}
+
+/**
  * Whether `value` is a {@link Fragment}.
  *
  * @example

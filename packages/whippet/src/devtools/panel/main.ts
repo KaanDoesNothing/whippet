@@ -12,6 +12,7 @@
 import type { LoggedRequest } from "../server";
 import type { Trace, TraceComponent, TraceRoutes } from "../trace";
 import type { WaterfallRow } from "../../telemetry/waterfall";
+import { dataView, queryProblemCards, queryProblemCount } from "./data";
 import { jobsView } from "./jobs";
 import { emailsView, flagsView, type SectionUi } from "./sections";
 
@@ -38,6 +39,7 @@ const TABS = [
   "Emails",
   "Flags",
   "Jobs",
+  "Data",
   "Problems",
 ] as const;
 type Tab = (typeof TABS)[number];
@@ -342,10 +344,14 @@ function requestsView(state: PanelState): Child[] {
 }
 
 function problemsView(state: PanelState): Child[] {
-  if (state.problems.length === 0) return [h("p", {}, "No build problems.")];
-  return state.problems.map((problem) =>
-    h("section", { class: "card" }, h("h3", {}, problem.title), h("pre", {}, problem.text)),
-  );
+  const build =
+    state.problems.length === 0
+      ? [h("p", {}, "No build problems.")]
+      : state.problems.map((problem) =>
+          h("section", { class: "card" }, h("h3", {}, problem.title), h("pre", {}, problem.text)),
+        );
+  // N+1 queries of recent requests (decision 0751), also in the Data tab.
+  return queryProblemCount(state.sections) === 0 ? build : [...build, ...queryProblemCards(state.sections, sectionUi)];
 }
 
 function view(tab: Tab, state: PanelState): Child[] {
@@ -368,6 +374,8 @@ function view(tab: Tab, state: PanelState): Child[] {
       return flagsView(state.sections, sectionUi);
     case "Jobs":
       return jobsView(state.sections, sectionUi);
+    case "Data":
+      return dataView(state.sections, sectionUi);
     case "Problems":
       return problemsView(state);
   }

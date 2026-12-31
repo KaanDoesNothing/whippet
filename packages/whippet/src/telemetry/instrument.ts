@@ -67,9 +67,15 @@ const dbDuration = () =>
  * @example
  * ```ts
  * const rows = await traceQuery("sqlite", text, () => run(text, params));
+ * await traceQuery("postgres", text, () => client.unsafe(text), { "whippet.db.node": "replica 1" });
  * ```
  */
-export async function traceQuery<T>(dialect: "sqlite" | "postgres", text: string, run: () => Promise<T>): Promise<T> {
+export async function traceQuery<T>(
+  dialect: "sqlite" | "postgres",
+  text: string,
+  run: () => Promise<T>,
+  node?: Readonly<Record<string, string | number>>,
+): Promise<T> {
   if (off()) return run();
   const { operation, collection, summary } = querySummary(text);
   const attributes = {
@@ -82,7 +88,8 @@ export async function traceQuery<T>(dialect: "sqlite" | "postgres", text: string
   try {
     return await withSpan(
       summary,
-      { kind: SpanKind.client, attributes: { ...attributes, "db.query.summary": summary } },
+      // `node`: which server answered, the primary or a replica (decision 0753).
+      { kind: SpanKind.client, attributes: { ...attributes, "db.query.summary": summary, ...node } },
       run,
     );
   } catch (error) {
