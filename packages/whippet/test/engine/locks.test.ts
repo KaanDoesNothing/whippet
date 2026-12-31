@@ -264,6 +264,37 @@ describe("locks", () => {
     expect(broken).toEqual({ acquired: true, value: true });
   });
 
+  test("a renewal that throws, as SQLite does once closed, aborts the signal and stops renewing", async () => {
+    const driver = memoryDriver();
+    let renewals = 0;
+    const throwing: StorageDriver = {
+      ...driver,
+      acquire: async (key, ttl) => {
+        const lease = await driver.acquire?.(key, ttl);
+        return lease === null || lease === undefined
+          ? null
+          : {
+              ...lease,
+              renew: () => {
+                renewals += 1;
+                throw new Error("Database has closed");
+              },
+            };
+      },
+    };
+    const held = await acquireLock("throwing", { storage: createStorage({ "": throwing }), ttl: 1 });
+    const aborted = new Promise<unknown>((done) => {
+      held?.signal.addEventListener("abort", () => {
+        done(held.signal.reason);
+      });
+    });
+    expect(await aborted).toEqual(new Error("Database has closed"));
+    // Two more renewal periods pass without another attempt.
+    await Bun.sleep(700);
+    expect(renewals).toBe(1);
+    await held?.release();
+  });
+
   test("checks names, ttl, and drivers that cannot lock", async () => {
     const store = createStorage({ "": memoryDriver() });
     await expect(lock("", () => 1, { storage: store })).rejects.toThrow("a lock name is 1 to 200 characters");

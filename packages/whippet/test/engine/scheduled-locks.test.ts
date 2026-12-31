@@ -117,7 +117,10 @@ test("stopping while the locks are taken leaves the run alone", async () => {
   await Bun.sleep(20);
   expect(runs).toEqual([]);
   // The run's lock was given back.
-  expect(await acquireLock(`tasks:cleanup:run:${new Date(minute).toISOString()}`, { storage: store })).not.toBeNull();
+  const again = await acquireLock(`tasks:cleanup:run:${new Date(minute).toISOString()}`, { storage: store });
+  expect(again).not.toBeNull();
+  // Released before the storage closes: a lock left renewing would outlive this file in the shared test process.
+  await again?.release();
   await store.close();
 });
 

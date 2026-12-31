@@ -113,21 +113,31 @@ export async function acquireLock(
   if (lease === null) return null;
   const held = lease;
   const controller = new AbortController();
-  // Renewed three times per ttl, so one slow renewal does not lose the lock.
+  const lost = (reason: unknown): void => {
+    // Once lost, another holder may have the lock: renewing again could steal it back, and a closed storage
+    // would fail on every tick.
+    stopRenewing();
+    controller.abort(reason);
+  };
+  // Renewed three times per ttl, so one slow renewal does not lose the lock. The renewal runs inside a promise
+  // chain, so a driver that throws instead of rejecting (SQLite after its database closed) aborts the signal
+  // rather than escaping the timer as an uncaught error that would take the process down.
   const timer = setInterval(() => {
-    held.renew(ttl).then(
-      (kept) => {
-        if (!kept) controller.abort(new Error(`lock ${name} was lost`));
-      },
-      (error: unknown) => {
-        controller.abort(error);
-      },
-    );
+    Promise.resolve(ttl)
+      .then((more) => held.renew(more))
+      .then(
+        (kept) => {
+          if (!kept) lost(new Error(`lock ${name} was lost`));
+        },
+        (error: unknown) => {
+          lost(error);
+        },
+      );
   }, ttl / 3);
   timer.unref();
-  const stopRenewing = (): void => {
+  function stopRenewing(): void {
     clearInterval(timer);
-  };
+  }
   return {
     fence: held.fence,
     signal: controller.signal,
