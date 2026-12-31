@@ -25,6 +25,8 @@ Channels:
 
 Without the option, there is one console channel. Errors the framework catches (server errors, failed tasks, real-time subscribers, background cache refreshes) go through the same logger.
 
+With [`telemetry`](/guides/observability#logs) exporting over OTLP, every record from the `logging` level up also goes to the collector as an OpenTelemetry log record, in the trace of the request that logged it, whichever channels it was written to.
+
 ## Options
 
 | Field | Type | Default | Meaning |
