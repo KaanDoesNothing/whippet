@@ -64,6 +64,21 @@ export interface FinishedSpan {
   readonly links: readonly { readonly context: SpanContext; readonly attributes: Attributes }[];
   /** 0 unset, 1 ok, 2 error, as in OTLP. */
   readonly status: { readonly code: 0 | 1 | 2; readonly message?: string };
+  /** The library that made the span, when it is not Whippet: a tracer of `@opentelemetry/api` (decision 0831). */
+  readonly scope?: SpanScope;
+}
+
+/**
+ * The instrumentation scope of a span: the name and version a library passed to `trace.getTracer()`.
+ *
+ * @example
+ * ```ts
+ * const scope: SpanScope = { name: "@prisma/instrumentation", version: "6.0.0" };
+ * ```
+ */
+export interface SpanScope {
+  readonly name: string;
+  readonly version?: string;
 }
 
 /**
@@ -79,7 +94,10 @@ export interface Span {
   readonly context: SpanContext;
   readonly recording: boolean;
   setAttribute(key: string, value: AttributeValue): void;
-  addEvent(name: string, attributes?: Attributes): void;
+  /** Adds an event, at `time` (milliseconds since the epoch) or now. */
+  addEvent(name: string, attributes?: Attributes, time?: number): void;
+  /** Links another span after the start, as `addLink` of `@opentelemetry/api` does. */
+  addLink(context: SpanContext, attributes?: Attributes): void;
   /** Marks the span failed and adds an `exception` event (type, message without credentials, stack). */
   recordError(error: unknown): void;
   setStatus(code: 0 | 1 | 2, message?: string): void;
@@ -106,6 +124,8 @@ export interface StartSpanOptions {
   /** The trace id of a new trace; random when absent. */
   readonly traceId?: string;
   readonly startTime?: number;
+  /** The library that makes the span; Whippet's own spans leave it out. */
+  readonly scope?: SpanScope;
 }
 
 /**
@@ -200,6 +220,7 @@ const NOOP_SPAN = (context: SpanContext): Span => ({
   recording: false,
   setAttribute: () => undefined,
   addEvent: () => undefined,
+  addLink: () => undefined,
   recordError: () => undefined,
   setStatus: () => undefined,
   updateName: () => undefined,
@@ -240,9 +261,12 @@ export function startSpan(name: string, options: StartSpanOptions = {}): Span | 
   const startTime = options.startTime ?? now();
   let ended = false;
   let spanName = name;
-  const addEvent = (eventName: string, eventAttributes: Attributes = {}): void => {
-    if (!ended && events.length < MAX_EVENTS)
-      events.push({ name: eventName, time: now(), attributes: eventAttributes });
+  const links: { context: SpanContext; attributes: Attributes }[] = (options.links ?? []).map((link) => ({
+    context: link,
+    attributes: {},
+  }));
+  const addEvent = (eventName: string, eventAttributes: Attributes = {}, time = now()): void => {
+    if (!ended && events.length < MAX_EVENTS) events.push({ name: eventName, time, attributes: eventAttributes });
   };
   return {
     context,
@@ -251,6 +275,9 @@ export function startSpan(name: string, options: StartSpanOptions = {}): Span | 
       if (!ended) attributes[key] = typeof value === "string" ? cut(value) : value;
     },
     addEvent,
+    addLink(link, linkAttributes = {}) {
+      if (!ended && links.length < MAX_EVENTS) links.push({ context: link, attributes: linkAttributes });
+    },
     recordError(error) {
       const type = error instanceof Error ? error.name : typeof error;
       const message = safeText(error instanceof Error ? error.message : String(error));
@@ -281,8 +308,9 @@ export function startSpan(name: string, options: StartSpanOptions = {}): Span | 
         endTime,
         attributes,
         events,
-        links: (options.links ?? []).map((link) => ({ context: link, attributes: {} })),
+        links,
         status,
+        ...(options.scope === undefined ? {} : { scope: options.scope }),
       });
     },
   };

@@ -9,6 +9,7 @@ import { encodeLogs, exportedLog, type ExportedLog } from "./logs";
 import { collectMetrics, setMetricsEnabled } from "./metrics";
 import { encodeMetrics, encodeSpans } from "./otlp";
 import { LOGS_REQUEST, METRICS_REQUEST, TRACES_REQUEST } from "./otlp-proto";
+import { registerOtelApi, type ApiLoader } from "./otel-register";
 import { instrumentFetch } from "./outgoing";
 import type { ProtoMessage } from "./protobuf";
 import { activeSpan, setPipeline, type Attributes, type FinishedSpan } from "./tracer";
@@ -50,6 +51,8 @@ export interface StartTelemetryOptions {
   readonly logLevel?: LogLevel;
   /** For tests: where exports are sent. */
   readonly fetch?: (url: string, init: RequestInit) => Promise<Response>;
+  /** For tests: how `@opentelemetry/api` is loaded when `otelApi` is on. */
+  readonly otelApi?: { readonly load: ApiLoader };
 }
 
 /** How many spans the DevTools keep. */
@@ -95,6 +98,8 @@ export function processResource(resource: Attributes, env = Bun.env): Attributes
 }
 
 let running: TelemetryRuntime | null = null;
+/** Settles once the last stopped setup has unregistered its `@opentelemetry/api` bridge. */
+let bridgeReleased: Promise<void> = Promise.resolve();
 
 /**
  * Starts telemetry from a checked config; a running setup of an earlier plugin in this process is stopped first.
@@ -173,6 +178,12 @@ export function startTelemetry(
   });
   setMetricsEnabled(config?.metrics ?? false);
   const restoreFetch = instrumentFetch();
+  // `@opentelemetry/api` is imported only here, only when asked for (decision 0830).
+  // A setup stopped just before (a reloaded plugin) unregisters first, or this one would find its globals taken.
+  const otelApi =
+    config?.otelApi === true
+      ? bridgeReleased.then(() => registerOtelApi({ warn: options.warn, ...options.otelApi }))
+      : null;
   let metrics: BatchExporter<number> | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
   if (config?.metricsExport === true) {
@@ -202,16 +213,19 @@ export function startTelemetry(
   }
   const runtime: TelemetryRuntime = {
     async flush() {
+      await otelApi;
       await Promise.all([spans?.flush(), logs?.flush()]);
     },
     async stop() {
       if (running === runtime) running = null;
       if (timer !== null) clearInterval(timer);
+      // Everything up to the first `await` runs before a setup started right after this one (a reloaded plugin).
       setPipeline(null);
       setMetricsEnabled(false);
       if (logs !== null) setLogTap(null);
       restoreFetch();
-      await Promise.all([spans?.shutdown(), metrics?.shutdown(), logs?.shutdown()]);
+      if (otelApi !== null) bridgeReleased = otelApi.then((unregister) => unregister?.());
+      await Promise.all([bridgeReleased, spans?.shutdown(), metrics?.shutdown(), logs?.shutdown()]);
     },
   };
   running = runtime;
