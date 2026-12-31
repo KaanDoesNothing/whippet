@@ -10,6 +10,9 @@ import { SpanKind, now, startSpan, runInSpan, tracingOn, withSpan } from "./trac
 
 const off = (): boolean => !tracingOn() && !metricsOn();
 
+/** The answers of {@link sourceFile} for one working directory. */
+let sourceFiles: { readonly cwd: string; readonly names: Map<string, string> } = { cwd: "", names: new Map() };
+
 /**
  * A source file as spans name it: relative to the working directory, with forward slashes, so traces do not carry
  * the server's directory layout.
@@ -20,8 +23,17 @@ const off = (): boolean => !tracingOn() && !metricsOn();
  * ```
  */
 export function sourceFile(file: string): string {
-  const rel = relative(process.cwd(), file);
-  return (rel.startsWith("..") || isAbsolute(rel) ? basename(file) : rel).split(sep).join("/");
+  // Every page request names its files, telemetry on or off, so each answer is kept: the files are the app's own,
+  // a bounded set, and the cache starts over when the working directory changes (decision 0810).
+  const cwd = process.cwd();
+  if (cwd !== sourceFiles.cwd) sourceFiles = { cwd, names: new Map() };
+  let name = sourceFiles.names.get(file);
+  if (name === undefined) {
+    const rel = relative(cwd, file);
+    name = (rel.startsWith("..") || isAbsolute(rel) ? basename(file) : rel).split(sep).join("/");
+    sourceFiles.names.set(file, name);
+  }
+  return name;
 }
 
 /** Database systems by dialect, as OpenTelemetry's `db.system.name` names them. */

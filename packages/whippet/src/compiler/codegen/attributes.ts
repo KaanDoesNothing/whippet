@@ -53,12 +53,42 @@ function toggle(className: string, condition: Code): string {
   return `${js(condition)} ? ${JSON.stringify(className)} : null`;
 }
 
+const PLAIN_CLASS = /^[\w-]+$/;
+
+/**
+ * Writes a class attribute of literal classes and toggles without a runtime call, when that gives what
+ * `$w.classAttr` would (decision 0810): the toggles' names are plain, differ from each other and from the literal
+ * classes, so nothing is deduplicated or escaped. With literal classes the attribute is always written and each toggle
+ * adds ` name`; a single toggle alone writes the whole attribute or nothing. Returns false, writing nothing, otherwise.
+ */
+function inlineToggles(
+  w: Writer,
+  classHtml: string,
+  toggles: readonly { readonly className: string; readonly expression: Code }[],
+): boolean {
+  const statics = classHtml === "" ? [] : classHtml.split(" ");
+  const names = toggles.map((item) => item.className);
+  const distinct = new Set([...statics, ...names]).size === statics.length + names.length;
+  if (!distinct || !names.every((name) => PLAIN_CLASS.test(name))) return false;
+  if (statics.length === 0) {
+    const only = toggles.length === 1 ? toggles[0] : undefined;
+    if (only === undefined) return false;
+    expr(w, `(${js(only.expression)} ? ${JSON.stringify(` class="${only.className}"`)} : "")`);
+    return true;
+  }
+  html(w, ` class="${classHtml}`);
+  for (const item of toggles) expr(w, `(${js(item.expression)} ? ${JSON.stringify(` ${item.className}`)} : "")`);
+  html(w, '"');
+  return true;
+}
+
 /** Attributes for an element without a spread. Class and style parts merge into one attribute each. */
 function emitPlain(w: Writer, element: Element): void {
   const classLiterals: string[] = element.classes.map((name) => attributeLiteral(name));
   // Decision 0007: shorthand, then the class value, then toggles, whatever order they are written in.
   const classValues: string[] = [];
   const toggles: string[] = [];
+  const toggleNodes: { readonly className: string; readonly expression: Code }[] = [];
   const styleLiterals: string[] = [];
   const styleEntries: string[] = [];
   // Output order: shorthand class and id first, then attributes as written; merged class and style sit
@@ -78,6 +108,7 @@ function emitPlain(w: Writer, element: Element): void {
         break;
       case "ClassToggle":
         toggles.push(toggle(attribute.className, attribute.expression));
+        toggleNodes.push(attribute);
         place("class");
         break;
       case "StyleProperty":
@@ -123,7 +154,8 @@ function emitPlain(w: Writer, element: Element): void {
   for (const slot of order) {
     if (slot === "class") {
       if (classParts.length === 0) html(w, classHtml === "" ? "" : ` class="${classHtml}"`);
-      else expr(w, `$w.classAttr(${JSON.stringify(classHtml)}, [${classParts.join(", ")}])`);
+      else if (classValues.length > 0 || !inlineToggles(w, classHtml, toggleNodes))
+        expr(w, `$w.classAttr(${JSON.stringify(classHtml)}, [${classParts.join(", ")}])`);
     } else if (slot === "style") {
       if (styleEntries.length === 0) html(w, styleHtml === "" ? "" : ` style="${styleHtml}"`);
       else expr(w, `$w.styleAttr(${JSON.stringify(styleHtml)}, [${styleEntries.join(", ")}])`);
