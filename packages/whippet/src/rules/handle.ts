@@ -215,6 +215,7 @@ export async function answerCached(
     staleMaxAge: cache.staleMaxAge,
     // HEAD answers have no body worth keeping; only a GET fills the cache.
     shouldStore: (stored) => stored !== null && request.method === "GET",
+    name: "page",
     ...(options.log === undefined ? {} : { log: options.log }),
   });
   if (fresh.response !== null) return withState(fresh.response, "bypass");

@@ -7,6 +7,7 @@ import { SQL, type TransactionSQL } from "bun";
 import type { SQLQueryBindings } from "bun:sqlite";
 import type { AppDatabase } from "../db/index";
 import type { Dialect } from "./sql";
+import { traceQuery } from "../telemetry/instrument";
 
 /**
  * One row as the database returned it.
@@ -78,7 +79,8 @@ export function sqliteDriver(database: AppDatabase): Driver {
     dialect: "sqlite",
     async all(text, params) {
       if (!inside) await gate;
-      return run(text, params);
+      // A client span named by the statement's summary, never its text or values (decision 0728).
+      return traceQuery("sqlite", text, () => Promise.resolve(run(text, params)));
     },
     async exec(text) {
       if (!inside) await gate;
@@ -142,7 +144,7 @@ export function postgresDriver(url: string): Driver {
   const wrap = (client: Client, inside: TransactionSQL | null): Driver => ({
     dialect: "postgres",
     async all(text, params) {
-      const rows: unknown = await client.unsafe(text, [...params]);
+      const rows: unknown = await traceQuery("postgres", text, () => client.unsafe(text, [...params]));
       // `unsafe` resolves to the rows, an array of plain objects, with the result's metadata on it.
       return Array.isArray(rows) ? [...(rows as RawRow[])] : [];
     },

@@ -36,6 +36,12 @@ import { healthCheck, type Readiness } from "./server/health";
 import { overloadGate } from "./server/overload";
 import { isDraining } from "./server/readiness";
 import { logger, requestId } from "./log/index";
+import { telemetryConfig, type TelemetryOptions } from "./telemetry/config";
+import { metricsEndpoint } from "./telemetry/endpoint";
+import { noteStatus, requestFinished, requestStarted, traceFields } from "./telemetry/http";
+import { gauge } from "./telemetry/metrics";
+import { startTelemetry } from "./telemetry/runtime";
+import { jobsState } from "./jobs/state";
 import { maintenanceGate } from "./maintenance/gate";
 import { maintenanceStorage } from "./maintenance/state";
 import type { PageStyles } from "./server/head";
@@ -195,6 +201,17 @@ export interface BaseOptions extends EngineOptions {
   readonly uploads?: UploadsOptions;
   /** Hide error details from responses. Defaults to `NODE_ENV === "production"`. */
   readonly production?: boolean;
+  /**
+   * OpenTelemetry traces and metrics (decisions 0720 to 0729): `serviceName`, the `exporter` (`"otlp"`, `"console"`
+   * or `false`), the collector `endpoint` and `headers`, the `sampleRate`, and `metrics` (`endpoint: true` answers
+   * `<path>/metrics` for Prometheus). `OTEL_*` environment variables win. Off when absent.
+   *
+   * @example
+   * ```ts
+   * defineConfig({ telemetry: { serviceName: "shop", endpoint: "http://otel-collector:4318" } });
+   * ```
+   */
+  readonly telemetry?: TelemetryOptions | boolean;
   /**
    * Receives server errors together with the id shown to the user. Defaults to an `error` record through the
    * `logging` channels, with the id as `requestId`; set `logging` rather than this to choose where errors go.
@@ -639,6 +656,29 @@ export function whippet(options: WhippetOptions) {
     buildId: () => live.buildId,
     ...(i18n === null ? {} : { pathOf: (path: string) => splitLocale(path, i18n.config).path }),
   });
+  // Traces and metrics (decision 0724); `whippet dev` records spans for the DevTools waterfall without exporting.
+  const telemetryOptions = telemetryConfig(options.telemetry, Bun.env);
+  const telemetry = startTelemetry(telemetryOptions, {
+    warn: (message) => {
+      engine.log.warn(message);
+    },
+    info: (message, fields) => {
+      engine.log.info(message, fields);
+    },
+    devtools: tracing(),
+    redact: options.logging?.redact ?? [],
+  });
+  if (telemetryOptions?.metrics === true) {
+    gauge("whippet.live.connections", { description: "Open push streams.", unit: "{connection}" }, () => [
+      { value: realtime?.open ?? 0 },
+    ]);
+    gauge("whippet.jobs.queue.depth", { description: "Jobs by state.", unit: "{job}" }, async () =>
+      Object.entries(await jobsState().backend.counts()).map(([state, value]) => ({
+        value,
+        attributes: { "whippet.job.state": state },
+      })),
+    );
+  }
   // Origins `fetch` lines may call, also allowed in the policy's `connect-src` (decision 0507).
   const apiBase: unknown = Reflect.get(engine.config.public, "apiBase");
   const allowedOrigins = fetchOrigins(options.fetch, apiBase);
@@ -749,7 +789,7 @@ export function whippet(options: WhippetOptions) {
     // `ctx.log`: the app's logger with the request id (decision 0584); a context field named `log` wins.
     if (!Object.hasOwn(context, "log")) {
       Object.defineProperty(context, "log", {
-        value: engine.log.child({ requestId: requestId(request.request) }),
+        value: engine.log.child({ requestId: requestId(request.request), ...traceFields(request.request) }),
         enumerable: false,
       });
     }
@@ -785,6 +825,13 @@ export function whippet(options: WhippetOptions) {
   if (options.health === true) {
     const health = healthCheck(actionPath, () => live.buildId, readiness);
     plugin.onRequest(({ request }) => health(request) ?? undefined);
+  }
+  // Prometheus metrics, with a bearer token or from the machine itself only (decision 0726).
+  if (telemetryOptions?.endpoint === true) {
+    const metrics = metricsEndpoint(`${actionPath}/metrics`, telemetryOptions.token);
+    plugin.onRequest(
+      ({ request, server }) => metrics(request, server?.requestIP(request)?.address ?? null) ?? undefined,
+    );
   }
   if (crossSite) plugin.onRequest(({ request }) => crossSite(request));
   // A form post states its length and stays under `uploads.maxRequestSize`, before Elysia reads it (decision 0453).
@@ -839,6 +886,22 @@ export function whippet(options: WhippetOptions) {
       overload.leave(request);
     });
   }
+  // The request's span and metrics (decision 0723), after every hook that answers files, scripts and refusals, so
+  // only routed requests are traced. It ends when Elysia reports the response.
+  if (telemetry !== null) {
+    plugin.onRequest(({ request }) => {
+      requestStarted(request);
+    });
+    plugin.onAfterResponse({ as: "global" }, (context) => {
+      requestFinished({
+        request: context.request,
+        route: context.route,
+        set: context.set,
+        responseValue: Reflect.get(context, "responseValue"),
+        code: Reflect.get(context, "code"),
+      });
+    });
+  }
   // Pages, errors and the app's own responses; the files answered above compress themselves (decision 0252).
   if (compress) {
     plugin.mapResponse({ as: "global" }, ({ request, responseValue }) =>
@@ -847,49 +910,55 @@ export function whippet(options: WhippetOptions) {
   }
   const app = plugin
     .onError({ as: "global" }, async ({ error, code, request, cookie, headers, set, server, path }) => {
-      if (isRedirect(error)) return redirectResponse(error);
-      // Everything under /api answers in JSON once the app has server routes (decision 0213).
-      if ((apiTable !== null || blueprints.length > 0) && isApiPath(new URL(request.url).pathname)) {
-        return apiError(error, code, { production, log });
+      const answer = await answerError();
+      // The status this hook answered with, which the end-of-response hook cannot see (decision 0723).
+      if (telemetry !== null && answer instanceof Response) noteStatus(request, answer.status);
+      return answer;
+      async function answerError(): Promise<Response | undefined> {
+        if (isRedirect(error)) return redirectResponse(error);
+        // Everything under /api answers in JSON once the app has server routes (decision 0213).
+        if ((apiTable !== null || blueprints.length > 0) && isApiPath(new URL(request.url).pathname)) {
+          return apiError(error, code, { production, log });
+        }
+        if (isForbidden(error)) return htmlResponse(FORBIDDEN_PAGE, 403);
+        if (error instanceof InvalidQuery) return htmlResponse(BAD_REQUEST_PAGE, 400);
+        const unrouted =
+          code === "NOT_FOUND" && table !== null && (request.method === "GET" || request.method === "HEAD");
+        // A request that matched no route never reached `resolve`, so its context is built here.
+        const contextOf = async (): Promise<ResolvedContext> => {
+          const found = contexts.get(request);
+          if (found !== undefined) return found;
+          // Elysia leaves `cookie` undefined for a request that matched no route, whatever its type says.
+          const jar = (cookie as typeof cookie | undefined) ?? (await parseCookie(set, request.headers.get("cookie")));
+          return resolveRequest({ request, cookie: jar, headers, set, server, path });
+        };
+        if (isNotFound(error) || unrouted) {
+          return notFoundResponse(table, request, await contextOf(), pageStyles.styles, i18n, site);
+        }
+        if (!isServerFault(code)) return;
+        // The nearest error.whip answers in development too, with the error's message (decision 0213).
+        const localized = i18n === null ? null : localeOfPath(new URL(request.url).pathname, i18n.config, site);
+        const pagePath = localized?.path ?? new URL(request.url).pathname;
+        const custom = table !== null && errorPageFor(table, pagePath) !== null ? table : null;
+        if (!production && custom === null) return;
+        // The request id, so the id on the error page finds the request's log records too (decision 0584).
+        const id = requestId(request);
+        log(error, id);
+        const props = errorProps(error, id, production);
+        const page =
+          custom === null
+            ? null
+            : await contextOf()
+                .then((context) =>
+                  inLocale(request, () =>
+                    errorPageResponse(custom, request, context, pageStyles.styles, props, site, localized),
+                  ),
+                )
+                .catch(() => null);
+        if (page !== null) return page;
+        if (!production) return;
+        return htmlResponse(errorPage(id), 500);
       }
-      if (isForbidden(error)) return htmlResponse(FORBIDDEN_PAGE, 403);
-      if (error instanceof InvalidQuery) return htmlResponse(BAD_REQUEST_PAGE, 400);
-      const unrouted =
-        code === "NOT_FOUND" && table !== null && (request.method === "GET" || request.method === "HEAD");
-      // A request that matched no route never reached `resolve`, so its context is built here.
-      const contextOf = async (): Promise<ResolvedContext> => {
-        const found = contexts.get(request);
-        if (found !== undefined) return found;
-        // Elysia leaves `cookie` undefined for a request that matched no route, whatever its type says.
-        const jar = (cookie as typeof cookie | undefined) ?? (await parseCookie(set, request.headers.get("cookie")));
-        return resolveRequest({ request, cookie: jar, headers, set, server, path });
-      };
-      if (isNotFound(error) || unrouted) {
-        return notFoundResponse(table, request, await contextOf(), pageStyles.styles, i18n, site);
-      }
-      if (!isServerFault(code)) return;
-      // The nearest error.whip answers in development too, with the error's message (decision 0213).
-      const localized = i18n === null ? null : localeOfPath(new URL(request.url).pathname, i18n.config, site);
-      const pagePath = localized?.path ?? new URL(request.url).pathname;
-      const custom = table !== null && errorPageFor(table, pagePath) !== null ? table : null;
-      if (!production && custom === null) return;
-      // The request id, so the id on the error page finds the request's log records too (decision 0584).
-      const id = requestId(request);
-      log(error, id);
-      const props = errorProps(error, id, production);
-      const page =
-        custom === null
-          ? null
-          : await contextOf()
-              .then((context) =>
-                inLocale(request, () =>
-                  errorPageResponse(custom, request, context, pageStyles.styles, props, site, localized),
-                ),
-              )
-              .catch(() => null);
-      if (page !== null) return page;
-      if (!production) return;
-      return htmlResponse(errorPage(id), 500);
     })
     .resolve({ as: "global" }, async ({ request, cookie, headers, set, server, path }) => {
       const context = await resolveRequest({ request, cookie, headers, set, server, path });
@@ -1088,6 +1157,7 @@ export function whippet(options: WhippetOptions) {
   app.onStop(async () => {
     stopping = true;
     await engine.stop();
+    await telemetry?.stop();
     await realtime?.close();
   });
   return app;

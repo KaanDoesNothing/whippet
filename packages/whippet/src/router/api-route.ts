@@ -12,6 +12,7 @@ import type { ApiEntry } from "./api-scan";
 import { runMiddleware, withHeaders } from "./middleware";
 import { validator, type Validator } from "./page";
 import { parseSize, type SizeString } from "../server/size";
+import { sourceFile, traced } from "../telemetry/instrument";
 
 /** Path parameters before validation. */
 export type RawParams = Readonly<Record<string, string | undefined>>;
@@ -389,6 +390,10 @@ export async function handleApi(entry: ApiEntry, input: ApiRequest): Promise<Res
     notFound: throwNotFound,
   };
   // The handler's declared types are what its schemas produced; `never` parameters accept the validated context.
-  const result = await handler.handler(context as ApiContext<never, never, never>);
+  const result = await traced(
+    "handler",
+    { "http.route": entry.path, "code.file.path": sourceFile(entry.file) },
+    async () => handler.handler(context as ApiContext<never, never, never>),
+  );
   return withHeaders(toResponse(result), headers);
 }

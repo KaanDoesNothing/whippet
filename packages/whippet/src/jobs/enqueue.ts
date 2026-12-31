@@ -6,6 +6,7 @@ import type { Static, TSchema } from "elysia";
 import { assertJson } from "../live/json";
 import { parseDuration, type DurationString } from "../session/duration";
 import { checkQueueName, type Job } from "./define";
+import { traceEnqueue } from "../telemetry/instrument";
 import { jobsState } from "./state";
 
 /**
@@ -110,17 +111,21 @@ export async function enqueue<S extends TSchema>(
   state.queues.add(queue);
   await state.loading;
   const now = clock();
-  const result = await state.backend.add(
-    {
-      name: job.name,
-      queue,
-      payload,
-      priority,
-      maxAttempts: job.maxAttempts,
-      runAt: now + delayMs(options.delay),
-      key: options.key ?? null,
-    },
-    now,
+  // A producer span; its traceparent is stored with the job so the run links back to it (decision 0728).
+  const result = await traceEnqueue(job.name, queue, (trace) =>
+    state.backend.add(
+      {
+        name: job.name,
+        queue,
+        payload,
+        priority,
+        maxAttempts: job.maxAttempts,
+        runAt: now + delayMs(options.delay),
+        key: options.key ?? null,
+        ...(trace === undefined ? {} : { trace }),
+      },
+      now,
+    ),
   );
   for (const wake of state.wakers) wake();
   return result;

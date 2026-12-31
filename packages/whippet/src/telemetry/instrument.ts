@@ -1,0 +1,233 @@
+/**
+ * The framework's own spans and metrics (decision 0728), one helper per place it instruments: database queries,
+ * `cached()` lookups, jobs (queued and run, linked by `traceparent` in the job), emails, live actions, middleware,
+ * `@route` loads, render and server routes. Each helper is one check and a direct call while telemetry is off.
+ */
+import { basename, isAbsolute, relative, sep } from "node:path";
+import { formatTraceparent, parseTraceparent } from "./context";
+import { counter, histogram, metricsOn } from "./metrics";
+import { SpanKind, now, startSpan, runInSpan, tracingOn, withSpan } from "./tracer";
+
+const off = (): boolean => !tracingOn() && !metricsOn();
+
+/**
+ * A source file as spans name it: relative to the working directory, with forward slashes, so traces do not carry
+ * the server's directory layout.
+ *
+ * @example
+ * ```ts
+ * sourceFile("/srv/app/app/pages/index.whip"); // "app/pages/index.whip" when run from /srv/app
+ * ```
+ */
+export function sourceFile(file: string): string {
+  const rel = relative(process.cwd(), file);
+  return (rel.startsWith("..") || isAbsolute(rel) ? basename(file) : rel).split(sep).join("/");
+}
+
+/** Database systems by dialect, as OpenTelemetry's `db.system.name` names them. */
+const DB_SYSTEMS = { sqlite: "sqlite", postgres: "postgresql" } as const;
+
+/**
+ * The operation and table of a SQL statement, never its values: `SELECT users`. The table is the first one after
+ * `FROM`, `INTO`, `UPDATE` or `TABLE`.
+ *
+ * @example
+ * ```ts
+ * querySummary('SELECT * FROM "users" WHERE id = ?'); // { operation: "SELECT", collection: "users", summary: "SELECT users" }
+ * ```
+ */
+export function querySummary(text: string): {
+  readonly operation: string;
+  readonly collection: string | null;
+  readonly summary: string;
+} {
+  const clean = text.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, " ").trim();
+  const operation = (/^[a-z]+/i.exec(clean)?.[0] ?? "SQL").toUpperCase();
+  const pattern =
+    operation === "INSERT"
+      ? /\binto\s+([`"[]?[\w.]+)/i
+      : operation === "UPDATE"
+        ? /^update\s+(?:or\s+\w+\s+)?([`"[]?[\w.]+)/i
+        : /\b(?:from|table|into)\s+(?:if\s+(?:not\s+)?exists\s+)?([`"[]?[\w.]+)/i;
+  const collection = pattern.exec(clean)?.[1]?.replace(/^[`"[]/, "") ?? null;
+  return { operation, collection, summary: collection === null ? operation : `${operation} ${collection}` };
+}
+
+const dbDuration = () =>
+  histogram("db.client.operation.duration", {
+    description: "Duration of database client operations.",
+    unit: "s",
+    bounds: [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5, 10],
+  });
+
+/**
+ * Runs one database statement in a client span named by its summary, and records its duration. The statement's
+ * text and parameters are never recorded (decision 0728).
+ *
+ * @example
+ * ```ts
+ * const rows = await traceQuery("sqlite", text, () => run(text, params));
+ * ```
+ */
+export async function traceQuery<T>(dialect: "sqlite" | "postgres", text: string, run: () => Promise<T>): Promise<T> {
+  if (off()) return run();
+  const { operation, collection, summary } = querySummary(text);
+  const attributes = {
+    "db.system.name": DB_SYSTEMS[dialect],
+    "db.operation.name": operation,
+    ...(collection === null ? {} : { "db.collection.name": collection }),
+  };
+  const started = now();
+  let failed: string | null = null;
+  try {
+    return await withSpan(
+      summary,
+      { kind: SpanKind.client, attributes: { ...attributes, "db.query.summary": summary } },
+      run,
+    );
+  } catch (error) {
+    failed = error instanceof Error ? error.name : "Error";
+    throw error;
+  } finally {
+    if (metricsOn()) {
+      dbDuration().record(
+        (now() - started) / 1000,
+        failed === null ? attributes : { ...attributes, "error.type": failed },
+      );
+    }
+  }
+}
+
+const cacheLookups = () =>
+  counter("whippet.cache.lookups", { description: "cached() and page cache lookups by result.", unit: "{lookup}" });
+
+/**
+ * Runs a cache read-or-compute in a span named `cache <name>`; `run` reports the result.
+ *
+ * @example
+ * ```ts
+ * const value = await traceCache("user", async (result) => { ...; result("hit"); return value; });
+ * ```
+ */
+export function traceCache<T>(name: string, run: (result: (state: string) => void) => Promise<T>): Promise<T> {
+  if (off()) return run(() => undefined);
+  return withSpan(`cache ${name}`, { attributes: { "whippet.cache.name": name } }, (span) =>
+    run((state) => {
+      span?.setAttribute("whippet.cache.result", state);
+      if (metricsOn()) cacheLookups().add(1, { "whippet.cache.name": name, "whippet.cache.result": state });
+    }),
+  );
+}
+
+/**
+ * Queues a job in a producer span and hands the trace context to `add`, to store with the job.
+ *
+ * @example
+ * ```ts
+ * const result = await traceEnqueue(job.name, queue, (trace) => backend.add({ ...job, trace }, now));
+ * ```
+ */
+export async function traceEnqueue<T extends { readonly id: string }>(
+  name: string,
+  queue: string,
+  add: (trace: string | undefined) => Promise<T>,
+): Promise<T> {
+  if (!tracingOn()) return add(undefined);
+  return withSpan(
+    `send ${queue}`,
+    {
+      kind: SpanKind.producer,
+      attributes: {
+        "messaging.system": "whippet",
+        "messaging.operation.type": "send",
+        "messaging.operation.name": "enqueue",
+        "messaging.destination.name": queue,
+        "whippet.job.name": name,
+      },
+    },
+    async (span) => {
+      const result = await add(span === undefined ? undefined : formatTraceparent(span.context));
+      span?.setAttribute("messaging.message.id", result.id);
+      return result;
+    },
+  );
+}
+
+const jobsProcessed = () =>
+  counter("whippet.jobs.processed", { description: "Jobs run, by job and outcome.", unit: "{job}" });
+const jobDuration = () => histogram("whippet.jobs.duration", { description: "How long a job run took.", unit: "s" });
+
+/**
+ * Runs a job in a consumer span of a new trace, linked to the span that queued it (decision 0728), and counts the
+ * outcome: `done`, `retried` or `failed`.
+ *
+ * @example
+ * ```ts
+ * return traceJob(record, () => runIt(record));
+ * ```
+ */
+export async function traceJob(
+  record: {
+    readonly id: string;
+    readonly name: string;
+    readonly queue: string;
+    readonly attempts: number;
+    readonly trace?: string | undefined;
+  },
+  run: () => Promise<"done" | "retried" | "failed">,
+): Promise<"done" | "retried" | "failed"> {
+  if (off()) return run();
+  const link = parseTraceparent(record.trace);
+  const span = startSpan(`process ${record.queue}`, {
+    kind: SpanKind.consumer,
+    parent: null,
+    ...(link === null ? {} : { links: [{ ...link, traceState: null }] }),
+    attributes: {
+      "messaging.system": "whippet",
+      "messaging.operation.type": "process",
+      "messaging.destination.name": record.queue,
+      "messaging.message.id": record.id,
+      "whippet.job.name": record.name,
+      "whippet.job.attempt": record.attempts,
+    },
+  });
+  const started = now();
+  let outcome: "done" | "retried" | "failed" = "failed";
+  try {
+    outcome = await runInSpan(span, run);
+    return outcome;
+  } catch (error) {
+    span?.recordError(error);
+    throw error;
+  } finally {
+    span?.setAttribute("whippet.job.outcome", outcome);
+    if (outcome !== "done") span?.setStatus(2, outcome);
+    span?.end();
+    if (metricsOn()) {
+      jobsProcessed().add(1, { "whippet.job.name": record.name, "whippet.job.outcome": outcome });
+      jobDuration().record((now() - started) / 1000, {
+        "whippet.job.name": record.name,
+        "whippet.job.outcome": outcome,
+      });
+    }
+  }
+}
+
+/**
+ * Runs `fn` in an internal span when tracing is on; for loads, render, middleware, live actions, server routes and
+ * email sends.
+ *
+ * @example
+ * ```ts
+ * await traced("render", { "whippet.page": entry.path }, () => render());
+ * ```
+ */
+export function traced<T>(
+  name: string,
+  attributes: Record<string, string | number | boolean>,
+  fn: () => Promise<T>,
+  kind: (typeof SpanKind)[keyof typeof SpanKind] = SpanKind.internal,
+): Promise<T> {
+  if (!tracingOn()) return fn();
+  return withSpan(name, { kind, attributes }, fn);
+}

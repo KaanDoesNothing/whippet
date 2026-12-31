@@ -307,6 +307,8 @@ describe("the app process's data endpoint", () => {
       trace: null,
       routes: { pages: [], api: [], middleware: [] },
       sections: {},
+      // The request's spans for the waterfall (decision 0729): none without a trace.
+      waterfall: [],
     });
     const none = devtoolsData(new Request(url, { headers: { [DEVTOOLS_TOKEN_HEADER]: "t" } }), "t");
     const empty: unknown = await (await none)?.json();
