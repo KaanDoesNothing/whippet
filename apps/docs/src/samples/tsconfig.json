@@ -8,9 +8,13 @@
     "exactOptionalPropertyTypes": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": []
+    // The TypeScript snippets next to the templates (start/server.ts, tooling/route.ts, ...) run on Bun.
+    "types": ["bun"],
+    // An app depends on elysia itself; the docs package does not, so its copy comes from whippet-lang.
+    "paths": { "elysia": ["../../../../packages/whippet/node_modules/elysia"] }
   },
-  "include": ["**/*.whip"],
-  // framework/, tutorial/, testing/ and auto-imports/ are projects of their own, with Bun types and TypeScript files (see lib/typecheck.ts).
-  "exclude": ["framework", "tutorial", "testing", "auto-imports"]
+  "include": ["**/*.whip", "**/*.ts"],
+  // framework/, tutorial/, testing/ and auto-imports/ are projects of their own (see lib/typecheck.ts).
+  // styles/postcss.config.ts imports autoprefixer, a package the reader installs and the docs do not.
+  "exclude": ["framework", "tutorial", "testing", "auto-imports", "styles/postcss.config.ts"]
 }

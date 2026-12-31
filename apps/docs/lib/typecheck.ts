@@ -3,8 +3,8 @@
  * compiled, and the type errors shown on error pages (WHIP5xxx) are the checker's real messages.
  *
  * The samples have their own `src/samples/tsconfig.json`: the repository's config does not include them, and
- * they need only the strict options a new project would have. `src/samples/framework` has its own config with Bun
- * types, for the framework guides, and its TypeScript files are checked as well.
+ * they need only the strict options a new project would have, with Bun types. Its TypeScript snippets are checked
+ * too, as are those of `src/samples/framework` and the other subprojects, which have configs of their own.
  */
 import { join } from "node:path";
 import { check } from "../../../packages/whippet/src/check/index";
