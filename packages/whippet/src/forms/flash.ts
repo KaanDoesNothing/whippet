@@ -29,6 +29,12 @@ const IV_BYTES = 12;
 
 const cookieName = (production: boolean) => (production ? "__Secure-whippet-form" : "whippet-form");
 
+/**
+ * A URL path as a cookie's `Path`. `URL` leaves `;` in a path as it is, and in a `Set-Cookie` header it would end
+ * the attribute, so a path such as `/contact;Domain=example.com` could add attributes (decision 0797).
+ */
+const cookiePath = (url: string): string => new URL(url, "http://localhost").pathname.replaceAll(";", "%3B");
+
 interface Payload extends Submitted {
   /** The form's name, so a page with two forms shows each its own. */
   readonly form: string;
@@ -101,7 +107,7 @@ export async function retryResponse(form: string, to: string, submitted: Submitt
   if (!to.startsWith("/") || to.startsWith("//") || to.includes("\\")) {
     throw new TypeError(`form.retry(result, to): ${JSON.stringify(to)} must be a path on this site, like "/contact".`);
   }
-  const path = new URL(to, "http://localhost").pathname;
+  const path = cookiePath(to);
   const value = await fitting({ form, ...submitted });
   const secure = formSettings().production ? "; Secure" : "";
   return new Response(null, {
@@ -164,7 +170,7 @@ export async function submittedFor(form: string): Promise<Submitted> {
     const value = cookieValue(current.request, name);
     current.opened = value === null ? Promise.resolve(null) : openPayload(value);
     if (value !== null) {
-      const path = new URL(current.request.url).pathname;
+      const path = cookiePath(current.request.url);
       const secure = production ? "; Secure" : "";
       current.headers.append("set-cookie", `${name}=; Path=${path}; Max-Age=0; HttpOnly; SameSite=Lax${secure}`);
       // The page shows one visitor's own values: it must not be stored by a shared cache.

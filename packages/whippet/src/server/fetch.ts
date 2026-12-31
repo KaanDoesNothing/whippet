@@ -130,6 +130,33 @@ function result<T>(state: { data: unknown; pending: boolean; error: FetchError |
   return { ...state, data: state.data as T | null, refresh: () => Promise.resolve() };
 }
 
+/** Redirects a server-side `fetch` line follows, like a browser's limit but smaller: APIs rarely chain them. */
+const MAX_REDIRECTS = 5;
+
+/**
+ * Fetches another origin, following redirects only to origins the line may reach. `redirect: "follow"` would let
+ * a listed API, or an open redirect on it, send the server to any host, a cloud metadata address or `localhost`
+ * included, and the answer would land in the page's payload (decision 0796). Credentials set by the line do not
+ * follow a redirect to another origin, as in browsers.
+ */
+async function fetchListed(target: URL, headers: Headers, allowed: (origin: string) => boolean): Promise<Response> {
+  let url = target;
+  for (let hop = 0; ; hop += 1) {
+    const response = await fetch(url, { headers, redirect: "manual" });
+    const location = response.headers.get("location");
+    if (response.status < 300 || response.status > 399 || location === null) return response;
+    if (hop === MAX_REDIRECTS) throw new Error(`More than ${String(MAX_REDIRECTS)} redirects from ${target.href}.`);
+    const next = new URL(location, url);
+    if (!allowed(next.origin)) {
+      throw new Error(`${url.origin} redirected to ${next.origin}, which is not in the fetch origins of the config.`);
+    }
+    if (next.origin !== url.origin) headers.delete("authorization");
+    // The redirect's own body is not read; a failure to discard it changes nothing.
+    await response.body?.cancel().catch(() => undefined);
+    url = next;
+  }
+}
+
 async function request(running: Running, url: string, options: ReturnType<typeof fetchOptions>): Promise<PayloadEntry> {
   let target: URL;
   try {
@@ -160,7 +187,12 @@ async function request(running: Running, url: string, options: ReturnType<typeof
           // The app's request enters its own data scope; the page keeps its own once it answered.
           keepDataScope(() => running.dispatch(new Request(target, { headers }))),
         )
-      : await fetch(target, { headers, redirect: "follow" });
+      : // The own origin comes from the request's `Host` header, so a redirect may not reach it over the network.
+        await fetchListed(
+          target,
+          headers,
+          (origin) => origin !== own && (origin === base || running.origins.includes(origin)),
+        );
     if (!response.ok) {
       return {
         error: {
