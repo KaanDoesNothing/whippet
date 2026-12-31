@@ -31,7 +31,7 @@ jobs:
       WHIPPET_TEST_POSTGRES_URL: postgres://postgres:whippet@localhost:5432/whippet_test
       WHIPPET_TEST_REDIS_URL: redis://localhost:6379
       # Benchmarks compare with numbers recorded on this runner type (decision 0646).
-      WHIPPET_BENCH_BASELINE: bench/baseline.ci.json
+      WHIPPET_BENCH_BASELINE: bench/baselines/ci
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2

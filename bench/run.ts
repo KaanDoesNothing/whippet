@@ -26,9 +26,21 @@ import { calibrate, measure, type Measurement, type Op } from "./measure";
 import { clearlySlower, medianHalfWidth, type Summary } from "./stats";
 
 const root = join(import.meta.dir, "..");
-// One baseline per kind of machine: relative speeds differ between CPUs even after calibration (decision 0342), so
-// CI compares with a baseline recorded on its own runner type (decision 0646).
-const baselineFile = Bun.env.WHIPPET_BENCH_BASELINE ?? join(import.meta.dir, "baseline.json");
+// One baseline per kind of machine: relative speeds differ between CPUs even after calibration (decision 0342).
+// WHIPPET_BENCH_BASELINE names a file, or a folder holding one file per CPU model (CI, whose runners vary; 0646).
+const cpuSlug = (cpus()[0]?.model ?? "unknown")
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, "-")
+  .replace(/^-|-$/g, "");
+const baselineSetting = Bun.env.WHIPPET_BENCH_BASELINE;
+const perCpu = baselineSetting !== undefined && !baselineSetting.endsWith(".json");
+const defaultBaseline = join(import.meta.dir, "baseline.json");
+const baselineFile =
+  baselineSetting === undefined
+    ? defaultBaseline
+    : perCpu
+      ? join(root, baselineSetting, `${cpuSlug}.json`)
+      : join(root, baselineSetting);
 /** A result this much slower than the baseline (and clearly so) fails `--check`. Do not raise it to pass a check. */
 const tolerance = Number(Bun.env.WHIPPET_BENCH_TOLERANCE ?? 0.25);
 /** Growth of the browser runtime that fails `--check`. Sizes are exact, so the margin is smaller. */
@@ -246,6 +258,13 @@ function judge(current: TimedResult, base: TimedResult): { readonly factor: numb
   return { factor, regressed: factor > 1 + tolerance && clearlySlower(current.relative, base.relative) };
 }
 
+/** The main baseline, read for its sizes only. */
+async function readSizeBaseline(): Promise<Baseline | null> {
+  const file = Bun.file(defaultBaseline);
+  // Written by this script with `--update`.
+  return (await file.exists()) ? ((await file.json()) as Baseline) : null;
+}
+
 async function readBaseline(): Promise<Baseline | null> {
   const file = Bun.file(baselineFile);
   if (!(await file.exists())) return null;
@@ -337,7 +356,10 @@ async function main(): Promise<number> {
 
   const measured = await measureAll(await timedEntries(), baseline);
   const currentSizes = await sizes();
-  const sizeRegressions = compareSizes(currentSizes, baseline);
+  // Sizes are the same on every machine, so they always compare with the main baseline: a per-CPU timing file
+  // (decision 0646) can never raise a size budget on its own.
+  const sizeBaseline = baselineFile === defaultBaseline ? baseline : await readSizeBaseline();
+  const sizeRegressions = compareSizes(currentSizes, sizeBaseline);
   const results: Record<string, Result> = { ...measured.results, ...currentSizes };
 
   if (update) {
@@ -353,6 +375,13 @@ async function main(): Promise<number> {
     return 0;
   }
   if (!check) return 0;
+  if (!baseline && perCpu) {
+    // Timings are only comparable on the CPU model they were recorded on; sizes are the same everywhere.
+    console.log(`bench: no timing baseline for this CPU (${relative(root, baselineFile)}); checking sizes only.`);
+    console.log("bench: record one with the 'Record benchmark baseline' workflow (decision 0646).");
+    for (const line of sizeRegressions) console.error(`bench: ${line}`);
+    return sizeRegressions.length > 0 ? 1 : 0;
+  }
   if (!baseline) {
     console.error("bench: no baseline recorded. Run `bun run bench -- --update` and commit bench/baseline.json.");
     return 1;
