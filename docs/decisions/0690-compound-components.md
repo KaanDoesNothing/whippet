@@ -85,7 +85,7 @@ what exists.
 ## Checks
 
 - WHIP2008: a `children:` line that is not `Name | Name ...`, or that has a default.
-- WHIP3032: a listed name that is not a default import of a `.whip` file, or a `children:` line in a live
+- WHIP3033: a listed name that is not a default import of a `.whip` file, or a `children:` line in a live
   component (an action re-renders without its caller's content); `@children expr` in a live component is WHIP3013
   as `@children` is, and inside a client-rendered block WHIP3026.
 - `whippet check` (WHIP5007): a call in the content of a component with a `children:` line must be one of its parts,

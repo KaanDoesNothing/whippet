@@ -439,7 +439,7 @@ export const errorDocs: readonly ErrorDoc[] = [
     unchecked: null,
   },
   {
-    code: "WHIP3032",
+    code: "WHIP3033",
     summary: "A children: line names something that is not an imported component, or is in a live component.",
     reason: [
       "children: A | B lists the components a compound component's content is made of. Each name must be a component imported from its .whip file, so the content's calls can be recognised and typed.",

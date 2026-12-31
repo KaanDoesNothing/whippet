@@ -121,20 +121,20 @@ describe("parsing", () => {
 });
 
 describe("analysis", () => {
-  test("a part must be a default import of a .whip file (WHIP3032)", () => {
+  test("a part must be a default import of a .whip file (WHIP3033)", () => {
     const source = `@import { Item } from "./parts"\n@import type Rule from "./Rule.whip"\n@props\n  children: Item | Rule | Missing\n`;
     const { diagnostics } = compile(source, { filename: "X.whip", id: "x" });
     expect(diagnostics.map((d) => [d.code, d.span.start.line])).toEqual([
-      ["WHIP3032", 4],
-      ["WHIP3032", 4],
-      ["WHIP3032", 4],
+      ["WHIP3033", 4],
+      ["WHIP3033", 4],
+      ["WHIP3033", 4],
     ]);
   });
 
-  test("a live component cannot have parts (WHIP3032) nor `@children expr` (WHIP3013)", () => {
+  test("a live component cannot have parts (WHIP3033) nor `@children expr` (WHIP3013)", () => {
     const source = `@import Item from "./Item.whip"\n@props\n  children: Item\n@server\n  state n = 0\n\ndiv\n  @children x\n`;
     const codes = compile(source, { filename: "X.whip", id: "x" }).diagnostics.map((d) => d.code);
-    expect(codes).toContain("WHIP3032");
+    expect(codes).toContain("WHIP3033");
     expect(codes).toContain("WHIP3013");
   });
 

@@ -292,7 +292,7 @@ function checkParts(a: Analysis, file: File): void {
   if (file.server !== null) {
     report(
       a,
-      "WHIP3032",
+      "WHIP3033",
       "A live component cannot have a `children:` line: an action re-renders it without its caller's content.",
       parts.span,
       "Pass the parts' data as a prop, or put the parts in a component without `@server`.",
@@ -312,7 +312,7 @@ function checkParts(a: Analysis, file: File): void {
     if (components.has(part.name)) continue;
     report(
       a,
-      "WHIP3032",
+      "WHIP3033",
       `\`${part.name}\` is not a component imported from a .whip file, so it cannot be a part.`,
       part.span,
       `Import it: \`@import ${part.name} from "./${part.name}.whip"\`.`,
