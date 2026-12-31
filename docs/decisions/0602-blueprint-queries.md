@@ -16,5 +16,5 @@
 - **Sort** takes listed columns with an optional `-`; the primary key is appended so pages are stable.
 - **Pages:** `page` from 1 (clamped to the last page by `paginate`), `perPage` from 1 to `maxPerPage` (default 100,
   at most 1000 at startup). A larger page is `400`, not clamped: a client asking for a million rows has a bug.
-- **Fields:** `fields` limits what is answered (default every column); `?fields=` picks among them, and the key is
+- **Fields:** `fields` limits what is answered (default every column, required since [0815](0815-blueprint-fields-required.md)); `?fields=` picks among them, and the key is
   always included. Path ids are read like filters on the key; a wrong kind is `404`.

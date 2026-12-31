@@ -13,6 +13,7 @@ import {
   fetchOptions,
   payloadKey,
   pick,
+  timeoutMs,
   urlText,
   withBase,
   type FetchError,
@@ -141,10 +142,14 @@ function start(r: FetchRoot, spec: FetchSpec, payload: Payload): () => void {
     const request = async (): Promise<void> => {
       let next: { data: unknown } | { error: FetchError };
       try {
+        // The line's own `timeout`, if any, bounds the request too; aborting by it is an error, not a newer request.
+        const limit = timeoutMs(options.timeout);
+        if (limit === null)
+          throw new TypeError(`${JSON.stringify(options.timeout)} is not a duration for \`timeout\`.`);
         const response = await fetch(resolved, {
           headers,
           credentials: options.credentials ?? "same-origin",
-          signal: abort.signal,
+          signal: limit === undefined ? abort.signal : AbortSignal.any([abort.signal, AbortSignal.timeout(limit)]),
         });
         if (!response.ok) {
           next = {

@@ -158,6 +158,11 @@ export interface AnswerCachedOptions {
   /** Whether handling the request set a cookie through Elysia's cookie jar (a session, a flash message). */
   readonly wroteCookie: () => boolean;
   readonly log?: (error: unknown, key: string) => void;
+  /**
+   * Whether the request's host is part of the key: without `site.url` a page may depend on the `Host` header (its
+   * own origin for `fetch` lines, absolute links), so two hosts never share an entry (decision 0817).
+   */
+  readonly byHost?: boolean;
 }
 
 function withState(response: Response, state: CacheState): Response {
@@ -190,8 +195,9 @@ export async function answerCached(
   }
   if (isPersonalRequest(request, cache.ignoreCookies)) return withState(await compute(), "bypass");
   const url = new URL(request.url);
+  const host = options.byHost === true ? `${url.host}\n` : "";
   const variant = Bun.hash(
-    `${options.buildId}\n${requestKey(new Request(url, { method: "GET", headers: request.headers }), cache.varies)}`,
+    `${options.buildId}\n${host}${requestKey(new Request(url, { method: "GET", headers: request.headers }), cache.varies)}`,
   );
   const key = `pages:${pageGroup(url.pathname)}:${variant.toString(36)}`;
   // The fresh response of this request, when it could not be stored; it is still the right answer for it.

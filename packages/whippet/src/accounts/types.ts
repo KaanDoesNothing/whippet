@@ -106,7 +106,9 @@ export interface TokenRecord {
 
 /**
  * Where accounts live. Methods may return values or promises. `createUser` answers `null` when the address is
- * taken (a unique index makes that safe under concurrency). Deleting a user deletes their tokens.
+ * taken (a unique index makes that safe under concurrency). Deleting a user deletes their tokens. Ids are never
+ * reused: use UUIDs or a key that never goes back (SQLite `AUTOINCREMENT`), and keep `createdAt` as it was set, since
+ * sessions also check it to tell a later account under the same id from the deleted one (decision 0818).
  *
  * @example
  * ```ts

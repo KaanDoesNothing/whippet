@@ -70,8 +70,8 @@ function makeApp(extra: Partial<WhippetOptions> = {}, postsOptions: BlueprintOpt
         // `notes` has no policy: every request is refused.
         models: {
           posts: postsOptions,
-          notes: { actions: ["list", "create"], writable: ["text"] },
-          tags: { actions: ["create"], writable: ["name"] },
+          notes: { actions: ["list", "create"], fields: ["text"], writable: ["text"] },
+          tags: { actions: ["create"], fields: ["name"], writable: ["name"] },
         },
       }),
       ...extra,
@@ -403,15 +403,23 @@ describe("defineBlueprints checks at startup", () => {
   test.each([
     [{ actions: [] }, "list at least one"],
     [{ actions: ["destroy"] }, '"destroy" is not an action'],
-    [{ actions: ["list"], filters: ["nope"] }, '"nope" is not a column of posts'],
-    [{ actions: ["list"], sort: ["nope"] }, "blueprints.models.posts.sort"],
+    [{ actions: ["list"], fields: ["title"], filters: ["nope"] }, '"nope" is not a column of posts'],
+    [{ actions: ["list"], fields: ["title"], sort: ["nope"] }, "blueprints.models.posts.sort"],
     [{ actions: ["list"], fields: ["nope"] }, "blueprints.models.posts.fields"],
-    [{ actions: ["create"] }, "List them in `writable`"],
-    [{ actions: ["create"], writable: ["id"] }, '"id" is not a writable column'],
-    [{ actions: ["create"], writable: ["createdAt"] }, '"createdAt" is not a writable column'],
-    [{ actions: ["list"], perPage: 0 }, "perPage"],
-    [{ actions: ["list"], maxPerPage: 5000 }, "maxPerPage"],
-    [{ actions: ["list"], perPage: 50, maxPerPage: 10 }, "over maxPerPage"],
+    [{ actions: ["create"], fields: ["title"] }, "List them in `writable`"],
+    [{ actions: ["create"], fields: ["title"], writable: ["id"] }, '"id" is not a writable column'],
+    [{ actions: ["create"], fields: ["title"], writable: ["createdAt"] }, '"createdAt" is not a writable column'],
+    [{ actions: ["list"], fields: ["title"], perPage: 0 }, "perPage"],
+    [{ actions: ["list"], fields: ["title"], maxPerPage: 5000 }, "maxPerPage"],
+    [{ actions: ["list"], fields: ["title"], perPage: 50, maxPerPage: 10 }, "over maxPerPage"],
+    // Answered columns are listed, never every column by default (decision 0815).
+    [
+      { actions: ["list"] },
+      'blueprints.models.posts.fields: list answer rows, so list the columns a client may read: fields: ["title", "body", "status"]',
+    ],
+    [{ actions: ["show", "delete"] }, "show answer rows"],
+    [{ actions: ["update"], writable: ["title"] }, "update answer rows"],
+    [{ actions: ["create"], writable: ["title"] }, "create answer rows"],
   ])("refuses %j", (options, message) => {
     expect(() => define(options as BlueprintOptions)).toThrow(message);
   });
@@ -423,12 +431,20 @@ describe("defineBlueprints checks at startup", () => {
     const withJson = defineModel("things", { columns: { id: t.Integer(), meta: t.Object({ a: t.String() }) } });
     const things = testData({ things: withJson });
     expect(() =>
-      defineBlueprints({ data: things, models: { things: { actions: ["list"], filters: ["meta"] } } }),
+      defineBlueprints({
+        data: things,
+        models: { things: { actions: ["list"], fields: ["meta"], filters: ["meta"] } },
+      }),
     ).toThrow("JSON column");
   });
 
+  test("a blueprint that only deletes needs no fields; an empty list answers only the key", () => {
+    expect(define({ actions: ["delete"] }).plans[0]?.fields).toEqual(["id"]);
+    expect(define({ actions: ["list"], fields: [] }).plans[0]?.fields).toEqual(["id"]);
+  });
+
   test("returns a frozen descriptor with a policy named after the key", () => {
-    const blueprints = define({ actions: ["list"] });
+    const blueprints = define({ actions: ["list"], fields: ["title"] });
     expect(Object.isFrozen(blueprints)).toBe(true);
     expect(blueprints.plans[0]).toMatchObject({ path: "/api/posts", policy: "posts", perPage: 20, maxPerPage: 100 });
   });

@@ -160,6 +160,8 @@ export function createEngine(
     readonly pathOf?: (path: string) => string;
     readonly env?: Readonly<Record<string, string | undefined>>;
     readonly production?: boolean;
+    /** The page cache keys on the request's host too, because the config has no `site.url` (decision 0817). */
+    readonly cacheByHost?: boolean;
   },
 ): Engine {
   const rules = compileRouteRules(options.routeRules);
@@ -258,6 +260,7 @@ export function createEngine(
         store: store.at("cache"),
         buildId: context.buildId(),
         wroteCookie,
+        byHost: context.cacheByHost === true,
       });
     },
     caches(request) {

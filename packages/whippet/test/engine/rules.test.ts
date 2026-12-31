@@ -202,6 +202,31 @@ describe("request handling", () => {
     expect(other.headers.get("x-whippet-cache")).toBe("MISS");
     expect(await answerCached(null, new Request("http://x/"), text, options)).toBeInstanceOf(Response);
   });
+
+  test("answerCached keys on the host when asked, so a forged Host never fills another host's entry (0817)", async () => {
+    const store = createStorage({ "": memoryDriver() });
+    const cache = { maxAge: 60, swr: true, staleMaxAge: null, varies: [], ignoreCookies: [] };
+    const page = (request: Request) => () =>
+      Promise.resolve(
+        new Response(`<p>${new URL(request.url).host}</p>`, { headers: { "content-type": "text/html" } }),
+      );
+    const get = async (url: string, byHost: boolean) => {
+      const request = new Request(url);
+      const response = await answerCached(cache, request, page(request), {
+        store,
+        buildId: "b",
+        wroteCookie: () => false,
+        byHost,
+      });
+      return { state: response.headers.get("x-whippet-cache"), body: await response.text() };
+    };
+    expect(await get("http://evil.test/p", true)).toEqual({ state: "MISS", body: "<p>evil.test</p>" });
+    expect(await get("http://site.test/p", true)).toEqual({ state: "MISS", body: "<p>site.test</p>" });
+    expect(await get("http://site.test/p", true)).toEqual({ state: "HIT", body: "<p>site.test</p>" });
+    // With `site.url` set the host is left out: pages no longer depend on it.
+    expect((await get("http://a.test/q", false)).state).toBe("MISS");
+    expect(await get("http://b.test/q", false)).toEqual({ state: "HIT", body: "<p>a.test</p>" });
+  });
 });
 
 describe("prerender rules", () => {

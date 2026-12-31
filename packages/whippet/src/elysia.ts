@@ -57,7 +57,7 @@ import { maintenanceStorage } from "./maintenance/state";
 import type { PageStyles } from "./server/head";
 import { htmlResponse, renderPage } from "./server/render";
 import { withFetchScope } from "./server/fetch";
-import { SPA_ENV, fetchOrigins, type FetchConfigOptions } from "./fetch-config";
+import { SPA_ENV, fetchLimits, fetchOrigins, type FetchConfigOptions } from "./fetch-config";
 import { isServerless } from "./serverless";
 import { createPageStyles } from "./styles/page";
 import { createAssetServer } from "./assets/serve";
@@ -327,7 +327,8 @@ export interface BaseOptions extends EngineOptions {
   readonly middleware?: string | readonly string[];
   /**
    * The site's public address, for canonical links and Open Graph URLs in `@whippetHead` and for `/sitemap.xml`
-   * (decisions 0214 and 0215).
+   * (decisions 0214 and 0215). Its origin is also the page's own origin for `fetch` lines; without it the page cache
+   * keys on the request's host (decision 0817).
    */
   readonly site?: SiteOptions;
   /**
@@ -339,7 +340,7 @@ export interface BaseOptions extends EngineOptions {
   /**
    * `fetch` lines in templates (decisions 0500 to 0509): `origins` lists the other origins they may call. The page's
    * own origin and `runtimeConfig.public.apiBase`'s are always allowed; the list is added to the policy's
-   * `connect-src`.
+   * `connect-src`. `timeout` (10 s) and `maxSize` (5 MiB) bound each line on the server (decision 0816).
    */
   readonly fetch?: FetchConfigOptions;
   /**
@@ -665,6 +666,7 @@ export function whippet(options: WhippetOptions) {
   const engine = createEngine(options, {
     root,
     production,
+    cacheByHost: site === null,
     buildId: () => live.buildId,
     ...(i18n === null ? {} : { pathOf: (path: string) => splitLocale(path, i18n.config).path }),
   });
@@ -696,6 +698,9 @@ export function whippet(options: WhippetOptions) {
   // Origins `fetch` lines may call, also allowed in the policy's `connect-src` (decision 0507).
   const apiBase: unknown = Reflect.get(engine.config.public, "apiBase");
   const allowedOrigins = fetchOrigins(options.fetch, apiBase);
+  // Time and size limits of server-side lines (decision 0816); the page's own origin is `site.url`'s (0817).
+  const fetchLimit = fetchLimits(options.fetch);
+  const siteOrigin = site === null ? null : new URL(site).origin;
   const extraHeaders = securityHeaders(options.securityHeaders, allowedOrigins);
   // `whippet build --static --spa` renders every page as a shell (decision 0508).
   const spa = Bun.env[SPA_ENV] === "1";
@@ -1088,6 +1093,9 @@ export function whippet(options: WhippetOptions) {
           origins: allowedOrigins,
           apiBase,
           clientOnly: spa || engine.rules.match(new URL(request.url).pathname).render === "client",
+          ...fetchLimit,
+          // Outside production a line written against the dev server's own address keeps working.
+          ...(siteOrigin === null ? {} : { origin: siteOrigin, requestOrigin: !production }),
         };
         return inAccounts(context, () =>
           engine.answer(request, wroteCookie(set), () =>

@@ -2,6 +2,7 @@
  * What the server and the browser must compute the same way for a `fetch` line (decisions 0503 and 0504): its
  * payload key, its URL against `apiBase`, and the fields `pick` keeps. Pure functions, no DOM, no server APIs.
  */
+import { parseDuration, type DurationString } from "../session/duration";
 
 /** The options of a `fetch` line, as its options object evaluates (decision 0502). */
 export interface FetchOptions<T = unknown> {
@@ -23,6 +24,11 @@ export interface FetchOptions<T = unknown> {
   readonly headers?: Readonly<Record<string, string>>;
   /** Cookies: `"same-origin"` (the default), `"include"` (also to listed origins and forwarded on the server), `"omit"`. */
   readonly credentials?: "same-origin" | "include" | "omit";
+  /**
+   * How long the request may take, in seconds or as a duration string such as `"30s"`. On the server it replaces
+   * `fetch.timeout` (10 s by default); in the browser there is no limit unless it is set (decision 0816).
+   */
+  readonly timeout?: number | DurationString;
 }
 
 /** Why a fetch failed, as the payload and the template see it. Plain JSON, so it survives the payload. */
@@ -109,4 +115,23 @@ export function fetchOptions(value: unknown): FetchOptions {
  */
 export function urlText(value: unknown): string {
   return typeof value === "string" ? value : value instanceof URL ? value.href : "";
+}
+
+/**
+ * A line's `timeout` option in milliseconds: `undefined` when it is not set, `null` when it is not a duration.
+ * Shared by the server and the browser, with the one duration parser of the config (decision 0816).
+ *
+ * @example
+ * ```ts
+ * timeoutMs("30s"); // 30000
+ * ```
+ */
+export function timeoutMs(value: unknown): number | null | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  try {
+    return parseDuration(value, "timeout") * 1000;
+  } catch {
+    return null;
+  }
 }

@@ -34,6 +34,7 @@ type WritableOf<Mo extends AnyModel> = Exclude<keyof InsertOf<Mo> & string, Mo["
  *   actions: ["list", "show", "create"],
  *   filters: ["status"],
  *   sort: ["createdAt"],
+ *   fields: ["title", "body", "createdAt"],
  *   writable: ["title", "body"],
  *   assign: (ctx) => ({ authorId: currentUser(ctx)!.id }),
  * };
@@ -51,7 +52,11 @@ export interface BlueprintOptions<Mo extends AnyModel = AnyModel> {
   readonly filters?: readonly ColumnOf<Mo>[];
   /** Columns a list may be sorted by with `?sort=column` or `?sort=-column`. Default: none. */
   readonly sort?: readonly ColumnOf<Mo>[];
-  /** Columns answered, and those `?fields=` may pick from. Default: every column. */
+  /**
+   * Columns answered, and those `?fields=` may pick from; the primary key is always answered. Required when
+   * `list`, `show`, `create` or `update` is enabled, since they answer rows (decision 0815): no column is
+   * answered by default.
+   */
   readonly fields?: readonly ColumnOf<Mo>[];
   /** Columns `create` and `update` accept; any other field in a body is a 422. Default: none. */
   readonly writable?: readonly WritableOf<Mo>[];
@@ -71,7 +76,10 @@ export interface BlueprintOptions<Mo extends AnyModel = AnyModel> {
  *
  * @example
  * ```ts
- * const options: BlueprintsOptions<{ posts: typeof posts }> = { data: db, models: { posts: { actions: ["list"] } } };
+ * const options: BlueprintsOptions<{ posts: typeof posts }> = {
+ *   data: db,
+ *   models: { posts: { actions: ["list"], fields: ["title"] } },
+ * };
  * ```
  */
 export interface BlueprintsOptions<M extends ModelMap> {
@@ -135,7 +143,7 @@ export interface BlueprintPlan {
  *
  * @example
  * ```ts
- * const blueprints: Blueprints = defineBlueprints({ data: db, models: { posts: { actions: ["list"] } } });
+ * const blueprints: Blueprints = defineBlueprints({ data: db, models: { posts: { actions: ["list"], fields: ["title"] } } });
  * ```
  */
 export interface Blueprints {
@@ -199,6 +207,19 @@ function planOf(name: string, model: AnyModel, table: unknown, options: Blueprin
   const maxPerPage = size(`${name}.maxPerPage`, options.maxPerPage, Math.max(100, perPage), MAX_PER_PAGE);
   if (perPage > maxPerPage) fail(`${name}.perPage`, `${String(perPage)} is over maxPerPage. Lower it.`);
   const fields = namesIn(`${name}.fields`, options.fields, columns, `a column of ${model.name}`);
+  // Every column by default would answer a password hash or an internal note to anyone the policy lets read
+  // (decisions 0798 and 0815), so the answered columns are listed like the writable ones.
+  const answering = ACTIONS.filter((action) => action !== "delete" && actions.has(action));
+  if (answering.length > 0 && options.fields === undefined) {
+    fail(
+      `${name}.fields`,
+      `${answering.join(", ")} answer rows, so list the columns a client may read: fields: [${columns
+        .filter((column) => column !== model.primaryKey)
+        .slice(0, 3)
+        .map((column) => JSON.stringify(column))
+        .join(", ")}]. The primary key is always answered.`,
+    );
+  }
   const key = model.columns.find((column) => column.name === model.primaryKey);
   if (key === undefined) fail(name, `${model.name} has no primary key column.`);
   const properties: Readonly<Record<string, TSchema>> = model.schema.properties;
@@ -215,7 +236,7 @@ function planOf(name: string, model: AnyModel, table: unknown, options: Blueprin
     filters: new Map(filters.map((filter) => [filter, model.columns.find((column) => column.name === filter) ?? key])),
     sort: new Set(namesIn(`${name}.sort`, options.sort, columns, `a column of ${model.name}`)),
     // The key is always answered: a client needs it to address the row.
-    fields: fields.length === 0 ? columns : [...new Set([model.primaryKey, ...fields])],
+    fields: [...new Set([model.primaryKey, ...fields])],
     writable: new Set(writable),
     perPage,
     maxPerPage,
@@ -242,7 +263,13 @@ function planOf(name: string, model: AnyModel, table: unknown, options: Blueprin
  *   blueprints: defineBlueprints({
  *     data: db,
  *     models: {
- *       posts: { actions: ["list", "show", "create"], filters: ["status"], sort: ["createdAt"], writable: ["title"] },
+ *       posts: {
+ *         actions: ["list", "show", "create"],
+ *         filters: ["status"],
+ *         sort: ["createdAt"],
+ *         fields: ["title", "status", "createdAt"],
+ *         writable: ["title"],
+ *       },
  *     },
  *   }),
  * });

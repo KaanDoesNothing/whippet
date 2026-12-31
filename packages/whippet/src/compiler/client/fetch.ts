@@ -19,6 +19,7 @@ export const FETCH_OPTIONS: readonly string[] = [
   "dedupe",
   "headers",
   "credentials",
+  "timeout",
 ];
 
 /** Literal values an option must have when it is written as a literal. */

@@ -1,7 +1,7 @@
 # 0798: Blueprints answer every column unless `fields` is listed (kept, documented)
 
-**Status:** accepted, 2026-12-31. Finding 3 of [0795](0795-request-surface-audit.md). Raised for review; refines the
-docs of [0602](0602-blueprint-queries.md).
+**Status:** superseded by [0815](0815-blueprint-fields-required.md), 2026-12-31: `fields` is now required. Finding 3
+of [0795](0795-request-surface-audit.md). Raised for review; refined the docs of [0602](0602-blueprint-queries.md).
 
 ## Problem
 

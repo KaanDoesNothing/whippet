@@ -4,10 +4,12 @@
  */
 import { describe, expect, test } from "bun:test";
 import {
+  currentUser,
   defineAuthProvider,
   GENERIC_FAILURE,
   memoryAccountStore,
   type AccountsOptions,
+  type AccountStore,
   type AccountUser,
 } from "../../src/accounts/index";
 import { resolveAccounts } from "../../src/accounts/options";
@@ -57,6 +59,29 @@ describe("session fixation", () => {
     const visitor = browser(app);
     const response = await visitor.post("/auth/sign-in", { email: "root@example.com", password: "x" });
     expect(response.headers.get("location")).toBe("/auth/sign-in");
+    expect(visitor.jar.has("whippet_session")).toBe(false);
+  });
+});
+
+describe("a custom store that reuses ids (decision 0818)", () => {
+  test("a leftover session of a deleted account does not open the next account under its id", async () => {
+    const inner = memoryAccountStore();
+    let reused: AccountUser | null = null;
+    // A store with SQL integer keys without AUTOINCREMENT hands a deleted account's id to the next account.
+    const store: AccountStore = {
+      ...inner,
+      findUserById: async (id) => (id === reused?.id ? reused : inner.findUserById(id)),
+    };
+    const app = accountsApp({ store }).get("/who", ({ whippet: ctx }) => currentUser(ctx)?.email ?? "nobody");
+    const visitor = browser(app);
+    await visitor.post("/auth/sign-up", ADA);
+    expect(await visitor.text("/who")).toBe(ADA.email);
+    const ada = await inner.findUserByEmail(ADA.email);
+    if (ada === null) throw new Error("Ada was not created.");
+    await inner.deleteUser(ada.id);
+    // Same id and authVersion, created later.
+    reused = { ...ada, email: "bob@example.com", name: "Bob", createdAt: ada.createdAt + 1 };
+    expect(await visitor.text("/who")).toBe("nobody");
     expect(visitor.jar.has("whippet_session")).toBe(false);
   });
 });
