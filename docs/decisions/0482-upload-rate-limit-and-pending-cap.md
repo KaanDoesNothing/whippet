@@ -20,3 +20,5 @@ each allow `maxPending`. The guide says so.
 ## Tests
 
 `packages/whippet/test/forms/upload-limits.test.ts`.
+
+**Update (0705):** with shared storage the pending count is kept there, across processes; see [0705](0705-shared-rate-limits.md).

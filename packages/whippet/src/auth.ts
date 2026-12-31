@@ -6,6 +6,7 @@ import { redirect, type Session } from "./index";
 import { Forbidden } from "./server/forbidden";
 import { parseDuration, type DurationString } from "./session/duration";
 import type { SessionHandle } from "./session/types";
+import { windowCounter } from "./storage/counter";
 
 export { Forbidden, isForbidden } from "./server/forbidden";
 
@@ -135,6 +136,11 @@ export interface RateLimitOptions<Ctx> {
    * the first: the client writes everything before it.
    */
   readonly key?: (ctx: Ctx & RateLimitContext) => string | Promise<string>;
+  /**
+   * Names the counts in shared storage (decision 0705). Limits with the same `window` and `max` on the same route
+   * share counts unless they have different names. Defaults to the window and `max`.
+   */
+  readonly name?: string;
 }
 
 /**
@@ -164,7 +170,8 @@ export function addressKey(address: string): string {
 
 /**
  * Creates a hook for Elysia's `beforeHandle` that allows `max` requests per key in each fixed `window` and
- * answers the rest with `429 Too Many Requests` and `Retry-After`. Counts are kept in memory, per process.
+ * answers the rest with `429 Too Many Requests` and `Retry-After`. Counts are kept in the app's storage when
+ * it is shared (SQLite, Redis or Postgres at `ratelimit`), so every process counts together, else in this process.
  *
  * @example
  * ```ts
@@ -182,23 +189,14 @@ export function rateLimit<Ctx extends object = object>(
     throw new Error(`rateLimit({ max }): ${String(options.max)} must be a whole number of at least 1.`);
   }
   const key = options.key ?? ((ctx) => addressKey(ctx.server?.requestIP(ctx.request)?.address ?? "unknown"));
-  const counts = new Map<string, { count: number; resetAt: number }>();
-  let nextSweep = 0;
+  // In the storage when it is shared (SQLite, Redis, Postgres), else in this process (decision 0705).
+  const hit = windowCounter(`auth:${options.name ?? `${String(windowMs)}:${String(options.max)}`}`, windowMs);
 
   return async (ctx) => {
     const now = Date.now();
-    if (now >= nextSweep) {
-      // Drop finished windows once per window, so memory stays bounded by the keys seen in one window.
-      nextSweep = now + windowMs;
-      for (const [k, entry] of counts) if (entry.resetAt <= now) counts.delete(k);
-    }
-    const id = await key(ctx);
-    let entry = counts.get(id);
-    if (!entry || entry.resetAt <= now) {
-      entry = { count: 0, resetAt: now + windowMs };
-      counts.set(id, entry);
-    }
-    entry.count += 1;
+    // Elysia names the matched route; counting per route keeps two limited routes apart.
+    const route: unknown = Reflect.get(ctx, "route");
+    const entry = await hit(`${typeof route === "string" ? route : ""} ${await key(ctx)}`);
     if (entry.count <= options.max) return undefined;
     return new Response("Too many requests. Try again later.", {
       status: 429,

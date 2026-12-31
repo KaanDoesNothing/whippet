@@ -4,7 +4,8 @@
  * - `publish(topic, detail?)` refreshes every live component with a matching `listen` line, on every open page,
  *   and reaches WebSocket routes that subscribed to the topic.
  * - `defineSocket({...})` declares a WebSocket route in `app/api/**\/socket.ts`.
- * - `setBroker(broker)` carries `publish()` between processes (the default reaches this process only).
+ * - `setBroker(broker)` carries `publish()` between processes (the default reaches this process only);
+ *   `redisBroker()` and `postgresBroker()` are the built-in ones (decision 0706).
  *
  * @example
  * ```ts
@@ -13,7 +14,9 @@
  * ```
  */
 export { memoryBroker, publish, setBroker } from "./hub";
+export { postgresBroker, redisBroker } from "./brokers";
+export type { PostgresBrokerOptions, PostgresPubSubLike, RedisBrokerOptions, RedisPubSubLike } from "./brokers";
 export type { PushBroker, PushMessage } from "./hub";
-export type { RealtimeOptions } from "./config";
+export type { BrokerOption, RealtimeOptions } from "./config";
 export { defineSocket } from "./socket";
 export type { DefinedSocket, Socket, SocketDefinition, SocketRateLimit, SocketUpgrade } from "./socket";

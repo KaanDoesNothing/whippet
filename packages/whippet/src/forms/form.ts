@@ -233,7 +233,7 @@ export function defineForm<S extends TObject>(schema: S, options: FormOptions = 
             if (target !== storage) return false;
             await storage.move(token.key, key);
             // Saved: it no longer counts against the visitor's pending uploads (decision 0482).
-            formSettings().pending.release(token.key);
+            await formSettings().pending.release(token.key);
             return true;
           },
         },

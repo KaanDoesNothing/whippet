@@ -2,7 +2,12 @@
  * The task scheduler (decision 0418): one timer per cron expression of `scheduledTasks`, started when the server
  * listens and stopped with it. A task still running when its next time comes is skipped, not started twice; on
  * shutdown the server waits for running tasks within its graceful-shutdown timeout (decision 0304).
+ *
+ * Every process runs the timers, and locks decide which one runs each scheduled time (decision 0704): a lock per
+ * run, kept after the run so a process whose clock is a little late does not run it again, and a lock per task
+ * while it runs, so a slow run is not overlapped from another process.
  */
+import { acquireLock } from "../storage/lock";
 import { nextRun, parseCron, type Cron } from "./cron";
 import { isTaskRunning, runTask, settleTasks, taskNames, type RunTaskOptions } from "./task";
 import { logger } from "../log/index";
@@ -81,6 +86,47 @@ export interface SchedulerOptions {
   readonly now?: () => Date;
   /** The longest single timer in ms; longer waits re-arm. Defaults to the most `setTimeout` holds (24.8 days). */
   readonly maxDelay?: number;
+  /** Takes a lock across processes; `null` when another process has it. Defaults to the app's storage. */
+  readonly lock?: (name: string, ttl: number) => Promise<SchedulerLock | null>;
+}
+
+/**
+ * A lock the scheduler holds (decision 0704).
+ *
+ * @example
+ * ```ts
+ * const held: SchedulerLock = { release: async () => undefined, stopRenewing: () => undefined };
+ * ```
+ */
+export interface SchedulerLock {
+  /** Gives the lock up now. */
+  release(): Promise<void>;
+  /** Keeps the lock until its ttl runs out, without renewing it. */
+  stopRenewing(): void;
+}
+
+/** How long a run's lock outlives the run, in seconds: more than any clock difference between two servers. */
+export const RUN_LOCK_TTL = 600;
+/** How long the lock of a running task outlives a process that died while running it, in seconds. */
+export const RUNNING_LOCK_TTL = 60;
+
+let warnedNoLocks = false;
+
+/**
+ * The default lock of the scheduler: the app's storage. A storage that cannot lock (the `fs` driver at `locks`)
+ * runs the schedule without locks, as before, and says so once.
+ */
+async function storageLock(name: string, ttl: number): Promise<SchedulerLock | null> {
+  try {
+    return await acquireLock(name, { ttl });
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    if (!warnedNoLocks) {
+      warnedNoLocks = true;
+      logger().warn("scheduled tasks run without locks: every process runs them", { reason: error.message });
+    }
+    return { release: () => Promise.resolve(), stopRenewing: () => undefined };
+  }
 }
 
 /**
@@ -107,8 +153,35 @@ export function startScheduler(plan: SchedulePlan, options: SchedulerOptions = {
   const run = options.run ?? runTask;
   const now = options.now ?? (() => new Date());
   const maxDelay = options.maxDelay ?? MAX_DELAY;
-  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const takeLock = options.lock ?? storageLock;
   let stopped = false;
+  const fire = async (name: string, at: Date): Promise<void> => {
+    if (isTaskRunning(name)) {
+      log(`whippet: task ${name} is still running; skipped the run of ${at.toISOString()}.`);
+      return;
+    }
+    // Another process took this run: nothing to do here.
+    const runLock = await takeLock(`tasks:${name}:run:${at.toISOString()}`, RUN_LOCK_TTL);
+    if (runLock === null) return;
+    const running = await takeLock(`tasks:${name}:running`, RUNNING_LOCK_TTL);
+    if (running === null) {
+      runLock.stopRenewing();
+      log(`whippet: task ${name} is still running in another process; skipped the run of ${at.toISOString()}.`);
+      return;
+    }
+    if (stopped) {
+      // The server began to stop while the locks were taken: leave this run to a process that keeps running.
+      await Promise.all([runLock.release(), running.release()]);
+      return;
+    }
+    try {
+      await run(name, { scheduledTime: at });
+    } finally {
+      runLock.stopRenewing();
+      await running.release();
+    }
+  };
+  const timers = new Set<ReturnType<typeof setTimeout>>();
   const arm = (cron: Cron, tasks: readonly string[], at: Date | null): void => {
     if (stopped || at === null) return;
     const delay = at.getTime() - now().getTime();
@@ -120,11 +193,7 @@ export function startScheduler(plan: SchedulePlan, options: SchedulerOptions = {
           return;
         }
         for (const name of tasks) {
-          if (isTaskRunning(name)) {
-            log(`whippet: task ${name} is still running; skipped the run of ${at.toISOString()}.`);
-            continue;
-          }
-          run(name, { scheduledTime: at }).catch((reason: unknown) => {
+          fire(name, at).catch((reason: unknown) => {
             error(reason, name);
           });
         }

@@ -119,6 +119,21 @@ export interface Engine {
 }
 
 /**
+ * Whether this process runs the schedule. Every process does when locks are shared, since the locks pick one per
+ * run (decision 0704). With locks private to each process (memory), only the first worker of `whippet start
+ * --workers` runs it, so a schedule does not run once per worker.
+ *
+ * @example
+ * ```ts
+ * runsSchedule(store, { WHIPPET_WORKER_ID: "1" }); // false with memory storage
+ * ```
+ */
+export function runsSchedule(store: RootStorage, env: Readonly<Record<string, string | undefined>>): boolean {
+  const worker = env.WHIPPET_WORKER_ID;
+  return worker === undefined || worker === "0" || store.locate("locks:schedule").driver.shared === true;
+}
+
+/**
  * Creates the engine from the plugin's options: checks every option (throwing `whippet: <key>: ...` errors),
  * opens storage, resolves runtime config from `Bun.env`, and finds tasks. Nothing is scheduled until `start()`.
  *
@@ -232,7 +247,7 @@ export function createEngine(
       return { navigation: async (html) => tag + (other === undefined ? "" : await other(html)) };
     },
     start() {
-      if (scheduler === null && plan.length > 0) scheduler = startScheduler(plan);
+      if (scheduler === null && plan.length > 0 && runsSchedule(store, env)) scheduler = startScheduler(plan);
       mail?.start();
       jobs.start();
     },
