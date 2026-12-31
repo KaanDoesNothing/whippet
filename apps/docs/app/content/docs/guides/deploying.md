@@ -1,6 +1,6 @@
 ---
 title: Deploying
-description: whippet build and start, workers, one executable, a static site, Docker, health checks and graceful shutdown.
+description: whippet build and start, workers, one executable, a static site, Docker, Vercel, health checks and graceful shutdown.
 imports:
   Callout: ../../../components/Callout.whip
   Snippet: ../../../components/Snippet.whip
@@ -52,6 +52,44 @@ A page with parameters, such as `blog/[slug].whip`, needs its URLs in `prerender
 - The image's `HEALTHCHECK` requests `/_whippet/health`, so set `health: true` in the config.
 - The project needs a `bun.lock`. A project inside a monorepo needs its own `COPY` lines; treat the file as a starting point.
 
+### Deploying to Vercel
+
+`whippet build --preset vercel` writes Vercel's [Build Output API](https://vercel.com/docs/build-output-api) to `.vercel/output` instead of `dist/`. Vercel serves the static files from its CDN and sends every other request to one function that runs the built server on Bun:
+
+```text
+.vercel/output/
+  config.json                 routes, page paths, cron jobs
+  static/                     public/ with the prerendered pages, and the hashed files under _whippet/
+  functions/__whippet.func/   the whole build, run by Bun: every other request
+```
+
+No `vercel.json` is needed. To deploy from your machine or CI, link the folder to a Vercel project once (`bunx vercel@69.2.0 link`), then build and upload the output as it is:
+
+```bash
+bunx whippet build --preset vercel
+bunx vercel@69.2.0 deploy --prebuilt
+```
+
+With Vercel's Git integration, set the project's **Framework Preset** to **Other** and its **Build Command** to `bunx whippet build --preset vercel`; Vercel uses the `.vercel/output` the command writes. The build needs Bun 1.5, and Vercel's build image has an older Bun, so install it with npm and put it first on `PATH`, as the docs site does: **Install Command** `npm install --prefix .vercel-bun --no-save bun@1.5.0 && PATH="$PWD/.vercel-bun/node_modules/.bin:$PATH" bun install --frozen-lockfile`, and **Build Command** `PATH="$PWD/.vercel-bun/node_modules/.bin:$PATH" bun x whippet build --preset vercel`.
+
+- **Environment:** set `WHIPPET_SECRET` (and every variable the config reads) in the Vercel project. A build that prerenders reads them too.
+- **The function** runs on Vercel's Bun runtime, `1.4.x` by default. To pick `1.x` or a region, add `"bunVersion"` or `"regions"` to a `vercel.json`; the build reads those two keys and refuses a value Vercel would not take. Responses stream, so [streamed pages](/guides/streaming) arrive in parts as on any server. A request may run for 300 seconds by default.
+- **Static files** are answered before the function: `public/`, every prerendered page at its path without `.html`, and the stylesheets, images and client bundles under `/_whippet/`, which are cached for a year. They get the app's security headers and the `headers` of matching [route rules](/guides/caching-and-route-rules). Other hashed files the function serves, such as the browser runtime, are kept by Vercel's CDN too.
+- **Scheduled tasks** become Vercel Cron Jobs: each `scheduledTasks` expression calls `GET /_whippet/cron/<n>` on the production deployment, in UTC. Set `CRON_SECRET` in the project; Vercel sends it, and the function refuses every cron request without it. Hobby plans run cron jobs once a day at most, and Vercel may deliver a run twice, so with shared storage the same lock as on a server keeps a run from happening twice.
+- **The client address** comes from Vercel's `x-real-ip` header, which Vercel sets itself, so rate limits count each visitor.
+- `bun .vercel/output/functions/__whippet.func/server.js` serves the function locally on `PORT`, to try it before deploying.
+
+The build prints a warning for each feature that cannot run in a function, and still succeeds:
+
+| Feature | On Vercel | Use instead |
+| --- | --- | --- |
+| SQLite files, `fs` storage, `diskUploads()` | The disk is read-only apart from `/tmp`, and each instance has its own. | Postgres, a `redis` or `postgres` storage driver, `s3Uploads()` |
+| Memory storage, the page cache, rate limits | Kept per instance and lost when it stops. | A `redis` or `postgres` mount |
+| Jobs, email, listeners, notifications | Job workers never run in a function. | A Redis queue and `whippet jobs work` on a server of its own |
+| WebSocket routes (`socket.ts`) | Functions do not accept WebSocket connections. | A separate server |
+| Live updates (`realtime`) | Streams end at the maximum duration; a memory broker reaches one instance. | `realtime: { broker: "redis" }` |
+| `scheduledTasks` | Run by Vercel Cron Jobs, not timers. | Set `CRON_SECRET` |
+
 ### Health checks
 
 With `health: true` in the config, `GET /_whippet/health` answers `200` with `{ "status": "ok", "buildId": "…", "uptime": 12.5 }` and `Cache-Control: no-store`. It runs before sessions, middleware and routing, so it sets no cookie and stays cheap. `buildId` is the same on every instance started from one build, which tells you which build an instance runs. It is off by default because it shows the build id and uptime to anyone. The path follows the config's `path`.
@@ -94,6 +132,7 @@ The build takes these flags and config keys:
 | `whippet build --compile` | Also compiles one executable, `dist/server` (see [one executable](#one-executable)). |
 | `--target` | The platform of the executable, such as `bun-linux-x64`. |
 | `whippet build --static` | Writes only `dist/public`, for a static host. |
+| `whippet build --preset vercel` | Writes `.vercel/output` for Vercel (see [deploying to Vercel](#deploying-to-vercel)). |
 | `whippet init docker --force` | Replaces an existing `Dockerfile` and `.dockerignore`. |
 | `health: true` | Turns on `GET /_whippet/health`, `/_whippet/health/live` and `/_whippet/health/ready`. |
 | `whippet start --workers <n>` | Runs N workers that share the port (Linux); `auto` is one per core. |
@@ -117,8 +156,12 @@ The build takes these flags and config keys:
 - `--static` is built from a small content site and refused for projects with server routes, live components and pages without prerendered URLs.
 - No Docker image is built: the generated `Dockerfile` is parsed and checked (pinned images, only `dist/` in the final stage, non-root user, no secret in a layer), and the final stage's command and health check are run locally on a build copied to an empty folder.
 - Graceful shutdown is tested in process, with a slow request that finishes and a stuck one that is closed after the timeout. Signals sent to a real container are not tested.
+- The Vercel output of `examples/site` is imported the way Vercel's launcher imports it, on Windows and in Linux containers with Bun 1.4 and 1.3 and a read-only disk: pages, a form post, health checks, a refused cron request and a streamed page answer. Its `config.json` passes the route checks of Vercel's `@vercel/routing-utils`.
 
 ### Gaps
 
 - `whippet build` bundles Whippet projects. An existing Elysia app that mounts pages runs from source with the loader preloaded; see [adding Whippet to an existing app](/guides/existing-app).
-- Nothing has been deployed to a real host: the executable, the static output and the Docker file are tested locally only, as [what is tested](#what-is-tested) says.
+- Nothing has been deployed to a real host: the executable, the static output, the Docker file and the Vercel output are tested locally only, as [what is tested](#what-is-tested) says.
+- On Vercel, a prerendered page is served even when the URL has a query string; the built server renders such a request instead. Prerendered pages get no Content-Security-Policy, on Vercel or from `whippet start`.
+- `cache`, `swr` and `isr` route rules cache pages in the function's storage, not in Vercel's CDN, because the page cache skips visitors with cookies and a CDN cannot. Mount Redis at `cache` to share it between instances.
+- Job workers do not run on Vercel, and no cron job drains the queue: a per-minute cron would fail deployments on Hobby plans.

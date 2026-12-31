@@ -8,7 +8,7 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 
 /** Folders that never hold project sources: dependencies, version control, build output and generated types. */
-export const IGNORED_DIRS: ReadonlySet<string> = new Set(["node_modules", ".git", "dist", ".whippet"]);
+export const IGNORED_DIRS: ReadonlySet<string> = new Set(["node_modules", ".git", "dist", ".whippet", ".vercel"]);
 
 /**
  * Every file under `root` whose name ends with `extension`, skipping {@link IGNORED_DIRS} and dot folders.

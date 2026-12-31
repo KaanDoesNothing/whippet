@@ -25,6 +25,7 @@ Commands:
   build [--prerender] [--root <dir>]  Bundle the project into dist/; --prerender also writes static HTML
     --compile [--target <t>]          Also compile dist/server (server.exe), one executable with everything
     --static                          Only dist/public: every page prerendered, for a static host
+    --preset vercel                   Vercel's Build Output API in .vercel/output: static files and one Bun function
   start [--port <n>] [--root <dir>]   Serve the build in dist/ in production mode (PORT, HOST)
     --workers <n|auto>                Run n server processes sharing the port (Linux), restarted on crash
   init docker [--force] [--root <dir>]  Write a Dockerfile and .dockerignore for the project

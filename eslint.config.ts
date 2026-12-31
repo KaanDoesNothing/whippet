@@ -8,7 +8,14 @@ import whippet from "eslint-plugin-whippet";
 
 export default defineConfig([
   // Docs snippets are shown, not run: they import .whip files and unpublished entry points.
-  globalIgnores(["**/node_modules/", "**/dist/", "**/coverage/", "**/.whippet/", "apps/docs/src/samples/"]),
+  globalIgnores([
+    "**/node_modules/",
+    "**/dist/",
+    "**/coverage/",
+    "**/.whippet/",
+    "**/.vercel/",
+    "apps/docs/src/samples/",
+  ]),
   {
     files: ["**/*.ts"],
     extends: [js.configs.recommended, tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],

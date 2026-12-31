@@ -58,6 +58,7 @@ import type { PageStyles } from "./server/head";
 import { htmlResponse, renderPage } from "./server/render";
 import { withFetchScope } from "./server/fetch";
 import { SPA_ENV, fetchOrigins, type FetchConfigOptions } from "./fetch-config";
+import { isServerless } from "./serverless";
 import { createPageStyles } from "./styles/page";
 import { createAssetServer } from "./assets/serve";
 import { setAssetBase } from "./assets/value";
@@ -849,7 +850,8 @@ export function whippet(options: WhippetOptions) {
     plugin.onRequest(({ request, set }) => early(request, engine.onRequest(request, set.headers), "rule"));
   // Overload protection and readiness (decision 0709).
   const overload = overloadGate(options.http, actionPath);
-  let started = false;
+  // A serverless function never listens, so `onStart` never runs; it is ready once created (decision 0780).
+  let started = isServerless(Bun.env);
   let stopping = false;
   const readiness = (): Readiness =>
     stopping || isDraining() ? "draining" : !started ? "starting" : overload?.overloaded() ? "overloaded" : "ready";

@@ -32,7 +32,7 @@ Serves the project on `http://localhost:3000`, rebuilds when a file changes and 
 
 ## whippet build
 
-`whippet build [--prerender] [--compile [--target <t>] | --static [--spa]] [--root <dir>]`
+`whippet build [--prerender] [--compile [--target <t>] | --static [--spa] | --preset vercel] [--root <dir>]`
 
 Bundles the project into `dist/`: every template, `whippet.config.ts` and `app/server.ts` into `dist/server.js`, and a copy of `public/`. A template with errors fails the build, and `dist/` is only replaced by a build that succeeded. See [deploying](/guides/deploying).
 
@@ -40,6 +40,7 @@ Bundles the project into `dist/`: every template, `whippet.config.ts` and `app/s
 - `--compile` also compiles `dist/server` (`server.exe` on Windows), one executable with the whole build inside; `--target` picks another platform, such as `bun-linux-x64`.
 - `--static` writes only `dist/public`, every page prerendered, and fails with a list of the files that need a server.
 - `--static --spa` writes every page as a shell whose `fetch` lines load in the browser, one shell per page with parameters, and a `200.html` fallback; it turns smooth navigation on. See [static and SPA output](/guides/static-and-spa).
+- `--preset vercel` writes Vercel's Build Output API to `.vercel/output` instead of `dist/`: static files, and one Bun function for everything else. It prints a warning for each feature that cannot run in a function. See [deploying to Vercel](/guides/deploying#deploying-to-vercel).
 
 ## whippet init docker
 
