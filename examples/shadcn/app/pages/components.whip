@@ -24,6 +24,7 @@
 @import Slider from "../components/ui/Slider.whip"
 @import Tooltip from "../components/ui/Tooltip.whip"
 @import MenuDemo from "../components/MenuDemo.whip"
+@import BoundDemo from "../components/BoundDemo.whip"
 
 @route
   load title = "Components"
@@ -82,6 +83,12 @@ section(class="mb-8 grid gap-4" aria-labelledby="overlays-title")
     DrawerFooter
       DrawerClose(for="move-goal" variant="default") Submit
       DrawerClose(for="move-goal") Cancel
+
+Separator(class="my-8")
+
+section(class="mb-8 grid max-w-md gap-4" aria-labelledby="bound-title")
+  h2#bound-title(class="text-xl font-semibold") Bound to state
+  BoundDemo
 
 Separator(class="my-8")
 

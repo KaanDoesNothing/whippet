@@ -7,6 +7,8 @@
 // Sheet (decision 0656), shadcn/ui's sheet: Dialog's behaviour in a panel along one edge (`side`). A
 // SheetTrigger opens it; `title` and `description` write the header, or use SheetHeader, SheetTitle and
 // SheetDescription with `for` set to this id (and `hasDescription`).
+// `open` is bindable (decision 0671): `bind:open={x}` opens and closes it from the caller's state, and the caller
+// hears `openchange` when the visitor opens or closes it.
 @props
   id: string
   side: "top" | "right" | "bottom" | "left" = "right"
@@ -16,7 +18,10 @@
   open: boolean = false
   showCloseButton: boolean = true
   class: string = ""
+  on:openchange: boolean
   ...attrs
+
+@client
 
 @let placed = {
   right: "inset-y-0 right-0 left-auto h-full w-3/4 translate-x-full border-l open:translate-x-0 starting:open:translate-x-full sm:max-w-sm",
@@ -30,7 +35,9 @@ dialog(
   class={cn("fixed m-0 max-h-none max-w-none flex-col gap-4 bg-background p-0 text-foreground shadow-lg open:flex opacity-0 transition-[opacity,scale,translate,display,overlay] transition-discrete duration-200 open:opacity-100 starting:open:opacity-0 motion-reduce:transition-none backdrop:bg-black/50", placed, className)}
   data-slot="sheet-content"
   data-side={side}
-  data-w-modal={open ? "true" : null}
+  modal
+  show={open}
+  on:toggle={open = $event.newState === "open"; dispatch("openchange", open)}
   closedby="any"
   aria-labelledby="{id}-title"
   aria-describedby={description !== null || hasDescription ? `${id}-description` : null}

@@ -2,7 +2,18 @@
  * File sections, in their required order: `@import`, `@props`, `@route`, `@server`, `@client`,
  * `@style`, then markup (decisions 0004 and 0005).
  */
-import type { Fetch, Import, Load, Prop, RouteSchema, RouteSection, State, StoreLine, StyleSection } from "../ast";
+import type {
+  EventDeclaration,
+  Fetch,
+  Import,
+  Load,
+  Prop,
+  RouteSchema,
+  RouteSection,
+  State,
+  StoreLine,
+  StyleSection,
+} from "../ast";
 import { parseImport } from "../ts";
 import { MARKUP_PHASE, eachLine } from "./block";
 import { buildCode, codeAt, codeLineEnd, sourceOffset } from "./code";
@@ -49,7 +60,23 @@ export function parseSection(ctx: Context, index: number, level: number, head: D
     case "props": {
       noArgument(ctx, head);
       const props: Prop[] = [];
+      const events: EventDeclaration[] = [];
       eachLine(ctx, level + 1, (line) => {
+        if (/^on:[a-z]/.test(ctx.source.slice(lineAt(ctx, line).contentStart, lineAt(ctx, line).contentStart + 4))) {
+          const event = parseEvent(ctx, line);
+          if (event !== null && events.some((other) => other.name === event.name)) {
+            report(
+              ctx,
+              "WHIP2008",
+              event.nameSpan.start.offset,
+              event.nameSpan.end.offset,
+              `The event "${event.name}" is already declared.`,
+              "Remove this line.",
+            );
+          } else if (event !== null) events.push(event);
+          rejectIndented(ctx, level + 1, "An event");
+          return;
+        }
         const prop = parseProp(ctx, line);
         if (prop?.rest === true && props.some((other) => other.rest === true)) {
           report(
@@ -63,7 +90,7 @@ export function parseSection(ctx: Context, index: number, level: number, head: D
         } else if (prop !== null) props.push(prop);
         rejectIndented(ctx, level + 1, "A prop");
       });
-      if (keep) ctx.sections.props = { kind: "PropsSection", props, span: sectionSpan(ctx, head) };
+      if (keep) ctx.sections.props = { kind: "PropsSection", props, events, span: sectionSpan(ctx, head) };
       return;
     }
     case "route": {
@@ -283,6 +310,54 @@ function parseProp(ctx: Context, index: number): Prop | null {
   const defaultValue = equals === -1 ? null : codeAt(ctx, equals + 1, end, "expression");
   const stop = defaultValue?.span.end.offset ?? type.span.end.offset;
   return { kind: "Prop", name, type, defaultValue, span: span(ctx, line.contentStart, stop) };
+}
+
+const EVENT_NAME = /^[a-z][\w-]*$/;
+
+/** `on:name: Type`: an event the component sends (decision 0671). It has no default value. */
+function parseEvent(ctx: Context, index: number): EventDeclaration | null {
+  const { source } = ctx;
+  const line = lineAt(ctx, index);
+  const { end } = codeLineEnd(ctx, line.contentStart);
+  consumeThrough(ctx, end);
+  const nameStart = line.contentStart + 3;
+  let nameEnd = nameStart;
+  while (nameEnd < end && /[\w-]/.test(source[nameEnd] ?? "")) nameEnd++;
+  const name = source.slice(nameStart, nameEnd);
+  const colon = skipSpaces(source, nameEnd, end);
+  const equals =
+    source[colon] === ":"
+      ? findTopLevel(
+          source,
+          colon + 1,
+          end,
+          (i) => source[i] === "=" && source[i + 1] !== ">" && source[i + 1] !== "=" && source[i - 1] !== "=",
+        )
+      : -1;
+  if (
+    !EVENT_NAME.test(name) ||
+    source[colon] !== ":" ||
+    equals !== -1 ||
+    trimRange(source, colon + 1, end)[0] === trimRange(source, colon + 1, end)[1]
+  ) {
+    report(
+      ctx,
+      "WHIP2008",
+      line.contentStart,
+      trimRange(source, line.contentStart, end)[1],
+      "Expected an event as `on:name: DetailType`, with a lower-case name and no default.",
+      "Write `on:valuechange: string`, or `on:close: null` for an event without a detail.",
+    );
+    return null;
+  }
+  const type = codeAt(ctx, colon + 1, end, "type");
+  return {
+    kind: "Event",
+    name,
+    nameSpan: span(ctx, nameStart, nameEnd),
+    type,
+    span: span(ctx, line.contentStart, type.span.end.offset),
+  };
 }
 
 /** The type every rest prop has: the attributes are whatever the caller wrote (decision 0652). */

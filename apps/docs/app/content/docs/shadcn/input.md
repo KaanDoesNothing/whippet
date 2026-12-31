@@ -1,6 +1,6 @@
 ---
 title: Input
-description: "Input from the shadcn/ui port: a text field, and inputVariants() for fields with bind:value."
+description: "Input from the shadcn/ui port: a text field in the theme, with bind:value on the call."
 imports:
   ShadcnDemo: ../../../components/ShadcnDemo.whip
   Sample: ../../../components/Sample.whip
@@ -19,7 +19,7 @@ Add it to your app with `whippet ui add input`, or import it from `whippet-lang/
 ## How it works
 
 - `aria-invalid="true"` turns the border and ring destructive.
-- `bind:value` belongs to an element, not a component call. In a live or client component, write the element with `inputVariants()` from `./input-variants` (or `whippet-lang/ui/shadcn/input-variants`): `input(class={inputVariants()} bind:value={form.email})`.
+- `Input(bind:value={form.email})` binds the field, in a live or a client component ([decision 0671](/contributing/decisions)). `inputVariants()` gives any other element the same classes.
 
 ## Options
 

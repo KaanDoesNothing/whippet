@@ -145,7 +145,7 @@ function spreadEntry(attribute: AttributeNode): string | null {
       return `[${JSON.stringify(name)}, ${operand}]`;
     }
     case "Spread":
-      return `$w.spread(${js(attribute.expression)})`;
+      return `$w.spread(${js(attribute.expression)}, $$p)`;
     case "ClassToggle":
       return `["class", ${toggle(attribute.className, attribute.expression)}]`;
     case "StyleProperty": {

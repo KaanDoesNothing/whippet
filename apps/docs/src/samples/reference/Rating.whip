@@ -1,0 +1,14 @@
+@props
+  value: number = 0
+  on:valuechange: number
+  ...attrs
+
+@client
+
+div(class="rating" role="group" aria-label="Rating" {...attrs})
+  @for star in [1, 2, 3, 4, 5]
+    button(
+      type="button"
+      aria-pressed={star <= value}
+      on:click={value = star; dispatch("valuechange", star)}
+    ) {star}

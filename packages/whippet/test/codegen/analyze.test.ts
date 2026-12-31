@@ -153,10 +153,11 @@ describe("other checks", () => {
         call("C", [
           { kind: "ClassToggle", className: "x", expression: code("y"), span: SPAN },
           { kind: "StyleProperty", property: "x", value: tpl("y"), span: SPAN },
+          // Handlers on a call are forwarded to the component (decision 0671).
           { kind: "EventHandler", event: "click", modifiers: [], handler: code("x()"), span: SPAN },
         ]),
       ]),
-    ).toEqual(["WHIP2004", "WHIP2004", "WHIP2004"]);
+    ).toEqual(["WHIP2004", "WHIP2004"]);
   });
 
   test("invalid local component parameters (WHIP2008)", () => {

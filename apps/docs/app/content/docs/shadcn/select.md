@@ -19,7 +19,7 @@ Add it to your app with `whippet ui add select`, or import it from `whippet-lang
 ## How it works
 
 - Put `SelectItem` and `SelectGroup` calls, or plain `option` elements, in it. For a list that filters as you type, use [Combobox](/shadcn/combobox).
-- For `bind:value`, write the element with `selectVariants()`.
+- `Select(bind:value={plan})` binds the native select ([decision 0671](/contributing/decisions)).
 
 ## Options
 

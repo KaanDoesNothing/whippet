@@ -18,6 +18,7 @@ Add it to your app with `whippet ui add sheet`, or import it from `whippet-lang/
 
 ## How it works
 
+- `open` is bindable: `bind:open={x}` opens and closes it from your state, and `x` follows when the visitor closes it; `on:openchange` hears both ([decision 0671](/contributing/decisions)).
 - It behaves like [Dialog](/shadcn/dialog): a modal `<dialog>` opened by invoker commands. The side is physical, as in shadcn/ui.
 
 ## Keyboard

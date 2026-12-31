@@ -220,7 +220,9 @@ describe("overlays on <dialog>", () => {
     expect(view.text("#edit-title")).toBe("Edit profile");
     expect(view.text("#edit-description")).toBe("Save when done.");
     expect(view.attr("[data-slot=dialog-close]", "command")).toBe("close");
-    expect(view.attr("dialog", "data-w-modal")).toBeNull();
+    // The runtime opens and closes it from its `open` state (decision 0671); closed, it has no `open`.
+    expect(view.attr("dialog", "data-w-modal")).toBe("true");
+    expect(view.attr("dialog", "open")).toBeNull();
     noStyle(view);
     const open = await renderComponent(Dialog, {
       id: "edit",

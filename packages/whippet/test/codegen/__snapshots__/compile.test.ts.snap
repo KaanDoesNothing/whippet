@@ -11,6 +11,8 @@ export default $w.component<$Props>({
   id: "test/fixtures/Login",
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { error } = $props;
+    const $$d = ($ctx.depth ?? 0) + 0;
+    const $$p = $$d;
     let $o = "";
     $o += "<!DOCTYPE html><html lang=\\"en\\"><head><meta charset=\\"utf-8\\"><meta name=\\"viewport\\" content=\\"width=device-width, initial-scale=1\\"><title>Log in · Admin</title><link rel=\\"stylesheet\\" href=\\"/admin.css\\"></head><body class=\\"login\\"><form class=\\"panel\\" method=\\"post\\" action=\\"/login\\"><h1>Log in</h1>";
     if (error) {
@@ -34,6 +36,8 @@ export default $w.component<$Props>({
   id: "test/fixtures/StatTile",
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { label, value, href = (null) } = $props;
+    const $$d = ($ctx.depth ?? 0) + 0;
+    const $$p = $$d;
     let $o = "";
     $o += "<div class=\\"tile\\"><span class=\\"label\\">" + $w.escape((label)) + "</span><strong>" + $w.escape((value)) + "</strong>";
     if (href) {
@@ -58,6 +62,8 @@ export default $w.component<$Props>({
   id: "test/fixtures/StatusBadge",
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { status } = $props;
+    const $$d = ($ctx.depth ?? 0) + 0;
+    const $$p = $$d;
     let $o = "";
     switch (status) {
       case ("pending"): {
@@ -98,10 +104,12 @@ const Card = $w.component<{ readonly heading: string; readonly tone?: string }>(
   id: "test/fixtures/Page#Card",
   async render($props: { readonly heading: string; readonly tone?: string }, $ctx: $w.RenderContext): Promise<string> {
     const { heading, tone = ("plain") } = $props;
+    const $$d = ($ctx.depth ?? 0) + 0;
+    const $$p = $$d;
     let $o = "";
     $o += "<section" + $w.classAttr("card", [(tone)]) + "><h2>" + $w.escape((heading)) + "</h2>";
-    $o += await $w.children($ctx);
-    $o += await $w.slot($ctx, "footer");
+    $o += await $w.children($ctx, $$p);
+    $o += await $w.slot($ctx, "footer", $$p);
     $o += "</section>";
     return $o;
   },
@@ -113,11 +121,13 @@ export default $w.component<$Props>({
   styles: { css: null, uses: () => [$u0.default, $u1.default] },
   async render($props: $Props, $ctx: $w.RenderContext): Promise<string> {
     const { title, items = ([]), extra = ({}), width = (50) } = $props;
+    const $$d = ($ctx.depth ?? 0) + 0;
+    const $$p = $$d;
     let $o = "";
     const count = (items.length);
-    $o += "<main" + $w.attrs([["id", $w.lit("top")], $w.spread((extra)), ["style:width", $w.text(["", "%"], [(width)])], ["class", (count === 0) ? "empty" : null]]) + "><h1>" + $w.escape((title)) + "</h1><p>" + $w.escape((count)) + " items, shown below.</p>";
-    $o += await $w.renderComponent(StatTile, { label: "Items", value: (String(count)), href: "/items" }, { children: null, slots: {}, context: $ctx.context }, "StatTile");
-    $o += await $w.renderComponent(Card, { heading: "List" }, { children: async () => {
+    $o += "<main" + $w.attrs([["id", $w.lit("top")], $w.spread((extra), $$p), ["style:width", $w.text(["", "%"], [(width)])], ["class", (count === 0) ? "empty" : null]]) + "><h1>" + $w.escape((title)) + "</h1><p>" + $w.escape((count)) + " items, shown below.</p>";
+    $o += await $w.renderComponent(StatTile, { label: "Items", value: (String(count)), href: "/items" }, { children: null, slots: {}, context: $ctx.context, depth: $$p }, "StatTile");
+    $o += await $w.renderComponent(Card, { heading: "List" }, { children: async ($$p = $$d) => {
       let $o = "";
       $o += "<ul>";
       {
@@ -125,7 +135,7 @@ export default $w.component<$Props>({
         for (const item of (items)) {
           const i = $i1++;
           $o += "<li" + $w.attr("data-index", (i)) + $w.attr("aria-current", (i === 0)) + ">" + $w.escape((item.name));
-          $o += await $w.renderComponent(StatusBadge, { status: (item.status) }, { children: null, slots: {}, context: $ctx.context }, "StatusBadge");
+          $o += await $w.renderComponent(StatusBadge, { status: (item.status) }, { children: null, slots: {}, context: $ctx.context, depth: $$p }, "StatusBadge");
           $o += "</li>";
         }
         if ($i1 === 0) {
@@ -134,11 +144,11 @@ export default $w.component<$Props>({
       }
       $o += "</ul>";
       return $o;
-    }, slots: { footer: async () => {
+    }, slots: { footer: async ($$p = $$d) => {
       let $o = "";
       $o += "<a" + $w.attr("href", $w.text(["/more?page=", ""], [(2)])) + ">More</a>";
       return $o;
-    } }, context: $ctx.context }, "Card");
+    } }, context: $ctx.context, depth: $$p }, "Card");
     switch (count) {
       case (0): {
         $o += "<p>Empty</p>";

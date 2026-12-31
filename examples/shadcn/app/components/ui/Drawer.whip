@@ -7,6 +7,8 @@
 // handle, on the browser's modal `<dialog>`. It closes with Escape, a click outside or a DrawerClose; it is not
 // dragged (decision 0669). `title` and `description` write the header, or use DrawerHeader, DrawerTitle and
 // DrawerDescription with `for` set to this id (and `hasDescription`).
+// `open` is bindable (decision 0671): `bind:open={x}` opens and closes it from the caller's state, and the caller
+// hears `openchange` when the visitor opens or closes it.
 @props
   id: string
   direction: "top" | "right" | "bottom" | "left" = "bottom"
@@ -15,7 +17,10 @@
   hasDescription: boolean = false
   open: boolean = false
   class: string = ""
+  on:openchange: boolean
   ...attrs
+
+@client
 
 @let placed = {
   bottom: "inset-x-0 top-auto bottom-0 mt-24 max-h-[80vh] w-full translate-y-full rounded-t-lg border-t open:translate-y-0 starting:open:translate-y-full",
@@ -29,7 +34,9 @@ dialog(
   class={cn("group/drawer-content fixed m-0 h-auto max-w-none flex-col bg-background p-0 text-foreground open:flex opacity-0 transition-[opacity,scale,translate,display,overlay] transition-discrete duration-200 open:opacity-100 starting:open:opacity-0 motion-reduce:transition-none backdrop:bg-black/50", placed, className)}
   data-slot="drawer-content"
   data-direction={direction}
-  data-w-modal={open ? "true" : null}
+  modal
+  show={open}
+  on:toggle={open = $event.newState === "open"; dispatch("openchange", open)}
   closedby="any"
   aria-labelledby="{id}-title"
   aria-describedby={description !== null || hasDescription ? `${id}-description` : null}

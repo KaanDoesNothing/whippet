@@ -5,7 +5,7 @@
  */
 import type { Action, File, State } from "../ast";
 import { importNames } from "../ts";
-import { propLocal } from "../props";
+import { bindableProps, propLocal } from "../props";
 
 /** The kind of a file-level name. */
 export type NameKind = "prop" | "import" | "state" | "load" | "action" | "client" | "store" | "builtin";
@@ -80,6 +80,8 @@ export function fileNames(file: File): FileNames {
     }
   }
   for (const state of file.client?.states ?? []) kinds.set(state.name, "client");
+  // A bindable prop is client state in browser code (decision 0671).
+  for (const name of bindableProps(file)) kinds.set(name, "client");
   // A fetch result is client state the runtime fills (decision 0500); only assigning the name itself is refused.
   const fetches = new Set<string>();
   for (const line of file.client?.fetches ?? []) {

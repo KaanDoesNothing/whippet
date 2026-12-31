@@ -3,8 +3,8 @@
 
 // Combobox (decision 0524), the WAI-ARIA combobox pattern with a list that filters as you type. Options come from
 // `options`, or with `source` from a same-origin URL that answers `?q=<text>` with JSON
-// `[{ "value": "...", "label": "..." }]`. The chosen value is submitted as `name` and sent in a `comboboxchange`
-// event. At most `limit` options show at once.
+// `[{ "value": "...", "label": "..." }]`. The chosen value is submitted as `name` and sent in a `valuechange`
+// event (and the older `comboboxchange`); `value` is bindable (decision 0671). At most `limit` options show at once.
 @props
   id: string
   label: string
@@ -14,10 +14,12 @@
   value: string = ""
   placeholder: string | null = null
   limit: number = 50
+  on:valuechange: string
+  on:comboboxchange: string
+  ...attrs
 
 @client
   state query = options.find((option) => option.value === value)?.label ?? ""
-  state selected = value
   state open = false
   state active = -1
   state loading = false
@@ -25,6 +27,7 @@
   state results: { value: string, label: string }[] = options.slice(0, limit)
 
 div.ui-combobox(
+  {...attrs}
   on:focusout={
     const root = $event.target instanceof Element ? $event.target.closest(".ui-combobox") : null;
     if (root instanceof Node && !($event.relatedTarget instanceof Node && root.contains($event.relatedTarget))) {
@@ -103,7 +106,8 @@ div.ui-combobox(
           if (open) open = false;
           else {
             query = "";
-            selected = "";
+            value = "";
+            dispatch("valuechange", "");
             const input = $event.target;
             if (input instanceof HTMLInputElement) input.value = "";
           }
@@ -114,7 +118,7 @@ div.ui-combobox(
     )
     span.ui-combobox-caret(aria-hidden="true")
   @if name
-    input(type="hidden" name={name} value={selected})
+    input(type="hidden" name={name} value={value})
   ul.ui-combobox-listbox(
     role="listbox"
     id="{id}-listbox"
@@ -127,12 +131,12 @@ div.ui-combobox(
         role="option"
         id="{id}-option-{slot}"
         show={slot < results.length}
-        aria-selected={results[slot]?.value === selected}
+        aria-selected={results[slot]?.value === value}
         .ui-active={slot === active}
         on:click={
           const option = results[slot];
           if (option === undefined) return;
-          selected = option.value;
+          value = option.value;
           query = option.label;
           open = false;
           active = -1;
@@ -141,6 +145,7 @@ div.ui-combobox(
             input.value = option.label;
             input.dispatchEvent(new CustomEvent("comboboxchange", { bubbles: true, detail: option.value }));
           }
+          dispatch("valuechange", option.value);
         }
       ) {results[slot]?.label ?? ""}
   p.ui-visually-hidden(role="status") {open ? (loading ? "Loading" : `${results.length} ${results.length === 1 ? "result" : "results"}`) : ""}

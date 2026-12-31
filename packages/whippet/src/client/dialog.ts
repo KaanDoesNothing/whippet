@@ -80,8 +80,11 @@ export function setShown(element: Element, shown: boolean): void {
 }
 
 function toggle(element: Element, shown: boolean): void {
-  if (element.hasAttribute("hidden") === shown) element.toggleAttribute("hidden", !shown);
-  if (!(element instanceof HTMLDialogElement) || !element.matches(MODAL)) return;
+  // A modal dialog is shown and hidden by opening and closing it, never with `hidden` (decision 0671).
+  if (!(element instanceof HTMLDialogElement) || !element.matches(MODAL)) {
+    if (element.hasAttribute("hidden") === shown) element.toggleAttribute("hidden", !shown);
+    return;
+  }
   if (shown) openModal(element);
   else if (element.open) element.close();
 }

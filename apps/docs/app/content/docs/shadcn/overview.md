@@ -22,7 +22,7 @@ The shadcn/ui port gives Whippet the components of [shadcn/ui](https://ui.shadcn
 - **The same props.** `variant`, `size` and the part names follow shadcn/ui. `class` is merged last with [cn()](/shadcn/cn), so your Tailwind classes win; other attributes go on the element.
 - **Native first.** Dialogs, sheets and drawers are the browser's modal `<dialog>`, opened with invoker commands; checkboxes, switches, radios, sliders, progress bars and selects are native inputs. They need no script, submit with their form and keep the platform's keyboard and screen reader support.
 - **The UI kit for behaviour.** Tabs, accordion, dropdown menu, popover, tooltip, combobox, command menu and data table are the accessible [UI kit](/ui/overview) components in the theme. A page sends only the browser code of the components it renders, and nothing is added to the runtime.
-- **Events, not callbacks.** Components send bubbling events, such as `menuselect`; a click on a Button bubbles to a handler around it.
+- **Events, not callbacks.** Components send events, such as `menuselect` and `openchange`, that `on:` on the call receives, and `bind:open` or `bind:value` keep a prop in your state ([decision 0671](/contributing/decisions)).
 
 ## Components
 
@@ -72,5 +72,4 @@ The port is based on [shadcn/ui](https://ui.shadcn.com) by shadcn, MIT licensed:
 ## Limits
 
 - Components are Whippet components, not React: there is no `asChild`. Button and Badge take `href` instead, and the parts that open dialogs are Buttons with invoker commands.
-- `bind:value` and handlers go on elements, not on component calls. A field in a live or client component uses `inputVariants()` on its own `input`.
 - Some shadcn/ui components are not ported yet: see [decision 0669](/contributing/decisions).

@@ -8,6 +8,7 @@
 import type { Attribute, AttributeNode, Code, Element } from "../ast";
 import { tagName } from "../codegen/html";
 import type { Span } from "../diagnostics";
+import { bindEntry, handlersCode } from "./call";
 import { actionCall, pendingCall } from "./markup";
 
 /** Code for a value computed at render time, without a position of its own. */
@@ -47,14 +48,15 @@ const VALUE_IN_CONTENT: ReadonlySet<string> = new Set(["select", "textarea"]);
 /**
  * Rewrites the live parts of an element. Elements without handlers, bindings or `pending()` come back as they
  * are. `key` is the `@for` key of the loop this element is the direct child of, written as `data-w-key` so the
- * runtime can match items when it morphs.
+ * runtime can match items when it morphs. For the stand-in of a component call (`call`, decision 0671) the
+ * handlers wait in a `$w.forward` for the callee to place them, and bindings also listen to `<prop>change`.
  *
  * @example
  * ```ts
  * liveElement(button, null).attributes.map((a) => a.kind === "Attribute" && a.name); // [..., "data-w-on"]
  * ```
  */
-export function liveElement(element: Element, key: Code | null): Element {
+export function liveElement(element: Element, key: Code | null, call = false): Element {
   const handlers: string[] = [];
   const bindings: string[] = [];
   const pending: string[] = [];
@@ -64,13 +66,17 @@ export function liveElement(element: Element, key: Code | null): Element {
     if (attribute.kind === "EventHandler") {
       handlers.push(onEntry(attribute));
     } else if (attribute.kind === "Binding") {
-      bindings.push(`${attribute.property}:${attribute.target.code.replace(/\s+/g, "")}`);
+      const path = attribute.target.code.replace(/\s+/g, "");
+      if (call) handlers.push(bindEntry(attribute.property, path));
+      if (!call || attribute.property === "value" || attribute.property === "checked") {
+        bindings.push(`${attribute.property}:${path}`);
+      }
       if (attribute.property === "checked" || !VALUE_IN_CONTENT.has(tag)) {
         attributes.push({ kind: "Attribute", name: attribute.property, value: attribute.target, span: attribute.span });
       }
     } else if (attribute.kind === "Attribute" && attribute.value?.kind === "Code" && pendingCall(attribute.value)) {
-      const call = pendingCall(attribute.value);
-      pending.push(`${attribute.name}:${call?.action?.name ?? ""}`);
+      const found = pendingCall(attribute.value);
+      pending.push(`${attribute.name}:${found?.action?.name ?? ""}`);
       // While no action runs, `pending()` is false; the runtime keeps it up to date from then on.
       attributes.push({ ...attribute, value: generated("false", attribute.value.span) });
     } else {
@@ -81,7 +87,7 @@ export function liveElement(element: Element, key: Code | null): Element {
   const first = element.attributes[0];
   if (first !== undefined) {
     if (handlers.length > 0) {
-      const value = generated(`$w.json([${handlers.join(", ")}])`, first.span);
+      const value = generated(handlersCode(handlers, call), first.span);
       attributes.push({ kind: "Attribute", name: "data-w-on", value, span: first.span });
     }
     if (bindings.length > 0) attributes.push(literal("data-w-bind", bindings.join(" "), first));

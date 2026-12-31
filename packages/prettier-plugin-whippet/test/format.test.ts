@@ -155,6 +155,13 @@ describe("sections", () => {
     expect(await format(formatted)).toBe(formatted);
   });
 
+  test("event lines keep their place among the props (decision 0671)", async () => {
+    await formatsTo(
+      "@props\n  open:boolean=false\n  on:openchange:   boolean\n  ...attrs\n\np\n",
+      "@props\n  open: boolean = false\n  on:openchange: boolean\n  ...attrs\n\np\n",
+    );
+  });
+
   test("types are kept as written", async () => {
     const text = "@props\n  points: { month: string, cents: number }[]\n\np {points.length}\n";
     await formatsTo(text, text);

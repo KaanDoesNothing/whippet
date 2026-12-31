@@ -18,7 +18,7 @@ Add it to your app with `whippet ui add command`, or import it from `whippet-lan
 
 ## How it works
 
-- Items with `href` navigate; the others send a `paletteselect` event with the item's id, for a handler around it.
+- Items with `href` navigate; the others send a `paletteselect` event with the item's id, for `on:paletteselect` on the call.
 
 ## Keyboard
 

@@ -16,7 +16,8 @@ export type Invoke = (element: Element, handler: Handler, event: Event) => void;
 export const ROOTS = "[data-w-client],[data-whippet]";
 
 /**
- * The root `element` belongs to: the nearest live or client component around it, itself included.
+ * The root `element` belongs to: the nearest live or client component around it, itself included, or further out
+ * by `data-w-up` roots when the element is content its author passed to a component (decision 0672).
  *
  * @example
  * ```ts
@@ -24,7 +25,26 @@ export const ROOTS = "[data-w-client],[data-whippet]";
  * ```
  */
 export function ownerRoot(element: Element): Element | null {
-  return element.closest(ROOTS);
+  return rootAt(element, Number(element.getAttribute("data-w-up")) || 0);
+}
+
+/** The root `up` roots out from the nearest one around `element`. */
+function rootAt(element: Element, up: number): Element | null {
+  let root = element.closest(ROOTS);
+  for (let left = up; left > 0 && root !== null; left--) root = root.parentElement?.closest(ROOTS) ?? null;
+  return root;
+}
+
+/**
+ * The root a handler of `element` runs in: its own `up` (a forwarded handler, decision 0671), or the element's.
+ *
+ * @example
+ * ```ts
+ * if (runsIn(element, handler) === root) invoke(element, handler, event);
+ * ```
+ */
+export function runsIn(element: Element, handler: Handler): Element | null {
+  return handler.up === undefined ? ownerRoot(element) : rootAt(element, handler.up);
 }
 
 /** `.once` handlers that already ran, by element and handler position. */
@@ -122,18 +142,23 @@ function runHandler(
   return modifiers.stop;
 }
 
-/** The handlers of `element` for `event`, with their position and parsed modifiers. */
-function handlersFor(element: Element, type: string, onWindow: boolean) {
+/** The handlers of `element` for `event` that run in `root`, with their position and parsed modifiers. */
+function handlersFor(element: Element, type: string, onWindow: boolean, root: Element) {
   return parseHandlers(element.getAttribute("data-w-on"))
     .map((handler, index) => ({ handler, index, modifiers: parseModifiers(handler.modifiers) }))
-    .filter(({ handler, modifiers }) => handler.event === type && modifiers.window === onWindow);
+    .filter(
+      ({ handler, modifiers }) =>
+        handler.event === type && modifiers.window === onWindow && runsIn(element, handler) === root,
+    );
 }
 
-/** The elements with handlers that belong to `root`, the root included. */
+/** The elements with handlers that run in `root`, the root included. */
 function ownHandlers(root: Element): Element[] {
   const all = [...root.querySelectorAll("[data-w-on]")];
   if (root.hasAttribute("data-w-on")) all.unshift(root);
-  return all.filter((element) => ownerRoot(element) === root);
+  return all.filter((element) =>
+    parseHandlers(element.getAttribute("data-w-on")).some((handler) => runsIn(element, handler) === root),
+  );
 }
 
 /** Every event name the handlers of `root` listen to, split by where they listen. */
@@ -142,6 +167,7 @@ function eventNames(root: Element): { onRoot: Set<string>; onWindow: Set<string>
   const onWindow = new Set<string>();
   for (const element of ownHandlers(root)) {
     for (const handler of parseHandlers(element.getAttribute("data-w-on"))) {
+      if (runsIn(element, handler) !== root) continue;
       (parseModifiers(handler.modifiers).window ? onWindow : onRoot).add(handler.event);
     }
   }
@@ -174,10 +200,8 @@ export function listen(root: Element, invoke: Invoke): { refresh: () => void; st
     const start = event.target instanceof Element ? event.target : null;
     for (let element = start; element !== null && root.contains(element); element = element.parentElement) {
       let stop = false;
-      if (ownerRoot(element) === root) {
-        for (const { handler, index, modifiers } of handlersFor(element, event.type, false)) {
-          if (runHandler(element, index, handler, modifiers, event, invoke)) stop = true;
-        }
+      for (const { handler, index, modifiers } of handlersFor(element, event.type, false, root)) {
+        if (runHandler(element, index, handler, modifiers, event, invoke)) stop = true;
       }
       if (stop) {
         event.stopPropagation();
@@ -191,7 +215,7 @@ export function listen(root: Element, invoke: Invoke): { refresh: () => void; st
     for (const element of ownHandlers(root)) {
       // A listed shortcut (`data-shortcut`) of single keys waits while the visitor types (decision 0516).
       const shortcut = element.hasAttribute("data-shortcut") && isTyping(event.target);
-      for (const { handler, index, modifiers } of handlersFor(element, event.type, true)) {
+      for (const { handler, index, modifiers } of handlersFor(element, event.type, true, root)) {
         if (shortcut && waitsWhileTyping(modifiers.keys)) continue;
         runHandler(element, index, handler, modifiers, event, invoke);
       }

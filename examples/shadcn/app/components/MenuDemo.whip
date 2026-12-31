@@ -1,10 +1,10 @@
 @import DropdownMenu from "./ui/DropdownMenu.whip"
 
-// A dropdown menu whose choice is shown next to it, through its `menuselect` event.
+// A dropdown menu whose choice is shown next to it, through `on:menuselect` on the call (decision 0671).
 @client
   state chosen = "nothing yet"
 
-div(class="flex items-center gap-4" on:menuselect={chosen = String($event.detail)})
+div(class="flex items-center gap-4")
   DropdownMenu(
     id="account-menu"
     label="Account"
@@ -14,5 +14,6 @@ div(class="flex items-center gap-4" on:menuselect={chosen = String($event.detail
       { label: "Settings", href: "/settings" },
       { label: "Log out", value: "logout" },
     ]}
+    on:menuselect={chosen = $event.detail}
   )
   p#menu-chosen(class="text-sm text-muted-foreground") Chosen: {chosen}

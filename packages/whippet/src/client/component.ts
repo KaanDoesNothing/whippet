@@ -305,9 +305,11 @@ export function connect(root: Element, endpoint: string, hooks: LiveHooks): Live
   };
   root.addEventListener(REFRESH, refresh);
 
-  const handlers = listen(root, (_element, handler) => {
+  const handlers = listen(root, (_element, handler, event) => {
     // Compiled functions only exist in client components, which handle their own elements.
     if ("action" in handler) call(handler.action, handler.args, handler.modifiers);
+    // A binding on a component call (decision 0671): sent with the next action, like a bound field.
+    else if ("bind" in handler && event instanceof CustomEvent) changed.set(handler.bind, event.detail);
   });
   const pendingEffect = effect(() => {
     applyPending(root, pending, restoreFocus);

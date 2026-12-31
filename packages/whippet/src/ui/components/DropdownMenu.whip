@@ -2,17 +2,20 @@
 @import "../styles/menu.css"
 
 // DropdownMenu (decision 0522), the WAI-ARIA menu button pattern. Items with `href` are links; the others send a
-// `menuselect` event whose `detail` is the item's value, which a handler around the menu receives. Arrow keys,
+// `menuselect` event whose `detail` is the item's value, which `on:menuselect` on the call receives (decision 0671). Arrow keys,
 // Home, End and typing a letter move between items; Escape and Tab close the menu.
 @props
   id: string
   label: string
   items: readonly { label: string, value?: string, href?: string, disabled?: boolean }[]
+  on:menuselect: string
+  ...attrs
 
 @client
   state open = false
 
 div.ui-menu(
+  {...attrs}
   on:focusout={
     const root = $event.target instanceof Element ? $event.target.closest(".ui-menu") : null;
     if (root instanceof Node && !($event.relatedTarget instanceof Node && root.contains($event.relatedTarget)))

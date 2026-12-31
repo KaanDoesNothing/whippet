@@ -1,6 +1,6 @@
 ---
 title: Dialog
-description: "Dialog from the shadcn/ui port: a modal on the browser's <dialog>, opened and closed without a script."
+description: "Dialog from the shadcn/ui port: a modal on the browser's <dialog>, opened by invoker commands or bound to your state."
 imports:
   ShadcnDemo: ../../../components/ShadcnDemo.whip
   Sample: ../../../components/Sample.whip
@@ -18,6 +18,7 @@ Add it to your app with `whippet ui add dialog`, or import it from `whippet-lang
 
 ## How it works
 
+- `open` is bindable: `bind:open={x}` opens and closes it from your state, and `x` follows when the visitor closes it; `on:openchange` hears both ([decision 0671](/contributing/decisions)).
 - It is the browser's modal `<dialog>`, as in the [WAI-ARIA dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/): focus moves in, the page behind is inert, Escape or a click on the backdrop closes it, and focus returns to the trigger.
 - `title` and `description` write the header. For your own, use `DialogHeader`, `DialogTitle` and `DialogDescription` with `for` set to the dialog's id, and set `hasDescription` on the dialog.
 - `open={true}` shows it when the page or a live update renders it, so an action can open it.

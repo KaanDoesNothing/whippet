@@ -9,8 +9,11 @@ import { registerLive } from "../live/registry";
 import { renderLive } from "../live/render";
 import type { LiveDefinition } from "../live/types";
 
-/** Rendered content passed to a component: default content (`@children`) or a named slot (`@render`). */
-export type Content = () => Promise<string>;
+/**
+ * Rendered content passed to a component: default content (`@children`) or a named slot (`@render`). `depth` is the
+ * number of browser roots around the place it is rendered (decision 0672).
+ */
+export type Content = (depth?: number) => Promise<string>;
 
 /** What a component's `render` receives besides its props. */
 export interface RenderContext {
@@ -22,6 +25,8 @@ export interface RenderContext {
   readonly context: unknown;
   /** What the page's own `@route` section loaded; set by the router for pages and layouts only. */
   readonly route?: unknown;
+  /** The number of browser roots around this component (decision 0672); absent at the top. */
+  readonly depth?: number;
 }
 
 /** Options for {@link Component.render}. Everything is optional. */
@@ -31,6 +36,8 @@ export interface RenderOptions {
   readonly context?: unknown;
   /** The result of the component's `@route` section. Never passed on to nested components. */
   readonly route?: unknown;
+  /** The number of browser roots around the call (decision 0672). Compiled calls pass it. */
+  readonly depth?: number;
 }
 
 const BRAND: unique symbol = Symbol.for("whippet.component");
@@ -107,17 +114,13 @@ export function component<Props>(definition: ComponentDefinition<Props>): Compon
     // Recorded in the render tree of the DevTools panel under `whippet dev` only (decision 0441).
     render: (props: Props, options: RenderOptions = {}) =>
       traceComponent(definition, false, () =>
-        definition.render(
-          props,
-          options.route === undefined
-            ? { children: options.children ?? null, slots: options.slots ?? NO_SLOTS, context: options.context }
-            : {
-                children: options.children ?? null,
-                slots: options.slots ?? NO_SLOTS,
-                context: options.context,
-                route: options.route,
-              },
-        ),
+        definition.render(props, {
+          children: options.children ?? null,
+          slots: options.slots ?? NO_SLOTS,
+          context: options.context,
+          ...(options.route === undefined ? {} : { route: options.route }),
+          ...(options.depth === undefined ? {} : { depth: options.depth }),
+        }),
       ),
   });
 }
@@ -170,15 +173,16 @@ export function notAComponent(value: unknown, name: string): TypeError {
 }
 
 /**
- * Output for `@children`: the caller's default content, or nothing.
+ * Output for `@children`: the caller's default content, or nothing. `depth` is the number of browser roots around
+ * the place it goes (decision 0672).
  *
  * @example
  * ```ts
- * $o += await children($ctx);
+ * $o += await children($ctx, $$p);
  * ```
  */
-export async function children(ctx: RenderContext): Promise<string> {
-  return ctx.children === null ? "" : ctx.children();
+export async function children(ctx: RenderContext, depth?: number): Promise<string> {
+  return ctx.children === null ? "" : ctx.children(depth);
 }
 
 /**
@@ -187,10 +191,10 @@ export async function children(ctx: RenderContext): Promise<string> {
  *
  * @example
  * ```ts
- * $o += await slot($ctx, "actions");
+ * $o += await slot($ctx, "actions", $$p);
  * ```
  */
-export async function slot(ctx: RenderContext, name: string): Promise<string> {
+export async function slot(ctx: RenderContext, name: string, depth?: number): Promise<string> {
   const content = Object.hasOwn(ctx.slots, name) ? ctx.slots[name] : undefined;
-  return content === undefined ? "" : content();
+  return content === undefined ? "" : content(depth);
 }

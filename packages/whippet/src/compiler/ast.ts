@@ -72,6 +72,21 @@ export interface Import {
 export interface PropsSection {
   readonly kind: "PropsSection";
   readonly props: readonly Prop[];
+  /** `on:name: Type` lines: the events the component sends (decision 0671). */
+  readonly events: readonly EventDeclaration[];
+  readonly span: Span;
+}
+
+/**
+ * `on:name: Type` inside `@props`: the component sends the event `name` with `detail` of type `Type` (decision
+ * 0671), so a call can write `on:name={...}`, with `$event.detail` typed, or `bind:prop` for `on:propchange`.
+ */
+export interface EventDeclaration {
+  readonly kind: "Event";
+  readonly name: string;
+  readonly nameSpan: Span;
+  /** The type of `$event.detail`. */
+  readonly type: Code;
   readonly span: Span;
 }
 

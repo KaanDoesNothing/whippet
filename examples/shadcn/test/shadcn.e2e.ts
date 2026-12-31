@@ -302,3 +302,30 @@ describe("styles", () => {
     expect(sizes).toEqual(["12px", "12px"]);
   });
 });
+
+describe("events and bindings on component calls", () => {
+  test("bind:open opens the dialog from state; Escape and Save close it and the state follows", async () => {
+    await open("components");
+    expect(await page.textContent("#bound-open")).toBe("Dialog: closed, saved 0 times");
+    await page.getByRole("button", { name: "Open with state" }).click();
+    await poll(() => visible("#bound-dialog")).toBe(true);
+    await poll(() => page.textContent("#bound-open")).toBe("Dialog: open, saved 0 times");
+    await page.keyboard.press("Escape");
+    await poll(() => visible("#bound-dialog")).toBe(false);
+    await poll(() => page.textContent("#bound-open")).toBe("Dialog: closed, saved 0 times");
+    await page.getByRole("button", { name: "Open with state" }).click();
+    await poll(() => visible("#bound-dialog")).toBe(true);
+    await page.locator("#bound-dialog").getByRole("button", { name: "Save" }).click();
+    await poll(() => visible("#bound-dialog")).toBe(false);
+    await poll(() => page.textContent("#bound-open")).toBe("Dialog: closed, saved 1 times");
+  });
+
+  test("bind:value on Combobox follows the visitor's choice", async () => {
+    await open("components");
+    expect(await page.textContent("#bound-framework-value")).toBe("Chosen: astro");
+    await page.fill("#bound-framework", "nu");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await poll(() => page.textContent("#bound-framework-value")).toBe("Chosen: nuxt");
+  });
+});

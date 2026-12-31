@@ -135,6 +135,7 @@ export function eachCode(file: ast.File, visit: (code: ast.Code, role: Role) => 
     visit(prop.type, "verbatim");
     if (prop.defaultValue !== null) visit(prop.defaultValue, "expression");
   }
+  for (const event of file.props?.events ?? []) visit(event.type, "verbatim");
   if (file.route !== null) {
     if (file.route.params !== null) visit(file.route.params.schema, "expression");
     if (file.route.query !== null) visit(file.route.query.schema, "expression");

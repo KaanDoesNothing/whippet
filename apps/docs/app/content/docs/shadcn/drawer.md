@@ -18,6 +18,7 @@ Add it to your app with `whippet ui add drawer`, or import it from `whippet-lang
 
 ## How it works
 
+- `open` is bindable: `bind:open={x}` opens and closes it from your state, and `x` follows when the visitor closes it; `on:openchange` hears both ([decision 0671](/contributing/decisions)).
 - It is a modal `<dialog>` like [Sheet](/shadcn/sheet), with rounded corners and a handle when it comes from the bottom.
 
 ## Keyboard

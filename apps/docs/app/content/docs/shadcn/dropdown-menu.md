@@ -7,7 +7,7 @@ imports:
   Example: ../../../../src/samples/shadcn/DropdownMenu.whip
 ---
 
-`DropdownMenu` is a button that opens a menu, on the UI kit's [DropdownMenu](/ui/dropdown-menu). Links navigate; other items send a `menuselect` event.
+`DropdownMenu` is a button that opens a menu, on the UI kit's [DropdownMenu](/ui/dropdown-menu). Links navigate; other items send a `menuselect` event, which `on:menuselect={...}` on the call receives with the item's value in `$event.detail` ([decision 0671](/contributing/decisions)).
 
 ::Sample(name="shadcn/DropdownMenu")
 

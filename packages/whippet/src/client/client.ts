@@ -11,9 +11,9 @@ import { effect, reactive, release } from "./signals";
 import { animator, useAnimator } from "./animate/hooks";
 import { setShown } from "./dialog";
 import { boundValue } from "./fields";
-import { listen, ownerRoot } from "./handlers";
+import { listen, ownerRoot, runsIn } from "./handlers";
 import { morph, morphRange } from "./morph";
-import { attributeValue, parseBindings, parseIndexed, parseObject } from "./markup";
+import { attributeValue, parseBindings, parseHandlers, parseIndexed, parseObject } from "./markup";
 import { useStore } from "./stores";
 import { toText } from "../server/escape";
 
@@ -103,6 +103,8 @@ export interface Scope {
   pending(action?: string, args?: readonly unknown[]): boolean;
   /** `modifiers` are the handler's, for the helpers (decision 0530). */
   call(action: string, args: readonly unknown[], modifiers?: readonly string[]): void;
+  /** Sends a bubbling event from the component's root, for handlers on its call (decision 0671). */
+  dispatch(event: string, detail?: unknown): void;
 }
 
 /** The actions of the live component around a client root. */
@@ -226,8 +228,45 @@ function applyTo(el: Element, run: (index: number, el: Element) => unknown, conn
 
 const BOUND = "[data-w-show],[data-w-text],[data-w-attr],[data-w-class],[data-w-style],[data-w-bind]";
 
+/**
+ * `bind:prop` on a call whose callee is a client component (decision 0671): the callee's state named like the prop
+ * follows the bound value, so a change on the caller's side reaches it as its own event reaches the caller.
+ */
+function pushBound(el: Element, root: Element, connected: Connected): void {
+  const callee = el.closest("[data-w-client]");
+  const other = callee === null || callee === root ? undefined : roots.get(callee);
+  if (other === undefined) return;
+  for (const handler of parseHandlers(el.getAttribute("data-w-on"))) {
+    if (!("bind" in handler) || runsIn(el, handler) !== root) continue;
+    const place = target(connected, handler.bind);
+    const prop = handler.event.slice(0, -"change".length);
+    if (place === null || !Object.hasOwn(other.state, prop)) continue;
+    const value = place[0][place[1]];
+    if (other.state[prop] !== value) other.state[prop] = value;
+  }
+}
+
+/** The server's values of each root's state when it last rendered, to notice what a live update changed. */
+const served = new WeakMap<Element, Record<string, unknown>>();
+
+/**
+ * After a live update: state whose value the server now renders differently takes the new value, so a prop a live
+ * component passes again (an open dialog, a chosen value) reaches the client component (decision 0671).
+ */
+function syncState(root: Element, connected: Connected): void {
+  const next = parseObject(root.getAttribute("data-w-state")) ?? {};
+  const last = served.get(root) ?? {};
+  served.set(root, next);
+  for (const [name, value] of Object.entries(next)) {
+    if (Object.hasOwn(connected.state, name) && JSON.stringify(value) !== JSON.stringify(last[name])) {
+      connected.state[name] = value;
+    }
+  }
+}
+
 function connectRoot(root: Element, module: ClientModule): Connected {
   const init = parseObject(root.getAttribute("data-w-state")) ?? {};
+  served.set(root, init);
   const state = reactive(module.state === undefined ? init : module.state(init));
   const stores: Record<string, Record<string, unknown>> = {};
   for (const [name, handle] of Object.entries(module.stores ?? {})) {
@@ -245,6 +284,7 @@ function connectRoot(root: Element, module: ClientModule): Connected {
       if (live === null) console.error(`[whippet] ${action}() needs a live component around this one.`);
       else live.call(action, args, modifiers);
     },
+    dispatch: (name, detail) => root.dispatchEvent(new CustomEvent(name, { detail, bubbles: true })),
   });
   const run = (index: number, el: Element, event?: Event): unknown => {
     const fn = module.fns[index];
@@ -259,7 +299,11 @@ function connectRoot(root: Element, module: ClientModule): Connected {
 
   const handlers = listen(root, (el, handler, event) => {
     if ("fn" in handler) run(handler.fn, el, event);
-    else scope(el).call(handler.action, handler.args, handler.modifiers);
+    else if ("bind" in handler) {
+      // A binding on a component call (decision 0671): the callee's event carries the new value.
+      const place = target(connected, handler.bind);
+      if (place !== null && event instanceof CustomEvent) place[0][place[1]] = event.detail;
+    } else scope(el).call(handler.action, handler.args, handler.modifiers);
   });
   const connected: Connected = {
     state,
@@ -272,6 +316,7 @@ function connectRoot(root: Element, module: ClientModule): Connected {
       const elements = [...root.querySelectorAll(BOUND)];
       if (root.matches(BOUND)) elements.unshift(root);
       for (const el of elements) if (ownerRoot(el) === root) applyTo(el, run, connected);
+      for (const el of root.querySelectorAll("[data-w-on]")) pushBound(el, root, connected);
     },
     refresh: handlers.refresh,
     stop: () => {
@@ -323,6 +368,7 @@ export function connectAll(container: Element): void {
   for (const root of found) {
     const known = roots.get(root);
     if (known !== undefined) {
+      syncState(root, known);
       known.refresh();
       known.apply();
       continue;

@@ -417,6 +417,15 @@ function serverOnly(t: Translation, ref: Reference, kind: Kind): number {
   return capture(t, ref);
 }
 
+/**
+ * `dispatch(name, detail)` in a handler: sends a bubbling event from the component's root, which handlers on the
+ * component's call receive (decision 0671). On the server, in an action, it is the live component's own `dispatch`.
+ */
+function browserDispatch(t: Translation, ref: Reference): number {
+  replaceName(t, ref, "$$s.dispatch");
+  return -1;
+}
+
 function translateRef(t: Translation, ref: Reference): number {
   const kind = t.cx.kindOf(ref.name);
   if (checkWrite(t, ref, kind)) return -1;
@@ -441,9 +450,11 @@ function translateRef(t: Translation, ref: Reference): number {
       actionCall(t, ref);
       return -1;
     case "builtin":
+      if (ref.name === "dispatch" && t.cx.mode === "handler") return browserDispatch(t, ref);
       return ref.name === "pending" ? pendingCall(t, ref) : serverOnly(t, ref, kind);
     case undefined:
       if (ref.name === "pending" && !t.cx.live) return pendingCall(t, ref);
+      if (ref.name === "dispatch" && t.cx.mode === "handler") return browserDispatch(t, ref);
       if (ref.name === "$event" && t.cx.mode !== "handler") {
         problem(t, "WHIP3013", ref, "`$event` exists only in event handlers (`on:...`).");
       }

@@ -18,7 +18,7 @@ Add it to your app with `whippet ui add combobox`, or import it from `whippet-la
 
 ## How it works
 
-- Options come from `options`, or from `source`, a same-origin URL answering `?q=` with JSON. The choice is submitted as `name` and sent in a `comboboxchange` event.
+- Options come from `options`, or from `source`, a same-origin URL answering `?q=` with JSON. The choice is submitted as `name` and sent in a `valuechange` event: `Combobox(on:valuechange={...})`, or `bind:value={framework}` to keep it in your state ([decision 0671](/contributing/decisions)).
 
 ## Keyboard
 

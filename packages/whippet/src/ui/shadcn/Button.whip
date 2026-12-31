@@ -2,7 +2,7 @@
 
 // Button (decision 0655), shadcn/ui's button. With `href` it is a link that looks like a button, which is what
 // shadcn/ui's `asChild` is used for most. Other attributes, such as `name`, `aria-label` or `commandfor`, go on the
-// element. A handler goes on an element around it, where the click bubbles to (decision 0669).
+// element, and so does `on:click` (decision 0671).
 @props
   variant: ButtonVariant = "default"
   size: ButtonSize = "default"

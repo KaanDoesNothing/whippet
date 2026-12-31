@@ -3,7 +3,8 @@
 
 // Combobox (decision 0658), shadcn/ui's combobox on the UI kit's Combobox (WAI-ARIA combobox with a list that
 // filters as you type). Options come from `options`, or from `source`, a same-origin URL answering `?q=`. The
-// choice is submitted as `name` and sent in a `comboboxchange` event.
+// choice is submitted as `name` and sent in a `valuechange` event; `bind:value` keeps it in the caller's state
+// (decision 0671).
 @props
   id: string
   label: string
@@ -13,6 +14,8 @@
   value: string = ""
   placeholder: string | null = null
   class: string = ""
+  on:valuechange: string
+  ...attrs
 
 div(class={cn("grid w-full gap-2 text-sm", className)} data-slot="combobox")
   KitCombobox(
@@ -23,4 +26,5 @@ div(class={cn("grid w-full gap-2 text-sm", className)} data-slot="combobox")
     source={source}
     value={value}
     placeholder={placeholder}
+    {...attrs}
   )

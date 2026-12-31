@@ -1,0 +1,26 @@
+@import Button from "./ui/Button.whip"
+@import Combobox from "./ui/Combobox.whip"
+@import Dialog from "./ui/Dialog.whip"
+@import DialogFooter from "./ui/DialogFooter.whip"
+
+// Events and bindings on component calls (decision 0671): `bind:open` opens the dialog from this component's state
+// and hears when the visitor closes it; `bind:value` keeps the combobox's choice here; `on:click` goes on Button.
+@client
+  state open = false
+  state framework = "astro"
+  state saves = 0
+
+div(class="grid gap-4")
+  div(class="flex flex-wrap items-center gap-4")
+    Button(variant="outline" on:click={open = true}) Open with state
+    p#bound-open(class="text-sm text-muted-foreground") Dialog: {open ? "open" : "closed"}, saved {saves} times
+  Dialog(id="bound-dialog" title="Bound dialog" description="Opened and closed through bind:open." bind:open={open})
+    DialogFooter
+      Button(on:click={saves += 1; open = false}) Save
+  Combobox(
+    id="bound-framework"
+    label="Framework, bound"
+    options={[{ value: "whippet", label: "Whippet" }, { value: "astro", label: "Astro" }, { value: "nuxt", label: "Nuxt" }]}
+    bind:value={framework}
+  )
+  p#bound-framework-value(class="text-sm text-muted-foreground") Chosen: {framework}

@@ -125,6 +125,18 @@ describe("markup", () => {
     expect(parseHandlers('{"event":"click"}')).toEqual([]);
   });
 
+  test("parseHandlers reads bindings and the roots a forwarded handler skips (decision 0671)", () => {
+    const json = JSON.stringify([
+      { event: "openchange", modifiers: [], bind: "open", up: 1 },
+      { event: "valuechange", modifiers: [], fn: 2, up: 0 },
+      { event: "x", modifiers: [], bind: "a b" },
+    ]);
+    expect(parseHandlers(json)).toEqual([
+      { event: "openchange", modifiers: [], bind: "open", up: 1 },
+      { event: "valuechange", modifiers: [], fn: 2 },
+    ]);
+  });
+
   test("parseBindings reads value and checked with dotted paths", () => {
     expect(parseBindings("value:q")).toEqual([{ property: "value", path: "q" }]);
     expect(parseBindings("value:form.name; checked:agree")).toEqual([

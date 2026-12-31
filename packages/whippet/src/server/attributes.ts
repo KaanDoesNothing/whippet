@@ -9,6 +9,7 @@
 import { isSafeStyle, isSafeStyleValue } from "./css";
 import { decodeForCheck } from "./entities";
 import { escape, toText } from "./escape";
+import { Forward, mergeRuntime } from "./forward";
 import { BLOCKED_URL, isSafeUrlValue, isUrlAttribute } from "./url";
 
 /**
@@ -31,9 +32,15 @@ export class AttrText {
   ) {}
 }
 
-/** A `{...expr}` spread among an element's attributes, see {@link attrs}. */
+/**
+ * A `{...expr}` spread among an element's attributes, see {@link attrs}. `depth` is the number of browser roots
+ * around the element, which places handlers forwarded from a component call (decision 0671).
+ */
 export class Spread {
-  constructor(readonly value: unknown) {}
+  constructor(
+    readonly value: unknown,
+    readonly depth = 0,
+  ) {}
 }
 
 /**
@@ -71,15 +78,22 @@ export function lit(html: string): AttrText {
 }
 
 /**
- * Marks a value to be spread into an element's attributes.
+ * Marks a value to be spread into an element's attributes, at `depth` browser roots (decision 0671).
  *
  * @example
  * ```ts
  * attrs([spread({ title: "Hi" })]); // ' title="Hi"'
  * ```
  */
-export function spread(value: unknown): Spread {
-  return new Spread(value);
+export function spread(value: unknown, depth = 0): Spread {
+  return new Spread(value, depth);
+}
+
+/** Runtime attributes whose values join when a spread brings more of them (decision 0671). */
+const RUNTIME: ReadonlySet<string> = new Set(["data-w-on", "data-w-bind", "data-w-cap"]);
+
+function isRuntime(lower: string): lower is "data-w-on" | "data-w-bind" | "data-w-cap" {
+  return RUNTIME.has(lower);
 }
 
 // Stricter than HTML requires: a name may not contain whitespace, quotes, `<`, `>`, `/`, `=` or controls.
@@ -241,9 +255,12 @@ export function attrs(entries: readonly AttrEntry[]): string {
   // first position, so output order follows the template.
   const named = new Map<string, readonly [string, unknown]>();
 
-  const add = (name: string, value: unknown): void => {
+  const add = (name: string, value: unknown, depth = 0): void => {
     const lower = name.toLowerCase();
-    if (lower === "class") {
+    if (isRuntime(lower) && (named.has(lower) || value instanceof Forward)) {
+      // The element's own handlers and those of its caller both run (decision 0671).
+      named.set(lower, [name, mergeRuntime(lower, named.get(lower)?.[1], value, depth)]);
+    } else if (lower === "class") {
       classes.push(value);
       if (!named.has(lower)) named.set(lower, [name, null]);
     } else if (lower === "style" || lower.startsWith("style:")) {
@@ -265,7 +282,7 @@ export function attrs(entries: readonly AttrEntry[]): string {
       if (typeof source !== "object" || source === null) continue;
       for (const key of Object.keys(source)) {
         // Object.keys lists only own keys of this object, so the lookup cannot reach the prototype chain.
-        add(key, (source as Record<string, unknown>)[key]);
+        add(key, (source as Record<string, unknown>)[key], entry.depth);
       }
     } else {
       add(entry[0], entry[1]);

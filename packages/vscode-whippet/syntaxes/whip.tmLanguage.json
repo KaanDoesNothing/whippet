@@ -45,6 +45,18 @@
             "2": { "name": "variable.parameter.prop.whip" }
           }
         },
+        {
+          "comment": "`on:valuechange: string`: an event the component sends, with its detail type (decision 0671).",
+          "begin": "^\\s+(on)(:)([a-z][\\w-]*)\\s*(:)",
+          "beginCaptures": {
+            "1": { "name": "entity.other.attribute-name.namespace.whip" },
+            "2": { "name": "punctuation.separator.namespace.whip" },
+            "3": { "name": "entity.other.attribute-name.event.whip" },
+            "4": { "name": "keyword.operator.type.annotation.ts" }
+          },
+          "end": "$",
+          "patterns": [{ "include": "source.ts#type" }]
+        },
         { "include": "#prop" },
         {
           "comment": "A line without a type (an error) still shows its name.",

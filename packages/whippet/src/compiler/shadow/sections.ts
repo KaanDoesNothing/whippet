@@ -9,7 +9,7 @@
  * of the `fail()` calls and `pending()` takes only this component's actions (decision 0171). Where code runs is
  * decided by analysis, not by the type checker.
  */
-import type { Code, Fetch, File, LocalComponent, Prop, RouteSchema, State } from "../ast";
+import type { Code, EventDeclaration, Fetch, File, LocalComponent, Prop, RouteSchema, State } from "../ast";
 import { failKeys } from "../live/errors";
 import { sourceOffset } from "../parse/code";
 import { splitParams, type Param } from "../codegen/scan";
@@ -24,13 +24,23 @@ export function emitImports(e: Emitter, file: File): void {
   }
 }
 
-/** `{ readonly name: Type; readonly other?: Type }` with each type mapped to `@props`. */
-export function emitPropsType(e: Emitter, props: readonly Prop[]): void {
-  if (props.length === 0) {
+/**
+ * `{ readonly name: Type; readonly other?: Type }` with each type mapped to `@props`. Each declared event is an
+ * optional `"on:name"` handler whose `$event` is a `CustomEvent` of its detail type (decision 0671).
+ */
+export function emitPropsType(e: Emitter, props: readonly Prop[], events: readonly EventDeclaration[] = []): void {
+  if (props.length === 0 && events.length === 0) {
     emit(e, "Record<string, never>");
     return;
   }
   emit(e, "{\n");
+  for (const event of events) {
+    emit(e, "readonly ");
+    emitMapped(e, JSON.stringify(`on:${event.name}`), event.nameSpan.start.offset, event.nameSpan.end.offset);
+    emit(e, "?: ($event: CustomEvent<");
+    emitCode(e, event.type);
+    emit(e, "\n>) => unknown;\n");
+  }
   for (const prop of props) {
     // A rest prop (decision 0652) takes every other attribute of a call.
     if (prop.rest === true) {
@@ -46,10 +56,13 @@ export function emitPropsType(e: Emitter, props: readonly Prop[]): void {
   emit(e, "}");
 }
 
-/** `const { a, b = (default) } = $$input;` so each default is checked against its prop type. */
-export function emitPropsDestructure(e: Emitter, props: readonly Prop[]): void {
+/**
+ * `const { a, b = (default) } = $$input;` so each default is checked against its prop type; `let` when a bindable
+ * prop (decision 0671) may be changed by a handler.
+ */
+export function emitPropsDestructure(e: Emitter, props: readonly Prop[], mutable = false): void {
   if (props.length === 0) return;
-  emit(e, "const {\n");
+  emit(e, mutable ? "let {\n" : "const {\n");
   // A rest element must come last in a destructuring, wherever its line is.
   const ordered = [...props.filter((prop) => prop.rest !== true), ...props.filter((prop) => prop.rest === true)];
   for (const prop of ordered) {
@@ -314,4 +327,25 @@ export function emitLocalHead(e: Emitter, node: LocalComponent): void {
     emit(e, "}");
   }
   emit(e, ") => {\n");
+}
+
+/**
+ * `type $$Events`, the declared events by name with their detail types (decision 0671), and for a component without
+ * `@server` the `dispatch` its handlers call: a declared event needs a detail of its type, any other name any detail.
+ * Written after `type $$Props = {...}`, whose `;` it starts with; the caller ends the last statement.
+ */
+export function emitEvents(e: Emitter, file: File): void {
+  emit(e, ";\ntype $$Events = {\n");
+  for (const event of file.props?.events ?? []) {
+    emit(e, `readonly ${JSON.stringify(event.name)}: `);
+    emitCode(e, event.type);
+    emit(e, "\n;\n");
+  }
+  emit(e, "}");
+  const imported = file.imports.some((node) => /\bdispatch\b/.test(node.statement.code));
+  if (file.server !== null || imported) return;
+  emit(
+    e,
+    ";\ndeclare function dispatch<K extends string>(event: K, ...detail: K extends keyof $$Events ? [detail: $$Events[K]] : [detail?: unknown]): void",
+  );
 }

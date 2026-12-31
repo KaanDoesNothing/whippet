@@ -3,12 +3,13 @@
 
 // DropdownMenu (decision 0658), shadcn/ui's dropdown menu on the UI kit's DropdownMenu (WAI-ARIA menu button):
 // `label` is the trigger's text, `items` the entries. Links navigate; other items send a `menuselect` event whose
-// `detail` is the item's value, for a handler on an element around it.
+// `detail` is the item's value, which `on:menuselect` on the call receives (decision 0671).
 @props
   id: string
   label: string
   items: readonly { label: string, value?: string, href?: string, disabled?: boolean }[]
   class: string = ""
+  on:menuselect: string
   ...attrs
 
 div(class={cn("inline-block", className)} data-slot="dropdown-menu" {...attrs})

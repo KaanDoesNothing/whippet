@@ -18,6 +18,7 @@ Add it to your app with `whippet ui add alert-dialog`, or import it from `whippe
 
 ## How it works
 
+- `open` is bindable: `bind:open={x}` opens and closes it from your state, and `x` follows when the visitor closes it; `on:openchange` hears both ([decision 0671](/contributing/decisions)).
 - It has `role="alertdialog"`, and `AlertDialogCancel` takes the focus when it opens, so a quick Enter never confirms by accident.
 - `AlertDialogAction` closes the dialog and its click bubbles. To run a live action, put a `form(method="dialog" on:submit={remove()})` in the dialog and give the action `type="submit"`, as `examples/shadcn` does.
 

@@ -21,7 +21,7 @@ Add it to your app with `whippet ui add button`, or import it from `whippet-lang
 - `variant` is `default`, `destructive`, `outline`, `secondary`, `ghost` or `link`; `size` is `default`, `xs`, `sm`, `lg`, `icon`, `icon-xs`, `icon-sm` or `icon-lg`, as in shadcn/ui.
 - With `href` it renders an `<a>`, which is what shadcn/ui's `asChild` is used for most. `disabled` on a link sets `aria-disabled` and takes it out of the tab order.
 - Attributes it does not declare, such as `name`, `value`, `aria-label` or `commandfor`, go on the element, through its `...attrs` rest prop.
-- A click bubbles, so a handler goes on an element around the button: `div(on:click={save()})`. For a button with its own handler, write the element with `buttonVariants()`: `button(class={buttonVariants({ variant: "outline" })} on:click={count++})`.
+- Handlers go on the call: `Button(on:click={save()})` puts the handler on the button ([decision 0671](/contributing/decisions)).
 
 ## Options
 

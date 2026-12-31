@@ -1,10 +1,10 @@
 @import { buttonVariants } from "./ui/button-variants"
 @import FormField from "./ui/FormField.whip"
-@import { inputVariants } from "./ui/input-variants"
+@import Input from "./ui/Input.whip"
 @import { invite } from "../forms"
 
 // A live form (decision 0660): the action checks the address with `defineForm`, shows the message under the field,
-// and sends a toast when it is done. The field uses `inputVariants()`, because `bind:value` goes on the element.
+// and sends a toast when it is done. `bind:value` on Input reaches its field (decision 0671).
 @server
   state email: t.String({ maxLength: 254 }) = ""
 
@@ -17,8 +17,8 @@
 
 form#invite(class="flex flex-col gap-4 sm:flex-row sm:items-start" novalidate on:submit.prevent={send()})
   FormField(name="invite-email" label="Email address" error={errors.email ?? null} class="flex-1")
-    input#invite-email(
-      class={inputVariants()}
+    Input(
+      id="invite-email"
       type="email"
       name="email"
       autocomplete="email"

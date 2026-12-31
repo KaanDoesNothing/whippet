@@ -54,6 +54,13 @@ describe("sections", () => {
     expectScope(lines, 2, "attrs", "variable.parameter.prop");
   });
 
+  test("an event line is `on:`, a name and a detail type (decision 0671)", () => {
+    const lines = tokenize("@props\n  open: boolean = false\n  on:openchange: boolean");
+    expectScope(lines, 2, "on", "entity.other.attribute-name.namespace");
+    expectScope(lines, 2, "openchange", "entity.other.attribute-name.event");
+    expectScope(lines, 2, "boolean", "support.type.primitive.ts");
+  });
+
   test("@server declarations: guard, state with a schema or a type, load and action", () => {
     const lines = tokenize(
       [

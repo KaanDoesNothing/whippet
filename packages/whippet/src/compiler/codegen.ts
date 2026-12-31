@@ -6,7 +6,10 @@
  * same text, so snapshots are stable.
  */
 import type {
+  AttributeNode,
+  Code,
   ComponentCall,
+  Element,
   File,
   For,
   LocalComponent,
@@ -27,6 +30,7 @@ import { checkMarkup } from "./live/check-markup";
 import { boundPaths } from "./live/bound";
 import { liveDefinition } from "./live/codegen";
 import { boundValue, withSelected } from "./live/field-value";
+import { callElement, hasForwarded, withForwarded } from "./live/call";
 import { liveElement, needsRewrite } from "./live/element";
 import { fileNames } from "./live/names";
 import type { MarkdownBlockParts } from "./markdown/template-block";
@@ -56,6 +60,8 @@ export interface GenerateOptions {
   readonly bound?: ReadonlySet<string>;
   /** Inside a `select` bound to server state: the code that reads its value, for each `option` (decision 0321). */
   readonly selectValue?: string | null;
+  /** The component is a browser root of its own: a client component (decision 0672 counts roots). */
+  readonly root?: boolean;
 }
 
 /**
@@ -88,24 +94,34 @@ function emitText(w: Writer, text: Text): void {
   }
 }
 
-/** A closure rendering `nodes`, for default content and slots passed to a component. */
+/**
+ * A closure rendering `nodes`, for default content and slots passed to a component. The component that renders it
+ * passes `$$p`, the number of browser roots around the place it goes (decision 0672); without it, the content is
+ * where its author is.
+ */
 function contentClosure(w: Writer, nodes: readonly MarkupNode[], options: GenerateOptions): string {
   const inner = createWriter(w.indent + 1, w.counter);
+  inner.closure = true;
   line(inner, `let $o = "";`);
   emitNodes(inner, nodes, options);
   line(inner, "return $o;");
-  return `async () => {\n${inner.lines.join("\n")}\n${"  ".repeat(w.indent)}}`;
+  return `async ($$p = $$d) => {\n${inner.lines.join("\n")}\n${"  ".repeat(w.indent)}}`;
 }
 
-function emitComponentCall(w: Writer, call: ComponentCall, options: GenerateOptions): void {
-  location(w, options, call);
+function emitComponentCall(w: Writer, source: ComponentCall, options: GenerateOptions): void {
+  location(w, options, source);
+  // Handlers of a live component that only call actions are rewritten here, as on elements (decision 0671).
+  const call =
+    options.live === true && hasForwarded(source)
+      ? withForwarded(source, liveElement(callElement(source), null, true).attributes.filter(isForwardedProp))
+      : source;
   const children = call.children.length === 0 ? "null" : contentClosure(w, call.children, options);
   const slots = call.slots.map((slot) => `${propKey(slot.name)}: ${contentClosure(w, slot.children, options)}`);
   const slotObject = slots.length === 0 ? "{}" : `{ ${slots.join(", ")} }`;
   line(
     w,
     `$o += await $w.renderComponent(${call.name}, ${componentProps(call.attributes)}, ` +
-      `{ children: ${children}, slots: ${slotObject}, context: $ctx.context }, ${JSON.stringify(call.name)});`,
+      `{ children: ${children}, slots: ${slotObject}, context: $ctx.context, depth: $$p }, ${JSON.stringify(call.name)});`,
   );
 }
 
@@ -171,7 +187,8 @@ function emitNode(w: Writer, node: MarkupNode, options: GenerateOptions): void {
       if (attribute !== null && !UNSCOPED_ELEMENTS.has(lower)) html(w, ` ${attribute}`);
       const select = options.selectValue ?? null;
       const element = select !== null && lower === "option" ? withSelected(node, select) : node;
-      emitAttributes(w, options.live === true && needsRewrite(element) ? liveElement(element, null) : element);
+      const rewritten = options.live === true && needsRewrite(element) ? liveElement(element, null) : element;
+      emitAttributes(w, w.closure ? withOwner(rewritten) : rewritten);
       html(w, ">");
       if (VOID_ELEMENTS.has(lower)) return;
       // A select or textarea bound to server state renders the state's value (decision 0321).
@@ -220,10 +237,10 @@ function emitNode(w: Writer, node: MarkupNode, options: GenerateOptions): void {
       line(w, `const ${node.name} = ${js(node.value)};`);
       return;
     case "Children":
-      line(w, "$o += await $w.children($ctx);");
+      line(w, "$o += await $w.children($ctx, $$p);");
       return;
     case "Render":
-      line(w, `$o += await $w.slot($ctx, ${JSON.stringify(node.name)});`);
+      line(w, `$o += await $w.slot($ctx, ${JSON.stringify(node.name)}, $$p);`);
       return;
     case "Doctype":
       html(w, "<!DOCTYPE html>");
@@ -236,6 +253,23 @@ function emitNode(w: Writer, node: MarkupNode, options: GenerateOptions): void {
       // Local components are hoisted to module scope.
       return;
   }
+}
+
+/**
+ * An element of content passed to a component, with browser parts: `data-w-up` says how many browser roots lie
+ * between it and the component whose code it runs, the author of the content (decision 0672).
+ */
+function withOwner(element: Element): Element {
+  const runtime = element.attributes.some((a) => a.kind === "Attribute" && a.name.startsWith("data-w-"));
+  if (!runtime) return element;
+  const span = element.span;
+  const value: Code = { kind: "Code", code: "$w.up($$p - $$d)", span, lineStarts: [span.start.offset] };
+  return { ...element, attributes: [...element.attributes, { kind: "Attribute", name: "data-w-up", value, span }] };
+}
+
+/** The attributes of a call's rewritten stand-in that become props: not the stand-in's own `div` parts. */
+function isForwardedProp(attribute: AttributeNode): boolean {
+  return attribute.kind === "Attribute";
 }
 
 /** Siblings: adjacent text joins with one space, and nothing else adds whitespace. */
@@ -328,6 +362,9 @@ function renderMethod(
   const w = createWriter(2, counter);
   const { destructure } = propsCode(params);
   if (destructure !== null) line(w, destructure);
+  // Browser roots around this render, its own included, and around the current place (decision 0672).
+  line(w, `const $$d = ($ctx.depth ?? 0) + ${options.root === true ? "1" : "0"};`);
+  line(w, "const $$p = $$d;");
   if (route !== null) {
     line(
       w,
@@ -398,6 +435,8 @@ export function generate(source: File, options: GenerateOptions): string {
   const scoped: GenerateOptions = live
     ? { ...options, live, bound: new Set(boundPaths(source)) }
     : { ...options, live };
+  // Local components render where they are called; only the file's own render is a root.
+  const own: GenerateOptions = { ...scoped, root: plan.browser };
 
   const out = [
     `// Generated by Whippet from ${options.filename}. Do not edit.`,
@@ -416,7 +455,7 @@ export function generate(source: File, options: GenerateOptions): string {
     `  name: ${JSON.stringify(options.name)},`,
     `  id: ${JSON.stringify(options.id)},`,
     ...styles,
-    ...(live ? LIVE_RENDER : renderMethod(params, "$Props", file.body, scoped, counter, file.route, client)),
+    ...(live ? LIVE_RENDER : renderMethod(params, "$Props", file.body, own, counter, file.route, client)),
     "});",
     "",
   ];
@@ -491,6 +530,8 @@ function fetchStatements(file: File, id: string): string[] {
 export function browserTemplate(node: MarkupNode, styleAttribute: string | null): string {
   const w = createWriter(3);
   line(w, `let $o = "";`);
+  // The block renders inside its own root: nothing in it belongs further out (decision 0672).
+  line(w, "const $$d = 0, $$p = 0;");
   const options: GenerateOptions = {
     name: "",
     id: "",

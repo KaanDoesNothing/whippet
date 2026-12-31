@@ -10,16 +10,15 @@ function collect(nodes: readonly MarkupNode[], schemaStates: ReadonlySet<string>
   for (const node of nodes) {
     switch (node.kind) {
       case "Element":
+      case "ComponentCall":
+        // A binding on a call (decision 0671) writes its path as one on an element does.
         for (const attribute of node.attributes) {
           if (attribute.kind !== "Binding") continue;
           const path = bindingPath(attribute.target);
           if (path !== null && schemaStates.has(path[0] ?? "")) out.add(path.join("."));
         }
         collect(node.children, schemaStates, out);
-        break;
-      case "ComponentCall":
-        collect(node.children, schemaStates, out);
-        for (const slot of node.slots) collect(slot.children, schemaStates, out);
+        if (node.kind === "ComponentCall") for (const slot of node.slots) collect(slot.children, schemaStates, out);
         break;
       case "If":
         for (const branch of node.branches) collect(branch.children, schemaStates, out);

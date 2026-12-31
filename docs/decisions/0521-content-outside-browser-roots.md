@@ -42,3 +42,6 @@ Slot content keeping its author's scope (the caller's root, not the receiver's) 
 their own. It needs the compiler to mark slot content with its owner, or the runtime to resolve functions by the
 module id written next to each `data-w-on`. Not done here: the kit does not need it, and it touches every client
 component.
+
+**Update (2026-12-31):** the gap is closed by [0672](0672-content-keeps-its-owner.md): content keeps its author's root.
+The kit's components keep their structure, which still needs no client module where none is needed.

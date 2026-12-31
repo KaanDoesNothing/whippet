@@ -13,6 +13,8 @@ export interface Writer {
   html: string;
   /** Shared by every writer of one file, so generated names are unique and deterministic. */
   readonly counter: { next: number };
+  /** Writes content passed to a component, which may render inside another browser root (decision 0672). */
+  closure: boolean;
 }
 
 /**
@@ -24,7 +26,7 @@ export interface Writer {
  * ```
  */
 export function createWriter(indent: number, counter: { next: number } = { next: 0 }): Writer {
-  return { lines: [], indent, parts: [], html: "", counter };
+  return { lines: [], indent, parts: [], html: "", counter, closure: false };
 }
 
 /** Appends literal HTML. */
