@@ -82,6 +82,7 @@ import { bodyLimit, TOO_LARGE } from "./router/body-limit";
 import type { Blueprints } from "./blueprints/define";
 import { blueprintRoutes } from "./blueprints/handle";
 import { parseSize } from "./server/size";
+import { errorCode, isServerFault } from "./router/error-code";
 import { errorPageResponse, errorProps } from "./router/error-page";
 import { answerPage, apiError, apiFallbacks, checkPagesOutsideApi } from "./router/file-routes";
 import { middlewareFiles } from "./router/middleware";
@@ -439,11 +440,6 @@ function checkPath(path: string): string {
     throw new Error(`whippet: path: ${JSON.stringify(path)} must be an absolute path such as "${DEFAULT_PATH}".`);
   }
   return path;
-}
-
-/** Errors that are the server's fault. Validation, parse and not-found errors keep Elysia's own response. */
-function isServerFault(code: unknown): boolean {
-  return code === "UNKNOWN" || code === "INTERNAL_SERVER_ERROR";
 }
 
 function checkLoginPath(path: string): string {
@@ -984,8 +980,10 @@ export function whippet(options: WhippetOptions) {
         }
         if (isForbidden(error)) return htmlResponse(FORBIDDEN_PAGE, 403);
         if (error instanceof InvalidQuery) return htmlResponse(BAD_REQUEST_PAGE, 400);
+        // Elysia's own codes only: a DOMException's numeric `code`, say, is still a server error (decision 0840).
+        const kind = errorCode(error, code);
         const unrouted =
-          code === "NOT_FOUND" && table !== null && (request.method === "GET" || request.method === "HEAD");
+          kind === "NOT_FOUND" && table !== null && (request.method === "GET" || request.method === "HEAD");
         // A request that matched no route never reached `resolve`, so its context is built here.
         const contextOf = async (): Promise<ResolvedContext> => {
           const found = contexts.get(request);
@@ -997,7 +995,7 @@ export function whippet(options: WhippetOptions) {
         if (isNotFound(error) || unrouted) {
           return notFoundResponse(table, request, await contextOf(), pageStyles.styles, i18n, site);
         }
-        if (!isServerFault(code)) return;
+        if (!isServerFault(kind)) return;
         // The nearest error.whip answers in development too, with the error's message (decision 0213).
         const localized = i18n === null ? null : localeOfPath(new URL(request.url).pathname, i18n.config, site);
         const pagePath = localized?.path ?? new URL(request.url).pathname;
