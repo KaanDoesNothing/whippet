@@ -9,6 +9,7 @@
  * rendered for the browser only (`render: "client"`, decision 0506), and for `server: false`, `lazy: true` and
  * `immediate: false`, nothing is fetched here and the template renders `pending` (or the idle state).
  */
+import { keepDataScope } from "../data/scope";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
   PAYLOAD_ID,
@@ -126,7 +127,10 @@ async function request(running: Running, url: string, options: ReturnType<typeof
     // The in-process dispatch gets its own client span and traceparent; other origins go through the traced
     // global fetch (decision 0723).
     const response = same
-      ? await traceOutgoing("GET", target, headers, () => running.dispatch(new Request(target, { headers })))
+      ? await traceOutgoing("GET", target, headers, () =>
+          // The app's request enters its own data scope; the page keeps its own once it answered.
+          keepDataScope(() => running.dispatch(new Request(target, { headers }))),
+        )
       : await fetch(target, { headers, redirect: "follow" });
     if (!response.ok) {
       return {

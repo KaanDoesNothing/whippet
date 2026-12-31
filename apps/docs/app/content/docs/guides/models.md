@@ -38,7 +38,9 @@ imports:
 
 `belongsTo(target, column, { onDelete })` takes `"cascade"`, `"set null"`, `"restrict"` or `"no action"`. `publish: false` stops the `model:<name>` messages on the real-time hub.
 
-`defineData` takes `models` and one database: `database` (a `defineDatabase` SQLite database, with its migration settings) or `url` (`postgres://...` through `Bun.SQL`, or `sqlite://<path>`). With a `url`, `migrations` and `root` set the migrations folder.
+`defineData` takes `models` and one database: `database` (a `defineDatabase` SQLite database, with its migration settings) or `url` (`postgres://...` through `Bun.SQL`, or `sqlite://<path>`). With a `url`, `migrations` and `root` set the migrations folder. On Postgres, `pool` sizes each process's connection pool and `replicas` (with `replicaLag`) sends reads to read replicas; see [Database performance](/guides/database-performance).
+
+Relations are what N+1 warnings suggest: a query per row by a `hasMany` key, or `find(id)` per row through a `belongsTo`, is reported in development with the `with(...)` that loads the rows at once.
 
 ## Security
 
