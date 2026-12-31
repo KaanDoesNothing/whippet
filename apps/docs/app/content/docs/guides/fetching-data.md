@@ -54,7 +54,7 @@ The page's own origin on the server is the origin of `site.url` when the config 
 
 ## Time and size limits
 
-On the server each line has `fetch.timeout` (default 10 seconds) to answer, body included, and may read at most `fetch.maxSize` (default `"5mb"`). A slower or larger answer is cancelled and becomes `error` with status `0`, and the page renders its error state instead of waiting. A line's own `timeout` option replaces the config's for that line.
+On the server each line has `fetch.timeout` (default 10 seconds) to answer, body included, and may read at most `fetch.maxSize` (default `"5mb"`). A slower or larger answer is cancelled and becomes `error` with status `0`, and the page renders its error state instead of waiting. A line's own `timeout` option replaces the config's for that line. A line also stops when the visitor leaves (`ctx.signal`, see [cancellation](/guides/streaming#cancellation)); a same-origin line's server route then sees its own `ctx.signal` abort.
 
 ## Security
 

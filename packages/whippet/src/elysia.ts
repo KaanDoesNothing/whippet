@@ -27,6 +27,7 @@ import { realtimeConfig, type RealtimeOptions } from "./realtime/config";
 import { createPushAsset } from "./realtime/push-asset";
 import { streamScript } from "./server/stream-script";
 import { mayStream } from "./server/stream";
+import { attachSignal, cancelledResponse, isCancellation, isCancelled } from "./server/cancel";
 import { createHelpersAsset } from "./client/helpers/asset";
 import { createHelperScripts } from "./client/ui/asset";
 import { setAppI18n } from "./i18n/app";
@@ -819,6 +820,8 @@ export function whippet(options: WhippetOptions) {
         enumerable: false,
       });
     }
+    // `ctx.signal`, made on first read and aborted when the client goes away (decision 0825).
+    attachSignal(context, request.request);
     // Who the request is from: the session's user, a remembered device or an API token (decision 0563).
     if (accounts !== null) {
       const address = request.server?.requestIP(request.request)?.address ?? "unknown";
@@ -970,6 +973,8 @@ export function whippet(options: WhippetOptions) {
       return answer;
       async function answerError(): Promise<Response | undefined> {
         if (isRedirect(error)) return redirectResponse(error);
+        // An abort because the client left is no server error: nothing is logged and nobody reads the answer (0825).
+        if (isCancellation(error) && isCancelled(contexts.get(request))) return cancelledResponse();
         // Everything under /api answers in JSON once the app has server routes (decision 0213).
         if ((apiTable !== null || blueprints.length > 0) && isApiPath(new URL(request.url).pathname)) {
           return apiError(error, code, { production, log });
@@ -1094,6 +1099,8 @@ export function whippet(options: WhippetOptions) {
           apiBase,
           clientOnly: spa || engine.rules.match(new URL(request.url).pathname).render === "client",
           ...fetchLimit,
+          // A line stops when the visitor leaves (decision 0825).
+          signal: () => context.signal,
           // Outside production a line written against the dev server's own address keeps working.
           ...(siteOrigin === null ? {} : { origin: siteOrigin, requestOrigin: !production }),
         };

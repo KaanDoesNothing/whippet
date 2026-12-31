@@ -39,5 +39,6 @@ would throw away prefetches of slow readers' clicks; longer ones keep connection
   would not fit it. Block ids match, but the content, the payload and live component tokens of two renders need
   not, so splicing them is unsafe.
 - **Reading the rest into a buffer while unclicked**: it holds the connection just the same.
-- **Aborting deferred loads through a signal**: no load takes one, and half-finished side effects are worse than
+- **Aborting deferred loads through a signal** (_changed by [0825](0825-request-cancellation.md): loads take `ctx.signal`
+  where they choose to_): no load takes one, and half-finished side effects are worse than
   wasted work.

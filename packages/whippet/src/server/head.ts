@@ -8,6 +8,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { payloadTag } from "./fetch";
 import { SHELL_END, linkHeader, streamBody, streamCollector, type StreamChunk, type StreamRegistry } from "./stream";
 import { collectStyles, styleElement } from "./styles";
+import { cancelRequest, isCancelled, type CancelReason } from "./cancel";
 
 /** The page being rendered: its marker, and whether a live component rendered in it (decision 0192). */
 interface PageRender {
@@ -17,9 +18,26 @@ interface PageRender {
   readonly rendered: Set<unknown>;
   /** Collects the content of `@await` blocks when the page may stream (decision 0741); `null` waits for it. */
   readonly stream: StreamRegistry | null;
+  /** The request's context, whose `signal` a stream that ends aborts (decision 0825); `null` without one. */
+  readonly context: object | null;
 }
 
 const marker = new AsyncLocalStorage<PageRender>();
+
+/**
+ * Whether the request of the page being rendered was cancelled (decision 0825): a deferred load that fails then
+ * failed because nobody waits for it, which is not worth a log record.
+ *
+ * @example
+ * ```ts
+ * const cancelled = pageCancelled();
+ * if (!cancelled()) report(error);
+ * ```
+ */
+export function pageCancelled(): () => boolean {
+  const context = marker.getStore()?.context ?? null;
+  return () => context !== null && isCancelled(context);
+}
 
 /**
  * Where `@await` blocks of the page being rendered register their content, or `null` when they must wait for it:
@@ -267,11 +285,11 @@ async function* inOrder(shell: string, chunks: AsyncGenerator<StreamChunk>): Asy
  * `styles`, `@await` blocks render their `@pending` content and the page comes back as a stream: the shell first,
  * then each block's content as it is ready, then the scripts the late content needs and the end of the document
  * (decision 0741). A page without `@whippetHead` cannot link the script, so its blocks are filled in before it is
- * sent.
+ * sent. With the request's `context`, a stream that is cancelled or ends aborts its `ctx.signal` (decision 0825).
  *
  * @example
  * ```ts
- * const output = await renderPageOutput([Layout, Page], file, styles, render, tags, true);
+ * const output = await renderPageOutput([Layout, Page], file, styles, render, tags, true, ctx);
  * ```
  */
 export async function renderPageOutput(
@@ -281,10 +299,17 @@ export async function renderPageOutput(
   render: () => Promise<string>,
   tags: string,
   stream: boolean,
+  context?: object,
 ): Promise<PageOutput> {
   const token = `<!--whippet-head-${crypto.randomUUID()}-->`;
   const collector = stream && styles?.stream !== undefined ? streamCollector() : null;
-  const state: PageRender = { token, live: false, rendered: new Set(), stream: collector?.registry ?? null };
+  const state: PageRender = {
+    token,
+    live: false,
+    rendered: new Set(),
+    stream: collector?.registry ?? null,
+    context: context ?? null,
+  };
   let rendered = await marker.run(state, render);
   const streaming = collector !== null && collector.size() > 0;
   const noHead = !rendered.includes(token);
@@ -330,7 +355,14 @@ export async function renderPageOutput(
     return extra + filled.slice(split);
   };
   // The comment after the shell tells smooth navigation it can swap the page in now (decision 0775).
-  return { body: streamBody(shell + SHELL_END, inOrder(shell, collector.drain()), tail), links };
+  // When the stream stops or ends, loads still running are for nobody: `ctx.signal` tells them (decision 0825).
+  const ended =
+    context === undefined
+      ? undefined
+      : (why: CancelReason) => {
+          cancelRequest(context, why);
+        };
+  return { body: streamBody(shell + SHELL_END, inOrder(shell, collector.drain()), tail, ended), links };
 }
 
 /**

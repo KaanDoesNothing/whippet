@@ -18,6 +18,7 @@ Every model of `defineData` is a table on `db`: `db.users`. Queries are short ch
 - **Writing.** `insert(values)` and `insertMany([...])` return the rows as stored, with keys, defaults and timestamps. `update(id, patch)` returns the row or `null`; `delete(id)` returns whether there was one. On a query, `update(patch)`, `delete()`, `forceDelete()` and `restore()` change every matching row and return them. On a soft-deleting model `delete` sets `deletedAt`, and `forceDelete` removes the row.
 - **Transactions.** `db.transaction(async (tx) => ...)` commits when the function resolves and rolls back when it throws. Use `tx.users` inside, not `db.users`. Nested calls are savepoints. On SQLite, queries from outside wait until the transaction ends. With [read replicas](/guides/database-performance#read-replicas), a transaction runs on the primary, reads included.
 - **Replicas and `db.primary`.** With `replicas`, reads go to the replicas and writes to the primary; after a write, the rest of the request reads from the primary. `db.primary.users` always reads from the primary.
+- **Cancelling.** `db.withSignal(ctx.signal)` is `db` with every query, raw SQL and transactions included, tied to a signal: once it aborts, the next statement rejects with its reason, and on Postgres a running statement is cancelled on the server. SQLite cannot interrupt a statement that started, so it checks before each one. Pass the request's signal to slow reads so they stop when the visitor leaves ([cancellation](/guides/streaming#cancellation)); a write that must not stop halfway belongs in a transaction, which rolls back when a statement is cancelled.
 - **Raw SQL.** `` db.sql`SELECT ... WHERE id = ${id}` `` and `db.query(fragment)` return the rows as the database sends them. Every `${value}` is a parameter, an array becomes a list of parameters, and a nested `sql` fragment is inserted as SQL. `ident(name)` quotes a name chosen at run time after checking it.
 - **Model events.** `db.users.on("created" | "updated" | "deleted", fn)` runs after the write commits (after the transaction, for writes inside one), with the ids and rows, and returns a function that removes the listener. Each write also emits `model:users.created` (and so on) through `whippet-lang/events` and publishes `{ event, ids }` on the real-time hub topic `model:users`, both with ids only.
 
@@ -33,6 +34,7 @@ Every model of `defineData` is a table on `db`: `db.users`. Queries are short ch
 | `with(...relations)`                     | a query              | `.with("author")`                            |
 | `withTrashed()`, `onlyTrashed()`         | a query              | `db.users.onlyTrashed().all()`               |
 | `on(event, listener)`                    | a function to remove | `db.posts.on("deleted", audit)`              |
+| `db.withSignal(signal)` | a data object | `db.withSignal(ctx.signal).posts.all()` |
 
 ## Security
 

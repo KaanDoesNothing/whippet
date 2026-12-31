@@ -104,4 +104,5 @@ The DevTools have a Jobs tab: counts, the waiting, running and failed jobs with 
 - Delivery is at least once: a worker that stops after the work but before removing the job runs it again later. Make jobs safe to repeat, or check in `run` whether the work was done.
 - An idempotency key holds while its job is waiting, running or failed; once the job finished, the same key queues a new job.
 - A job that ignores `ctx.signal` keeps running after its timeout; only its result is ignored.
+- A job is not tied to the request that queued it: it runs to its end even when that visitor left before the page finished ([cancellation](/guides/streaming#cancellation)). Its `ctx.signal` is the job's own.
 - The SQLite queue is for one machine. Use Redis when workers run on several.

@@ -3,8 +3,9 @@
 @route
   // Awaited before anything is sent, so it may still redirect or answer 404.
   load stats = todayStats()
-  // Started now and shown when ready: the page is sent without waiting for it.
-  load report = defer(monthlyReport())
+  // Started now and shown when ready: the page is sent without waiting for it. ctx.signal stops it if the
+  // visitor leaves first.
+  load report = defer(monthlyReport(ctx.signal))
 
 h1 Dashboard
 p {stats.orders} orders today

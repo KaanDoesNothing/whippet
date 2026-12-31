@@ -9,6 +9,7 @@ import type { AppDatabase } from "../db/index";
 import type { Dialect } from "./sql";
 import { traceQuery } from "../telemetry/instrument";
 import type { PoolSettings } from "./pool";
+import { within } from "../server/cancel";
 
 /**
  * One row as the database returned it.
@@ -30,8 +31,12 @@ export type RawRow = Record<string, unknown>;
  */
 export interface Driver {
   readonly dialect: Dialect;
-  /** Runs one statement with parameters and returns its rows (none for a statement without `RETURNING`). */
-  all(text: string, params: readonly unknown[]): Promise<RawRow[]>;
+  /**
+   * Runs one statement with parameters and returns its rows (none for a statement without `RETURNING`). With a
+   * `signal`, it rejects with the signal's reason once it aborts, and stops the statement where the database can
+   * (decision 0825).
+   */
+  all(text: string, params: readonly unknown[], signal?: AbortSignal): Promise<RawRow[]>;
   /** Runs SQL without parameters, several statements allowed (migrations). */
   exec(text: string): Promise<void>;
   /** Runs `fn` in a transaction (a savepoint when already in one): committed when it resolves. */
@@ -78,8 +83,11 @@ export function sqliteDriver(database: AppDatabase): Driver {
 
   const scoped = (inside: boolean): Driver => ({
     dialect: "sqlite",
-    async all(text, params) {
-      if (!inside) await gate;
+    async all(text, params, signal) {
+      if (!inside) await (signal === undefined ? gate : within(signal, gate));
+      // bun:sqlite runs a statement inside the call and cannot interrupt it, so the signal is checked before it
+      // starts; one that started runs to its end (decision 0825).
+      signal?.throwIfAborted();
       // A client span named by the statement's summary, never its text or values (decision 0728).
       return traceQuery("sqlite", text, () => Promise.resolve(run(text, params)));
     },
@@ -132,6 +140,27 @@ export function sqliteDriver(database: AppDatabase): Driver {
 type Client = SQL | TransactionSQL;
 
 /**
+ * Runs a `Bun.SQL` query that `signal` cancels: one not sent yet never runs, one the server runs is asked to stop
+ * (decision 0825). Either way it rejects with the signal's reason, so callers see one kind of error for a stop.
+ */
+async function cancellable<T>(start: () => SQL.Query<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (signal === undefined) return start();
+  // A query runs when awaited, so one made after this check never starts for an aborted signal.
+  signal.throwIfAborted();
+  const query = start();
+  const stop = (): void => void query.cancel();
+  signal.addEventListener("abort", stop, { once: true });
+  try {
+    return await query;
+  } catch (error) {
+    if (signal.aborted) throw signal.reason;
+    throw error;
+  } finally {
+    signal.removeEventListener("abort", stop);
+  }
+}
+
+/**
  * Options of {@link postgresDriver}.
  *
  * @example
@@ -174,8 +203,13 @@ export function postgresDriver(url: string, options: PostgresDriverOptions = {})
   let savepoints = 0;
   const wrap = (client: Client, inside: TransactionSQL | null): Driver => ({
     dialect: "postgres",
-    async all(text, params) {
-      const rows: unknown = await traceQuery("postgres", text, () => client.unsafe(text, [...params]), node);
+    async all(text, params, signal) {
+      const rows: unknown = await traceQuery(
+        "postgres",
+        text,
+        () => cancellable(() => client.unsafe(text, [...params]), signal),
+        node,
+      );
       // `unsafe` resolves to the rows, an array of plain objects, with the result's metadata on it.
       return Array.isArray(rows) ? [...(rows as RawRow[])] : [];
     },

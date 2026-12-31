@@ -1,6 +1,6 @@
 ---
 title: Context reference
-description: "Every field of ctx: session, config, storage, flags, email and log, where ctx comes from, and how the user and the locale are read."
+description: "Every field of ctx: session, config, storage, flags, email, log and signal, where ctx comes from, and how the user and the locale are read."
 imports:
   Snippet: ../../../components/Snippet.whip
 ---
@@ -19,8 +19,11 @@ imports:
 | `ctx.flags` | `Flags` | `flags` | The request's feature flags as booleans, decided once per request. See [feature flags](/guides/feature-flags). |
 | `ctx.email` | `Mailer` | `email` | The app's mailer: `send(Component, props, { to })` and `sendMessage({ to, subject, html })`. Reading it without the option throws a message that says what to add. See [email](/guides/email). |
 | `ctx.log` | `Logger` | `logging` | The app's logger with the request id on every record, the id error pages show. See [logging](/guides/logging). |
+| `ctx.signal` | `AbortSignal` | always | Aborts when the client disconnects, and on a streamed page when its reader stops or the page is complete while a deferred load still runs. `reason` is an `AbortError` whose message says which. Pass it to `fetch`, `db.withSignal()` and other slow calls. See [cancellation](/guides/streaming#cancellation). |
 
-These fields are not enumerable: spreading `ctx` or sending it to the browser never copies them. `session`, `config` and `storage` are reserved: a `context` option that returns a field of that name fails with `whippet: context: ...`. `flags` and `email` are reserved only when their option is set, and a `log` field of your own replaces `ctx.log`.
+These fields are not enumerable: spreading `ctx` or sending it to the browser never copies them. `session`, `config` and `storage` are reserved: a `context` option that returns a field of that name fails with `whippet: context: ...`. `flags` and `email` are reserved only when their option is set, and a `log` or `signal` field of your own replaces `ctx.log` or `ctx.signal`.
+
+`ctx.signal` is made the first time it is read, so a request that never reads it pays nothing for it. An abort it causes is not a server error: while the request's signal is aborted, an `AbortError` is not logged and renders no error page. In a test, `testContext()` gives a signal that never aborts; pass `context: { signal }` to control it.
 
 ## What is not on ctx
 

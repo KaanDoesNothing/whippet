@@ -9,6 +9,7 @@ export const GET = defineRoute({
     const visits = ((await ctx.storage.get<number>("data:visits")) ?? 0) + 1; // storage option
     await ctx.storage.set("data:visits", visits, { maxAge: "30d" });
     ctx.log.info("profile read", { visits }); // logging option, with the request id
+    ctx.signal.throwIfAborted(); // always: aborted once the client disconnects
     return {
       signedIn: ctx.session.data !== null, // session option
       apiBase: ctx.config.public.apiBase, // runtimeConfig option

@@ -174,6 +174,12 @@ export interface DataCalls<M extends ModelMap> {
    * commit and are dropped on a rollback. Nested calls are savepoints.
    */
   transaction<T>(fn: (tx: Data<M>) => Promise<T>): Promise<T>;
+  /**
+   * The same tables and calls, with every query stopped when `signal` aborts: pass `ctx.signal` so a page's slow
+   * query ends when its visitor leaves (decision 0825). A stopped query rejects with the signal's reason. Postgres
+   * cancels a running statement; SQLite checks before each statement, since it cannot interrupt one.
+   */
+  withSignal(signal: AbortSignal): Data<M>;
   /** Applies pending migrations; returns their ids. */
   migrate(): Promise<string[]>;
   /** Undoes the last `steps` applied migrations (default 1) with their down sections; returns their ids. */
@@ -237,6 +243,7 @@ const RESERVED = new Set([
   "query",
   "table",
   "transaction",
+  "withSignal",
   "migrate",
   "rollback",
   "status",
@@ -423,6 +430,17 @@ export function defineData<const M extends ModelMap>(options: DataOptions<M>): D
   return root;
 }
 
+/** A driver that hands `signal` to every statement, also inside its transactions (decision 0825). */
+function signalled(driver: Driver, signal: AbortSignal): Driver {
+  return {
+    dialect: driver.dialect,
+    all: (text, params) => driver.all(text, params, signal),
+    exec: (text) => driver.exec(text),
+    transaction: (fn) => driver.transaction((inner) => fn(signalled(inner, signal))),
+    close: () => driver.close(),
+  };
+}
+
 function build<M extends ModelMap>(
   models: M,
   from: Source,
@@ -448,6 +466,16 @@ function build<M extends ModelMap>(
     sql: <Row>(strings: TemplateStringsArray, ...values: readonly unknown[]) => run<Row>(sql(strings, ...values)),
     query: <Row>(fragment: Fragment) => run<Row>(fragment),
     table: <Mo extends AnyModel>(target: Mo) => table<M, Mo>(context, model(target.name) as Mo, listeners), // The map holds this exact model.
+    withSignal: (signal: AbortSignal) =>
+      build(
+        models,
+        from,
+        model,
+        listeners,
+        () => signalled(driver(), signal),
+        changed,
+        primaryOf === null ? null : () => primaryOf().withSignal(signal),
+      ),
     async transaction<T>(fn: (tx: Data<M>) => Promise<T>): Promise<T> {
       const pending: ModelChange[] = [];
       const result = await driver().transaction((inner) =>

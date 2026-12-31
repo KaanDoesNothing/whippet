@@ -7,6 +7,18 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { REDACTED, secretKeys } from "../log/redact";
 import { randomSpanId, randomTraceId, sampledByRatio, type SpanContext } from "./context";
+import { isCancellation } from "../server/cancel";
+
+/**
+ * The attribute of a span whose work stopped because its client left (decision 0825): `true`, with the status left
+ * unset, so cancelled work is told apart from failures.
+ *
+ * @example
+ * ```ts
+ * span.setAttribute(CANCELLED, true);
+ * ```
+ */
+export const CANCELLED = "whippet.cancelled";
 
 /**
  * A span attribute value, as OTLP carries them.
@@ -80,7 +92,10 @@ export interface Span {
   readonly recording: boolean;
   setAttribute(key: string, value: AttributeValue): void;
   addEvent(name: string, attributes?: Attributes): void;
-  /** Marks the span failed and adds an `exception` event (type, message without credentials, stack). */
+  /**
+   * Marks the span failed and adds an `exception` event (type, message without credentials, stack). An abort (an
+   * `AbortError`) sets `whippet.cancelled` instead (decision 0825).
+   */
   recordError(error: unknown): void;
   setStatus(code: 0 | 1 | 2, message?: string): void;
   /** Renames the span, such as a request span once its route is known. */
@@ -252,6 +267,11 @@ export function startSpan(name: string, options: StartSpanOptions = {}): Span | 
     },
     addEvent,
     recordError(error) {
+      // Work stopped because its client left is not a failure: the span says so and keeps its status (0825).
+      if (isCancellation(error)) {
+        if (!ended) attributes[CANCELLED] = true;
+        return;
+      }
       const type = error instanceof Error ? error.name : typeof error;
       const message = safeText(error instanceof Error ? error.message : String(error));
       const eventAttributes: Attributes = { "exception.type": type, "exception.message": message };

@@ -130,17 +130,19 @@ export function markStreamed(body: ReadableStream<Uint8Array>): ReadableStream<U
 /**
  * The body of a streamed page: `head` (the shell up to its `</body>`), each chunk as it is ready, then `tail()`
  * (the scripts the chunks need and the end of the document). A visitor who leaves (or a prefetch that is let go)
- * stops the stream; their chunks are dropped.
+ * stops the stream; their chunks are dropped. `ended` hears why the stream is over: `stopped` when it was
+ * cancelled, `complete` once the tail is written (decision 0825).
  *
  * @example
  * ```ts
- * const body = streamBody(shellHead, collector.drain(), async () => "</body></html>");
+ * const body = streamBody(shellHead, collector.drain(), async () => "</body></html>", (why) => console.log(why));
  * ```
  */
 export function streamBody(
   head: string,
   chunks: AsyncGenerator<StreamChunk>,
   tail: (sent: readonly StreamChunk[]) => Promise<string>,
+  ended?: (why: "stopped" | "complete") => void,
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   const sent: StreamChunk[] = [];
@@ -157,6 +159,8 @@ export function streamBody(
         if (next.done === true) {
           controller.enqueue(encoder.encode(await tail(sent)));
           controller.close();
+          // Every block was sent; a deferred load that no block awaited is still running for nobody.
+          ended?.("complete");
           return;
         }
         sent.push(next.value);
@@ -164,8 +168,9 @@ export function streamBody(
       },
       cancel() {
         // Ends the generator once its pending chunk settles; nothing waits for that, the visitor is gone. Loads
-        // still running finish on their own (a promise cannot be stopped) and their content is dropped (0802).
+        // still running are told through `ctx.signal`; one that ignores it finishes and is dropped (0802, 0825).
         cancelled = true;
+        ended?.("stopped");
         void chunks.return(undefined);
       },
     }),
