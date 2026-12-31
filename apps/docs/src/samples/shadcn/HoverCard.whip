@@ -2,5 +2,5 @@
 
 p(class="text-sm")
   | Made by
-  HoverCard(href="/getting-started/introduction" label="the Whippet team")
+  HoverCard(href="/getting-started" label="the Whippet team")
     | An experiment to see what AI can do.
