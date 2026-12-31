@@ -21,7 +21,9 @@ export function fixture(name: string): string {
 
 /** Compiles `source`, failing with the diagnostics when there are any errors. */
 export function compileOrThrow(source: string, name: string): string {
-  const { code, diagnostics } = compile(source, { filename: `${name}.whip`, id: `test/live/${name}` });
+  // The id must not be one that test/live/fixtures.ts registers: all test files share one live registry, so a
+  // clash replaced its Todos whenever Bun ran this directory's tests first (decision 0820).
+  const { code, diagnostics } = compile(source, { filename: `${name}.whip`, id: `test/live-compiler/${name}` });
   const errors = diagnostics.filter((d) => d.severity === "error");
   if (errors.length > 0) throw new Error(errors.map((d) => `${d.code} ${d.message}`).join("\n"));
   return code;
