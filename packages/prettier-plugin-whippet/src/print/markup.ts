@@ -70,6 +70,23 @@ function printNode(ctx: PrintContext, node: ast.MarkupNode, level: number, out: 
       }
       return;
     }
+    case "Await": {
+      // Without `as` the value is the name itself (decision 0740).
+      const value = inlineCode(ctx, node.value);
+      const head = node.name === "" || node.name === value ? `@await ${value}` : `@await ${value} as ${node.name}`;
+      out.push(entry(start(node), level, head));
+      printMarkup(ctx, node.children, level + 1, out);
+      if (node.pending !== null) {
+        out.push(entry(branchStart(ctx, "@pending", node.pending, start(node)), level, "@pending"));
+        printMarkup(ctx, node.pending, level + 1, out);
+      }
+      if (node.catch !== null) {
+        const error = node.catch.error === null ? "" : ` ${node.catch.error}`;
+        out.push(entry(branchStart(ctx, "@catch", node.catch.children, start(node)), level, `@catch${error}`));
+        printMarkup(ctx, node.catch.children, level + 1, out);
+      }
+      return;
+    }
     case "Match":
       printMatch(ctx, node, level, out);
       return;

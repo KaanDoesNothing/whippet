@@ -1,0 +1,10 @@
+@let names = Promise.resolve(["Ada", "Grace"])
+
+@await names
+  ul
+    @for name in names key name
+      li {name}
+@pending
+  p Loading names…
+@catch error
+  p(role="alert") Names are unavailable: {error instanceof Error ? error.message : "unknown error"}

@@ -36,3 +36,6 @@ other than `http/json` is warned about at startup rather than refused, since pla
 
 `exporter: "console"` writes one `info` record per span (`span <name>` with ids, duration, status and attributes)
 through the `logging` channels, so it is redacted and formatted like every other record.
+
+**Update (0760):** OTLP/HTTP protobuf and gzip are implemented, behind `telemetry.protocol` and
+`telemetry.compression` and the standard variables; JSON stays the default. See [0760](0760-otlp-protobuf.md).

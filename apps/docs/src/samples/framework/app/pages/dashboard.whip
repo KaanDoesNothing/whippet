@@ -1,0 +1,21 @@
+@import { monthlyReport, todayStats } from "../stats"
+
+@route
+  // Awaited before anything is sent, so it may still redirect or answer 404.
+  load stats = todayStats()
+  // Started now and shown when ready: the page is sent without waiting for it.
+  load report = defer(monthlyReport())
+
+h1 Dashboard
+p {stats.orders} orders today
+@await report
+  table
+    caption Monthly totals
+    @for row in report key row.month
+      tr
+        th(scope="row") {row.month}
+        td {row.total}
+@pending
+  p(role="status") Loading the monthly report…
+@catch
+  p(role="alert") The monthly report is unavailable right now.

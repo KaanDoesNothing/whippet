@@ -82,6 +82,12 @@ export interface RouteRule {
   readonly render?: "server" | "client";
   /** Nuxt's name for `render`: `ssr: false` is `render: "client"`, `ssr: true` is `render: "server"`. */
   readonly ssr?: boolean;
+  /**
+   * Cache tags of matching responses (decision 0743), sent as `Surrogate-Key` and `Cache-Tag` with the names of
+   * the models the request read, when the config has `cdn`. `invalidate("posts")` purges every page tagged
+   * `posts`. Tags of all matching patterns add up; such pages are rendered whole, never streamed.
+   */
+  readonly tags?: readonly string[];
 }
 
 /**
@@ -133,6 +139,7 @@ export interface ResolvedRule {
   readonly cache?: ResolvedCache | null;
   readonly prerender?: boolean;
   readonly render?: "server" | "client";
+  readonly tags?: readonly string[];
 }
 
 interface CompiledRule {
@@ -143,7 +150,7 @@ interface CompiledRule {
   };
 }
 
-const KNOWN = new Set(["redirect", "headers", "cors", "swr", "isr", "cache", "prerender", "render", "ssr"]);
+const KNOWN = new Set(["redirect", "headers", "cors", "swr", "isr", "cache", "prerender", "render", "ssr", "tags"]);
 const STATUSES = new Set([301, 302, 303, 307, 308]);
 const DEFAULT_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
 
@@ -261,7 +268,7 @@ function compileRule(source: string, value: unknown): CompiledRule {
     if (!KNOWN.has(key)) {
       return fail(
         source,
-        `unknown setting \`${key}\`. Use redirect, headers, cors, swr, isr, cache, prerender or render.`,
+        `unknown setting \`${key}\`. Use redirect, headers, cors, swr, isr, cache, prerender, render or tags.`,
       );
     }
   }
@@ -273,6 +280,8 @@ function compileRule(source: string, value: unknown): CompiledRule {
   const headers: unknown = Reflect.get(value, "headers");
   const cors: unknown = Reflect.get(value, "cors");
   const cache = cacheOf(source, value);
+  const tags: unknown = Reflect.get(value, "tags");
+  if (tags !== undefined) strings(source, "tags", tags);
   return {
     pattern,
     rule: {
@@ -282,6 +291,8 @@ function compileRule(source: string, value: unknown): CompiledRule {
       ...(cache === undefined ? {} : { cache }),
       ...(prerender === undefined ? {} : { prerender }),
       ...(render === undefined ? {} : { render }),
+      // Checked by `strings` above.
+      ...(tags === undefined ? {} : { tags: tags as readonly string[] }),
     },
   };
 }
@@ -340,10 +351,13 @@ export function compileRouteRules(config: unknown): RouteRuleTable {
     let merged: ResolvedRule = { headers: {} };
     for (const { pattern, rule } of compiled) {
       if (!matchesPattern(pattern, path)) continue;
-      const { redirect, headers, ...rest } = rule;
+      const { redirect, headers, tags, ...rest } = rule;
+      // Tags add up: a page under `/blog/**` and `/blog/news/**` carries the tags of both (decision 0743).
+      const allTags = tags === undefined ? merged.tags : [...new Set([...(merged.tags ?? []), ...tags])];
       merged = {
         ...merged,
         ...rest,
+        ...(allTags === undefined ? {} : { tags: allTags }),
         headers: { ...merged.headers, ...headers },
         ...(redirect === undefined ? {} : { redirect: { ...redirect, pattern } }),
       };

@@ -34,7 +34,7 @@ lead reviews each change against them before merging. Where existing code differ
 - Keys are camelCase nouns grouping a feature: `session`, `auth`, `i18n`, `markdown`, `content`, `prerender`,
   `navigation`, `site`, `http`, `storage`, `routeRules`, `runtimeConfig`, `scheduledTasks`, `modules`, `extends`,
   `autoImports`, `uploads`, `email`, `flags`, `jobs`, `notifications`, `logging`, `telemetry`, `accounts`, `blueprints`, `live`,
-  `realtime`, `head`, `fonts`, `colorMode`, `og` (every key: /reference/options). Booleans enable a feature with defaults (`navigation: true`); an object customizes it.
+  `realtime`, `head`, `fonts`, `colorMode`, `og`, `cdn` (every key: /reference/options). Booleans enable a feature with defaults (`navigation: true`); an object customizes it.
   Off by default unless it is a security protection, which is on by default and can be turned off per item.
 - Durations accept a number of seconds or a string like `"15m"`, `"8h"`, `"2d"` everywhere (one shared parser, type
   `DurationString`). Sizes accept bytes or `"8mb"`-style strings (one shared parser, type `SizeString`). Both types

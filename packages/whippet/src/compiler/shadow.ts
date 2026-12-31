@@ -44,13 +44,15 @@ export interface ShadowResult {
 // Declared helpers. Their names start with `$$`, which user code never uses, so they cannot clash with
 // imports or template names. `$event` has the DOM's type for the event's name (the window's events with `.window`);
 // any other name is a custom event, such as one sent with `dispatch()`, whose detail is unknown (decision 0262).
-const PRELUDE = `import type { Component as $$Component, Content as $$Content, PartOf as $$PartOf, ResolvedContext as $$ResolvedContext } from "whippet-lang";
+const PRELUDE = `import type { Component as $$Component, Content as $$Content, Deferred as $$Deferred, PartOf as $$PartOf, ResolvedContext as $$ResolvedContext } from "whippet-lang";
 declare function $$content(value: $$Content | null | undefined): void;
 type $$IsPart<C, P> = C extends { readonly parts?: () => infer M } ? (unknown extends M ? unknown : "@rest" extends keyof M ? unknown : P extends M[keyof M] ? unknown : never) : unknown;
 declare function $$part<C, P>(parent: C, part: P & $$IsPart<C, P>): void;
 declare function $$props<P>(component: $$Component<P>, props: NoInfer<P>): void;
 declare function $$local<P>(render: (props: P) => Promise<void>): $$Component<P>;
 declare function $$never(value: never): void;
+declare function $$awaited<T>(value: T): T extends $$Deferred<infer U> ? U : Awaited<T>;
+declare function $$caught(): unknown;
 declare function $$str(value: unknown): string;
 declare function $$state<T>(value: T): T;
 type $$EventOf<K extends string, M> = K extends keyof M ? M[K] : CustomEvent<any>;
@@ -112,6 +114,7 @@ const ROUTE_PRELUDE = `interface $$Route {
   readonly t: typeof $$t;
   redirect(url: string): never;
   notFound(): never;
+  defer<T>(value: T | PromiseLike<T>): $$Deferred<T>;
 }
 declare function $$route(): $$Route;
 declare function $$input<T>(): T;

@@ -257,6 +257,7 @@ export type MarkupNode =
   | RawHtml
   | If
   | For
+  | Await
   | Match
   | Let
   | Children
@@ -359,6 +360,24 @@ export interface For {
   readonly key: Code | null;
   readonly children: readonly MarkupNode[];
   readonly empty: readonly MarkupNode[] | null;
+  readonly span: Span;
+}
+
+/**
+ * `@await value` or `@await value as name`, with optional `@pending` and `@catch error` branches (decision 0740):
+ * shows a deferred load. The children see the loaded value under `name`; `@pending` shows while it loads on a
+ * streamed page; `@catch` shows when it fails.
+ */
+export interface Await {
+  readonly kind: "Await";
+  readonly value: Code;
+  /** The name of the loaded value: after `as`, else the value itself, which is then a plain name. */
+  readonly name: string;
+  readonly nameSpan: Span;
+  readonly children: readonly MarkupNode[];
+  readonly pending: readonly MarkupNode[] | null;
+  /** The `@catch` branch; `error` is the name it gives the failure, `null` when it gives none. */
+  readonly catch: { readonly error: string | null; readonly children: readonly MarkupNode[] } | null;
   readonly span: Span;
 }
 

@@ -90,6 +90,7 @@ export const DIAGNOSTIC_CODES = {
   WHIP3026: "Server-only content in a client-rendered block",
   WHIP3030: "Unknown emoji",
   WHIP3031: "class: attribute instead of a conditional class",
+  WHIP3032: "@await in a live component",
   WHIP3033: "Invalid children: line",
   WHIP4001: "Dynamic value in script, style or event attribute",
   WHIP4002: "Interpolation inside @style",

@@ -33,6 +33,8 @@ const connectLive = () => {
   }
 };
 connectLive();
+// Content a streamed page placed late may hold live components too (decision 0741).
+document.addEventListener("whippet:streamed", connectLive);
 watchDialogs(document);
 // What a live component needs once its first answer comes back, or does not: fetched once the page has loaded,
 // off the critical path (decision 0612). The notice says when the server cannot be reached, when a chunk could

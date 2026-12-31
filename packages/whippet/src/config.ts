@@ -15,6 +15,8 @@ export type { DurationString } from "./session/duration";
 export type { SizeString } from "./server/size";
 // The `head` key's types live with the other config types; `whippet-lang/modules` re-exports them for `addHead`.
 export type { HeadLink, HeadMeta, HeadOptions, HeadScript } from "./server/head-tags";
+// The `cdn` key (decisions 0743 and 0744), for purgers written in their own module.
+export type { CacheTagHeader, CdnOptions } from "./server/cache-tags";
 
 /**
  * The config keys that shape a project rather than the plugin (decisions 0430 and 0433). `loadConfig` and

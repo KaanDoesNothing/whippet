@@ -9,6 +9,7 @@ import type {
   Code,
   ComponentCall,
   EventHandler,
+  Await,
   For,
   Let,
   LocalComponent,
@@ -138,6 +139,8 @@ export function usesMotion(nodes: readonly MarkupNode[]): boolean {
         return node.branches.some((branch) => usesMotion(branch.children));
       case "For":
         return usesMotion(node.children) || usesMotion(node.empty ?? []);
+      case "Await":
+        return [node.children, node.pending ?? [], node.catch?.children ?? []].some(usesMotion);
       case "Match":
         return node.cases.some((arm) => usesMotion(arm.children)) || usesMotion(node.defaultCase ?? []);
       case "LocalComponent":
@@ -331,6 +334,32 @@ function emitFor(e: Emitter, node: For): void {
   if (node.empty !== null) emitBlock(e, node.empty);
 }
 
+/**
+ * `@await` (decision 0740): the value goes into a temporary first, so the content's block can declare the loaded
+ * value under the same name; `$$awaited` unwraps a `Deferred` or a promise. `@catch error` sees an `unknown`.
+ */
+function emitAwait(e: Emitter, node: Await): void {
+  const temp = fresh(e, "a");
+  emit(e, `{\nconst ${temp} = `);
+  emitExpression(e, node.value);
+  emit(e, ";\n{\nconst ");
+  if (node.name === "") emit(e, fresh(e, "n"));
+  // Without `as` the name is the value itself, which is mapped already.
+  else if (node.nameSpan.start.offset === node.value.span.start.offset) emit(e, node.name);
+  else emitMapped(e, node.name, node.nameSpan.start.offset, node.nameSpan.end.offset);
+  emit(e, ` = $$awaited(${temp});\n`);
+  emitNodes(e, node.children);
+  emit(e, "}\n");
+  if (node.pending !== null) emitBlock(e, node.pending);
+  if (node.catch !== null) {
+    emit(e, "{\n");
+    if (node.catch.error !== null) emit(e, `const ${node.catch.error}: unknown = $$caught();\n`);
+    emitNodes(e, node.catch.children);
+    emit(e, "}\n");
+  }
+  emit(e, "}\n");
+}
+
 function emitMatch(e: Emitter, node: Match): void {
   const plain = REFERENCE.test(node.subject.code.trim());
   const temp = plain ? null : fresh(e, "m");
@@ -410,6 +439,9 @@ function emitNode(e: Emitter, node: MarkupNode): void {
       return;
     case "For":
       emitFor(e, node);
+      return;
+    case "Await":
+      emitAwait(e, node);
       return;
     case "Match":
       emitMatch(e, node);

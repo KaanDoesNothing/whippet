@@ -51,6 +51,8 @@ function children(node: MarkupNode): readonly MarkupNode[] {
       return node.branches.flatMap((branch) => branch.children);
     case "For":
       return [...node.children, ...(node.empty ?? [])];
+    case "Await":
+      return [...node.children, ...(node.pending ?? []), ...(node.catch?.children ?? [])];
     case "Match":
       return [...node.cases.flatMap((item) => item.children), ...(node.defaultCase ?? [])];
     default:

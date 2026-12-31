@@ -9,7 +9,9 @@
 import { isNotFound, isRedirect } from "../index";
 import { listenToken } from "../realtime/listen";
 import { isForbidden } from "../server/forbidden";
+import { publishedBy } from "../realtime/hub";
 import { traced } from "../telemetry/instrument";
+import { tracingOn } from "../telemetry/tracer";
 import type { ResolvedContext } from "../session/types";
 import { checkArgs, findAction } from "./action";
 import { applyBindings } from "./bindings";
@@ -134,18 +136,26 @@ export async function handleAction(
     // A span per action or refresh when telemetry is on (decision 0728).
     const spanName = refresh ? "live refresh" : "live action";
     const spanAttributes = { "whippet.component": entry.name, ...(refresh ? {} : { "whippet.action": String(name) }) };
-    const html = await traced(spanName, spanAttributes, () =>
-      inLiveScope(entry, async () => {
-        await entry.live.guard(run.env);
-        listen = await listenToken(config, ctx, entry, run.env);
-        if (action !== undefined) {
-          const result = await action.run(run.env, args);
-          if (isRedirect(result)) throw result;
-          run.recordResult(result);
-        }
-        run.setLoads(await entry.live.load(run.env));
-        return entry.live.render(run.env);
-      }),
+    // A refresh the push stream asked for links to the span that published (decision 0764); the id is only looked up.
+    const event = refresh && tracingOn() && typeof message.event === "string" ? message.event.slice(0, 64) : null;
+    const published = event === null ? null : publishedBy(event);
+    const html = await traced(
+      spanName,
+      spanAttributes,
+      () =>
+        inLiveScope(entry, async () => {
+          await entry.live.guard(run.env);
+          listen = await listenToken(config, ctx, entry, run.env);
+          if (action !== undefined) {
+            const result = await action.run(run.env, args);
+            if (isRedirect(result)) throw result;
+            run.recordResult(result);
+          }
+          run.setLoads(await entry.live.load(run.env));
+          return entry.live.render(run.env);
+        }),
+      undefined,
+      published === null ? [] : [published],
     );
     checkState(entry, state);
     const next = await issueSnapshot(config, ctx, { c: entry.id, i: snapshot.i, p: snapshot.p, s: state });

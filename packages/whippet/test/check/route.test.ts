@@ -65,7 +65,7 @@ p {n}`;
   test("@route and @server keep their built-ins apart", () => {
     const source = "@route\n  load a = 1\n\n@server\n  load b = ctx\n\np {a} {String(b)}";
     expect(shadow(parse(source, "pages/x.whip").file, source, { filename: "pages/x.whip" }).code).toContain(
-      "async function $$routeLoad() {\nconst { ctx, t, redirect, notFound } = $$route();",
+      "async function $$routeLoad() {\nconst { ctx, t, redirect, notFound, defer } = $$route();",
     );
   });
 });

@@ -40,6 +40,8 @@ export interface PageStylesOptions {
   readonly helpers?: (html: string) => Promise<string>;
   /** The app helpers' script, for pages whose HTML uses one (decision 0530). */
   readonly appHelpers?: (html: string) => Promise<string>;
+  /** The tag of the script that places streamed content; pages stream only with it (decision 0741). */
+  readonly stream?: string;
   /** The rendered `head` option, for every page (decision 0434). */
   readonly tags?: string;
 }
@@ -89,6 +91,7 @@ export function createPageStyles(options: PageStylesOptions): PluginStyles {
     ...(options.helpers === undefined ? {} : { helpers: options.helpers }),
     ...(options.appHelpers === undefined ? {} : { appHelpers: options.appHelpers }),
     ...(options.tags === undefined || options.tags === "" ? {} : { tags: options.tags }),
+    ...(options.stream === undefined ? {} : { stream: options.stream }),
     // A live or client component without @whippetHead does nothing; development says so (decision 0485).
     ...(options.production ? {} : { missingHead: warnMissingHead }),
     async head(roots, page) {

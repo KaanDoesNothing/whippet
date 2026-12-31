@@ -306,6 +306,14 @@ function markup(plan: ClientPlan, node: MarkupNode): MarkupNode {
         })),
         defaultCase: node.defaultCase === null ? null : nodes(plan, node.defaultCase),
       };
+    case "Await":
+      return {
+        ...node,
+        value: serverCode(plan, node.value),
+        children: nodes(plan, node.children),
+        pending: node.pending === null ? null : nodes(plan, node.pending),
+        catch: node.catch === null ? null : { ...node.catch, children: nodes(plan, node.catch.children) },
+      };
     case "LocalComponent":
       return { ...node, children: nodes(plan, node.children) };
     case "Let":

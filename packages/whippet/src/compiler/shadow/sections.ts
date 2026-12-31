@@ -199,7 +199,7 @@ function emitRouteInput(e: Emitter, name: RouteSchema["name"], node: RouteSchema
 export function emitRoute(e: Emitter, file: File): void {
   const route = file.route;
   if (route === null) return;
-  emit(e, "async function $$routeLoad() {\nconst { ctx, t, redirect, notFound } = $$route();\n");
+  emit(e, "async function $$routeLoad() {\nconst { ctx, t, redirect, notFound, defer } = $$route();\n");
   emitRouteInput(e, "params", route.params);
   emitRouteInput(e, "query", route.query);
   for (const load of route.loads) {

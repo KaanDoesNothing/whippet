@@ -1,0 +1,12 @@
+// HTTP benchmark: a page whose slow load (50 ms) is deferred, so its shell goes out first (decision 0741).
+@import { setTimeout as wait } from "node:timers/promises"
+
+@route
+  load slow = defer(wait(50, "Loaded"))
+
+h1 Status
+p.lead The slow part follows in the same response.
+@await slow
+  p.result {slow}
+@pending
+  p.pending Loading…

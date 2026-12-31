@@ -22,7 +22,10 @@ export type OtlpValue =
   | { readonly boolValue: boolean }
   | { readonly intValue: string }
   | { readonly doubleValue: number }
-  | { readonly arrayValue: { readonly values: readonly OtlpValue[] } };
+  | { readonly arrayValue: { readonly values: readonly OtlpValue[] } }
+  | { readonly kvlistValue: { readonly values: readonly OtlpKeyValue[] } }
+  /** An empty value, for `null`. */
+  | Readonly<Record<string, never>>;
 
 /**
  * An OTLP `KeyValue`.

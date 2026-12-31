@@ -1,0 +1,12 @@
+HTTP/1.1 200 OK
+content-type: text/html; charset=utf-8
+link: </_whippet/styles/3f9a1c2b7d4e5f60.css>; rel=preload; as=style, </_whippet/stream/8c1d…js>; rel=preload; as=script
+
+<!DOCTYPE html><html lang="en"><head>…<script async src="/_whippet/stream/8c1d….js"></script></head>
+<body><main><h1>Dashboard</h1><p>42 orders today</p>
+<!--w:d:1--><p role="status">Loading the monthly report…</p><!--/w:d:1--></main>
+
+        … about a second later, in the same response …
+
+<template data-w-chunk="1"><table><caption>Monthly totals</caption>…</table></template><!--w:c-->
+</body></html>

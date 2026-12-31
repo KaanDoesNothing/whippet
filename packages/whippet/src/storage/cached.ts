@@ -9,6 +9,7 @@ import { storage as appStorage } from "./registry";
 import { isStorable, isStoredResponse, restoreResponse, storeResponse } from "./response";
 import type { Storage } from "./storage";
 import { logger } from "../log/index";
+import { purgeTags } from "../server/cache-tags";
 import { traceCache } from "../telemetry/instrument";
 
 /** How a cached call was answered: from a fresh entry, a stale one (refreshing behind it), or by computing. */
@@ -319,7 +320,8 @@ export function cached<Args extends readonly unknown[], Result>(
 /**
  * Removes cached entries by name: every entry of the `cached()` function called `name`, or the one whose `key`
  * option returned `key`. `invalidate("pages")` drops every page cached by route rules, and
- * `invalidate("pages", "/blog/hello")` one page with all its query strings.
+ * `invalidate("pages", "/blog/hello")` one page with all its query strings. Without `key`, `name` is also purged as
+ * a cache tag: pages tagged with it leave the page cache and the configured CDN (decision 0744).
  *
  * @example
  * ```ts
@@ -340,8 +342,13 @@ export async function invalidate(
     return;
   }
   const group = `functions:${normalizeKey(name)}`;
-  if (key === undefined) await store.clear(group);
-  else await store.remove(`${group}:${normalizeKey(key)}`);
+  if (key !== undefined) {
+    await store.remove(`${group}:${normalizeKey(key)}`);
+    return;
+  }
+  await store.clear(group);
+  // `name` is a cache tag too: the pages tagged with it go, here and at the CDN (decision 0744).
+  await purgeTags([name]);
 }
 
 /**

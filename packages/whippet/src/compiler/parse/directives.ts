@@ -1,9 +1,9 @@
 /**
- * Markup directives: `@if/@else`, `@for/@empty`, `@match/@case/@default`, `@let`, `@html`, `@children`,
+ * Markup directives: `@if/@else`, `@for/@empty`, `@await/@pending/@catch`, `@match/@case/@default`, `@let`, `@html`, `@children`,
  * `@slot`, `@render`, `@doctype`, `@whippetHead` and `@component`. Section directives are passed on
  * to `sections.ts`.
  */
-import type { Code, For, If, IfBranch, Let, LocalComponent, Match, MatchCase, MarkupNode, Slot } from "../ast";
+import type { Await, Code, For, If, IfBranch, Let, LocalComponent, Match, MatchCase, MarkupNode, Slot } from "../ast";
 import { findTopLevel, isSpacedWord, matchBracket } from "./scan";
 import { markMarkup, parseBlock, parseNode, rejectChildren } from "./block";
 import { codeAt, codeLineEnd, reportUnclosed } from "./code";
@@ -30,6 +30,9 @@ const MARKUP_DIRECTIVES = [
   "else",
   "for",
   "empty",
+  "await",
+  "pending",
+  "catch",
   "match",
   "case",
   "default",
@@ -47,6 +50,8 @@ const MARKUP_DIRECTIVES = [
 const BRANCH_PARENT: Readonly<Record<string, string>> = {
   else: "`@if`",
   empty: "`@for`",
+  pending: "`@await`",
+  catch: "`@await`",
   case: "`@match`",
   default: "`@match`",
   slot: "a component call",
@@ -100,6 +105,8 @@ export function parseDirective(ctx: Context, index: number, level: number): Mark
       return parseIf(ctx, head, level);
     case "for":
       return parseFor(ctx, head, level);
+    case "await":
+      return parseAwait(ctx, head, level);
     case "match":
       return parseMatch(ctx, head, level);
     case "let":
@@ -276,6 +283,76 @@ function parseFor(ctx: Context, head: DirectiveHead, level: number): For {
     empty = branchBody(ctx, level, emptyHead);
   }
   return { kind: "For", ...header, children, empty, span: span(ctx, head.start, consumedEnd(ctx)) };
+}
+
+/**
+ * `@await value [as name]` with optional `@pending` and `@catch [error]` branches, in that order (decision 0740).
+ * Without `as`, the value must be a plain name, which the content then sees loaded.
+ */
+function parseAwait(ctx: Context, head: DirectiveHead, level: number): Await {
+  const { source } = ctx;
+  const example = "Write `@await posts`, or `@await page.posts as posts`.";
+  const { end } = codeLineEnd(ctx, head.argStart);
+  consumeThrough(ctx, end);
+  const stop = trimRange(source, head.argStart, end)[1];
+  // A word at the very end counts too, so `@await a as` is reported as missing its name.
+  const asAt = findTopLevel(
+    source,
+    head.argStart,
+    stop,
+    (i) => isSpacedWord(source, i, "as") || (i + 2 === stop && isSpacedWord(`${source.slice(0, stop)} `, i, "as")),
+  );
+  const [valueStart, valueStop] = trimRange(source, head.argStart, asAt === -1 ? stop : asAt);
+  let name = "";
+  let nameStart = valueStart;
+  if (valueStart === valueStop) {
+    report(ctx, "WHIP2010", head.start, head.nameEnd, "`@await` needs a deferred value.", example);
+  } else if (asAt === -1) {
+    if (readIdentifier(source, valueStart) === valueStop) name = source.slice(valueStart, valueStop);
+    else {
+      report(ctx, "WHIP2006", valueStart, valueStop, "This `@await` needs a name for its loaded value.", example);
+    }
+  } else {
+    nameStart = skipSpaces(source, asAt + 2, stop);
+    const nameEnd = readIdentifier(source, nameStart);
+    if (nameEnd === nameStart || nameEnd !== stop) {
+      report(ctx, "WHIP2006", asAt, stop, "`as` must be followed by one plain name.", example);
+    } else name = source.slice(nameStart, nameEnd);
+  }
+  const value = codeAt(ctx, valueStart, valueStop, "expression", valueStart !== valueStop);
+  const nameSpan = span(ctx, nameStart, nameStart + name.length);
+  const children = branchBody(ctx, level, head);
+  let pending: MarkupNode[] | null = null;
+  const pendingAt = nextBranch(ctx, level, "pending");
+  if (pendingAt !== -1) {
+    const pendingHead = readDirective(ctx, pendingAt);
+    ctx.cursor = pendingAt + 1;
+    noArgument(ctx, pendingHead);
+    pending = branchBody(ctx, level, pendingHead);
+  }
+  let caught: Await["catch"] = null;
+  const catchAt = nextBranch(ctx, level, "catch");
+  if (catchAt !== -1) {
+    const catchHead = readDirective(ctx, catchAt);
+    ctx.cursor = catchAt + 1;
+    const [argStart, argStop] = trimRange(source, catchHead.argStart, catchHead.lineEnd);
+    const errorEnd = readIdentifier(source, argStart);
+    if (argStart < argStop && errorEnd !== argStop) {
+      report(ctx, "WHIP2011", argStart, argStop, "`@catch` takes one plain name.", "Write `@catch error`.");
+    }
+    const error = argStart < argStop && errorEnd === argStop ? source.slice(argStart, argStop) : null;
+    caught = { error, children: branchBody(ctx, level, catchHead) };
+  }
+  return {
+    kind: "Await",
+    value,
+    name,
+    nameSpan,
+    children,
+    pending,
+    catch: caught,
+    span: span(ctx, head.start, consumedEnd(ctx)),
+  };
 }
 
 const EMPTY_CODE_FOR = (ctx: Context, at: number): Code => codeAt(ctx, at, at, "expression", false);

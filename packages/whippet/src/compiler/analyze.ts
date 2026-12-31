@@ -23,6 +23,8 @@ import { propLocal } from "./props";
 interface Analysis {
   readonly source: string;
   readonly diagnostics: Diagnostic[];
+  /** The file is a live component: its template renders again after every action, where nothing streams. */
+  readonly live?: boolean;
 }
 
 function report(a: Analysis, code: DiagnosticCode, message: string, span: Span, suggestion?: string): void {
@@ -216,6 +218,20 @@ function checkNode(a: Analysis, node: MarkupNode, rawText: string | null): void 
       checkNodes(a, node.children, rawText);
       if (node.empty !== null) checkNodes(a, node.empty, rawText);
       return;
+    case "Await":
+      if (a.live === true) {
+        report(
+          a,
+          "WHIP3032",
+          "`@await` cannot be used in a live component: its template renders again after every action, all at once.",
+          { start: node.span.start, end: node.value.span.end },
+          "Load the value in `@server` with `load`, or put the `@await` in the page around the live component.",
+        );
+      }
+      checkNodes(a, node.children, rawText);
+      if (node.pending !== null) checkNodes(a, node.pending, rawText);
+      if (node.catch !== null) checkNodes(a, node.catch.children, rawText);
+      return;
     case "Match":
       for (const matchCase of node.cases) checkNodes(a, matchCase.children, rawText);
       if (node.defaultCase !== null) checkNodes(a, node.defaultCase, rawText);
@@ -265,13 +281,15 @@ function checkRoute(a: Analysis, file: File, filename: string): void {
       "Move the file into `pages/`, or remove `@route` and pass the data as props.",
     );
   }
-  const taken = new Set(["params", "query", ...(file.props?.props ?? []).map((prop) => propLocal(prop.name))]);
+  // The built-ins of `@route` are parameters of its compiled `load`, so a load cannot take their names either.
+  const builtIns = ["params", "query", "ctx", "t", "redirect", "notFound", "defer"];
+  const taken = new Set([...builtIns, ...(file.props?.props ?? []).map((prop) => propLocal(prop.name))]);
   for (const load of route.loads) {
     if (taken.has(load.name)) {
       report(
         a,
         "WHIP2008",
-        `\`${load.name}\` is already declared${load.name === "params" || load.name === "query" ? " by `@route`" : ""}.`,
+        `\`${load.name}\` is already declared${builtIns.includes(load.name) ? " by `@route`" : ""}.`,
         load.span,
         "Give the load another name.",
       );
@@ -348,7 +366,7 @@ export function analyzeFile(
   source: string,
   filename = "",
 ): { diagnostics: Diagnostic[]; plan: ClientPlan; names: FileNames } {
-  const a: Analysis = { source, diagnostics: [] };
+  const a: Analysis = { source, diagnostics: [], live: file.server !== null };
   checkRoute(a, file, filename);
   checkParts(a, file);
   if (file.style !== null) checkStyle(a, file.style);

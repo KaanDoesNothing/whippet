@@ -7,6 +7,7 @@ import { isStorable, isStoredResponse, restoreResponse, storeResponse } from "..
 import type { Storage } from "../storage/storage";
 import type { ResolvedCache, ResolvedCors, ResolvedRule, RouteRuleTable } from "./config";
 import { restOf } from "./match";
+import { indexTags, tagsOf } from "../server/cache-tags";
 
 /** The header that says how a cached route was answered: `HIT`, `STALE`, `MISS` or `BYPASS`. */
 export const CACHE_HEADER = "x-whippet-cache";
@@ -207,6 +208,8 @@ export async function answerCached(
       fresh.response = response;
       return null;
     }
+    // So purging one of its tags finds it (decision 0744).
+    await indexTags(options.store, key, tagsOf(response));
     return stored;
   };
   const { value, state } = await cachedValue(options.store, key, render, {
