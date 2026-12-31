@@ -1,0 +1,26 @@
+name: Record benchmark baseline
+
+# Run by hand after a change that is meant to alter performance. It measures on the same runner type as CI and
+# uploads bench/baseline.ci.json as an artifact, to be reviewed and committed (decision 0646).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    env:
+      WHIPPET_BENCH_BASELINE: bench/baseline.ci.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: bun run bench -- --update
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-baseline-ci
+          path: bench/baseline.ci.json
