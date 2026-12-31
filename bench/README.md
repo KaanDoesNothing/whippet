@@ -10,6 +10,8 @@
 - **HTTP**: `GET /blog` from `bench/fixtures/site` (a 20 KB page inside two layouts) through the Elysia plugin
   in production mode, without compression and with `Accept-Encoding: gzip, deflate, br, zstd`, in requests per
   second (decision 0255).
+- **Streaming**: time to the first compressed bytes of `GET /stream`, a page whose only load (50 ms) is deferred, in
+  milliseconds (decision 0746). The shell is sent without waiting for the load.
 - **Telemetry overhead**: the same page from an app with `telemetry`, with telemetry stopped, traced and exported
   over OTLP/HTTP JSON to a local sink, and traced but not sampled (decision 0729). Telemetry is on only while its own
   entries run.

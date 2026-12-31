@@ -14,7 +14,7 @@ import { API_PREFIX, isApiPath, type ApiTable } from "./api-scan";
 import { jsonError } from "./api-route";
 import { apiErrorResponse, errorProps } from "./error-page";
 import { runMiddleware, withHeaders } from "./middleware";
-import { renderEntry } from "./page";
+import { renderEntryOutput } from "./page";
 import type { PageLocale } from "./page-info";
 import type { PageEntry, PageTable } from "./scan";
 
@@ -38,6 +38,8 @@ export interface PageInput {
   readonly site: string | null;
   /** The page's locale and alternates when the config has `i18n` (decision 0294). */
   readonly locale?: PageLocale | null;
+  /** Stream the page when it has `@await` blocks still loading (decision 0741). Defaults to `false`. */
+  readonly stream?: boolean;
 }
 
 /**
@@ -69,8 +71,8 @@ async function answerUntraced(entry: PageEntry, input: PageInput): Promise<Respo
   });
   if (early !== null) return withHeaders(early, headers);
   // `form.submitted()` in a `@route` reads the request's form cookie and removes it through `headers` (decision 0452).
-  const html = await inFormScope(input.request, headers, () =>
-    renderEntry(entry, {
+  const output = await inFormScope(input.request, headers, () =>
+    renderEntryOutput(entry, {
       params: input.params,
       query: input.query,
       context: input.context,
@@ -78,9 +80,16 @@ async function answerUntraced(entry: PageEntry, input: PageInput): Promise<Respo
       path: url.pathname,
       site: input.site,
       locale: input.locale ?? null,
+      stream: input.stream === true,
     }),
   );
-  return withHeaders(htmlResponse(html), headers);
+  const response =
+    typeof output.body === "string"
+      ? htmlResponse(output.body)
+      : new Response(output.body, { headers: { "content-type": "text/html; charset=utf-8" } });
+  // What the head loads, announced before the body (decision 0742); a CDN may turn it into 103 Early Hints.
+  if (output.links !== "") response.headers.set("link", output.links);
+  return withHeaders(response, headers);
 }
 
 /**

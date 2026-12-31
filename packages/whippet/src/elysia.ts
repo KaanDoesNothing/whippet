@@ -25,6 +25,8 @@ import { configureForms, type UploadsOptions } from "./forms/config";
 import { handleUpload } from "./forms/live-upload";
 import { realtimeConfig, type RealtimeOptions } from "./realtime/config";
 import { createPushAsset } from "./realtime/push-asset";
+import { streamScript } from "./server/stream-script";
+import { mayStream } from "./server/stream";
 import { createHelpersAsset } from "./client/helpers/asset";
 import { createHelperScripts } from "./client/ui/asset";
 import { setAppI18n } from "./i18n/app";
@@ -764,6 +766,11 @@ export function whippet(options: WhippetOptions) {
   // Fonts, color mode, Open Graph images and robots.txt (decisions 0460 to 0468); bad options stop startup here.
   const extras = createExtras(options, { root, production, path: options.path ?? DEFAULT_PATH });
   // Component styles and Tailwind for `@whippetHead`, and the stylesheets a build extracted (decision 0152).
+  // Streamed pages (decision 0741): on unless `http.stream` is false; a prerendering or SPA build writes them whole.
+  const stream =
+    options.http?.stream === false || spa || Bun.env.WHIPPET_PRERENDER !== undefined
+      ? null
+      : streamScript(options.path ?? DEFAULT_PATH);
   const pageStyles = createPageStyles({
     root,
     production,
@@ -778,6 +785,8 @@ export function whippet(options: WhippetOptions) {
     helpers: helpers.head,
     appHelpers: appHelpers.head,
     tags: headTags(options.head),
+    // The script that places streamed content (decision 0741); without it no page streams.
+    ...(stream === null ? {} : { stream: stream.tag }),
   });
   // Imported images and fonts under `<path>/assets/` (decisions 0370 and 0371).
   setAssetBase(options.path ?? DEFAULT_PATH);
@@ -870,7 +879,9 @@ export function whippet(options: WhippetOptions) {
       (await navigation?.serve(request)) ??
       (await push?.serve(request)) ??
       (await appHelpers.serve(request)) ??
-      (await helpers.serve(request));
+      (await helpers.serve(request)) ??
+      stream?.serve(request) ??
+      null;
     // Answered before routing, so the compression hook below never sees it.
     return early(
       request,
@@ -1059,6 +1070,8 @@ export function whippet(options: WhippetOptions) {
           styles: pageStyles.styles,
           middleware: globalMiddleware,
           site,
+          // A cached page is stored whole, so it is rendered whole (decision 0741).
+          stream: stream !== null && mayStream(request) && !engine.caches(request),
         };
         // Through the route rules' cache when one applies (decision 0413).
         // `fetch` lines run while the page renders; same-origin ones are answered in process (decision 0503).

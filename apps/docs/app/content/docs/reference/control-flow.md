@@ -1,6 +1,6 @@
 ---
 title: Control flow
-description: "@if, @for with @empty, @match and @let."
+description: "@if, @for with @empty, @await with @pending and @catch, @match and @let."
 imports:
   Compiled: ../../../components/Compiled.whip
   Output: ../../../components/Output.whip
@@ -32,6 +32,14 @@ Each branch applies to the lines indented below it. `@else` without an `@if` bef
 ::Output(name="reference/match")
 
 `@match` renders the first `@case` equal to the value, or `@default`. When the value has a union type, [whippet check](/tooling/check) reports a member without a case as [WHIP3002](/errors/whip3002).
+
+## @await, @pending, @catch
+
+::Sample(name="reference/await")
+
+::Output(name="reference/await")
+
+`@await value` renders its content once the value has loaded, with the loaded value under the same name; `@await expression as name` names it. The value is usually a load made with `defer()` in `@route`, and may be any promise or plain value. `@pending` shows while it loads on a [streamed page](/guides/streaming); elsewhere the page waits and `@pending` never shows, as in the output above. `@catch error` shows when it fails; without `@catch`, a short alert message shows and the error is logged. `@await` is [WHIP3032](/errors/whip3032) in a live component and [WHIP3026](/errors/whip3026) in a block that renders in the browser.
 
 ## @let
 

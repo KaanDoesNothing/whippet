@@ -44,10 +44,12 @@ export interface ShadowResult {
 // Declared helpers. Their names start with `$$`, which user code never uses, so they cannot clash with
 // imports or template names. `$event` has the DOM's type for the event's name (the window's events with `.window`);
 // any other name is a custom event, such as one sent with `dispatch()`, whose detail is unknown (decision 0262).
-const PRELUDE = `import type { Component as $$Component, ResolvedContext as $$ResolvedContext } from "whippet-lang";
+const PRELUDE = `import type { Component as $$Component, Deferred as $$Deferred, ResolvedContext as $$ResolvedContext } from "whippet-lang";
 declare function $$props<P>(component: $$Component<P>, props: NoInfer<P>): void;
 declare function $$local<P>(render: (props: P) => Promise<void>): $$Component<P>;
 declare function $$never(value: never): void;
+declare function $$awaited<T>(value: T): T extends $$Deferred<infer U> ? U : Awaited<T>;
+declare function $$caught(): unknown;
 declare function $$str(value: unknown): string;
 declare function $$state<T>(value: T): T;
 type $$EventOf<K extends string, M> = K extends keyof M ? M[K] : CustomEvent<any>;
@@ -109,6 +111,7 @@ const ROUTE_PRELUDE = `interface $$Route {
   readonly t: typeof $$t;
   redirect(url: string): never;
   notFound(): never;
+  defer<T>(value: T | PromiseLike<T>): $$Deferred<T>;
 }
 declare function $$route(): $$Route;
 declare function $$input<T>(): T;

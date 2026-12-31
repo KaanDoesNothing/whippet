@@ -38,6 +38,14 @@
     "photo": "Ein Hafen in der Abenddämmerung, als Farbverlauf gezeichnet",
     "logo": "Das Whippet-Logo"
   },
+  "status": {
+    "title": "Status",
+    "description": "Der Zustand der Dienste des Beispiels, gestreamt, während eine langsame Prüfung läuft.",
+    "intro": "Die Seite kommt sofort; die langsame Prüfung unten folgt in derselben Antwort.",
+    "checking": "Die Dienste werden geprüft …",
+    "healthy": "{count} Dienste sind in Ordnung.",
+    "failed": "Die Dienste konnten nicht geprüft werden."
+  },
   "form": {
     "required": "Dieses Feld ist erforderlich."
   },

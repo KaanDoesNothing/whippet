@@ -1,0 +1,8 @@
+@import { db } from "../db"
+@import { renderCount } from "../slow"
+
+@route
+  load count = db.posts.count()
+  load render = renderCount()
+
+p {count} posts, render {render}

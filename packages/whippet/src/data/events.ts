@@ -5,6 +5,7 @@
  */
 import { emit } from "../events/listeners";
 import { publish } from "../realtime/hub";
+import { purgeTags } from "../server/cache-tags";
 import type { RawRow } from "./driver";
 
 /**
@@ -88,6 +89,8 @@ export function listen(listeners: Listeners, model: string, event: ModelEvent, l
  */
 export async function dispatch(listeners: Listeners, change: ModelChange, publishes: boolean): Promise<void> {
   if (change.ids.length === 0) return;
+  // Pages that read this model are stale now, in the page cache and at the CDN (decision 0744). Never throws.
+  await purgeTags([change.model]);
   for (const listener of listeners.get(change.model)?.get(change.event) ?? []) await listener(change);
   // App-wide listeners (`whippet-lang/events`) hear `model:users.created` with the ids, as the hub does.
   await emit(`${modelTopic(change.model)}.${change.event}`, {

@@ -47,6 +47,11 @@ export interface HttpOptions extends OverloadOptions {
    * instead, and a route may set its own with `defineRoute({ maxBody })`. Defaults to `"1mb"`.
    */
   readonly maxBody?: number | SizeString;
+  /**
+   * Stream pages whose `@route` defers a load: the shell goes out at once and each `@await` block's content follows
+   * in the same response (decision 0741). `false` makes every page wait for all its loads. Defaults to `true`.
+   */
+  readonly stream?: boolean;
 }
 
 /** Files without a precompressed variant are compressed per request only up to this size. */

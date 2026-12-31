@@ -209,6 +209,19 @@ export interface WhipFor extends Base {
   empty: WhipMarkupNode[] | null;
 }
 
+/** `@await value [as name]` with optional `@pending` and `@catch [error]` branches (decision 0740). */
+export interface WhipAwait extends Base {
+  type: "WhipAwait";
+  value: EsNode;
+  /** The loaded value's name, declared for the content. */
+  name: EsNode | null;
+  children: WhipMarkupNode[];
+  pending: WhipMarkupNode[] | null;
+  /** The `@catch` branch's error name. */
+  error: EsNode | null;
+  caught: WhipMarkupNode[] | null;
+}
+
 /** `@match value` with `@case` and `@default`. */
 export interface WhipMatch extends Base {
   type: "WhipMatch";
@@ -337,6 +350,7 @@ export type WhipMarkupNode =
   | WhipRawHtml
   | WhipIf
   | WhipFor
+  | WhipAwait
   | WhipMatch
   | WhipLet
   | WhipChildren
@@ -371,6 +385,7 @@ export interface WhipNodes {
   WhipIf: WhipIf;
   WhipIfBranch: WhipIfBranch;
   WhipFor: WhipFor;
+  WhipAwait: WhipAwait;
   WhipMatch: WhipMatch;
   WhipMatchCase: WhipMatchCase;
   WhipLet: WhipLet;
@@ -425,6 +440,7 @@ export const WHIP_VISITOR_KEYS: Readonly<Record<keyof WhipNodes, readonly string
   WhipIf: ["branches"],
   WhipIfBranch: ["test", "children"],
   WhipFor: ["item", "index", "iterable", "key", "children", "empty"],
+  WhipAwait: ["value", "name", "children", "pending", "error", "caught"],
   WhipMatch: ["subject", "cases", "defaultCase"],
   WhipMatchCase: ["test", "children"],
   WhipLet: ["id", "init"],

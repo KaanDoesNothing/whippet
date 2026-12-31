@@ -45,6 +45,8 @@ export interface VirtualModule {
 interface Context {
   readonly e: Emitter;
   readonly source: string;
+  /** `@await` blocks so far, for unique temporaries. */
+  awaits: number;
 }
 
 const SHORTHAND = /[\w-]/;
@@ -60,7 +62,7 @@ const SHORTHAND = /[\w-]/;
  * ```
  */
 export function virtualModule(file: File, source: string): VirtualModule {
-  const c: Context = { e: createEmitter(), source };
+  const c: Context = { e: createEmitter(), source, awaits: 0 };
   const builds: Build<EsNode | N.WhipNode>[] = [];
   for (const statement of file.imports) builds.push(importDeclaration(c, statement.statement));
   if (file.props !== null) builds.push(props(c, file.props));
@@ -511,6 +513,8 @@ function markup(c: Context, node: MarkupNode): Build<N.WhipMarkupNode> {
       return ifNode(c, node);
     case "For":
       return forNode(c, node);
+    case "Await":
+      return awaitNode(c, node);
     case "Match":
       return matchNode(c, node);
     case "Let": {
@@ -639,6 +643,73 @@ function forNode(c: Context, node: Extract<MarkupNode, { kind: "For" }>): Build<
     );
     r.scope(loop, built);
     r.scope(body, built);
+    return built;
+  };
+}
+
+/**
+ * `@await` (decision 0740): the value goes into a temporary, so the content's block can declare the loaded value
+ * under the same name, as the compiled module's closure parameter does.
+ */
+function awaitNode(c: Context, node: Extract<MarkupNode, { kind: "Await" }>): Build<N.WhipAwait> {
+  c.awaits += 1;
+  const temp = `$$await${String(c.awaits)}`;
+  const valueAt = c.e.length;
+  emit(c.e, `{\nconst ${temp} = (`);
+  emitCode(c.e, node.value);
+  emit(c.e, "\n);\n");
+  const contentAt = c.e.length;
+  emit(c.e, "{\n");
+  if (node.name !== "") {
+    emit(c.e, "const ");
+    emitMapped(c.e, node.name, node.nameSpan.start.offset);
+    // The name is part of the syntax, not a choice, so content that does not read it is no unused variable.
+    emit(c.e, ` = ${temp};\nvoid ${node.name};\n`);
+  }
+  const list = markupList(c, node.children);
+  emit(c.e, "}\n");
+  const pending = node.pending === null ? null : block(c, node.pending);
+  const caughtAt = c.e.length;
+  let caught: Build<N.WhipMarkupNode[]> | null = null;
+  const error = node.catch?.error ?? null;
+  if (node.catch !== null) {
+    emit(c.e, "{\n");
+    if (error !== null) {
+      emit(c.e, "const ");
+      // The `@catch` line follows the last line of the content or the `@pending` branch.
+      const before = (node.pending ?? node.children).at(-1)?.span.end.offset ?? node.span.start.offset;
+      emitMapped(c.e, error, c.source.indexOf(error, c.source.indexOf("@catch", before) + "@catch".length));
+      // As the loaded value's name: a declaration ESLint must not offer to remove, since it has no line of its own.
+      emit(c.e, `: unknown = ${temp};\nvoid ${error};\n`);
+    }
+    caught = markupList(c, node.catch.children);
+    emit(c.e, "}\n");
+  }
+  emit(c.e, "}\n");
+  return (r) => {
+    const declared = (at: number): EsNode | null => {
+      const first = children(r.at(at, "BlockStatement"), "body")[0];
+      const declarator = first?.type === "VariableDeclaration" ? children(first, "declarations")[0] : undefined;
+      return declarator === undefined ? null : child(declarator, "id");
+    };
+    const outer = r.at(valueAt, "BlockStatement");
+    const valueDeclarator = children(children(outer, "body")[0] ?? outer, "declarations")[0];
+    if (valueDeclarator === undefined) throw new Error("whippet eslint parser: @await without a value.");
+    const content = r.at(contentAt, "BlockStatement");
+    const built = r.make<N.WhipAwait>(
+      {
+        type: "WhipAwait",
+        value: child(valueDeclarator, "init"),
+        name: node.name === "" ? null : declared(contentAt),
+        children: list(r),
+        pending: pending === null ? null : pending(r).nodes,
+        error: error === null ? null : declared(caughtAt),
+        caught: caught === null ? null : caught(r),
+      },
+      ...range(node.span),
+    );
+    r.scope(content, built);
+    if (caught !== null) r.scope(r.at(caughtAt, "BlockStatement"), built);
     return built;
   };
 }

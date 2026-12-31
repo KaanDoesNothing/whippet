@@ -6,7 +6,17 @@
  * Dynamic responses use fast levels; `whippet build` writes static variants at the highest levels once
  * ({@link precompress}).
  */
-import { brotliCompressSync, constants } from "node:zlib";
+import {
+  brotliCompressSync,
+  constants,
+  createBrotliCompress,
+  createGzip,
+  createZstdCompress,
+  type BrotliCompress,
+  type Gzip,
+  type ZstdCompress,
+} from "node:zlib";
+import { isStreamedBody, markStreamed } from "./stream";
 
 /** A content coding Whippet writes. */
 export type Encoding = "br" | "zstd" | "gzip";
@@ -157,6 +167,7 @@ export async function compressResponse(request: Request, response: Response): Pr
   if (headers.has("content-encoding") || headers.has("content-range")) return response;
   if (!isCompressible(headers.get("content-type"))) return response;
   if (/(?:^|,)\s*no-transform\s*(?:,|$)/i.test(headers.get("cache-control") ?? "")) return response;
+  if (isStreamedBody(response.body)) return compressStream(request, response, response.body);
   const length = headers.get("content-length");
   if (length !== null && Number(length) < MIN_COMPRESS_SIZE) return response;
 
@@ -173,4 +184,81 @@ export async function compressResponse(request: Request, response: Response): Pr
   weaken(next);
   // A HEAD response carries the headers a GET would, without spending the time to compress.
   return new Response(request.method === "HEAD" ? null : compressBytes(data, encoding, "fast"), init);
+}
+
+/** A compressor of one coding at the fast level, as {@link compressBytes} uses per request. */
+function compressor(encoding: Encoding): Gzip | BrotliCompress | ZstdCompress {
+  if (encoding === "gzip") return createGzip({ level: 6 });
+  if (encoding === "zstd") return createZstdCompress({ params: { [constants.ZSTD_c_compressionLevel]: 3 } });
+  return createBrotliCompress({
+    params: { [constants.BROTLI_PARAM_QUALITY]: 5, [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_TEXT },
+  });
+}
+
+/**
+ * Compresses a streamed page piece by piece (decision 0741): after every piece the compressor is flushed, so the
+ * browser can show the shell before the slow content arrives. Flushing costs a few bytes per piece; a streamed
+ * page has a handful of pieces.
+ *
+ * @example
+ * ```ts
+ * const compressed = compressPieces(body, "br");
+ * ```
+ */
+export function compressPieces(body: ReadableStream<Uint8Array>, encoding: Encoding): ReadableStream<Uint8Array> {
+  const zip = compressor(encoding);
+  const reader = body.getReader();
+  const output: Uint8Array[] = [];
+  zip.on("data", (data: Uint8Array) => output.push(data));
+  const take = (): Uint8Array => {
+    const joined = new Uint8Array(output.reduce((size, part) => size + part.length, 0));
+    let at = 0;
+    for (const part of output) {
+      joined.set(part, at);
+      at += part.length;
+    }
+    output.length = 0;
+    return joined;
+  };
+  return markStreamed(
+    new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        const next = await reader.read();
+        if (next.done) {
+          // `end` on the readable side: every byte of the coding's trailer has been passed to `data` by then.
+          await new Promise<void>((resolve) => {
+            zip.once("end", resolve);
+            zip.end();
+          });
+          controller.enqueue(take());
+          controller.close();
+          return;
+        }
+        zip.write(next.value);
+        await new Promise<void>((resolve) => {
+          zip.flush(() => {
+            resolve();
+          });
+        });
+        controller.enqueue(take());
+      },
+      async cancel(reason) {
+        zip.destroy();
+        await reader.cancel(reason);
+      },
+    }),
+  );
+}
+
+/** {@link compressResponse} for a streamed page: the same checks, without reading the body first. */
+function compressStream(request: Request, response: Response, body: ReadableStream<Uint8Array>): Response {
+  const next = new Headers(response.headers);
+  addVary(next);
+  const init = { status: response.status, statusText: response.statusText, headers: next };
+  const encoding = negotiateEncoding(request.headers.get("accept-encoding"));
+  if (encoding === null) return new Response(body, init);
+  next.set("content-encoding", encoding);
+  next.delete("content-length");
+  weaken(next);
+  return new Response(compressPieces(body, encoding), init);
 }

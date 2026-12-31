@@ -329,7 +329,7 @@
       ]
     },
     "directive-expression": {
-      "begin": "^\\s*(@(?:if|else\\s+if|match|case|html))(?![\\w$])",
+      "begin": "^\\s*(@(?:if|else\\s+if|match|case|html|await))(?![\\w$])",
       "beginCaptures": { "1": { "name": "keyword.control.directive.whip" } },
       "end": "$",
       "patterns": [{ "include": "source.ts#expression" }]
@@ -390,7 +390,7 @@
       "patterns": [{ "include": "#text" }]
     },
     "directive-bare": {
-      "comment": "@else, @empty, @default, @children, @doctype, @whippetHead, and anything the rules above did not take.",
+      "comment": "@else, @empty, @pending, @catch, @default, @children, @doctype, @whippetHead, and anything the rules above did not take.",
       "match": "^\\s*(@[A-Za-z][\\w]*)",
       "captures": { "1": { "name": "keyword.control.directive.whip" } }
     },

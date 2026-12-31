@@ -17,6 +17,7 @@ export type { Component, ComponentDefinition, Content, RenderContext, RenderOpti
 export { route, routeData } from "./route";
 export type { PageRoute, RouteDefinition, RouteInput } from "./route";
 export { head } from "./head";
+export { awaitBlock } from "./defer";
 export { fetchData } from "./fetch";
 export type { FetchResult } from "./fetch";
 export { stylesheet } from "./styles";

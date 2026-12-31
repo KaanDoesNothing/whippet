@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { t } from "elysia";
 import { isPageFile } from "../../src/compiler/analyze";
 import { compile } from "../../src/compiler/index";
-import { isNotFound, isRedirect, notFound, redirect, type ResolvedContext } from "../../src/index";
+import { defer, isNotFound, isRedirect, notFound, redirect, type ResolvedContext } from "../../src/index";
 import { isPageRoute, type RouteInput } from "../../src/server/route";
 import { writeModule } from "./load";
 
@@ -42,6 +42,7 @@ function input(params: Record<string, unknown>, query: Record<string, unknown> =
     notFound: () => {
       throw notFound();
     },
+    defer,
   };
 }
 
