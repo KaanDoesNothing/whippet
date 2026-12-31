@@ -127,13 +127,16 @@ A WebSocket keeps the `ctx` of its upgrade while it is open; it is not resolved 
 
 - **Redirects** accept paths, relative URLs and absolute `http(s)` URLs only; `javascript:`, protocol-relative targets (`//host`, `/\host`) and tabs or line breaks throw. An absolute URL may name any host, so check a target taken from the request, such as `?next=`, starts with `/` before passing it on.
 - **Static files** are served only from `public/`: each path segment is decoded on its own, and encoded slashes, `..`, hidden files such as `.env`, drive letters and stream names, names ending in a dot or a space, and symbolic links pointing outside are refused. The real path is checked for hidden names as well, so a Windows short name such as `ENV~1` cannot open `.env`.
+- **`fetch` lines on the server** reach only the page's own app (in process, never over the network), the `apiBase` origin and the origins listed in `fetch.origins`. A redirect is followed only to one of those origins, at most five times, and an `Authorization` header set by the line is dropped when a redirect changes origin; anything else is an error in the line's `error`, so a listed API, or an open redirect on it, cannot send the server to `localhost` or a cloud metadata address.
+- **Blueprints answer every column unless you list `fields`.** Filters, sorts and writable fields are opt-in, but answered fields default to the whole model; list `fields` for any model with a column its users may not read, such as a password hash.
 - **Errors in production** show a generic page with an id; the details go to the server log.
 - **Dependencies** are checked against known advisories by `bun audit` in CI on every change.
 - **Query and route parameters** are validated against their schemas before a load runs.
 
 ## Not covered yet
 
-- Only the action endpoint limits its body size. Other routes rely on Bun's server limit (128 MiB by default, `maxRequestBodySize`).
+- Body limits cover the action endpoint (`live.maxBody`), server routes and blueprints (`http.maxBody`) and form posts (`uploads.maxRequestSize`). Routes you add to Elysia yourself rely on Bun's server limit (128 MiB by default, `maxRequestBodySize`).
+- Server-side `fetch` lines have no time or size limit of their own: a slow or huge answer from a listed origin holds the page render. List only origins you trust to answer quickly.
 - Snapshots are not tied to a page or a tab, only to an identity, so one can be used from any tab of the same session.
 - A Content Security Policy is opt-in, see above. When you turn it on, `script-src 'self'` without `'unsafe-eval'` is enough for everything Whippet runs in the browser.
 - Rate limits are per process; a shared store for several instances is a later option.

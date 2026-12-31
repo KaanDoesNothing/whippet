@@ -5,7 +5,7 @@ imports:
   Snippet: ../../../components/Snippet.whip
 ---
 
-A blueprint turns a [model](/guides/models) into a JSON API without writing routes: list with filters, sorting and pages, show, create, update and delete under `/api/<model>`. Nothing is exposed until you list it: the actions, the filters, the sortable and answered fields, and the fields a client may write. Every request is checked by the model's [policy](/guides/authorization).
+A blueprint turns a [model](/guides/models) into a JSON API without writing routes: list with filters, sorting and pages, show, create, update and delete under `/api/<model>`. Nothing is exposed until you list it: the actions, the filters, the sortable fields and the fields a client may write. Answered fields are the exception: without `fields`, every column of the model is answered, so list `fields` for any model with columns a client must not read. Every request is checked by the model's [policy](/guides/authorization).
 
 The blog API example opts its posts model in, in `whippet.config.ts`:
 
@@ -73,6 +73,7 @@ Every error is JSON, `{ "status", "error" }`, and no answer is cached (`cache-co
 - **Deny by default.** Without a policy of the blueprint's name every request is refused; a missing rule refuses its action; guests get `401`.
 - **Mass assignment.** Only `writable` fields are accepted. Any other field, including the key, timestamps and server-set columns, is a `422` rather than dropped silently. `assign` values win over the body.
 - **No arbitrary columns.** Filters, sorts and fields outside the lists are a `400`, so a client cannot probe hidden columns. Values become query parameters; nothing is spliced into SQL.
+- **Answered columns.** Without `fields`, a blueprint answers every column of its model, including any password hash, token or internal note stored in it. List `fields` whenever a model holds a column that the policy's users may not read; a column left out of `fields` cannot be selected with `?fields=` either.
 - **Rows per user.** Show, update and delete check the policy with the row, and `scope` narrows every query in SQL. A filter is added to the scope, never in place of it.
 - **Cross-site requests** are refused before the handler, as for every route, and writes need `application/json`, which a plain HTML form cannot send.
 
