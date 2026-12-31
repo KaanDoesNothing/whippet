@@ -38,7 +38,14 @@ import { isDraining } from "./server/readiness";
 import { logger, requestId } from "./log/index";
 import { telemetryConfig, type TelemetryOptions } from "./telemetry/config";
 import { metricsEndpoint } from "./telemetry/endpoint";
-import { noteStatus, requestFinished, requestStarted, traceFields } from "./telemetry/http";
+import {
+  answeredEarly,
+  noteStatus,
+  requestArrived,
+  requestFinished,
+  requestStarted,
+  traceFields,
+} from "./telemetry/http";
 import { gauge } from "./telemetry/metrics";
 import { startTelemetry } from "./telemetry/runtime";
 import { jobsState } from "./jobs/state";
@@ -667,6 +674,8 @@ export function whippet(options: WhippetOptions) {
     },
     devtools: tracing(),
     redact: options.logging?.redact ?? [],
+    // Log records are exported from the same level the channels default to (decision 0761).
+    logLevel: options.logging?.level ?? (production ? "info" : "debug"),
   });
   if (telemetryOptions?.metrics === true) {
     gauge("whippet.live.connections", { description: "Open push streams.", unit: "{connection}" }, () => [
@@ -804,6 +813,17 @@ export function whippet(options: WhippetOptions) {
 
   const plugin = new Elysia();
   // onRequest is always global in Elysia: it runs before routing, for every request the app receives.
+  // With telemetry, the first hook notes when the request arrived, and each hook below that answers records a short
+  // span and the duration metric named by what answered (decision 0762); without it, answers pass through as they are.
+  const early =
+    telemetry === null
+      ? (_request: Request, response: Response | null | undefined): Response | undefined => response ?? undefined
+      : answeredEarly;
+  if (telemetry !== null) {
+    plugin.onRequest(({ request }) => {
+      requestArrived(request);
+    });
+  }
   // Headers go first, so the refusals and files answered by the hooks below carry them too.
   // A site that must not be indexed says so on every response, pages and files alike (decision 0468).
   if (extras.robots?.indexable === false) {
@@ -815,7 +835,8 @@ export function whippet(options: WhippetOptions) {
     plugin.onRequest(({ set }) => void Object.assign(set.headers, extraHeaders));
   }
   // Route rules: redirects, CORS preflights and headers, before anything else answers (decision 0411).
-  if (!engine.rules.empty) plugin.onRequest(({ request, set }) => engine.onRequest(request, set.headers) ?? undefined);
+  if (!engine.rules.empty)
+    plugin.onRequest(({ request, set }) => early(request, engine.onRequest(request, set.headers), "rule"));
   // Overload protection and readiness (decision 0709).
   const overload = overloadGate(options.http, actionPath);
   let started = false;
@@ -824,7 +845,7 @@ export function whippet(options: WhippetOptions) {
     stopping || isDraining() ? "draining" : !started ? "starting" : overload?.overloaded() ? "overloaded" : "ready";
   if (options.health === true) {
     const health = healthCheck(actionPath, () => live.buildId, readiness);
-    plugin.onRequest(({ request }) => health(request) ?? undefined);
+    plugin.onRequest(({ request }) => early(request, health(request), "health"));
   }
   // Prometheus metrics, with a bearer token or from the machine itself only (decision 0726).
   if (telemetryOptions?.endpoint === true) {
@@ -833,14 +854,14 @@ export function whippet(options: WhippetOptions) {
       ({ request, server }) => metrics(request, server?.requestIP(request)?.address ?? null) ?? undefined,
     );
   }
-  if (crossSite) plugin.onRequest(({ request }) => crossSite(request));
+  if (crossSite) plugin.onRequest(({ request }) => early(request, crossSite(request), "refused"));
   // A form post states its length and stays under `uploads.maxRequestSize`, before Elysia reads it (decision 0453).
-  plugin.onRequest(({ request }) => formPostGuard(request, forms.maxRequestSize));
-  if (serveStatic) plugin.onRequest(async ({ request }) => (await serveStatic(request)) ?? undefined);
+  plugin.onRequest(({ request }) => early(request, formPostGuard(request, forms.maxRequestSize), "refused"));
+  if (serveStatic) plugin.onRequest(async ({ request }) => early(request, await serveStatic(request), "static"));
   // Only a production build has extracted stylesheets to serve.
-  if (production) plugin.onRequest(async ({ request }) => (await pageStyles.serve(request)) ?? undefined);
-  plugin.onRequest(async ({ request }) => (await serveAssets(request)) ?? undefined);
-  plugin.onRequest(async ({ request }) => (await extras.serve(request)) ?? undefined);
+  if (production) plugin.onRequest(async ({ request }) => early(request, await pageStyles.serve(request), "asset"));
+  plugin.onRequest(async ({ request }) => early(request, await serveAssets(request), "asset"));
+  plugin.onRequest(async ({ request }) => early(request, await extras.serve(request), "asset"));
   plugin.onRequest(async ({ request }) => {
     const script =
       (await runtime.serve(request)) ??
@@ -850,7 +871,11 @@ export function whippet(options: WhippetOptions) {
       (await appHelpers.serve(request)) ??
       (await helpers.serve(request));
     // Answered before routing, so the compression hook below never sees it.
-    return script === null ? undefined : compress ? compressResponse(request, script) : script;
+    return early(
+      request,
+      script === null ? null : compress ? await compressResponse(request, script) : script,
+      "script",
+    );
   });
   // Maintenance mode (decisions 0585 and 0586): after health, static and prerendered files and scripts, before every
   // route, so `whippet down` answers pages, server routes and actions with a 503.
@@ -876,18 +901,18 @@ export function whippet(options: WhippetOptions) {
         locale: null,
       });
     };
-    return (await maintenance(request, page)) ?? undefined;
+    return early(request, await maintenance(request, page), "maintenance");
   });
   // Last before routing, so files, scripts and refusals answered above never wait for a place (decision 0709).
   // Elysia reports the end of every response that reached routing; the gate frees what it does not report.
   if (overload !== null) {
-    plugin.onRequest(async ({ request }) => (await overload.enter(request)) ?? undefined);
+    plugin.onRequest(async ({ request }) => early(request, await overload.enter(request), "overload"));
     plugin.onAfterResponse({ as: "global" }, ({ request }) => {
       overload.leave(request);
     });
   }
-  // The request's span and metrics (decision 0723), after every hook that answers files, scripts and refusals, so
-  // only routed requests are traced. It ends when Elysia reports the response.
+  // The request's span and metrics (decision 0723), after every hook that answers files, scripts and refusals, which
+  // record their own (decision 0762). It ends when Elysia reports the response.
   if (telemetry !== null) {
     plugin.onRequest(({ request }) => {
       requestStarted(request);

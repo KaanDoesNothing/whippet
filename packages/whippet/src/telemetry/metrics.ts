@@ -113,6 +113,7 @@ export const DURATION_BUCKETS: readonly number[] = [
 const instruments = new Map<string, Instrument>();
 let started = Date.now();
 let enabled = false;
+let generation = 0;
 
 /**
  * Turns the framework's own metrics on or off; the plugin calls it from the `telemetry` option. Instruments an app
@@ -345,4 +346,18 @@ export async function collectMetrics(): Promise<MetricSnapshot[]> {
 export function resetMetrics(): void {
   instruments.clear();
   started = Date.now();
+  generation += 1;
+}
+
+/**
+ * Changes on every {@link resetMetrics}, so a late correction (a request collected without its end reported)
+ * never lands on totals that started after it was counted.
+ *
+ * @example
+ * ```ts
+ * const at = metricsGeneration();
+ * ```
+ */
+export function metricsGeneration(): number {
+  return generation;
 }

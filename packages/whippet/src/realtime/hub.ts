@@ -13,6 +13,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { assertJson } from "../live/json";
 import { logger } from "../log/index";
+import { formatTraceparent, parseTraceparent, type SpanContext } from "../telemetry/context";
+import { activeSpan } from "../telemetry/tracer";
 
 /**
  * One published message, as brokers carry it between processes.
@@ -26,6 +28,11 @@ export interface PushMessage {
   readonly topic: string;
   /** JSON data for the browser, or `null`. */
   readonly detail: unknown;
+  /**
+   * The `traceparent` of the span that published, when it was traced, so the refreshes it causes link to it
+   * (decision 0764). Stays on the server: the stream sends only the event id.
+   */
+  readonly trace?: string;
 }
 
 /**
@@ -123,7 +130,12 @@ const HUB = Symbol.for("whippet.realtime.hub");
 function deliverLocally(hub: Hub, message: PushMessage): void {
   if (!isTopic(message.topic)) return; // A broker shared with other software may carry anything.
   hub.seq += 1;
-  const delivered: Delivered = { topic: message.topic, detail: message.detail ?? null, seq: hub.seq };
+  const delivered: Delivered = {
+    topic: message.topic,
+    detail: message.detail ?? null,
+    seq: hub.seq,
+    ...(message.trace === undefined ? {} : { trace: message.trace }),
+  };
   hub.recent.push(delivered);
   if (hub.recent.length > RECENT_LIMIT) hub.recent.shift();
   for (const listener of hub.listeners.get(message.topic) ?? []) {
@@ -245,7 +257,29 @@ export function publish(topic: string, detail: unknown = null): Promise<void> {
         `and let the component load the rest.`,
     );
   }
-  return Promise.resolve(hub().broker.publish({ topic, detail }));
+  // The publishing span, sampled only: a link to a span that is never exported would lead nowhere.
+  const context = activeSpan()?.context;
+  const trace = context?.sampled === true ? formatTraceparent(context) : undefined;
+  return Promise.resolve(hub().broker.publish(trace === undefined ? { topic, detail } : { topic, detail, trace }));
+}
+
+/**
+ * The span that published the message with event id `id` in this process (decision 0764), for the refresh it
+ * caused to link to. `null` for an id of another process or run, a message no longer kept, or an untraced one.
+ *
+ * @example
+ * ```ts
+ * const link = publishedBy("Xq0v3sKa-18");
+ * ```
+ */
+export function publishedBy(id: string): SpanContext | null {
+  const current = hub();
+  const dash = id.lastIndexOf("-");
+  if (dash < 0 || id.slice(0, dash) !== current.epoch) return null;
+  const seq = Number(id.slice(dash + 1));
+  const found = current.recent.find((message) => message.seq === seq);
+  const parsed = parseTraceparent(found?.trace);
+  return parsed === null ? null : { ...parsed, traceState: null };
 }
 
 /**

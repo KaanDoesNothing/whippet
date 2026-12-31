@@ -195,6 +195,12 @@ describe("telemetry option", () => {
       timeout: 10_000,
       resource: { "service.name": "whippet-app" },
       warnings: [],
+      logs: true,
+      signals: {
+        traces: { url: "http://localhost:4318/v1/traces", headers: {}, protocol: "http/json", compression: "none" },
+        metrics: { url: "http://localhost:4318/v1/metrics", headers: {}, protocol: "http/json", compression: "none" },
+        logs: { url: "http://localhost:4318/v1/logs", headers: {}, protocol: "http/json", compression: "none" },
+      },
     });
   });
 
@@ -245,7 +251,8 @@ describe("telemetry option", () => {
       interval: 5000,
       timeout: 2000,
       resource: { "deployment.environment.name": "prod", "service.name": "shop-prod" },
-      warnings: [expect.stringContaining("http/protobuf")],
+      warnings: [],
+      signals: { traces: { protocol: "http/protobuf" }, logs: { url: "http://otel:4318/v1/logs" } },
     });
   });
 

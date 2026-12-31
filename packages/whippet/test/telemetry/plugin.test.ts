@@ -35,6 +35,7 @@ interface OtlpSpan {
 }
 
 const bodies: unknown[] = [];
+const logBodies: unknown[] = [];
 const echoed: string[] = [];
 const collector = Bun.serve({
   port: 0,
@@ -44,10 +45,14 @@ const collector = Bun.serve({
       echoed.push(request.headers.get("traceparent") ?? "");
       return new Response(request.headers.get("traceparent") ?? "none");
     }
-    bodies.push(await request.json());
+    if (path === "/v1/logs") logBodies.push(await request.json());
+    else if (path === "/v1/traces") bodies.push(await request.json());
+    else await request.arrayBuffer();
     return Response.json({});
   },
 });
+file("public/robots-free.txt", "plain file\n");
+file("public/landing.html", "<!doctype html><p>prerendered</p>\n");
 
 file(
   "app/pages/_layout.whip",
@@ -120,6 +125,8 @@ beforeAll(() => {
       pages: "app/pages",
       api: "app/api",
       middleware: "app/middleware",
+      public: "public",
+      health: true,
       logging: { channels: { memory: { driver: "custom", write: (record) => void records.push(record) } } },
       telemetry: {
         serviceName: "plugin-test",
@@ -157,6 +164,11 @@ async function spans(): Promise<OtlpSpan[]> {
     }
   }
   return out;
+}
+
+interface OtlpLog {
+  readonly body: { readonly stringValue: string };
+  readonly attributes: readonly { readonly key: string; readonly value: Record<string, unknown> }[];
 }
 
 const attr = (span: OtlpSpan | undefined, key: string): unknown => {
@@ -201,6 +213,48 @@ describe("request spans", () => {
     expect(record?.requestId?.replaceAll("-", "")).toBe(server?.traceId ?? "missing");
     expect(record?.fields).toMatchObject({ traceId: server?.traceId, spanId: server?.spanId });
     expect(all.find((span) => span.name === "handler")?.parentSpanId).toBe(server?.spanId ?? "missing");
+    // The same record as an OTLP log record (decision 0761), in the request's trace.
+    const exported = (logBodies.splice(0) as { resourceLogs: { scopeLogs: { logRecords: OtlpLog[] }[] }[] }[])
+      .flatMap((body) =>
+        body.resourceLogs.flatMap((resource) => resource.scopeLogs.flatMap((scope) => scope.logRecords)),
+      )
+      .find((entry) => entry.body.stringValue === "inside");
+    expect(exported).toMatchObject({
+      severityNumber: 9,
+      severityText: "INFO",
+      traceId: server?.traceId,
+      spanId: server?.spanId,
+      flags: 1,
+    });
+    expect(exported?.attributes).toContainEqual({
+      key: "whippet.request_id",
+      value: { stringValue: record?.requestId },
+    });
+  });
+
+  test("answered before routing: public files, prerendered pages and health checks (decision 0762)", async () => {
+    expect((await request("/robots-free.txt")).status).toBe(200);
+    expect((await request("/landing.html")).status).toBe(200);
+    expect((await request("/_whippet/health")).status).toBe(200);
+    const all = await spans();
+    const file = all.find((span) => span.name === "GET static");
+    expect(file?.kind).toBe(2);
+    expect(attr(file, "url.path")).toBe("/robots-free.txt");
+    expect(attr(file, "http.response.status_code")).toBe("200");
+    expect(attr(file, "whippet.answered_by")).toBe("static");
+    expect(all.find((span) => span.name === "GET prerendered")).toBeDefined();
+    // Health probes are counted but not traced.
+    expect(all.some((span) => attr(span, "url.path") === "/_whippet/health")).toBe(false);
+    const text = await (
+      await app.handle(
+        new Request("http://localhost/_whippet/metrics", { headers: { authorization: `Bearer ${TOKEN}` } }),
+      )
+    ).text();
+    for (const by of ["static", "prerendered", "health"]) {
+      expect(text).toContain(
+        `http_server_request_duration_seconds_count{http_request_method="GET",http_response_status_code="200",whippet_answered_by="${by}"} `,
+      );
+    }
   });
 
   test("outgoing fetch: a client span, traceparent sent, query secrets hidden", async () => {

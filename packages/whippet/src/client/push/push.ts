@@ -54,7 +54,8 @@ export function handleEvent(event: StreamEvent, roots: readonly Element[]): void
   if (!isRecord(data)) return;
   for (const index of new Set(indexes(data.r))) {
     const root = roots[index];
-    if (root?.isConnected === true) root.dispatchEvent(new Event(REFRESH));
+    // The event id goes back with the refresh, so the server can link it to the publish (decision 0764).
+    if (root?.isConnected === true) root.dispatchEvent(new CustomEvent(REFRESH, { detail: event.id }));
   }
   for (const item of Array.isArray(data.e) ? data.e : []) {
     if (!isRecord(item) || typeof item.topic !== "string") continue;

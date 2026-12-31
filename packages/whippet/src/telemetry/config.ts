@@ -3,6 +3,7 @@
  * so an operator can point a build at another collector without a rebuild.
  */
 import { parseDuration, type DurationString } from "../session/duration";
+import type { OtlpProtocol } from "./otlp-proto";
 import type { Attributes } from "./tracer";
 
 /**
@@ -48,6 +49,37 @@ export interface TelemetryOptions {
   readonly sampleRate?: number;
   /** Metrics: `false` turns the framework's metrics off; an object configures the endpoint. Default on. */
   readonly metrics?: boolean | MetricsOptions;
+  /** The OTLP/HTTP encoding: `"http/json"` (default) or `"http/protobuf"` (decision 0760). */
+  readonly protocol?: OtlpProtocol;
+  /** `"gzip"` compresses every export; default `"none"`. */
+  readonly compression?: "gzip" | "none";
+  /** Sends `log` and `ctx.log` records as OTLP log records when the exporter is `"otlp"`. Default on (decision 0761). */
+  readonly logs?: boolean;
+}
+
+/**
+ * The three signals, each with its own URL, headers, encoding and compression.
+ *
+ * @example
+ * ```ts
+ * const signal: Signal = "logs";
+ * ```
+ */
+export type Signal = "traces" | "metrics" | "logs";
+
+/**
+ * How one signal is sent.
+ *
+ * @example
+ * ```ts
+ * config.signals.logs.url; // "http://localhost:4318/v1/logs"
+ * ```
+ */
+export interface SignalConfig {
+  readonly url: string;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly protocol: OtlpProtocol;
+  readonly compression: "gzip" | "none";
 }
 
 /**
@@ -65,6 +97,10 @@ export interface TelemetryConfig {
   readonly metricsUrl: string;
   readonly tracesHeaders: Readonly<Record<string, string>>;
   readonly metricsHeaders: Readonly<Record<string, string>>;
+  /** URL, headers, encoding and compression per signal. */
+  readonly signals: Readonly<Record<Signal, SignalConfig>>;
+  /** Log records are exported (the exporter is `"otlp"` and logs are not turned off). */
+  readonly logs: boolean;
   readonly sampleRate: number;
   readonly metrics: boolean;
   readonly metricsExport: boolean;
@@ -150,6 +186,50 @@ function exporterOf(option: TelemetryOptions["exporter"], env: TelemetryEnv): "o
   return option;
 }
 
+function protocolOption(option: unknown): OtlpProtocol {
+  if (option === undefined) return "http/json";
+  if (option === "http/json" || option === "http/protobuf") return option;
+  return fail("protocol", `${JSON.stringify(option)} is not a protocol`, 'Use "http/json" or "http/protobuf"');
+}
+
+function compressionOption(option: unknown): "gzip" | "none" {
+  if (option === undefined) return "none";
+  if (option === "gzip" || option === "none") return option;
+  return fail("compression", `${JSON.stringify(option)} is not a compression`, 'Use "gzip" or "none"');
+}
+
+const note = (warnings: string[], message: string): void => {
+  if (!warnings.includes(message)) warnings.push(message);
+};
+
+/** The environment's protocol wins; gRPC and unknown values are warned about, since platforms set them globally. */
+function protocolFromEnv(option: OtlpProtocol, value: string | undefined, warnings: string[]): OtlpProtocol {
+  const text = value?.trim().toLowerCase() ?? "";
+  if (text === "") return option;
+  if (text === "http/json" || text === "http/protobuf") return text;
+  note(
+    warnings,
+    text === "grpc"
+      ? `whippet: telemetry: the OTLP protocol is "grpc", which Whippet does not support; sending OTLP/HTTP ` +
+          `(${option}) instead. Point the endpoint at the collector's HTTP port (4318) and set ` +
+          "OTEL_EXPORTER_OTLP_PROTOCOL to http/protobuf."
+      : `whippet: telemetry: the OTLP protocol ${JSON.stringify(value)} is unknown; sending ${option}. Use ` +
+          "http/protobuf or http/json.",
+  );
+  return option;
+}
+
+function compressionFromEnv(option: "gzip" | "none", value: string | undefined, warnings: string[]): "gzip" | "none" {
+  const text = value?.trim().toLowerCase() ?? "";
+  if (text === "") return option;
+  if (text === "gzip" || text === "none") return text;
+  note(
+    warnings,
+    `whippet: telemetry: the OTLP compression ${JSON.stringify(value)} is unknown; using ${option}. Use gzip or none.`,
+  );
+  return option;
+}
+
 /**
  * Resource attributes from `OTEL_RESOURCE_ATTRIBUTES` (`key=value,...`, percent-decoded).
  *
@@ -183,20 +263,36 @@ export function telemetryConfig(
   }
   const options: TelemetryOptions = option === true ? {} : option;
   const warnings: string[] = [];
-  const protocol = env.OTEL_EXPORTER_OTLP_TRACES_PROTOCOL ?? env.OTEL_EXPORTER_OTLP_PROTOCOL;
-  if (protocol !== undefined && protocol.trim() !== "" && protocol.trim() !== "http/json") {
-    warnings.push(
-      `whippet: telemetry: OTEL_EXPORTER_OTLP_PROTOCOL is ${JSON.stringify(protocol)}, but Whippet sends OTLP/HTTP ` +
-        "JSON only. Collectors accept it on the same port; set the variable to http/json to silence this.",
-    );
-  }
+  const protocol = protocolOption(options.protocol);
+  const compression = compressionOption(options.compression);
+  const logsOption: unknown = options.logs ?? true;
+  if (typeof logsOption !== "boolean")
+    fail("logs", "must be true or false", "Use logs: false to keep log records local");
   const base = env.OTEL_EXPORTER_OTLP_ENDPOINT ?? options.endpoint ?? DEFAULT_ENDPOINT;
   checkUrl(base, "endpoint");
-  const tracesUrl = env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT ?? joinPath(base, "/v1/traces");
-  const metricsUrl = env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT ?? joinPath(base, "/v1/metrics");
-  checkUrl(tracesUrl, "endpoint");
-  checkUrl(metricsUrl, "endpoint");
   const headers = { ...options.headers, ...parseHeaderList(env.OTEL_EXPORTER_OTLP_HEADERS) };
+  const signal = (name: Signal): SignalConfig => {
+    const upper = name.toUpperCase();
+    const url = env[`OTEL_EXPORTER_OTLP_${upper}_ENDPOINT`] ?? joinPath(base, `/v1/${name}`);
+    checkUrl(url, "endpoint");
+    return {
+      url,
+      headers: { ...headers, ...parseHeaderList(env[`OTEL_EXPORTER_OTLP_${upper}_HEADERS`]) },
+      protocol: protocolFromEnv(
+        protocol,
+        env[`OTEL_EXPORTER_OTLP_${upper}_PROTOCOL`] ?? env.OTEL_EXPORTER_OTLP_PROTOCOL,
+        warnings,
+      ),
+      compression: compressionFromEnv(
+        compression,
+        env[`OTEL_EXPORTER_OTLP_${upper}_COMPRESSION`] ?? env.OTEL_EXPORTER_OTLP_COMPRESSION,
+        warnings,
+      ),
+    };
+  };
+  const signals = { traces: signal("traces"), metrics: signal("metrics"), logs: signal("logs") };
+  const tracesUrl = signals.traces.url;
+  const metricsUrl = signals.metrics.url;
   const metricsOption = options.metrics ?? true;
   const metrics = metricsOption !== false && env.OTEL_METRICS_EXPORTER?.trim().toLowerCase() !== "none";
   const metricsObject: MetricsOptions = typeof metricsOption === "object" ? metricsOption : {};
@@ -219,8 +315,10 @@ export function telemetryConfig(
     exporter,
     tracesUrl,
     metricsUrl,
-    tracesHeaders: { ...headers, ...parseHeaderList(env.OTEL_EXPORTER_OTLP_TRACES_HEADERS) },
-    metricsHeaders: { ...headers, ...parseHeaderList(env.OTEL_EXPORTER_OTLP_METRICS_HEADERS) },
+    tracesHeaders: signals.traces.headers,
+    metricsHeaders: signals.metrics.headers,
+    signals,
+    logs: logsOption && exporter === "otlp" && env.OTEL_LOGS_EXPORTER?.trim().toLowerCase() !== "none",
     sampleRate: sampleRateOf(options.sampleRate, env),
     metrics,
     metricsExport: metrics && exporter === "otlp",

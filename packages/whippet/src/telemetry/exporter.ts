@@ -2,8 +2,11 @@
  * Sending telemetry over OTLP/HTTP (decision 0722): a batching queue with a memory bound, one request in flight,
  * and retries of 408, 429, 502, 503, 504 and network errors with exponential backoff and jitter, honoring
  * `Retry-After`. Other statuses drop the batch; a partial success is logged and never retried, as the OTLP
- * specification requires.
+ * specification requires. Bodies are JSON or protobuf, optionally gzipped (decision 0760); spans, metrics and log
+ * records share this exporter.
  */
+import { otlpBody, type OtlpProtocol } from "./otlp-proto";
+import { partialSuccess, type ProtoMessage } from "./protobuf";
 
 /**
  * Options of {@link batchExporter}.
@@ -21,8 +24,14 @@
 export interface BatchExporterOptions<T> {
   readonly url: string;
   readonly headers: Readonly<Record<string, string>>;
-  /** Builds the JSON body of one request. */
+  /** Builds the OTLP/JSON object of one request; protobuf is written from it with `message`. */
   readonly encode: (items: readonly T[]) => unknown;
+  /** `"http/json"` (default) or `"http/protobuf"`. */
+  readonly protocol?: OtlpProtocol;
+  /** The field table of the request message, needed for protobuf. */
+  readonly message?: ProtoMessage;
+  /** `"gzip"` compresses each body and sends `Content-Encoding: gzip`. Default `"none"`. */
+  readonly compression?: "gzip" | "none";
   readonly warn: (message: string) => void;
   /** Most items waiting; more are dropped and counted. Default 2048. */
   readonly maxQueue?: number;
@@ -117,12 +126,19 @@ export function batchExporter<T>(options: BatchExporterOptions<T>): BatchExporte
   };
 
   /** One request; `"retry"` with a wait, or `"done"` (sent, or dropped for good). */
-  const post = async (body: string): Promise<{ readonly retry: number | null }> => {
+  const post = async (
+    body: string | Uint8Array<ArrayBuffer>,
+    contentType: string,
+  ): Promise<{ readonly retry: number | null }> => {
     let response: Response;
     try {
       response = await send(options.url, {
         method: "POST",
-        headers: { ...options.headers, "content-type": "application/json" },
+        headers: {
+          ...options.headers,
+          "content-type": contentType,
+          ...(options.compression === "gzip" ? { "content-encoding": "gzip" } : {}),
+        },
         body,
         signal: AbortSignal.timeout(timeout),
       });
@@ -132,11 +148,16 @@ export function batchExporter<T>(options: BatchExporterOptions<T>): BatchExporte
       );
       return { retry: 0 };
     }
-    const text = await response.text().catch(() => "");
     if (response.ok) {
-      partial(text);
+      // The collector answers in the encoding it was sent (OTLP/HTTP).
+      if (response.headers.get("content-type")?.includes("protobuf") === true) {
+        partialProto(new Uint8Array(await response.arrayBuffer().catch(() => new ArrayBuffer(0))));
+      } else {
+        partial(await response.text().catch(() => ""));
+      }
       return { retry: null };
     }
+    await response.body?.cancel().catch(() => undefined);
     if (RETRYABLE.has(response.status)) return { retry: retryAfter(response.headers.get("retry-after")) ?? 0 };
     warn(`whippet telemetry: ${options.url} answered ${String(response.status)}; the batch was dropped.`);
     throw new Error("not retryable");
@@ -162,12 +183,23 @@ export function batchExporter<T>(options: BatchExporterOptions<T>): BatchExporte
     }
   };
 
+  const partialProto = (bytes: Uint8Array): void => {
+    const found = partialSuccess(bytes);
+    if (found === null || found.rejected <= 0) return;
+    warn(
+      `whippet telemetry: the collector rejected ${String(found.rejected)} items` +
+        (found.message === "" ? "." : `: ${found.message}`),
+    );
+  };
+
   const sendBatch = async (batch: readonly T[]): Promise<void> => {
-    const body = JSON.stringify(options.encode(batch));
+    const encoded = otlpBody(options.protocol ?? "http/json", options.message ?? [], options.encode(batch));
+    // gzip is the only compression the OTLP specification defines.
+    const body = options.compression === "gzip" ? Bun.gzipSync(encoded.body) : encoded.body;
     for (let attempt = 0; ; attempt++) {
       let result: { readonly retry: number | null };
       try {
-        result = await post(body);
+        result = await post(body, encoded.contentType);
       } catch {
         droppedCount += batch.length;
         return;

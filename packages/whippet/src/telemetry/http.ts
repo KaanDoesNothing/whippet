@@ -1,22 +1,38 @@
 /**
  * Incoming requests (decision 0723): a server span per routed request, named by the route template
  * (`GET /users/:id`), parented by the request's `traceparent`, with the request id as its trace id when the trace
- * starts here; and the request metrics of OpenTelemetry's HTTP conventions.
+ * starts here; and the request metrics of OpenTelemetry's HTTP conventions. Requests answered before routing
+ * (files, scripts, health checks, refusals) get a short span named by what answered them, `GET static`, and the
+ * same duration metric (decision 0762).
  */
 import { requestId } from "../log/index";
 import { extractContext, traceIdOf } from "./context";
-import { DURATION_BUCKETS, histogram, metricsOn, upDownCounter } from "./metrics";
+import { DURATION_BUCKETS, histogram, metricsGeneration, metricsOn, upDownCounter } from "./metrics";
 import { knownMethod } from "./outgoing";
-import { SpanKind, enterSpan, now, redactedQuery, startSpan, tracingOn, type Span } from "./tracer";
+import { SpanKind, enterSpan, now, redactedQuery, startSpan, tracingOn, type Attributes, type Span } from "./tracer";
 
 interface Open {
   readonly span: Span | undefined;
   readonly start: number;
   readonly method: string;
+  /** Counted in `http.server.active_requests`, so it must be taken off once. */
+  readonly counted: boolean;
+  /** The metrics generation it was counted in (see `metricsGeneration`). */
+  readonly generation: number;
   status: number | null;
 }
 
 const open = new WeakMap<Request, Open>();
+const arrived = new WeakMap<Request, number>();
+
+/**
+ * Takes a request off `http.server.active_requests` when it is collected without Elysia having reported its end
+ * (decision 0763): a response given by a later `onRequest` hook of the app, or a client that went away. The held
+ * value is the method the request was counted under; the `Open` record is the token that unregisters it.
+ */
+const unfinished = new FinalizationRegistry<{ readonly method: string; readonly generation: number }>((held) => {
+  if (held.generation === metricsGeneration()) active().add(-1, { "http.request.method": held.method });
+});
 
 const duration = () =>
   histogram("http.server.request.duration", {
@@ -41,14 +57,32 @@ const active = () =>
 export function requestStarted(request: Request): void {
   if (!tracingOn() && !metricsOn()) return;
   const method = knownMethod(request.method);
+  const start = arrived.get(request) ?? now();
+  const span = serverSpan(request, method, method, start);
+  // Also when the span is undefined: clears a span an earlier request left on this flow.
+  enterSpan(span);
+  const counted = metricsOn();
+  const generation = metricsGeneration();
+  const record: Open = { span, start, method, counted, generation, status: null };
+  open.set(request, record);
+  if (counted) {
+    active().add(1, { "http.request.method": method });
+    unfinished.register(request, { method, generation }, record);
+  }
+}
+
+/** A server span for `request`, continuing its `traceparent`, else a trace whose id is the request id. */
+function serverSpan(request: Request, name: string, method: string, start: number, extra: Attributes = {}) {
+  if (!tracingOn()) return undefined;
   const url = new URL(request.url);
   const id = requestId(request);
   const parent = extractContext(request.headers);
   const query = redactedQuery(url.search);
   const own = traceIdOf(id);
-  const span = startSpan(method, {
+  return startSpan(name, {
     kind: SpanKind.server,
     parent,
+    startTime: start,
     ...(parent === null && own !== null ? { traceId: own } : {}),
     attributes: {
       "http.request.method": method,
@@ -58,12 +92,80 @@ export function requestStarted(request: Request): void {
       "server.address": url.hostname,
       "whippet.request_id": id,
       ...(request.headers.has("user-agent") ? { "user_agent.original": request.headers.get("user-agent") ?? "" } : {}),
+      ...extra,
     },
   });
-  // Also when the span is undefined: clears a span an earlier request left on this flow.
-  enterSpan(span);
-  open.set(request, { span, start: now(), method, status: null });
-  if (metricsOn()) active().add(1, { "http.request.method": method });
+}
+
+/**
+ * Notes when a request arrived; registered as the plugin's first `onRequest` hook, so the spans and durations of
+ * every request, answered before routing or not, start there.
+ *
+ * @example
+ * ```ts
+ * plugin.onRequest(({ request }) => requestArrived(request));
+ * ```
+ */
+export function requestArrived(request: Request): void {
+  if (tracingOn() || metricsOn()) arrived.set(request, now());
+}
+
+/**
+ * What answered a request before routing (decision 0762): route rules (redirects, CORS preflights), health
+ * checks, cross-site and form-size refusals, public files (`prerendered` when the file is HTML), assets and
+ * stylesheets, scripts and navigation chunks, maintenance mode, the overload gate.
+ *
+ * @example
+ * ```ts
+ * const by: EarlyAnswer = "static";
+ * ```
+ */
+export type EarlyAnswer =
+  "rule" | "health" | "refused" | "static" | "prerendered" | "asset" | "script" | "maintenance" | "overload";
+
+/**
+ * Passes on the answer of an `onRequest` hook, recording it when there is one: a server span `GET static` (not for
+ * health checks, whose probes would bury real traces) and `http.server.request.duration` with
+ * `whippet.answered_by`. Elysia never reports the end of these responses, so they are recorded here, when the
+ * response is ready; a file's body still streams afterwards.
+ *
+ * @example
+ * ```ts
+ * plugin.onRequest(async ({ request }) => answeredEarly(request, await serveStatic(request), "static"));
+ * ```
+ */
+export function answeredEarly(
+  request: Request,
+  response: Response | null | undefined,
+  by: EarlyAnswer,
+): Response | undefined {
+  if (response === null || response === undefined) return undefined;
+  if (!tracingOn() && !metricsOn()) return response;
+  const kind =
+    by === "static" && response.headers.get("content-type")?.startsWith("text/html") === true ? "prerendered" : by;
+  const method = knownMethod(request.method);
+  const status = response.status;
+  const start = arrived.get(request) ?? now();
+  const end = now();
+  const failed = status >= 500 ? { "error.type": String(status) } : {};
+  if (kind !== "health") {
+    const span = serverSpan(request, `${method} ${kind}`, method, start, {
+      "http.response.status_code": status,
+      "whippet.answered_by": kind,
+      ...failed,
+    });
+    if (status >= 500) span?.setStatus(2);
+    span?.end(end);
+  }
+  if (metricsOn()) {
+    duration().record((end - start) / 1000, {
+      "http.request.method": method,
+      "http.response.status_code": status,
+      "whippet.answered_by": kind,
+      ...failed,
+    });
+  }
+  return response;
 }
 
 /**
@@ -110,6 +212,10 @@ export function requestFinished(context: {
   const found = open.get(context.request);
   if (found === undefined) return;
   open.delete(context.request);
+  if (found.counted) {
+    unfinished.unregister(found);
+    if (found.generation === metricsGeneration()) active().add(-1, { "http.request.method": found.method });
+  }
   const status =
     found.status ??
     (context.responseValue instanceof Response
@@ -134,7 +240,6 @@ export function requestFinished(context: {
     span.end(end);
   }
   if (metricsOn()) {
-    active().add(-1, { "http.request.method": found.method });
     duration().record((end - found.start) / 1000, {
       "http.request.method": found.method,
       "http.response.status_code": status,

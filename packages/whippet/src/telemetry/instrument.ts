@@ -4,7 +4,7 @@
  * `@route` loads, render and server routes. Each helper is one check and a direct call while telemetry is off.
  */
 import { basename, isAbsolute, relative, sep } from "node:path";
-import { formatTraceparent, parseTraceparent } from "./context";
+import { formatTraceparent, parseTraceparent, type SpanContext } from "./context";
 import { counter, histogram, metricsOn } from "./metrics";
 import { SpanKind, now, startSpan, runInSpan, tracingOn, withSpan } from "./tracer";
 
@@ -215,7 +215,8 @@ export async function traceJob(
 
 /**
  * Runs `fn` in an internal span when tracing is on; for loads, render, middleware, live actions, server routes and
- * email sends.
+ * email sends. `links` are spans that caused this one without being its parent, such as the publish behind a live
+ * refresh (decision 0764).
  *
  * @example
  * ```ts
@@ -227,7 +228,8 @@ export function traced<T>(
   attributes: Record<string, string | number | boolean>,
   fn: () => Promise<T>,
   kind: (typeof SpanKind)[keyof typeof SpanKind] = SpanKind.internal,
+  links: readonly SpanContext[] = [],
 ): Promise<T> {
   if (!tracingOn()) return fn();
-  return withSpan(name, { kind, attributes }, fn);
+  return withSpan(name, { kind, attributes, ...(links.length === 0 ? {} : { links }) }, fn);
 }
