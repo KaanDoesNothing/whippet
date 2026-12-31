@@ -17,7 +17,7 @@ DocsPage(page={chrome})
   p {error.summary}
   @if error.unchecked
     Callout(title="Example not checked yet" tone="warning")
-      p {error.unchecked} Until then, this example shows the intended behavior and has not been confirmed against the compiler.
+      p {error.unchecked} Until then, this example shows the intended behaviour and has not been confirmed against the compiler.
 
   h2#example Example
   // Highlighted by Shiki and checked against the compiler while the site was built (lib/samples.ts).

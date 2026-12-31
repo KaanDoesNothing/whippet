@@ -40,4 +40,4 @@ Add it to your app with `whippet ui add slider`, or import it from `whippet-lang
 ## Limits
 
 - `range={[20, 80]}` gives two thumbs with a filled part between them, labelled by `labels` and submitted as `names`; `bind:range` keeps them in your state ([decision 0677](/contributing/decisions)).
-- The part left of the thumb is not filled with the primary color; browsers style it differently and only Firefox has a part for it.
+- The part left of the thumb is not filled with the primary colour; browsers style it differently and only Firefox has a part for it.

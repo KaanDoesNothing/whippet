@@ -92,7 +92,7 @@ Two people can look at the same pending order. The first one to mark it paid win
 
 `moveOrder` in `db.ts` is a compare-and-set: it updates the row only if the order still has the status the page showed. When it has moved on, `fail({ list: ... })` shows "Order 12 was already changed. The list is now up to date." above the list, and the loads that run after the action bring the list up to date.
 
-The status badge never depends on color alone:
+The status badge never depends on colour alone:
 
 ::Snippet(file="examples/admin/views/components/StatusBadge.whip")
 
@@ -126,4 +126,4 @@ Each checklist item from the brief is a group of Playwright tests in `examples/a
 | The user id cannot be changed from the browser | Forged `form.id`, a field rewired to it, a snapshot with another id: all refused |
 | Nobody can delete or demote themselves | Both refused with a message, also when called directly |
 | Two people changing the same order | The second sees the message and the order moved once |
-| Every page at 360 px, by keyboard and in dark mode | axe in both color schemes, no sideways scroll, Tab reaches every control |
+| Every page at 360 px, by keyboard and in dark mode | axe in both colour schemes, no sideways scroll, Tab reaches every control |
