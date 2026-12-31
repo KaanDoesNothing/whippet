@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "cd ../.. && bunx bun@1.5.0 install --frozen-lockfile",
-  "buildCommand": "cd ../.. && bunx bun@1.5.0 run docs:build && bunx bun@1.5.0 apps/docs/lib/vercel.ts",
+  "installCommand": "cd ../.. && npm install --prefix .vercel-bun --no-save --no-audit --no-fund bun@1.5.0 && PATH=\"$PWD/.vercel-bun/node_modules/.bin:$PATH\" bun install --frozen-lockfile",
+  "buildCommand": "cd ../.. && export PATH=\"$PWD/.vercel-bun/node_modules/.bin:$PATH\" && bun --version && bun run docs:build && bun apps/docs/lib/vercel.ts",
   "outputDirectory": "dist/public",
   "ignoreCommand": "git diff HEAD^ HEAD --quiet -- . ../../packages ../../bun.lock ../../package.json",
   "cleanUrls": true,
