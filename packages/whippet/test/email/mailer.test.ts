@@ -2,7 +2,7 @@
  * The mailer (decisions 0540 and 0546): transports from config, the outbox in tests and development, retries, the
  * queue in storage, `sendEmail()`, and the Emails and Flags DevTools sections (decision 0549).
  */
-import { afterEach, describe, expect, jest, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
 import { join } from "node:path";
 import {
   configureMailer,
@@ -23,6 +23,7 @@ import { devtoolsData, DEVTOOLS_DATA_PATH, DEVTOOLS_TOKEN_HEADER } from "../../s
 import { createDevtools } from "../../src/devtools/server";
 import { createFlagState } from "../../src/flags/store";
 import { setJobsClock } from "../../src/jobs/enqueue";
+import { memoryBackend } from "../../src/jobs/memory";
 import { jobsState } from "../../src/jobs/state";
 import Welcome from "./fixtures/Welcome.whip";
 
@@ -152,6 +153,12 @@ describe("defineMailer", () => {
 });
 
 describe("the queue", () => {
+  // The jobs state is shared by the whole process; an app built by an earlier test file may have left its own
+  // (now closed) backend there.
+  beforeEach(() => {
+    jobsState().backend = memoryBackend();
+  });
+
   // One queue system (decision 0579): a queued message is the job `email:send` on the queue `email`.
   afterEach(() => {
     setJobsClock(null);
