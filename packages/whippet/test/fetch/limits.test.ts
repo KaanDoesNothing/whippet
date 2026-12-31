@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { timeoutMs } from "../../src/client/fetch-shared";
 import { DEFAULT_FETCH_MAX_SIZE, fetchLimits } from "../../src/fetch-config";
+import { parseDuration } from "../../src/session/duration";
 import { fetchData, withFetchScope, type FetchScope } from "../../src/server/fetch";
 
 let server: ReturnType<typeof Bun.serve>;
@@ -84,6 +85,49 @@ describe("server-side fetch limits (0816)", () => {
     expect(timeoutMs("2m")).toBe(120_000);
     expect(timeoutMs(-1)).toBeNull();
     expect(timeoutMs({})).toBeNull();
+  });
+
+  test("a line's timeout reads durations exactly as the config's parseDuration does", () => {
+    // timeoutMs keeps its own copy of the grammar so the browser bundle stays small; this keeps the two equal.
+    const samples: unknown[] = [
+      1,
+      30,
+      0,
+      -1,
+      1.5,
+      Number.MAX_SAFE_INTEGER,
+      Number.NaN,
+      Infinity,
+      "30s",
+      "2m",
+      "8h",
+      "7d",
+      "1w",
+      "0s",
+      "1x",
+      "30",
+      "s",
+      " 30s",
+      "30s ",
+      "1.5s",
+      "-1s",
+      "1234567890s",
+      "999999999w",
+      "30S",
+      "",
+      null,
+      true,
+      {},
+    ];
+    for (const value of samples) {
+      let expected: number | null;
+      try {
+        expected = parseDuration(value as number | string, "timeout") * 1000;
+      } catch {
+        expected = null;
+      }
+      expect(timeoutMs(value)).toBe(expected);
+    }
   });
 
   test("a slow answer from another origin is an error once the time limit passes", async () => {

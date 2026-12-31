@@ -38,7 +38,7 @@ An object literal after the URL, checked by the compiler (WHIP3025):
 | `dedupe` | `"cancel"` or `"defer"` | `"cancel"` | What `refresh()` does while a request runs: abort it and start again, or wait for it. A changed URL always aborts. |
 | `headers` | `Record<string, string>` | none | Extra request headers. `accept: application/json` is always sent. |
 | `credentials` | `"same-origin"`, `"include"` or `"omit"` | `"same-origin"` | Cookies. With `"include"` the server forwards the visitor's cookies to same-origin calls while rendering, and the browser sends cookies to listed origins. |
-| `timeout` | seconds or a duration such as `"30s"` | `fetch.timeout` on the server, none in the browser | How long the request may take, body included, before it becomes `error`. |
+| `timeout` | seconds or a duration such as `"30s"` | `fetch.timeout` | How long the server waits for the line while rendering, body included, before it becomes `error`. Requests the browser makes have no limit. |
 
 `fetch posts: Post[] = url` types `data` as `Post[] | null`; `whippet check` checks the URL, the options and every use of the result.
 
@@ -73,4 +73,4 @@ On the server each line has `fetch.timeout` (default 10 seconds) to answer, body
 - Smooth navigation loads the next page's HTML, which carries its payload, so moving between server-rendered or prerendered pages never calls the API from the browser.
 - Results are JSON data: dates arrive as strings, and Maps and class instances are not supported.
 - Only `GET` requests. Send changes with an action of a live component or a server route.
-- `fetch.maxSize` applies on the server only; in the browser, `timeout` applies only when the line sets it.
+- `fetch.timeout`, a line's `timeout` and `fetch.maxSize` limit the server only; a slow request in the browser keeps the line `pending`.
