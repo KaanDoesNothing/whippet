@@ -1,0 +1,14 @@
+# Runs the docs image for a reverse proxy on the same machine, such as your own Caddy (decision 0492). It listens
+# only on 127.0.0.1:8080, so the site is reachable through the proxy, not directly from outside.
+# From the repository root:  WHIPPET_DOCS_URL=https://docs.example.com docker compose -f apps/docs/compose.yaml up -d --build
+services:
+  docs:
+    build:
+      context: ../..
+      dockerfile: apps/docs/Dockerfile
+      args:
+        WHIPPET_DOCS_URL: ${WHIPPET_DOCS_URL:-http://localhost:8080}
+    image: whippet-docs
+    ports:
+      - "127.0.0.1:${WHIPPET_DOCS_PORT:-8080}:80"
+    restart: unless-stopped

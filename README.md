@@ -133,6 +133,44 @@ docker build -f apps/docs/Dockerfile --build-arg WHIPPET_DOCS_URL=http://localho
 docker run --rm -p 8080:80 whippet-docs
 ```
 
+## Deploying the docs (behind your own Caddy)
+
+Two ways, depending on whether you want a container.
+
+**Proxy to the container.** Run the docs image on the same machine, listening only on `127.0.0.1:8080`:
+
+```bash
+WHIPPET_DOCS_URL=https://docs.example.com docker compose -f apps/docs/compose.yaml up -d --build
+```
+
+Then point your Caddy at it:
+
+```caddyfile
+docs.example.com {
+	reverse_proxy 127.0.0.1:8080
+}
+```
+
+Your Caddy handles HTTPS; the container already sets the caching and security headers, serves the Brotli copies and
+answers missing pages with the docs' 404 page. Set `WHIPPET_DOCS_PORT` to use another port. To update, pull and run
+the same `docker compose` command again. If the docs run in Coolify instead, add a port mapping such as
+`127.0.0.1:8080:80` to the application and proxy to that.
+
+**Serve the files directly.** Build the site and let your Caddy serve the folder, with no container:
+
+```bash
+WHIPPET_DOCS_URL=https://docs.example.com bun run docs:build
+```
+
+```caddyfile
+docs.example.com {
+	import /path/to/whippet/apps/docs/docs.caddy /path/to/whippet/apps/docs/dist/public
+}
+```
+
+`apps/docs/docs.caddy` holds the same file serving, headers and 404 handling the image uses; the second argument is
+the folder to serve.
+
 ## Deploying the docs (Vercel)
 
 The docs are a static site, so Vercel serves them as plain files. `apps/docs/vercel.json` holds the settings:

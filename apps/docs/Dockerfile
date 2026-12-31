@@ -12,7 +12,7 @@ ENV WHIPPET_DOCS_URL=$WHIPPET_DOCS_URL
 RUN bun run docs:build
 
 FROM caddy:2.8.4-alpine
-COPY apps/docs/Caddyfile /etc/caddy/Caddyfile
+COPY apps/docs/Caddyfile apps/docs/docs.caddy /etc/caddy/
 COPY --from=build /repo/apps/docs/dist/public /srv
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1/healthz || exit 1
