@@ -40,6 +40,12 @@ const hideNotice = () => {
 /** The `view` chunk: saving and restoring focus, scroll and typed values around a morph. */
 type View = Awaited<ReturnType<typeof chunks.view>>;
 
+/** What one request takes from the page: the bound values changed before it, and the input count then. */
+interface Taken {
+  readonly values: readonly (readonly [string, unknown])[];
+  readonly sentAt: number;
+}
+
 /** How many requests of each action are queued or running; `pending()` without a name reads `any`. */
 interface Pending {
   any: number;
@@ -181,29 +187,39 @@ export function connect(root: Element, endpoint: string, hooks: LiveHooks): Live
     return detail.wait;
   };
 
+  /**
+   * Takes the bound values changed so far for one request, with the input count: what is typed after this moment
+   * goes with the next request, and survives this one's answer.
+   */
+  const take = (): Taken => {
+    const values = [...changed];
+    changed.clear();
+    return { values, sentAt: inputCount() };
+  };
+
   /** The id of the last push event that asked for a refresh not yet sent. */
   let pushed: string | null = null;
   /**
-   * Runs one action, or a refresh (decision 0424) when `action` is `null`. An action the helpers hold after the
-   * server could not be reached (`.queue`, decision 0536) is tried again when they say, holding back the calls
-   * after it, with the values it was first sent with (`carried`).
+   * Runs one action, or a refresh (decision 0424) when `action` is `null`, with the values `taken` when it was
+   * called: an action queued behind another request sends what the page held when it was called, not what was
+   * typed while it waited (decision 0766). An action the helpers hold after the server could not be reached
+   * (`.queue`, decision 0536) is tried again when they say, holding back the calls after it, with the values it
+   * was first sent with (`carried`).
    */
   const run = async (
     action: string | null,
     args: readonly unknown[],
     modifiers: readonly string[] = [],
+    taken: Taken = take(),
     carried: Readonly<Record<string, unknown>> | null = null,
   ): Promise<void> => {
     if (leaving) return;
-    const sentAt = inputCount();
-    // A queued action tried again sends the values it was first sent with; newer ones wait for the next call.
-    const sending = [...changed];
-    if (carried === null) changed.clear();
+    const { sentAt } = taken;
     // A file still uploading is waited for: its binding is a promise of the token.
     const bindings =
       carried ??
       Object.fromEntries(
-        await Promise.all(sending.map(async ([path, value]): Promise<[string, unknown]> => [path, await value])),
+        await Promise.all(taken.values.map(async ([path, value]): Promise<[string, unknown]> => [path, await value])),
       );
     // A refresh the push stream asked for names its event, so the server links it to the publish (decision 0764).
     const event = action === null ? pushed : null;
@@ -240,7 +256,8 @@ export function connect(root: Element, endpoint: string, hooks: LiveHooks): Live
       case "offline": {
         const later = action !== null && hold(true, args, modifiers);
         if (later) {
-          if (await later) await run(action, args, modifiers, bindings);
+          // Values typed meanwhile wait for the next call: nothing new is taken.
+          if (await later) await run(action, args, modifiers, { values: [], sentAt: inputCount() }, bindings);
           return;
         }
         // Values typed meanwhile are newer than the ones that were not delivered.
@@ -276,8 +293,11 @@ export function connect(root: Element, endpoint: string, hooks: LiveHooks): Live
       pending.byAction[key] = (pending.byAction[key] ?? 1) - 1;
     };
     const send = () => {
+      // Taken now, not when the queue reaches it: a request in flight (a refresh, say) must not let the next
+      // message typed meanwhile be sent in this one's place.
+      const taken = take();
       queue = queue
-        .then(() => run(action, args, modifiers))
+        .then(() => run(action, args, modifiers, taken))
         // A bug in the runtime must not stop the queue; the visitor is told the change did not go through.
         .catch((error: unknown) => {
           console.error("[whippet] action failed in the browser:", error);
