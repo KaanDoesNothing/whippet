@@ -5,7 +5,7 @@
 
 @client
   state loading = true
-  state wrapper = "aside"
+  state wrapper: "aside" | "section" = "aside"
 
 h1 Skeleton
 button#toggle(type="button" aria-pressed={loading} on:click={loading = !loading}) Loading
