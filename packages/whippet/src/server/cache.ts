@@ -16,6 +16,7 @@ import {
   type Encoding,
 } from "./compress";
 import type { SizeString } from "./size";
+import type { OverloadOptions } from "./overload";
 
 /**
  * `Cache-Control` of `public/` files unless the app sets its own: browsers keep the file but ask each time, and a
@@ -32,7 +33,7 @@ export const DEFAULT_PUBLIC_CACHE_CONTROL = "no-cache";
  * whippet({ secret, public: "./public", http: { publicCacheControl: "public, max-age=3600" } });
  * ```
  */
-export interface HttpOptions {
+export interface HttpOptions extends OverloadOptions {
   /**
    * Compress text responses (HTML, CSS, JavaScript, JSON, SVG, ...) of 1 KB or more with Brotli, zstd or gzip
    * when the request's `Accept-Encoding` allows it. Defaults to `true`.

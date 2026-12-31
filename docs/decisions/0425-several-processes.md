@@ -24,3 +24,5 @@ second client in subscriber mode subscribes and calls `deliver(JSON.parse(text))
 Redis server is available to test it; it belongs next to the driver as `redisBroker()` once it can be tested against
 a real server, as 0404's tests are. Replay ids stay per process, so a stream that reaches another process after a
 reconnect refreshes everything (0423).
+
+**Update (0706):** `redisBroker()` and `postgresBroker()` now ship, with `realtime: { broker: "redis" | "postgres" | { url } }`; see [0706](0706-shared-real-time-broker.md).

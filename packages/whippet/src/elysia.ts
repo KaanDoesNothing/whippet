@@ -32,7 +32,9 @@ import { handleEvents } from "./realtime/stream";
 import { identityFor } from "./session/identity";
 import { crossSiteCheck, type CrossSiteOptions } from "./server/origin";
 import { securityHeaders, type SecurityHeadersOptions } from "./server/headers";
-import { healthCheck } from "./server/health";
+import { healthCheck, type Readiness } from "./server/health";
+import { overloadGate } from "./server/overload";
+import { isDraining } from "./server/readiness";
 import { logger, requestId } from "./log/index";
 import { maintenanceGate } from "./maintenance/gate";
 import { maintenanceStorage } from "./maintenance/state";
@@ -170,7 +172,8 @@ export interface BaseOptions extends EngineOptions {
   /**
    * Answers `GET <path>/health` (by default `/_whippet/health`) with `200` and
    * `{ "status": "ok", "buildId": "…", "uptime": 12.5 }`, before sessions and routing, for load balancers and
-   * container health checks (decision 0303). Off by default.
+   * container health checks (decision 0303). Also `<path>/health/live` (the process runs) and `<path>/health/ready`
+   * (`503` while starting, draining or overloaded, decision 0709). Off by default.
    */
   readonly health?: boolean;
   /**
@@ -773,8 +776,14 @@ export function whippet(options: WhippetOptions) {
   }
   // Route rules: redirects, CORS preflights and headers, before anything else answers (decision 0411).
   if (!engine.rules.empty) plugin.onRequest(({ request, set }) => engine.onRequest(request, set.headers) ?? undefined);
+  // Overload protection and readiness (decision 0709).
+  const overload = overloadGate(options.http, actionPath);
+  let started = false;
+  let stopping = false;
+  const readiness = (): Readiness =>
+    stopping || isDraining() ? "draining" : !started ? "starting" : overload?.overloaded() ? "overloaded" : "ready";
   if (options.health === true) {
-    const health = healthCheck(actionPath, () => live.buildId);
+    const health = healthCheck(actionPath, () => live.buildId, readiness);
     plugin.onRequest(({ request }) => health(request) ?? undefined);
   }
   if (crossSite) plugin.onRequest(({ request }) => crossSite(request));
@@ -822,6 +831,14 @@ export function whippet(options: WhippetOptions) {
     };
     return (await maintenance(request, page)) ?? undefined;
   });
+  // Last before routing, so files, scripts and refusals answered above never wait for a place (decision 0709).
+  // Elysia reports the end of every response that reached routing; the gate frees what it does not report.
+  if (overload !== null) {
+    plugin.onRequest(async ({ request }) => (await overload.enter(request)) ?? undefined);
+    plugin.onAfterResponse({ as: "global" }, ({ request }) => {
+      overload.leave(request);
+    });
+  }
   // Pages, errors and the app's own responses; the files answered above compress themselves (decision 0252).
   if (compress) {
     plugin.mapResponse({ as: "global" }, ({ request, responseValue }) =>
@@ -1066,7 +1083,12 @@ export function whippet(options: WhippetOptions) {
   // Scheduled tasks run while the server listens; stopping it waits for running tasks (decisions 0418, 0304).
   app.onStart(() => {
     engine.start();
+    started = true;
   });
-  app.onStop(() => engine.stop());
+  app.onStop(async () => {
+    stopping = true;
+    await engine.stop();
+    await realtime?.close();
+  });
   return app;
 }

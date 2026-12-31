@@ -58,6 +58,11 @@ export interface RootStorage extends Storage {
   readonly mounts: readonly { readonly base: string; readonly driver: string }[];
   /** Closes every driver: files, databases and connections. */
   close(): Promise<void>;
+  /**
+   * The driver that holds `key` and the key as that driver sees it. Locks and counters (decisions 0702 and 0705)
+   * talk to the driver directly.
+   */
+  locate(key: string): { readonly driver: StorageDriver; readonly key: string };
 }
 
 interface Mount {
@@ -170,6 +175,10 @@ export function createStorage(drivers: Readonly<Record<string, StorageDriver>>):
     mounts: mounts.map((mount) => ({ base: mount.prefix.replace(/:$/, ""), driver: mount.driver.name })),
     async close() {
       for (const mount of mounts) await mount.driver.close?.();
+    },
+    locate(key) {
+      const { mount, rest } = route(checkKey(key));
+      return { driver: mount.driver, key: rest };
     },
   };
 }

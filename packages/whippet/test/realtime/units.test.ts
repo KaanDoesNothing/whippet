@@ -145,7 +145,7 @@ describe("listen tokens", () => {
 
 describe("realtime option", () => {
   test("defaults, sizes and the config error format", () => {
-    expect(realtimeConfig({})).toEqual({ maxConnections: 10_000, maxMessage: 65_536, open: 0 });
+    expect(realtimeConfig({})).toMatchObject({ maxConnections: 10_000, maxMessage: 65_536, open: 0 });
     expect(realtimeConfig({ maxMessage: "1kb" }).maxMessage).toBe(1024);
     expect(() => realtimeConfig({ maxConnections: 0 })).toThrow(/^whippet: realtime\.maxConnections: /);
   });

@@ -162,7 +162,8 @@ describe("scheduler", () => {
   test("long waits re-arm the timer until the time comes", async () => {
     configureTasks(scanTasks(join(FIXTURES, "app", "tasks")));
     const runs: string[] = [];
-    const minute = new Date(2026, 0, 1, 10, 0, 0).getTime();
+    // Another minute than the test above: each scheduled run is locked once per storage (decision 0704).
+    const minute = new Date(2026, 0, 1, 11, 0, 0).getTime();
     const started = Date.now();
     const scheduler = startScheduler(planSchedule({ "* * * * *": ["cleanup"] }), {
       now: () => new Date(minute - 40 + (Date.now() - started)),

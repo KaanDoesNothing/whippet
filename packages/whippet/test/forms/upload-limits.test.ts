@@ -12,6 +12,9 @@ import { pendingUploads } from "../../src/forms/pending";
 import { diskUploads } from "../../src/forms/storage";
 import type { Context } from "../../src/index";
 import type { LiveRequestInfo } from "../../src/live/config";
+import { memoryDriver } from "../../src/storage/memory";
+import { sqliteDriver } from "../../src/storage/sqlite";
+import { createStorage, type RootStorage } from "../../src/storage/storage";
 
 const dir = mkdtempSync(join(tmpdir(), "whippet-upload-limits-"));
 afterAll(() => {
@@ -83,25 +86,53 @@ describe("the upload endpoint", () => {
   });
 });
 
-describe("pendingUploads", () => {
-  test("counts per owner, frees a saved upload, and drops expired ones", () => {
-    const pending = pendingUploads(2);
+const stores: [string, () => RootStorage][] = [
+  ["memory", () => createStorage({ "": memoryDriver() })],
+  [
+    "shared sqlite",
+    () => createStorage({ "": sqliteDriver({ path: join(dir, `pending-${crypto.randomUUID()}.sqlite`) }) }),
+  ],
+];
+
+describe.each(stores)("pendingUploads in %s storage", (_name, make) => {
+  test("counts per owner, frees a saved upload, and drops expired ones", async () => {
+    const store = make();
+    const pending = pendingUploads(2, () => store);
     const later = Date.now() / 1000 + 60;
-    expect(pending.take("a", "tmp/1", later)).toBe(true);
-    expect(pending.take("a", "tmp/2", later)).toBe(true);
-    expect(pending.take("a", "tmp/3", later)).toBe(false);
-    expect(pending.take("b", "tmp/4", later)).toBe(true);
-    pending.release("tmp/1");
-    pending.release("tmp/unknown");
-    expect(pending.take("a", "tmp/5", later)).toBe(true);
+    expect(await pending.take("a", "tmp/1", later)).toBe(true);
+    expect(await pending.take("a", "tmp/2", later)).toBe(true);
+    expect(await pending.take("a", "tmp/3", later)).toBe(false);
+    expect(await pending.take("b", "tmp/4", later)).toBe(true);
+    await pending.release("tmp/1");
+    await pending.release("tmp/unknown");
+    expect(await pending.take("a", "tmp/5", later)).toBe(true);
 
-    const short = pendingUploads(1);
-    expect(short.take("a", "tmp/1", Date.now() / 1000 - 1)).toBe(true);
-    expect(short.take("a", "tmp/2", later)).toBe(true);
+    const short = pendingUploads(1, () => store);
+    expect(await short.take("c", "tmp/6", Date.now() / 1000 - 1)).toBe(true);
+    expect(await short.take("c", "tmp/7", later)).toBe(true);
+    await store.close();
   });
 
-  test("false turns the cap off", () => {
-    const pending = pendingUploads(false);
-    for (let i = 0; i < 50; i++) expect(pending.take("a", `tmp/${i.toString()}`, 0)).toBe(true);
+  test("false turns the cap off", async () => {
+    const store = make();
+    const pending = pendingUploads(false, () => store);
+    for (let i = 0; i < 50; i++) expect(await pending.take("a", `tmp/${i.toString()}`, 0)).toBe(true);
+    await pending.release("tmp/1");
+    await store.close();
   });
+});
+
+test("two processes sharing SQLite storage share one cap (decision 0705)", async () => {
+  const file = join(dir, `pending-${crypto.randomUUID()}.sqlite`);
+  const one = createStorage({ "": sqliteDriver({ path: file }) });
+  const two = createStorage({ "": sqliteDriver({ path: file }) });
+  const later = Date.now() / 1000 + 60;
+  expect(await pendingUploads(2, () => one).take("a", "tmp/1", later)).toBe(true);
+  expect(await pendingUploads(2, () => two).take("a", "tmp/2", later)).toBe(true);
+  expect(await pendingUploads(2, () => one).take("a", "tmp/3", later)).toBe(false);
+  // Saved on the other process: the place is free for both.
+  await pendingUploads(2, () => two).release("tmp/1");
+  expect(await pendingUploads(2, () => one).take("a", "tmp/3", later)).toBe(true);
+  await one.close();
+  await two.close();
 });

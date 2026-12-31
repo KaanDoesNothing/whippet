@@ -84,6 +84,31 @@ describe("whippet build and start (bin)", () => {
     }
   });
 
+  test("start --workers runs supervised workers; they stop when the supervisor goes away (decision 0700)", async () => {
+    const root = tempProject(SITE);
+    roots.push(root);
+    const build = Bun.spawnSync([process.execPath, CLI, "build"], { cwd: root, stdout: "pipe", stderr: "pipe" });
+    expect(build.exitCode).toBe(0);
+    const probe = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() });
+    const port = String(probe.port);
+    await probe.stop(true);
+    const { proc, url } = await serve(["start", "--workers", "2", "--port", port], root);
+    try {
+      expect(url).toBe(`http://127.0.0.1:${port}/`);
+      expect(await (await fetch(url)).text()).toBe("<html><body><p>Home</p></body></html>");
+    } finally {
+      proc.kill();
+      await proc.exited;
+    }
+    // The workers lose their channel to the supervisor and stop by themselves.
+    await until(() =>
+      fetch(url).then(
+        () => false,
+        () => true,
+      ),
+    );
+  }, 60_000);
+
   test("build exits with 1 and code frames when a page does not compile", () => {
     const root = tempProject({ ...SITE, "app/pages/about.whip": "p(class=) About\n" });
     roots.push(root);

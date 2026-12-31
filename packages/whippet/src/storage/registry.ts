@@ -37,3 +37,17 @@ export function storage(base = ""): Storage {
   current ??= createStorage({ "": memoryDriver() });
   return base === "" ? current : current.at(base);
 }
+
+/**
+ * The app's storage with its drivers, for locks and shared counters (decisions 0702 and 0705), which talk to the
+ * driver that holds a key.
+ *
+ * @example
+ * ```ts
+ * const { driver } = rootStorage().locate("locks:report");
+ * ```
+ */
+export function rootStorage(): RootStorage {
+  current ??= createStorage({ "": memoryDriver() });
+  return current;
+}

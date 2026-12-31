@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import type { StorageDriver } from "./driver";
 import { fsDriver } from "./fs";
 import { memoryDriver } from "./memory";
+import { postgresDriver } from "./postgres";
 import { redisDriver } from "./redis";
 import { sqliteDriver } from "./sqlite";
 import { createStorage, type RootStorage } from "./storage";
@@ -22,6 +23,7 @@ export type StorageMount =
   | { readonly driver: "fs"; readonly base: string }
   | { readonly driver: "sqlite"; readonly path: string; readonly table?: string }
   | { readonly driver: "redis"; readonly url?: string; readonly base?: string }
+  | { readonly driver: "postgres"; readonly url?: string; readonly table?: string }
   | StorageDriver;
 
 /**
@@ -75,10 +77,16 @@ function driverOf(base: string, mount: unknown, root: string): StorageDriver {
       const prefix = string("base", false);
       return redisDriver({ ...(url === undefined ? {} : { url }), ...(prefix === undefined ? {} : { base: prefix }) });
     }
+    case "postgres": {
+      const url = string("url", false);
+      const table = string("table", false);
+      return postgresDriver({ ...(url === undefined ? {} : { url }), ...(table === undefined ? {} : { table }) });
+    }
     default:
       return fail(
         base,
-        `unknown driver ${JSON.stringify(Reflect.get(value, "driver"))}. Use "memory", "fs", "sqlite" or "redis".`,
+        `unknown driver ${JSON.stringify(Reflect.get(value, "driver"))}. ` +
+          `Use "memory", "fs", "sqlite", "redis" or "postgres".`,
       );
   }
 }
