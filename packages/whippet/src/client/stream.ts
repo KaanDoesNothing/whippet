@@ -35,6 +35,31 @@ export function placeStreamed(doc: Document): void {
     const [open, close] = found;
     const parent = open.parentNode;
     if (parent === null) return false;
+    // The `fetch` results of the content join the page's payload before the content arrives, so its client
+    // components hydrate instead of fetching again (decision 0776). `whippet-data` is `PAYLOAD_ID`.
+    const data = template.getAttribute("data-w-data");
+    if (data !== null) {
+      let payload = doc.getElementById("whippet-data");
+      if (payload === null) {
+        payload = doc.createElement("script");
+        payload.setAttribute("type", "application/json");
+        payload.id = "whippet-data";
+        doc.body.append(payload);
+      }
+      try {
+        const text = payload.textContent;
+        const page: unknown = JSON.parse(text === "" ? "{}" : text);
+        const late: unknown = JSON.parse(data);
+        if (typeof page === "object" && page !== null && typeof late === "object" && late !== null) {
+          const known: unknown = Reflect.get(page, "data");
+          Reflect.set(page, "data", { ...(typeof known === "object" ? known : {}), ...late });
+          // `<` stays escaped, as the server wrote it, so the element's text can never end the script.
+          payload.textContent = JSON.stringify(page).replace(/</g, "\\u003c");
+        }
+      } catch {
+        // A payload that does not parse is ignored, as the runtime ignores it: the components fetch for themselves.
+      }
+    }
     while (open.nextSibling !== null && open.nextSibling !== close) parent.removeChild(open.nextSibling);
     parent.insertBefore(template.content, close);
     open.remove();

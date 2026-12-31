@@ -4,17 +4,35 @@
  * from the head moves each chunk into its place between the block's markers; without scripts the `@pending`
  * content stays and the layout is unchanged, because templates are never shown.
  */
+import { escape } from "./escape";
+
+/**
+ * The comment that ends a streamed page's shell (decision 0775). Smooth navigation swaps in what came before it at
+ * once and reads the chunks after it as they arrive; a full load ignores it.
+ */
+export const SHELL_END = "<!--w:s-->";
+
+/**
+ * The response header of a streamed page (decision 0775), so smooth navigation reads only those piece by piece and
+ * every other page as before.
+ */
+export const STREAM_HEADER = "x-whippet-stream";
 
 /** Collects the deferred content of one page while it renders. */
 export interface StreamRegistry {
-  /** Registers content that is still rendering and returns the id of its markers. */
-  add(content: Promise<string>): string;
+  /**
+   * Registers content that is still rendering and returns the id of its markers. `data` is called once the content
+   * is ready and returns the `fetch` payload it added, as JSON, or `""` (decision 0776).
+   */
+  add(content: Promise<string>, data?: () => string): string;
 }
 
 /** A finished piece of deferred content. */
 export interface StreamChunk {
   readonly id: string;
   readonly html: string;
+  /** The `fetch` payload entries the content added, as JSON (decision 0776); absent for none. */
+  readonly data?: string;
 }
 
 /** A registry and the way to read what it collected, in the order it becomes ready. */
@@ -41,12 +59,15 @@ export function streamCollector(): StreamCollector {
   const waiting = new Map<string, Promise<StreamChunk>>();
   return {
     registry: {
-      add(content) {
+      add(content, data) {
         next += 1;
         const id = String(next);
         waiting.set(
           id,
-          content.then((html) => ({ id, html })),
+          content.then((html) => {
+            const json = data?.() ?? "";
+            return json === "" ? { id, html } : { id, html, data: json };
+          }),
         );
         return id;
       },
@@ -64,7 +85,8 @@ export function streamCollector(): StreamCollector {
 
 /**
  * The HTML of one chunk. The comment after the template tells the script that the template is complete: the
- * browser may run scripts while it is still parsing the template's content.
+ * browser may run scripts while it is still parsing the template's content. The `fetch` payload the content added
+ * goes in `data-w-data`, merged into the page's payload before the content is placed (decision 0776).
  *
  * @example
  * ```ts
@@ -73,7 +95,8 @@ export function streamCollector(): StreamCollector {
  */
 export function chunkHtml(chunk: StreamChunk): string {
   // The id is a number this module made, so it needs no escaping.
-  return `<template data-w-chunk="${chunk.id}">${chunk.html}</template><!--w:c-->`;
+  const data = chunk.data === undefined ? "" : ` data-w-data="${escape(chunk.data)}"`;
+  return `<template data-w-chunk="${chunk.id}"${data}>${chunk.html}</template><!--w:c-->`;
 }
 
 /** Bodies of streamed pages, so compression knows to flush after every chunk instead of reading the whole body. */
@@ -148,18 +171,18 @@ export function streamBody(
 const CRAWLER = /bot\b|crawl|spider|slurp|facebookexternalhit|embedly|preview/i;
 
 /**
- * Whether a page request may be answered as a stream (decision 0741). Not for `HEAD`, smooth navigation (which
- * reads the whole answer before swapping), prerendering, crawlers and link previews: they all want the page whole.
+ * Whether a page request may be answered as a stream (decision 0741). Not for `HEAD`, prerendering, crawlers and
+ * link previews: they all want the page whole. Smooth navigation reads streams as they arrive (decision 0775).
  *
  * @example
  * ```ts
- * mayStream(new Request("http://x/", { headers: { "x-whippet-navigate": "1" } })); // false
+ * mayStream(new Request("http://x/", { headers: { "x-whippet-prerender": "1" } })); // false
  * ```
  */
 export function mayStream(request: Request): boolean {
   if (request.method !== "GET") return false;
   const headers = request.headers;
-  if (headers.has("x-whippet-navigate") || headers.has("x-whippet-prerender")) return false;
+  if (headers.has("x-whippet-prerender")) return false;
   return !CRAWLER.test(headers.get("user-agent") ?? "");
 }
 

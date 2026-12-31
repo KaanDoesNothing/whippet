@@ -29,8 +29,13 @@ function describe(element: Element): HeadItem {
 /**
  * A copy of `script` that runs when inserted. Scripts parsed by `DOMParser` or cloned are marked as already
  * handled and never run, so every attribute and the text are copied onto a new element.
+ *
+ * @example
+ * ```ts
+ * document.body.append(runnable(parsed.querySelector("script")));
+ * ```
  */
-function runnable(script: HTMLScriptElement): HTMLScriptElement {
+export function runnable(script: HTMLScriptElement): HTMLScriptElement {
   const copy = document.createElement("script");
   for (const { name, value } of script.attributes) copy.setAttribute(name, value);
   copy.textContent = script.textContent;

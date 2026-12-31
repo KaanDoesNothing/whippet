@@ -5,6 +5,7 @@
  * (decision 0741); otherwise it waits, so prerendered and cached pages are complete.
  */
 import { logger } from "../log/index";
+import { latePayload } from "./fetch";
 import { streamRegistry } from "./head";
 
 const DEFERRED: unique symbol = Symbol.for("whippet-lang.deferred");
@@ -111,7 +112,8 @@ export async function awaitBlock(
   if (registry === null || !(isDeferred(value) || value instanceof Promise)) {
     return settled(value, then, caught, false);
   }
-  const id = registry.add(settled(value, then, caught, true));
+  // `fetch` lines inside the content add to the page's payload after its tag was written; the chunk carries them.
+  const id = registry.add(settled(value, then, caught, true), latePayload);
   const fallback = pending === null ? "" : await pending();
   return `<!--w:d:${id}-->${fallback}<!--/w:d:${id}-->`;
 }

@@ -19,4 +19,5 @@ export const chunks = {
   transition: lazy(() => import("./transition")),
   colorMode: lazy(() => import("./color-mode")),
   progress: lazy(() => import("./progress")),
+  late: lazy(() => import("./late")),
 };

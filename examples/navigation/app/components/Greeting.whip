@@ -1,0 +1,7 @@
+@client
+  fetch greeting: { text: string } = "/api/greeting"
+
+@if greeting.pending
+  p#greeting Loading the greeting…
+@else
+  p#greeting {greeting.data?.text ?? "No greeting"}

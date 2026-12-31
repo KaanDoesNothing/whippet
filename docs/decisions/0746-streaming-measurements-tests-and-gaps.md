@@ -37,12 +37,14 @@ New modules have full line coverage (`server/defer.ts`, `server/stream.ts`, `ser
 - **No real `103 Early Hints`**: `Bun.serve` cannot send one (0742). `Link` headers stand in, which CDNs convert.
 - **Without JavaScript, deferred content never shows** (0741). Crawlers get whole pages by `User-Agent`; a person
   with JavaScript off sees the `@pending` content.
-- **Smooth navigation waits** for every deferred load: it reads the whole page before swapping, so it gets the page
-  whole. Streaming into a navigation would need the navigation script to parse a partial document.
+- ~~**Smooth navigation waits** for every deferred load: it reads the whole page before swapping, so it gets the page
+  whole. Streaming into a navigation would need the navigation script to parse a partial document.~~ Closed by
+  [0775](0775-streamed-navigation.md).
 - **`@await` is not available in live components** (WHIP3032) or in client-rendered blocks (WHIP3026).
 - **Spans**: late content renders after the `render` span has ended, so its time shows only in the request span,
   which ends when Elysia reports the response; the stream may still be sending then.
-- **`fetch` lines inside late content** are not pre-filled from the server.
+- ~~**`fetch` lines inside late content** are not pre-filled from the server.~~ Closed by
+  [0776](0776-fetch-payload-in-late-content.md).
 - **Tags are per model**, not per row, and raw SQL reads are untagged (0743). `invalidate("pages")` does not purge a
   CDN. The Cloudflare, Fastly and Bunny purgers follow their documented APIs but were never called against a real
   account.

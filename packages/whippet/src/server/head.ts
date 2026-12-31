@@ -6,7 +6,7 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { payloadTag } from "./fetch";
-import { linkHeader, streamBody, streamCollector, type StreamChunk, type StreamRegistry } from "./stream";
+import { SHELL_END, linkHeader, streamBody, streamCollector, type StreamChunk, type StreamRegistry } from "./stream";
 import { collectStyles, styleElement } from "./styles";
 
 /** The page being rendered: its marker, and whether a live component rendered in it (decision 0192). */
@@ -285,27 +285,29 @@ export async function renderPageOutput(
   const token = `<!--whippet-head-${crypto.randomUUID()}-->`;
   const collector = stream && styles?.stream !== undefined ? streamCollector() : null;
   const state: PageRender = { token, live: false, rendered: new Set(), stream: collector?.registry ?? null };
-  const rendered = await marker.run(state, render);
+  let rendered = await marker.run(state, render);
+  const streaming = collector !== null && collector.size() > 0;
+  const noHead = !rendered.includes(token);
+  if (noHead && streaming) {
+    // Filled in here, before the payload tag, so the payload holds the `fetch` lines of the late content too.
+    const chunks: StreamChunk[] = [];
+    for await (const chunk of inOrder(rendered, collector.drain())) chunks.push(chunk);
+    rendered = inlineChunks(rendered, chunks);
+  }
   // The fetch payload goes at the end of the body, which smooth navigation replaces (decision 0503).
   const payload = payloadTag();
   const end = payload === "" ? -1 : rendered.lastIndexOf("</body>");
-  let html =
+  const html =
     payload === ""
       ? rendered
       : end === -1
         ? rendered + payload
         : rendered.slice(0, end) + payload + rendered.slice(end);
-  const at = html.indexOf(token);
-  const streaming = collector !== null && collector.size() > 0;
-  if (at === -1) {
-    if (streaming) {
-      const chunks: StreamChunk[] = [];
-      for await (const chunk of inOrder(html, collector.drain())) chunks.push(chunk);
-      html = inlineChunks(html, chunks);
-    }
+  if (noHead) {
     if (state.live || html.includes(' data-w-client="')) styles?.missingHead?.(page);
     return { body: html, links: "" };
   }
+  const at = html.indexOf(token);
   const parts = await headParts(html, state, roots, styles);
   const content =
     tags +
@@ -327,7 +329,8 @@ export async function renderPageOutput(
     const extra = after.filter((part, index) => index > 0 && part !== "" && part !== parts[index]).join("");
     return extra + filled.slice(split);
   };
-  return { body: streamBody(shell, inOrder(shell, collector.drain()), tail), links };
+  // The comment after the shell tells smooth navigation it can swap the page in now (decision 0775).
+  return { body: streamBody(shell + SHELL_END, inOrder(shell, collector.drain()), tail), links };
 }
 
 /**

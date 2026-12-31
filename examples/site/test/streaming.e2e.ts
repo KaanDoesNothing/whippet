@@ -114,7 +114,7 @@ describe("the status page", () => {
     await context.close();
   });
 
-  test("smooth navigation and crawlers get the whole page", async () => {
+  test("crawlers get the whole page", async () => {
     const crawler = await (
       await fetch(`${base}/status`, { headers: { "user-agent": "Googlebot/2.1 (+http://www.google.com/bot.html)" } })
     ).text();

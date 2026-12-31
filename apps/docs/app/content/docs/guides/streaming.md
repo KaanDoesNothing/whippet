@@ -30,18 +30,23 @@ For a value that is not a plain name, name it with `as`: `@await page.comments a
 ::Snippet(file="framework/stream-response.txt")
 
 1. The loads that are not deferred run first. They can still redirect, answer 404 or fail with your error page, because nothing has been sent yet.
-2. The page and its layouts render with each block's `@pending` content, and everything up to `</body>` is sent, with the complete head.
+2. The page and its layouts render with each block's `@pending` content, and everything up to `</body>` is sent, with the complete head. A comment, `<!--w:s-->`, ends this first part, and the `x-whippet-stream` header says the page streams; smooth navigation reads both.
 3. Each block's content arrives at the end of the body as an inert `<template>`, as soon as its load finishes, in any order. A small script moves it into place, between two comments that mark the block. Comments do not affect layout, so a block inside a grid, a list or a table stays where it is.
 4. Scripts the late content needs, such as the runtime of a live component inside it, come last, then the end of the document.
 
+`fetch` lines of client components inside late content run on the server like those in the shell. Their results travel with the block's content, so the components show the data at once and the browser does not fetch it again.
+
 The response is compressed piece by piece, so the browser can show the first part before the rest exists. Pages also get a `Link` header naming their stylesheets, scripts and fonts; a CDN with early hints sends it to the browser as a `103 Early Hints` answer before the page.
+
+### Smooth navigation
+
+With [smooth navigation](/guides/navigation) on, moving to a page that streams works like a full load of it. The page shows as soon as its first part has arrived, with each block's `@pending` content, and focus, scroll and the title announcement happen then. Each block's content takes its place when it arrives, and live and client components inside it start. Navigating elsewhere before the content has arrived stops the response, so nothing of the old page lands on the new one. The code that reads a streamed page is loaded the first time a navigation meets one.
 
 ### When the page is sent whole
 
 Every `@await` then waits for its load, and the page arrives in one piece, with no placeholders and no script:
 
 - prerendering in `whippet build`, and SPA builds;
-- smooth navigation between pages, which reads the whole page before it swaps;
 - crawlers and link previews, recognised by their `User-Agent`, so they index the real content;
 - routes with a `cache` rule (`swr`, `isr`) or `tags`, so caches keep whole pages;
 - `render()` in a hand-written route, and `HEAD` requests.
@@ -67,6 +72,6 @@ Once the first part is sent, the status code cannot change. A deferred load that
 
 - `@await` cannot be used in a live component (WHIP3032): it renders again after each action, all at once. Load its data in `@server` instead, or put the `@await` around it in the page.
 - `@await` cannot be used inside a block that renders in the browser (WHIP3026).
-- `fetch` lines of client components inside late content are not pre-filled from the server; they load in the browser.
+- After a smooth navigation back or forward to a page that was left before its late content arrived, the page is loaded again. The saved scroll position is applied when the first part shows, so it may stop short of where it was until the rest arrives.
 - Content placed late is not part of the response's cache tags, which is why pages with `tags` are sent whole.
 - `whippet:streamed` is dispatched on the document after each block is placed, with the block's id as `detail.id`.
