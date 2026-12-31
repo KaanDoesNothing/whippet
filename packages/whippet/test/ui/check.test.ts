@@ -2,10 +2,12 @@
  * `whippet check` types the props of `whippet-lang/ui` components imported by package path (decision 0520), like
  * the project's own `.whip` files.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { problems, project } from "../check/helpers";
+import { problems, project, TYPE_CHECK_TIMEOUT } from "../check/helpers";
+
+setDefaultTimeout(TYPE_CHECK_TIMEOUT);
 
 /** A throwaway project whose `node_modules/whippet-lang` is this package, as a workspace or an install links it. */
 function withKit(files: Readonly<Record<string, string>>): string {

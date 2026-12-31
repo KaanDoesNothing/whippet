@@ -2,14 +2,16 @@
  * The `listen` line of `@server` (decision 0420): parsed, checked like a guard (props and `ctx` only), compiled to
  * `topics` only when present, typed as a topic or a list of topics, formatted and served.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { Elysia } from "elysia";
 import { compile } from "../../src/compiler/index";
 import { whippet } from "../../src/elysia";
 import { component, head } from "../../src/server/runtime";
-import { problems, project } from "../check/helpers";
+import { problems, project, TYPE_CHECK_TIMEOUT } from "../check/helpers";
 import { load } from "../live-compiler/load";
 import { payloadOf } from "./fixtures";
+
+setDefaultTimeout(TYPE_CHECK_TIMEOUT);
 
 const SOURCE = `@props
   room: string

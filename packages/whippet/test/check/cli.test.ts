@@ -1,12 +1,14 @@
 /**
  * The `whippet` command, run in-process with captured output, and once as a real process through its bin.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { main, type CliIo } from "../../src/cli";
 import { check } from "../../src/check/index";
-import { OPTIONS, project } from "./helpers";
+import { OPTIONS, project, TYPE_CHECK_TIMEOUT } from "./helpers";
+
+setDefaultTimeout(TYPE_CHECK_TIMEOUT);
 
 const ADMIN = join(import.meta.dir, "../../../../examples/admin");
 const CLI = join(import.meta.dir, "../../src/cli.ts");

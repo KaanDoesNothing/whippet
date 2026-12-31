@@ -2,14 +2,16 @@
  * Compound components (decision 0690): the `children:` line and `@children expr` in the parser, the analysis, the
  * compiled parent and parts, the rendered HTML, `whippet check` at the call and in the parent, and the declaration.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compile } from "../../src/compiler/index";
 import { parse } from "../../src/compiler/parser";
 import { declaration } from "../../src/compiler/shadow/declaration";
 import { importComponent, writeModule } from "../codegen/load";
-import { problems, project } from "./helpers";
+import { problems, project, TYPE_CHECK_TIMEOUT } from "./helpers";
+
+setDefaultTimeout(TYPE_CHECK_TIMEOUT);
 
 /** A part: its body renders nothing; the parent renders it. */
 const ITEM = `@props
