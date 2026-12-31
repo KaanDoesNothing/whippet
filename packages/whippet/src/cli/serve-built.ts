@@ -14,6 +14,7 @@ import { buildApp, defaultFramework, type Framework } from "./framework";
 import { extractEmbedded } from "./embedded";
 import { prerenderBuilt, prerenderMode } from "./prerender";
 import { shutdownTimeout, stopOnSignal } from "./shutdown";
+import { reportStartFailure, requestedWorkers, runWorkers, serveAsWorker } from "./workers";
 
 /**
  * What the generated server entry passes to {@link serveBuilt}.
@@ -118,6 +119,30 @@ export function listenOptions(env: Readonly<Record<string, string | undefined>>)
  * ```
  */
 export async function serveBuilt<Config>(bundle: BuiltApp, framework?: Framework<Config>): Promise<AnyElysia> {
+  const supervised = Bun.env.WHIPPET_SUPERVISED === "1";
+  // `bun dist/server.js --workers 4` and the executable supervise workers instead of serving (decision 0700).
+  const requested = bundle.main === true && !supervised ? requestedWorkers(process.argv, Bun.env) : undefined;
+  if (typeof requested === "string") {
+    console.error(`whippet start: ${requested}`);
+    process.exit(2);
+  }
+  if (requested !== undefined) {
+    // The executable runs itself again; a bundle runs under the same Bun.
+    const cmd = Bun.isStandaloneExecutable ? [process.execPath] : [process.execPath, Bun.main];
+    const code = await runWorkers({
+      cmd,
+      cwd: process.cwd(),
+      requested,
+      timeout: shutdownTimeout(process.env),
+      log: (text) => {
+        console.log(text);
+      },
+      error: (text) => {
+        console.error(text);
+      },
+    });
+    process.exit(code);
+  }
   // Inside the executable of `whippet build --compile`, the build's files are embedded; served from a copy on
   // disk (decision 0301).
   const built = Bun.isStandaloneExecutable ? { ...bundle, root: await extractEmbedded(bundle.root) } : bundle;
@@ -137,8 +162,18 @@ export async function serveBuilt<Config>(bundle: BuiltApp, framework?: Framework
     return app;
   }
   const timeout = shutdownTimeout(process.env);
-  app.listen(listenOptions(process.env));
-  if (built.main === true) stopOnSignal(app, timeout);
-  console.log(`whippet start: listening on ${app.server?.url.href ?? "?"}`);
+  // Workers share the port (decision 0700); `reusePort` is set only when the supervisor asks for it.
+  const reusePort = supervised && Bun.env.WHIPPET_REUSE_PORT === "1";
+  try {
+    app.listen({ ...listenOptions(process.env), reusePort });
+  } catch (error) {
+    if (!supervised) throw error;
+    reportStartFailure(error);
+    return app;
+  }
+  if (supervised) serveAsWorker(app, timeout);
+  else if (built.main === true) stopOnSignal(app, timeout);
+  const worker = supervised ? ` (worker ${Bun.env.WHIPPET_WORKER_ID ?? "?"})` : "";
+  console.log(`whippet start: listening on ${app.server?.url.href ?? "?"}${worker}`);
   return app;
 }

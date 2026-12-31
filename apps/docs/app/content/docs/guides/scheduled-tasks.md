@@ -50,7 +50,7 @@ A name that is not a task, or an expression that cannot run (`0 0 30 2 *`, Febru
 
 ## Limits
 
-- The schedule runs in every server process. With several processes or machines, set `scheduledTasks` in one of them only, or run `whippet task run` from one system cron job.
-- "Once at a time" holds within one process; nothing is locked across processes.
+- The schedule runs in every server process, and each scheduled time runs once: the first process to take its lock in [storage](/guides/storage#locks) runs it. That needs storage shared by the processes (SQLite on one machine, Redis or Postgres across machines). With memory storage, only the first worker of `whippet start --workers` runs the schedule; separate servers with memory storage each run it.
+- A run still going in another process makes the next time skip, with a line in the log.
 - Tests and the prerender pass of `whippet build` never start the schedule: only a listening server does.
 - A task that never finishes holds shutdown until the timeout, then the process exits anyway.

@@ -27,3 +27,5 @@ default because it reveals the build id and uptime, which a site may not want pu
 - Checks of the app's dependencies (database, ...): the app knows them, and can add its own route.
 - Answering `503` while shutting down: the server stops accepting connections on SIGTERM (0304), which load
   balancers notice the same way.
+
+**Update (0708):** `<path>/health/live` and `<path>/health/ready` were added beside this endpoint; see [0708](0708-overload-protection.md).

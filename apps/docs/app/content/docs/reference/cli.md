@@ -49,9 +49,11 @@ Writes a `Dockerfile` and a `.dockerignore` for the project. Existing files are 
 
 ## whippet start
 
-`whippet start [--port <n>] [--root <dir>]`
+`whippet start [--port <n>] [--workers <n|auto>] [--root <dir>]`
 
 Runs `dist/server.js` with `NODE_ENV=production`. It listens on `PORT` (default 3000) and `HOST` (default `0.0.0.0`, all interfaces); `--port` overrides `PORT`. Without a build it exits with 1. `bun dist/server.js` does the same without the CLI.
+
+`--workers` (or `WHIPPET_WORKERS`) runs that many server processes sharing the port, supervised by this one: `auto` is one per core. A crashed worker is restarted, `SIGHUP` replaces the workers one at a time, and `SIGTERM` stops them gracefully. Sharing the port needs Linux; elsewhere one worker runs. See [Scaling](/guides/scaling).
 
 ## whippet check
 

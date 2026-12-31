@@ -13,6 +13,7 @@ import type { FieldErrors } from "../live/types";
 import type { Session } from "../index";
 import type { ResolvedContext } from "../session/types";
 import { isApiPath } from "../router/api-scan";
+import { windowCounter } from "../storage/counter";
 import {
   afterRedirect,
   beforeOutcome,
@@ -127,24 +128,15 @@ export function attachedTo(
   return requests.get(request);
 }
 
-/** Fixed-window counters, per process, like `rateLimit` (decision 0104). */
+/**
+ * Fixed-window counters like `rateLimit` (decision 0104): in the app's storage when it is shared, so every process
+ * counts together, else in this process (decision 0705).
+ */
 function counters(windowSeconds: number) {
-  const windowMs = windowSeconds * 1000;
-  const counts = new Map<string, { count: number; resetAt: number }>();
-  let nextSweep = 0;
-  return (key: string, max: number): number => {
-    const now = Date.now();
-    if (now >= nextSweep) {
-      nextSweep = now + windowMs;
-      for (const [k, entry] of counts) if (entry.resetAt <= now) counts.delete(k);
-    }
-    let entry = counts.get(key);
-    if (!entry || entry.resetAt <= now) {
-      entry = { count: 0, resetAt: now + windowMs };
-      counts.set(key, entry);
-    }
-    entry.count += 1;
-    return entry.count > max ? Math.ceil((entry.resetAt - now) / 1000) : 0;
+  const hit = windowCounter("accounts", windowSeconds * 1000);
+  return async (key: string, max: number): Promise<number> => {
+    const { count, resetAt } = await hit(key);
+    return count > max ? Math.max(1, Math.ceil((resetAt - Date.now()) / 1000)) : 0;
   };
 }
 
@@ -409,11 +401,11 @@ export function createAccounts(config: AccountsConfig, env: AccountsEnvironment)
     fallback: string,
   ): Promise<string> => (run === undefined ? fallback : (afterRedirect(await run()) ?? fallback));
 
-  const limited = (address: string, email: string | null, action: string): number => {
+  const limited = async (address: string, email: string | null, action: string): Promise<number> => {
     const max = config.rateLimit.max;
     // Per client (an IPv6 address by its /64) with room for a shared network, and per account.
-    const byClient = count(`${action}:ip:${addressKey(address)}`, max * 5);
-    const byAccount = email === null ? 0 : count(`${action}:email:${normalizeEmail(email)}`, max);
+    const byClient = await count(`${action}:ip:${addressKey(address)}`, max * 5);
+    const byAccount = email === null ? 0 : await count(`${action}:email:${normalizeEmail(email)}`, max);
     return Math.max(byClient, byAccount);
   };
 
@@ -483,7 +475,7 @@ export function createAccounts(config: AccountsConfig, env: AccountsEnvironment)
       link: (route, query) => `${origin(event.request)}${routePath(route, query)}`,
       path: routePath,
       lifetimes: { magicLink: config.tokens.magicLink, code: config.tokens.code },
-      failed: (failKey, max) => count(`fail:${failKey}`, max - 1) > 0,
+      failed: async (failKey, max) => (await count(`fail:${failKey}`, max - 1)) > 0,
       storeCode: async (user, code, seconds) => {
         await store.deleteTokens(user.id, "code");
         await store.saveToken({

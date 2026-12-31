@@ -94,8 +94,11 @@ export interface ProviderTools {
   path(route: "magicLink" | "code" | "verifyEmail" | "resetPassword", query: Readonly<Record<string, string>>): string;
   /** The configured lifetimes, in seconds. */
   readonly lifetimes: { readonly magicLink: number; readonly code: number };
-  /** Counts a failed attempt for `key` and answers whether it reached `max` in the rate-limit window. */
-  failed(key: string, max: number): boolean;
+  /**
+   * Counts a failed attempt for `key` and answers whether it reached `max` in the rate-limit window. Counted in
+   * shared storage when there is one (decision 0705), so it resolves.
+   */
+  failed(key: string, max: number): Promise<boolean>;
   /** Stores a short code for `user` as a keyed hash; it works once until `seconds` pass. */
   storeCode(user: AccountUser, code: string, seconds: number): Promise<void>;
   /** Finds, checks and deletes the code `code` of `email`; `null` when wrong or expired. */
@@ -242,7 +245,7 @@ export function emailCode(options: { readonly label?: string } = {}): AuthProvid
       if (code !== undefined) {
         const record = /^\d{6}$/.test(code) ? await tools.consumeCode(email, code) : null;
         if (record === null) {
-          if (tools.failed(`code:${email}`, CODE_ATTEMPTS)) {
+          if (await tools.failed(`code:${email}`, CODE_ATTEMPTS)) {
             const user = await tools.handlers.findUser({ email });
             if (user !== null) await tools.dropTokens(user, "code");
           }

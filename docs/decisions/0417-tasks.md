@@ -15,3 +15,5 @@ that matters.
 `whippet task run <name> [--payload <json>] [--root <dir>]` runs a task without starting the server: it loads the
 config, opens storage and runtime config as the server would, prints the result as JSON and exits 0, 1 when the task
 failed, or 2 for a usage error. `whippet task list` prints the names.
+
+**Update (0704):** scheduled runs are now locked across processes through the app's storage; see [0704](0704-scheduled-tasks-across-processes.md).

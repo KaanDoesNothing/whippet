@@ -22,3 +22,5 @@
   without one, as in `app.handle()` tests); behind a proxy, pass a key that reads the proxy's header, or the account
   name. Finished windows are swept once per window, so memory is bounded by the keys seen in one window. A shared
   store for several processes is a later option.
+
+**Update (0705):** `rateLimit` counts in the app's storage when it is shared (SQLite, Redis, Postgres); see [0705](0705-shared-rate-limits.md).

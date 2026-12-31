@@ -6,6 +6,7 @@
  */
 import type { AnyElysia } from "elysia";
 import { settleJobs } from "../jobs/worker";
+import { markDraining } from "../server/readiness";
 import { settleTasks } from "../tasks/task";
 
 /** The environment variable that sets the shutdown timeout in milliseconds. */
@@ -46,6 +47,8 @@ export function shutdownTimeout(env: Readonly<Record<string, string | undefined>
 export async function stopGracefully(app: AnyElysia, timeout: number): Promise<boolean> {
   const server = app.server;
   if (server === null) return true;
+  // Readiness fails from now on, on the connections still open (decision 0709).
+  markDraining();
   // Elysia's stop waits for Bun's `server.stop(false)`, which resolves once every connection is closed, and then
   // runs the app's `onStop` hooks without awaiting them; running tasks (decision 0418) get the same timeout.
   const stopping = app.stop(false);
@@ -64,6 +67,8 @@ export async function stopGracefully(app: AnyElysia, timeout: number): Promise<b
     await server.stop(true);
     await stopping;
   }
+  // The server is closed; a process that goes on (tests, the supervisor's own checks) starts out ready again.
+  markDraining(false);
   return finished;
 }
 

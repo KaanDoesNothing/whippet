@@ -10,6 +10,7 @@
  * The hub lives on `globalThis` under a registry symbol, so two copies of this module (the plugin's and the
  * app's `whippet-lang/realtime`) share it.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { assertJson } from "../live/json";
 import { logger } from "../log/index";
 
@@ -42,6 +43,10 @@ export interface PushMessage {
 export interface PushBroker {
   publish(message: PushMessage): void | Promise<void>;
   subscribe(deliver: (message: PushMessage) => void): () => void;
+  /** Resolves once the subscription is in place, so messages published after it arrive. Optional. */
+  ready?(): Promise<void>;
+  /** Closes the broker's connections when the app stops. Optional. */
+  close?(): void | Promise<void>;
 }
 
 /** One delivered message with its place in this process's sequence. */
@@ -51,7 +56,15 @@ export interface Delivered extends PushMessage {
 
 type Listener = (message: Delivered) => void;
 
-interface Hub {
+/**
+ * One process's hub: its subscribers, recent messages and broker. A process has one (see {@link withHub}).
+ *
+ * @example
+ * ```ts
+ * const hub: Hub = createHub(memoryBroker());
+ * ```
+ */
+export interface Hub {
   /** Random per process, so an event id from another process or an earlier run is never mistaken for ours. */
   readonly epoch: string;
   seq: number;
@@ -122,23 +135,65 @@ function deliverLocally(hub: Hub, message: PushMessage): void {
   }
 }
 
-function hub(): Hub {
-  const known: unknown = Reflect.get(globalThis, HUB);
-  // Only this function stores a value under the symbol.
-  if (typeof known === "object" && known !== null) return known as Hub;
+/**
+ * Creates a hub on `broker`. The process's own hub is made on first use; tests make more to stand for other
+ * processes and run code against one with {@link withHub}.
+ *
+ * @example
+ * ```ts
+ * const other = createHub(network.broker());
+ * ```
+ */
+export function createHub(broker: PushBroker = memoryBroker()): Hub {
   const created: Hub = {
     epoch: Buffer.from(crypto.getRandomValues(new Uint8Array(6))).toString("base64url"),
     seq: 0,
     listeners: new Map(),
     recent: [],
-    broker: memoryBroker(),
+    broker,
     stop: () => undefined,
   };
-  created.stop = created.broker.subscribe((message) => {
+  created.stop = broker.subscribe((message) => {
     deliverLocally(created, message);
   });
+  return created;
+}
+
+const scoped = new AsyncLocalStorage<Hub>();
+
+/**
+ * Runs `fn` with `hub` as the process's hub, for tests that play several processes in one (decision 0706).
+ *
+ * @example
+ * ```ts
+ * await withHub(other, () => app.handle(request));
+ * ```
+ */
+export function withHub<T>(hub: Hub, fn: () => T): T {
+  return scoped.run(hub, fn);
+}
+
+function hub(): Hub {
+  const inScope = scoped.getStore();
+  if (inScope !== undefined) return inScope;
+  const known: unknown = Reflect.get(globalThis, HUB);
+  // Only this function stores a value under the symbol.
+  if (typeof known === "object" && known !== null) return known as Hub;
+  const created = createHub();
   Reflect.set(globalThis, HUB, created);
   return created;
+}
+
+/**
+ * The broker of the current hub.
+ *
+ * @example
+ * ```ts
+ * await currentBroker().ready?.();
+ * ```
+ */
+export function currentBroker(): PushBroker {
+  return hub().broker;
 }
 
 /**

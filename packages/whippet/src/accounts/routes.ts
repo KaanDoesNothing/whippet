@@ -141,7 +141,7 @@ export function accountsRoutes(
       const form = accountForms.signIn;
       const result = await form.parse(request);
       const email = result.ok ? result.data.email : String(result.values.email ?? "");
-      const wait = accounts.limited(address, email, "sign-in");
+      const wait = await accounts.limited(address, email, "sign-in");
       if (wait > 0) return tooMany(wait);
       if (!result.ok) return form.retry(result, signInPath ?? "/");
       const outcome = await accounts.signIn(
@@ -154,7 +154,7 @@ export function accountsRoutes(
     const signUpPath = paths.signUp;
     post(signUpPath, async ({ request, ctx, address }) => {
       const form = accountForms.signUp;
-      const wait = accounts.limited(address, null, "sign-up");
+      const wait = await accounts.limited(address, null, "sign-up");
       if (wait > 0) return tooMany(wait);
       const result = await form.parse(request);
       if (!result.ok) return form.retry(result, signUpPath ?? "/");
@@ -171,7 +171,7 @@ export function accountsRoutes(
     post(forgotPath, async ({ request, ctx, address }) => {
       const form = accountForms.forgot;
       const result = await form.parse(request);
-      const wait = accounts.limited(address, result.ok ? result.data.email : null, "reset");
+      const wait = await accounts.limited(address, result.ok ? result.data.email : null, "reset");
       if (wait > 0) return tooMany(wait);
       if (!result.ok) return form.retry(result, forgotPath ?? "/");
       const outcome = await accounts.forgotPassword({ request, ctx }, { email: result.data.email });
@@ -181,7 +181,7 @@ export function accountsRoutes(
     const resetPath = paths.resetPassword;
     post(resetPath, async ({ request, ctx, address }) => {
       const form = accountForms.reset;
-      const wait = accounts.limited(address, null, "reset");
+      const wait = await accounts.limited(address, null, "reset");
       if (wait > 0) return tooMany(wait);
       const result = await form.parse(request);
       const back = (token: string) => `${resetPath ?? "/"}?${new URLSearchParams({ token }).toString()}`;
@@ -205,7 +205,7 @@ export function accountsRoutes(
       for (const [key, value] of Object.entries(result.ok ? result.data : {})) {
         if (typeof value === "string") fields[key] = value;
       }
-      const wait = accounts.limited(address, fields.email ?? null, `provider:${provider.id}`);
+      const wait = await accounts.limited(address, fields.email ?? null, `provider:${provider.id}`);
       if (wait > 0) return tooMany(wait);
       if (!result.ok) return accountForms.provider.retry(result, signInPath);
       const outcome = await accounts.signInWithProvider({ request, ctx }, provider, fields);
@@ -228,7 +228,7 @@ export function accountsRoutes(
       method: "GET",
       path: verifyPath,
       handle: async ({ request, ctx, address }) => {
-        const wait = accounts.limited(address, null, "verify");
+        const wait = await accounts.limited(address, null, "verify");
         if (wait > 0) return tooMany(wait);
         const token = new URL(request.url).searchParams.get("token") ?? "";
         return answer(await accounts.verifyEmail({ request, ctx }, token), "empty", "/", {});
@@ -246,7 +246,7 @@ export function accountsRoutes(
       post(`${settings}/${sub}`, async (input) => {
         const user = signedIn(input.ctx);
         if (user === null) return see(input.ctx.session.loginPath);
-        const wait = accounts.limited(input.address, user.email, "settings");
+        const wait = await accounts.limited(input.address, user.email, "settings");
         if (wait > 0) return tooMany(wait);
         return handle(input, user);
       });

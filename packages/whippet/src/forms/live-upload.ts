@@ -155,13 +155,13 @@ export async function handleUpload(
   const key = `${TMP}/${crypto.randomUUID()}`;
   const expires = Math.floor(Date.now() / 1000) + TOKEN_SECONDS;
   // Checked before the file is stored, so a refused upload leaves nothing under tmp/.
-  if (!settings.pending.take(JSON.stringify([user, options.address]), key, expires)) {
+  if (!(await settings.pending.take(JSON.stringify([user, options.address]), key, expires))) {
     return json({ error: "Too many files waiting for their form. Send the form, or try again later." }, 429);
   }
   try {
     await settings.storage.write(key, new Uint8Array(await file.arrayBuffer()), sniffed);
   } catch (error) {
-    settings.pending.release(key);
+    await settings.pending.release(key);
     throw error;
   }
   const now = Date.now();

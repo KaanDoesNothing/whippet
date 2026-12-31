@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import type { CliIo } from "../cli";
 import { COMPILE_TARGETS, isCompileTarget } from "./compile-targets";
+import { parseWorkers, type WorkersOption } from "./supervisor";
 
 /**
  * Options shared by the three commands.
@@ -17,6 +18,8 @@ import { COMPILE_TARGETS, isCompileTarget } from "./compile-targets";
 export interface ServeArgs {
   readonly root: string;
   readonly port?: number;
+  /** `whippet start --workers <n|auto>` (decision 0700). */
+  readonly workers?: WorkersOption;
 }
 
 /**
@@ -29,9 +32,15 @@ export interface ServeArgs {
  * parseServeArgs(["--port", "x"], "/repo"); // "--port needs a number from 0 to 65535."
  * ```
  */
-export function parseServeArgs(args: readonly string[], cwd: string, allowPort = true): ServeArgs | string {
+export function parseServeArgs(
+  args: readonly string[],
+  cwd: string,
+  allowPort = true,
+  allowWorkers = false,
+): ServeArgs | string {
   let root = cwd;
   let port: number | undefined;
+  let workers: WorkersOption | undefined;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i] ?? "";
     const value = args[i + 1];
@@ -41,6 +50,10 @@ export function parseServeArgs(args: readonly string[], cwd: string, allowPort =
     } else if (arg === "--port" && allowPort) {
       port = Number(value);
       if (value === undefined || !/^\d+$/.test(value) || port > 65535) return "--port needs a number from 0 to 65535.";
+    } else if (arg === "--workers" && allowWorkers) {
+      const parsed = parseWorkers(value);
+      if (typeof parsed === "string") return parsed;
+      workers = parsed;
     } else if (arg === "--root") {
       return "--root needs a folder.";
     } else {
@@ -48,7 +61,7 @@ export function parseServeArgs(args: readonly string[], cwd: string, allowPort =
     }
   }
   if (!existsSync(root)) return `The folder ${root} does not exist.`;
-  return port === undefined ? { root } : { root, port };
+  return { root, ...(port === undefined ? {} : { port }), ...(workers === undefined ? {} : { workers }) };
 }
 
 /**
@@ -132,7 +145,11 @@ export function parseDeployArgs(args: readonly string[]): DeployArgs | string {
 
 function usage(command: "dev" | "build" | "start", message: string, io: CliIo): number {
   const options =
-    command === "build" ? "[--prerender] [--compile [--target <t>] | --static [--spa]] " : "[--port <n>] ";
+    command === "build"
+      ? "[--prerender] [--compile [--target <t>] | --static [--spa]] "
+      : command === "start"
+        ? "[--port <n>] [--workers <n|auto>] "
+        : "[--port <n>] ";
   io.stderr(`whippet ${command}: ${message}\n\nUsage: whippet ${command} ${options}[--root <dir>]`);
   return 2;
 }
@@ -161,7 +178,7 @@ export async function runServeCommand(
   // are the deploy outputs of decisions 0300 and 0302. The flags exist for build only.
   const deploy = command === "build" ? parseDeployArgs(args) : { rest: args };
   if (typeof deploy === "string") return usage(command, deploy, io);
-  const parsed = parseServeArgs(deploy.rest, io.cwd, command !== "build");
+  const parsed = parseServeArgs(deploy.rest, io.cwd, command !== "build", command === "start");
   if (typeof parsed === "string") return usage(command, parsed, io);
   if (command === "build" && "mode" in deploy) {
     const options = { root: parsed.root, log: io.stdout, error: io.stderr, prerender: deploy.prerender };
@@ -176,6 +193,15 @@ export async function runServeCommand(
     return compileExecutable({ ...options, ...(deploy.target === undefined ? {} : { target: deploy.target }) });
   }
   if (command === "start") {
+    // Several processes sharing the port (decision 0700): `--workers`, else `WHIPPET_WORKERS`.
+    const { requestedWorkers } = await import("./workers");
+    const fromEnv = requestedWorkers([], Bun.env);
+    if (typeof fromEnv === "string" && parsed.workers === undefined) return usage(command, fromEnv, io);
+    const workers = parsed.workers ?? (typeof fromEnv === "string" ? undefined : fromEnv);
+    if (workers !== undefined) {
+      const { runStartWorkers } = await import("./start");
+      return runStartWorkers({ ...parsed, workers, log: io.stdout, error: io.stderr, until: stop });
+    }
     const { runStart } = await import("./start");
     const app = await runStart({ ...parsed, error: io.stderr });
     if (app === null) return 1;

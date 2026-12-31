@@ -34,6 +34,16 @@ export interface RedisDriverOptions {
   readonly client?: RedisLike;
 }
 
+/**
+ * Compare-and-delete and compare-and-extend of a lock (decision 0702). Plain commands cannot check the holder and
+ * change the key in one step, and `WATCH` does not work on a client that pipelines other callers' commands.
+ */
+export const RELEASE_SCRIPT =
+  'if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) end return 0';
+/** See {@link RELEASE_SCRIPT}. */
+export const RENEW_SCRIPT =
+  'if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("PEXPIRE", KEYS[1], ARGV[2]) end return 0';
+
 /** Escapes the glob characters of Redis `MATCH` patterns. */
 function globEscape(text: string): string {
   return text.replace(/[*?[\]\\]/g, "\\$&");
@@ -71,6 +81,34 @@ export function redisDriver(options: RedisDriverOptions = {}): StorageDriver {
   };
   return {
     name: "redis",
+    shared: true,
+    async acquire(key, ttl) {
+      const token = crypto.randomUUID();
+      const taken = await client.send("SET", [full(key), token, "NX", "PX", String(ttl)]);
+      if (taken !== "OK") return null;
+      // One counter for every lock under this base, outside `<base>:` so listing and clearing never see it.
+      const fence = Number(await client.send("INCR", [`${base}#locks-fence`]));
+      return {
+        fence,
+        renew: async (more: number) =>
+          Number(await client.send("EVAL", [RENEW_SCRIPT, "1", full(key), token, String(more)])) === 1,
+        async release() {
+          await client.send("EVAL", [RELEASE_SCRIPT, "1", full(key), token]);
+        },
+      };
+    },
+    async increment(key, window) {
+      // INCR, then PEXPIRE when this count opened the window. A process that stops between the two leaves a key
+      // without expiry, which the PTTL check of the next count repairs.
+      const count = Number(await client.send("INCR", [full(key)]));
+      if (count === 1) await client.send("PEXPIRE", [full(key), String(window)]);
+      let left = Number(await client.send("PTTL", [full(key)]));
+      if (left < 0) {
+        await client.send("PEXPIRE", [full(key), String(window)]);
+        left = window;
+      }
+      return { count, resetAt: Date.now() + left };
+    },
     async get(key) {
       const value = await client.send("GET", [full(key)]);
       return typeof value === "string" ? value : null;

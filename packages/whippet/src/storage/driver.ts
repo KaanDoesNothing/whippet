@@ -35,6 +35,53 @@ export interface StorageDriver {
   clear(prefix: string): Promise<void>;
   /** Closes connections and files; called when the app stops. */
   close?(): void | Promise<void>;
+  /**
+   * Whether other processes see the same values (SQLite, Redis, Postgres), so locks and rate-limit counts kept
+   * here are shared (decisions 0702 and 0705). Memory and custom drivers are private unless they say so.
+   */
+  readonly shared?: boolean;
+  /**
+   * Takes the lock `key` for `ttl` milliseconds, or resolves `null` when another holder has it (decision 0702).
+   * Drivers without it cannot hold locks.
+   */
+  acquire?(key: string, ttl: number): Promise<DriverLease | null>;
+  /**
+   * Adds one to the counter `key` in a fixed window of `window` milliseconds that starts with the first count,
+   * atomically, and resolves the new count and when the window ends (decision 0705).
+   */
+  increment?(key: string, window: number): Promise<WindowCount>;
+}
+
+/**
+ * A lock held through a driver (decision 0702).
+ *
+ * @example
+ * ```ts
+ * const lease = await driver.acquire?.("locks:report", 30_000);
+ * if (lease) await lease.release();
+ * ```
+ */
+export interface DriverLease {
+  /** Grows by one each time the lock is taken, so a stale holder's writes can be told apart (fencing). */
+  readonly fence: number;
+  /** Extends the lock to `ttl` ms from now; `false` when it was lost (it expired and someone else took it). */
+  renew(ttl: number): Promise<boolean>;
+  /** Gives the lock up, if this lease still holds it. */
+  release(): Promise<void>;
+}
+
+/**
+ * A counter of a fixed window (decision 0705).
+ *
+ * @example
+ * ```ts
+ * const { count, resetAt } = await driver.increment?.("ratelimit:login:abc", 60_000) ?? { count: 1, resetAt: 0 };
+ * ```
+ */
+export interface WindowCount {
+  readonly count: number;
+  /** Epoch milliseconds when the window ends and the count starts again. */
+  readonly resetAt: number;
 }
 
 /**
