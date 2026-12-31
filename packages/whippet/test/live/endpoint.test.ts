@@ -180,6 +180,40 @@ describe("errors", () => {
     expect(String(logged[0]?.[0])).toContain("hunter2");
   });
 
+  test("in production, a DOMException is a server error like any other: generic message, id, log", async () => {
+    const logged: [unknown, string][] = [];
+    const app = liveApp({ production: true, onError: (error, id) => logged.push([error, id]) });
+    const snapshot = await firstSnapshot(app);
+    const response = await post(app, { snapshot, action: "timeout", args: [] });
+    expect(response.status).toBe(500);
+    const result = await body(response);
+    expect(result.error).toBe("Something went wrong.");
+    expect(JSON.stringify(result)).not.toContain("hunter2");
+    expect(logged).toHaveLength(1);
+    expect(logged[0]?.[0]).toBeInstanceOf(DOMException);
+    expect(logged[0]?.[1]).toBe(result.id ?? "");
+  });
+
+  test("in production, a DOMException from the rate limit hook is logged with an id and kept from the visitor", async () => {
+    const logged: [unknown, string][] = [];
+    const app = liveApp({
+      production: true,
+      onError: (error, id) => logged.push([error, id]),
+      live: {
+        rateLimit: () => {
+          throw new DOMException("The limiter for hunter2 timed out.", "TimeoutError");
+        },
+      },
+    });
+    const snapshot = await firstSnapshot(app);
+    const response = await post(app, { snapshot, action: "add", args: [] });
+    expect(response.status).toBe(500);
+    const text = await response.text();
+    expect(text).not.toContain("hunter2");
+    expect(logged).toHaveLength(1);
+    expect(text).toContain(logged[0]?.[1] ?? "none");
+  });
+
   test("in production, refusals are generic too, with an id in the log", async () => {
     const logged: string[] = [];
     const app = liveApp({ production: true, onError: (_error, id) => logged.push(id) });

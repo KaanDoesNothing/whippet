@@ -13,6 +13,7 @@ import type { ResolvedContext } from "../session/types";
 import { isNotFound } from "../index";
 import { API_PREFIX, isApiPath, type ApiTable } from "./api-scan";
 import { jsonError } from "./api-route";
+import { errorCode, isServerFault } from "./error-code";
 import { apiErrorResponse, errorProps } from "./error-page";
 import { runMiddleware, withHeaders } from "./middleware";
 import { renderEntryOutput } from "./page";
@@ -125,11 +126,6 @@ export function apiFallbacks(table: ApiTable): string[] {
   return [API_PREFIX, `${API_PREFIX}/*`].filter((path) => !table.routes.some((route) => route.path === path));
 }
 
-/** Errors that are the server's fault, by Elysia's error code. */
-function isServerFault(code: unknown): boolean {
-  return code === "UNKNOWN" || code === "INTERNAL_SERVER_ERROR";
-}
-
 /**
  * The JSON answer to an error under `/api` (decision 0213), or `undefined` to keep Elysia's own answer (a
  * validation error of an Elysia route the app added there itself, for example).
@@ -147,9 +143,11 @@ export function apiError(
   if (isForbidden(error)) return jsonError(403, "Forbidden");
   // `requireUser` without a session or a valid API token (decision 0567).
   if (isUnauthorized(error)) return jsonError(401, "Unauthorized", {}, { "www-authenticate": "Bearer" });
-  if (isNotFound(error) || code === "NOT_FOUND") return jsonError(404, "Not found");
-  if (code === "PARSE") return jsonError(400, "The body could not be parsed.");
-  if (!isServerFault(code)) return undefined;
+  // Elysia's own codes only: a thrown value's own `code` (a DOMException's 23, say) is no reason to answer otherwise.
+  const kind = errorCode(error, code);
+  if (isNotFound(error) || kind === "NOT_FOUND") return jsonError(404, "Not found");
+  if (kind === "PARSE") return jsonError(400, "The body could not be parsed.");
+  if (!isServerFault(kind)) return undefined;
   const id = crypto.randomUUID();
   options.log(error, id);
   return apiErrorResponse(errorProps(error, id, options.production));

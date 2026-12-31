@@ -77,6 +77,13 @@ const actions: LiveDefinition["actions"] = Object.assign(Object.create(null) as 
       throw new Error("database password is hunter2");
     },
   },
+  // A DOMException carries a numeric `code` of its own, which Elysia would take for its error code (decision 0840).
+  timeout: {
+    params: [],
+    async run() {
+      throw new DOMException("The query for hunter2 timed out.", "TimeoutError");
+    },
+  },
   badState: {
     params: [],
     async run(env: LiveEnv) {

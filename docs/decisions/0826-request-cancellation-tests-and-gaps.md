@@ -52,7 +52,7 @@ object, one `WeakMap` entry and one property definition; the controller exists o
   legacy `code` (20 for `AbortError`, 23 for `TimeoutError`). Such an error thrown by an app while its client is
   still there (`AbortSignal.timeout()` in a load, say) is therefore not seen as a server fault: Elysia answers its
   default 500 and nothing is logged. This predates 0825 and is left as found; the test of an app's own abort
-  uses an `Error` named `AbortError`.
+  uses an `Error` named `AbortError`. Closed by [0840](0840-thrown-error-codes.md).
 - **Telemetry decides by name.** A span's `recordError` cannot see the request, so any `AbortError` marks it
   cancelled, including a job stopped because its worker was told to stop.
 - **Socket routes.** `ctx.signal` of a WebSocket route is the upgrade request's; whether Bun aborts it when the
