@@ -1,14 +1,23 @@
 @import { cn } from "whippet-lang/ui"
 @import MenuPanel from "./MenuPanel.whip"
-@import type { MenuEntry } from "./menu-types"
+@import DropdownMenuItem from "./DropdownMenuItem.whip"
+@import DropdownMenuCheckboxItem from "./DropdownMenuCheckboxItem.whip"
+@import DropdownMenuRadioGroup from "./DropdownMenuRadioGroup.whip"
+@import DropdownMenuLabel from "./DropdownMenuLabel.whip"
+@import DropdownMenuSeparator from "./DropdownMenuSeparator.whip"
+@import DropdownMenuGroup from "./DropdownMenuGroup.whip"
+@import DropdownMenuSub from "./DropdownMenuSub.whip"
+@import { menuEntries, type MenuEntry } from "./menu-types"
 
-// ContextMenu (decision 0675), shadcn/ui's context menu: a right click (or a long press) on the area opens the
-// menu where the pointer is. The area takes focus, so the keyboard opens it too, with Shift+F10 or the Menu key.
-// `items`, the keys inside the menu and the events are DropdownMenu's (see MenuPanel); `label` names the menu.
+// ContextMenu (decisions 0675 and 0691), shadcn/ui's context menu: a right click (or a long press) on the area opens
+// the menu where the pointer is. The area takes focus, so the keyboard opens it too, with Shift+F10 or the Menu key.
+// The area is the content that is not a menu part; the entries are DropdownMenu's parts in the same content, or
+// `items`, and the keys inside the menu and the events are DropdownMenu's (see MenuPanel); `label` names the menu.
 @props
   id: string
   label: string
-  items: readonly MenuEntry[]
+  items: readonly MenuEntry[] = []
+  children: DropdownMenuItem | DropdownMenuCheckboxItem | DropdownMenuRadioGroup | DropdownMenuLabel | DropdownMenuSeparator | DropdownMenuGroup | DropdownMenuSub
   class: string = ""
   on:menuselect: string
   on:checkedchange: { value: string, checked: boolean }
@@ -65,4 +74,4 @@ div(
     }
   )
     @children
-  MenuPanel(id="{id}-menu" labelledby="{id}-area" items={items} bind:open={open} class="absolute")
+  MenuPanel(id="{id}-menu" labelledby="{id}-area" items={menuEntries(children, items)} bind:open={open} class="absolute")

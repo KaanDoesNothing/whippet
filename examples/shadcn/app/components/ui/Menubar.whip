@@ -1,14 +1,17 @@
 @import { cn } from "whippet-lang/ui"
 @import DropdownMenu from "./DropdownMenu.whip"
-@import type { MenuEntry } from "./menu-types"
+@import MenubarMenu from "./MenubarMenu.whip"
+@import { menuEntries, type MenuEntry } from "./menu-types"
 
-// Menubar (decision 0675), shadcn/ui's menubar: a row of menus, as in a desktop app (WAI-ARIA menubar pattern).
-// Left and Right move between the menus, and move the open menu along with them; Home and End go to the first and
-// the last. Only one menu is in the tab order. Each menu takes DropdownMenu's `items` and sends its events.
+// Menubar (decisions 0675 and 0691), shadcn/ui's menubar: a row of menus, as in a desktop app (WAI-ARIA menubar
+// pattern). Left and Right move between the menus, and move the open menu along with them; Home and End go to the
+// first and the last. Only one menu is in the tab order. The menus are MenubarMenu parts in its content (decision
+// 0690), with DropdownMenu's parts as entries, or `menus`, with DropdownMenu's `items`; both send its events.
 @props
   id: string
   label: string
-  menus: readonly { label: string, items: readonly MenuEntry[] }[]
+  menus: readonly { label: string, items: readonly MenuEntry[] }[] = []
+  children: MenubarMenu
   class: string = ""
   on:menuselect: string
   on:checkedchange: { value: string, checked: boolean }
@@ -55,5 +58,6 @@ div(
   }
   {...attrs}
 )
-  @for menu, index in menus key menu.label
+  @let all = [...menus, ...children.map((part) => ({ label: part.props.label, items: menuEntries(part.children) }))]
+  @for menu, index in all key menu.label
     DropdownMenu(id="{id}-{index}" label={menu.label} items={menu.items} trigger="menubar" tabstop={index === 0})

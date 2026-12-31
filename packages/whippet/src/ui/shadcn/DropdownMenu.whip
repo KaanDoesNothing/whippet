@@ -2,17 +2,27 @@
 @import { buttonVariants, type ButtonVariant } from "./button-variants"
 @import LucideIcon from "./LucideIcon.whip"
 @import MenuPanel from "./MenuPanel.whip"
-@import type { MenuEntry } from "./menu-types"
+@import DropdownMenuItem from "./DropdownMenuItem.whip"
+@import DropdownMenuCheckboxItem from "./DropdownMenuCheckboxItem.whip"
+@import DropdownMenuRadioGroup from "./DropdownMenuRadioGroup.whip"
+@import DropdownMenuLabel from "./DropdownMenuLabel.whip"
+@import DropdownMenuSeparator from "./DropdownMenuSeparator.whip"
+@import DropdownMenuGroup from "./DropdownMenuGroup.whip"
+@import DropdownMenuSub from "./DropdownMenuSub.whip"
+@import { menuEntries, type MenuEntry } from "./menu-types"
 
-// DropdownMenu (decisions 0658 and 0675), shadcn/ui's dropdown menu: a button that opens a menu (WAI-ARIA menu
-// button). `items` are its entries: plain items, links, checkbox and radio items, labels, separators, shortcuts and
-// submenus (see MenuPanel). Enter, Space and the arrow keys open it; `on:menuselect` on the call receives a plain
-// item's value, `on:checkedchange` and `on:radiochange` the others (decision 0671). `align="end"` lines it up with
+// DropdownMenu (decisions 0658, 0675 and 0691), shadcn/ui's dropdown menu: a button that opens a menu (WAI-ARIA menu
+// button). Its entries are written as parts in its content (DropdownMenuItem, DropdownMenuCheckboxItem,
+// DropdownMenuRadioGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuGroup, DropdownMenuSub; decision
+// 0690), or given as `items` (see MenuPanel). Enter, Space and the arrow keys open it. A part sends its own events
+// (`on:select`, `bind:checked`, `bind:value`); `on:menuselect` on the call receives any plain item's value, and
+// `on:checkedchange` and `on:radiochange` those of listed entries (decision 0671). `align="end"` lines it up with
 // the trigger's end. Inside a Menubar its trigger is a menu item (`trigger="menubar"`).
 @props
   id: string
   label: string
-  items: readonly MenuEntry[]
+  items: readonly MenuEntry[] = []
+  children: DropdownMenuItem | DropdownMenuCheckboxItem | DropdownMenuRadioGroup | DropdownMenuLabel | DropdownMenuSeparator | DropdownMenuGroup | DropdownMenuSub
   align: "start" | "end" = "start"
   variant: ButtonVariant = "outline"
   trigger: "button" | "menubar" = "button"
@@ -79,7 +89,7 @@ div(
   MenuPanel(
     id="{id}-menu"
     labelledby="{id}-button"
-    items={items}
+    items={menuEntries(children, items)}
     bind:open={open}
     class={align === "end" ? "absolute end-0 top-full mt-1" : "absolute start-0 top-full mt-1"}
   )

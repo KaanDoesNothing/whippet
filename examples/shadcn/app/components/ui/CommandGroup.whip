@@ -1,0 +1,7 @@
+@import CommandItem from "./CommandItem.whip"
+
+// CommandGroup (decision 0691), a part of Command and CommandDialog (decision 0690): CommandItem parts under a
+// `heading`. The command renders it; on its own it renders nothing.
+@props
+  heading: string = ""
+  children: CommandItem

@@ -1,0 +1,8 @@
+@import NavigationMenuLink from "./NavigationMenuLink.whip"
+
+// NavigationMenuItem (decision 0691), a part of NavigationMenu (decision 0690): a button that shows a panel of
+// NavigationMenuLink parts. The content that is not a link is the button's label. The menu renders it; on its own it
+// renders nothing.
+@props
+  children: NavigationMenuLink
+  ...attrs

@@ -1,0 +1,7 @@
+// NavigationMenuLink (decision 0691), a part of NavigationMenu and NavigationMenuItem (decision 0690): a link. In the
+// menu's row its content is its label; in an item's panel `title` is its label and its content describes it. The
+// menu renders it; on its own it renders nothing.
+@props
+  href: string
+  title: string = ""
+  ...attrs

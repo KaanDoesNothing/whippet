@@ -1,0 +1,13 @@
+@import DropdownMenuItem from "./DropdownMenuItem.whip"
+@import DropdownMenuCheckboxItem from "./DropdownMenuCheckboxItem.whip"
+@import DropdownMenuRadioGroup from "./DropdownMenuRadioGroup.whip"
+@import DropdownMenuLabel from "./DropdownMenuLabel.whip"
+@import DropdownMenuSeparator from "./DropdownMenuSeparator.whip"
+@import DropdownMenuGroup from "./DropdownMenuGroup.whip"
+@import DropdownMenuSub from "./DropdownMenuSub.whip"
+
+// MenubarMenu (decision 0691), a part of Menubar (decision 0690): one menu of the bar, named `label`, with
+// DropdownMenu's parts as its entries. The bar renders it; on its own it renders nothing.
+@props
+  label: string
+  children: DropdownMenuItem | DropdownMenuCheckboxItem | DropdownMenuRadioGroup | DropdownMenuLabel | DropdownMenuSeparator | DropdownMenuGroup | DropdownMenuSub

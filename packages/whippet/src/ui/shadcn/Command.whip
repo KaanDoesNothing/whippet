@@ -1,14 +1,20 @@
 @import { cn } from "whippet-lang/ui"
 @import LucideIcon from "./LucideIcon.whip"
+@import CommandGroup from "./CommandGroup.whip"
+@import CommandItem from "./CommandItem.whip"
+@import CommandSeparator from "./CommandSeparator.whip"
+@import { commandGroups, type CommandGroupEntry } from "./command"
 
-// Command (decision 0675), shadcn/ui's command menu inline on the page (CommandDialog is the one in a dialog): a
-// search field over a list of grouped items that filters as you type (WAI-ARIA combobox with a listbox). Up and Down
-// move through the matches, Enter chooses one: a link navigates, any other item sends `commandselect` with its value.
-// Items match on their label and `keywords`.
+// Command (decisions 0675 and 0691), shadcn/ui's command menu inline on the page (CommandDialog is the one in a
+// dialog): a search field over a list of grouped items that filters as you type (WAI-ARIA combobox with a listbox).
+// The items are CommandGroup, CommandItem and CommandSeparator parts in its content (decision 0690), or `groups`.
+// Up and Down move through the matches, Enter chooses one: a link navigates, any other item sends `commandselect`
+// with its value (and a part its own `select`). Items match on their text and `keywords`.
 @props
   id: string
   label: string
-  groups: readonly { heading: string, items: readonly { value: string, label: string, keywords?: string, shortcut?: string, href?: string, disabled?: boolean }[] }[]
+  groups: readonly CommandGroupEntry[] = []
+  children: CommandGroup | CommandItem | CommandSeparator
   placeholder: string = "Type a command or search..."
   empty: string = "No results found."
   class: string = ""
@@ -19,7 +25,10 @@
   state query = ""
   state active = 0
 
-@let flat = groups.flatMap((group) => group.items)
+@let all = await commandGroups(children, groups)
+@let flat = all.flatMap((group) => group.items)
+// What the search needs in the browser: each item's text, in lower case, and whether it is disabled.
+@let search = flat.map((item) => ({ text: `${item.label} ${item.keywords ?? ""}`.toLowerCase(), disabled: item.disabled === true }))
 
 div(
   class={cn("flex h-full w-full flex-col overflow-hidden rounded-md border bg-popover text-popover-foreground", className)}
@@ -46,18 +55,12 @@ div(
         if (!(input instanceof HTMLInputElement)) return;
         query = input.value;
         const needle = query.trim().toLowerCase();
-        const first = flat.findIndex(
-          (item) => item.disabled !== true && `${item.label} ${item.keywords ?? ""}`.toLowerCase().includes(needle),
-        );
+        const first = search.findIndex((item) => !item.disabled && item.text.includes(needle));
         active = Math.max(0, first);
       }
       on:keydown={
         const needle = query.trim().toLowerCase();
-        const shown = flat.flatMap((item, index) =>
-          item.disabled !== true && `${item.label} ${item.keywords ?? ""}`.toLowerCase().includes(needle)
-            ? [index]
-            : [],
-        );
+        const shown = search.flatMap((item, index) => (!item.disabled && item.text.includes(needle) ? [index] : []));
         const at = shown.indexOf(active);
         if ($event.key === "ArrowDown" || $event.key === "ArrowUp") {
           $event.preventDefault();
@@ -85,24 +88,38 @@ div(
       const option = $event.target instanceof Element ? $event.target.closest("[role=option]") : null;
       if (option === null || option.getAttribute("aria-disabled") === "true") return;
       if (option instanceof HTMLAnchorElement) return;
-      dispatch("commandselect", option.getAttribute("data-value") ?? "");
+      const value = option.getAttribute("data-value") ?? "";
+      // A part (decision 0691) sends its own event from its element, where its call's handlers are.
+      if (option.hasAttribute("data-part"))
+        option.dispatchEvent(new CustomEvent("select", { detail: value, bubbles: true }));
+      dispatch("commandselect", value);
     }
   )
     p(
       class="py-6 text-center text-sm"
       role="status"
-      show={!flat.some((item) => `${item.label} ${item.keywords ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()))}
+      show={!search.some((item) => item.text.includes(query.trim().toLowerCase()))}
       data-slot="command-empty"
     ) {empty}
-    @for group, at in groups key group.heading
+    // eslint-disable-next-line whippet/valid-key -- groups written as parts may have no heading; none moves.
+    @for group, at in all key at
+      @let texts = group.items.map((item) => `${item.label} ${item.keywords ?? ""}`.toLowerCase())
+      @if group.separated
+        div(
+          role="separator"
+          class="-mx-1 h-px bg-border"
+          show={texts.some((text) => text.includes(query.trim().toLowerCase()))}
+          data-slot="command-separator"
+        )
       div(
         role="group"
-        aria-labelledby="{id}-group-{at}"
+        aria-labelledby={group.heading === "" ? null : `${id}-group-${String(at)}`}
         class="overflow-hidden p-1 text-foreground"
-        show={group.items.some((item) => `${item.label} ${item.keywords ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()))}
+        show={texts.some((text) => text.includes(query.trim().toLowerCase()))}
         data-slot="command-group"
       )
-        div(id="{id}-group-{at}" class="px-2 py-1.5 text-xs font-medium text-muted-foreground") {group.heading}
+        @if group.heading !== ""
+          div(id="{id}-group-{at}" class="px-2 py-1.5 text-xs font-medium text-muted-foreground") {group.heading}
         @for item in group.items key item.value
           @let index = flat.indexOf(item)
           @if item.href
@@ -113,11 +130,15 @@ div(
               tabindex="-1"
               aria-selected={index === active}
               aria-disabled={item.disabled === true ? "true" : null}
-              class="relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-selected:bg-accent aria-selected:text-accent-foreground"
+              class="relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-selected:bg-accent aria-selected:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
               show={`${item.label} ${item.keywords ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())}
               data-slot="command-item"
+              {...item.attrs}
             )
-              | {item.label}
+              @if item.content
+                @children item.content
+              @else
+                | {item.label}
               @if item.shortcut
                 span(class="ms-auto text-xs tracking-widest text-muted-foreground") {item.shortcut}
           @else
@@ -127,10 +148,15 @@ div(
               aria-selected={index === active}
               aria-disabled={item.disabled === true ? "true" : null}
               data-value={item.value}
-              class="relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-selected:bg-accent aria-selected:text-accent-foreground"
+              data-part={item.attrs === undefined ? null : "true"}
+              class="relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-selected:bg-accent aria-selected:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
               show={`${item.label} ${item.keywords ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())}
               data-slot="command-item"
+              {...item.attrs}
             )
-              | {item.label}
+              @if item.content
+                @children item.content
+              @else
+                | {item.label}
               @if item.shortcut
                 span(class="ms-auto text-xs tracking-widest text-muted-foreground") {item.shortcut}

@@ -1,0 +1,6 @@
+// DropdownMenuRadioItem (decision 0691), one choice of a DropdownMenuRadioGroup (decision 0690); its content is its
+// label. The menu renders it; on its own it renders nothing.
+@props
+  value: string
+  disabled: boolean = false
+  ...attrs

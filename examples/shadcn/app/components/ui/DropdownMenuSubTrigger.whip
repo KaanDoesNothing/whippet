@@ -1,0 +1,4 @@
+// DropdownMenuSubTrigger (decision 0691), the item of a DropdownMenuSub that opens it; its content is its label.
+@props
+  disabled: boolean = false
+  ...attrs
