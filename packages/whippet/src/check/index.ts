@@ -3,7 +3,7 @@
  * and write `.d.whip.ts` declarations for TypeScript importers.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import ts from "typescript";
 import { analyze } from "../compiler/analyze";
 import type { Diagnostic } from "../compiler/diagnostics";
@@ -44,8 +44,20 @@ function sorted(diagnostics: readonly Diagnostic[]): Diagnostic[] {
   return [...diagnostics].sort((a, b) => a.span.start.offset - b.span.start.offset);
 }
 
+// Relative imports of components and Markdown. One of a file that does not exist would resolve to the `*.whip` and
+// `*.md` wildcards of whip-modules.d.ts, which TypeScript applies whenever resolution fails, and pass silently.
+const RELATIVE_COMPONENT = /^\.{1,2}\/.*\.(?:whip|md)$/;
+
+/** TS2307 for a relative `.whip` or `.md` import whose file is missing (decision 0875). */
+function missingImport(containingFile: string, specifier: string, span: Diagnostic["span"]): Diagnostic[] {
+  if (!RELATIVE_COMPONENT.test(specifier) || ts.sys.fileExists(resolve(dirname(containingFile), specifier))) return [];
+  const message = `Cannot find module '${specifier}' or its corresponding type declarations. (TS2307)`;
+  return [{ code: "WHIP5001", severity: "error", message, span }];
+}
+
 function whipReport(file: ShadowFile, program: ts.Program): FileReport {
-  const own = [...file.parseDiagnostics, ...analyze(file.tree, file.source, file.path)];
+  const missing = file.tree.imports.flatMap((node) => missingImport(file.path, node.source, node.span));
+  const own = [...file.parseDiagnostics, ...analyze(file.tree, file.source, file.path), ...missing];
   const sourceFile = program.getSourceFile(shadowPath(file.path));
   // A file that does not parse would only add follow-up type errors.
   const typed =
@@ -59,10 +71,25 @@ function whipReport(file: ShadowFile, program: ts.Program): FileReport {
 
 function tsReport(sourceFile: ts.SourceFile, program: ts.Program): FileReport {
   const diagnostics = [...program.getSyntacticDiagnostics(sourceFile), ...program.getSemanticDiagnostics(sourceFile)];
+  const missing = sourceFile.statements.flatMap((statement) => {
+    if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) return [];
+    const specifier = statement.moduleSpecifier;
+    if (specifier === undefined || !ts.isStringLiteral(specifier)) return [];
+    const start = specifier.getStart(sourceFile);
+    const at = {
+      start: ts.getLineAndCharacterOfPosition(sourceFile, start),
+      end: ts.getLineAndCharacterOfPosition(sourceFile, specifier.end),
+    };
+    const span = {
+      start: { line: at.start.line + 1, column: at.start.character + 1, offset: start },
+      end: { line: at.end.line + 1, column: at.end.character + 1, offset: specifier.end },
+    };
+    return missingImport(sourceFile.fileName, specifier.text, span);
+  });
   return {
     path: sourceFile.fileName,
     source: sourceFile.text,
-    diagnostics: sorted(diagnostics.map((d) => mapTsDiagnostic(d, sourceFile.text))),
+    diagnostics: sorted([...diagnostics.map((d) => mapTsDiagnostic(d, sourceFile.text)), ...missing]),
   };
 }
 
