@@ -25,10 +25,10 @@ Now `session.data` is typed in routes, `ctx.session.data` in `@route` and `@serv
 | Store | Where the data lives | Ending a session at once |
 | --- | --- | --- |
 | `"cookie"` (the default) | In the cookie, encrypted with AES-256-GCM. At most about 4 KB. | No. It is valid until it expires. |
-| `sqliteSessionStore(db)`, or your own store | On the server. The cookie holds only a random token; the database holds its SHA-256 hash. | Yes: delete the row. Signing a user out everywhere is one query. |
+| `sqliteSessionStore(db)`, `postgresSessionStore(db)`, or your own store | On the server. The cookie holds only a random token; the database holds its SHA-256 hash. | Yes: delete the row. Signing a user out everywhere is one query. |
 | `memorySessionStore()` | In the process's memory. Lost on restart, not shared between processes. | Yes |
 
-The cookie suits small apps without a database, where a session grants little. Use `sqliteSessionStore` for roles, admin areas and anything where losing access must take effect at once, and `memorySessionStore` for tests and development.
+The cookie suits small apps without a database, where a session grants little. Use `sqliteSessionStore` for roles, admin areas and anything where losing access must take effect at once, `postgresSessionStore` when several machines share one Postgres database, and `memorySessionStore` for tests and development.
 
 A server store needs one line in the config. The table `whippet_sessions` is created when missing:
 

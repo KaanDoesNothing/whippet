@@ -15,6 +15,7 @@
  */
 export { memorySessionStore } from "./memory";
 export { sqliteSessionStore, type SqliteSessionStoreOptions } from "./sqlite";
+export { postgresSessionStore, type PostgresDatabase, type PostgresSessionStoreOptions, type SqlTag } from "./postgres";
 
 /**
  * Types of the `session` option and of custom stores.

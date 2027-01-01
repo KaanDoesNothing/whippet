@@ -394,6 +394,28 @@ describe("scope", () => {
     expect((await read(await call(app, five, "GET", "/api/posts"))).total).toBe(1);
   });
 
+  test("scope and assign may be async, such as a lookup of what the user may see (decision 0895)", async () => {
+    const lookup = async (ctx: Parameters<NonNullable<BlueprintOptions["scope"]>>[0]) => {
+      await Bun.sleep(1);
+      return currentUser(ctx)?.id ?? "";
+    };
+    const { app } = makeApp(
+      {},
+      {
+        ...POSTS,
+        scope: async (ctx) => ({ authorId: await lookup(ctx) }),
+        assign: async (ctx) => ({ authorId: await lookup(ctx) }),
+      },
+    );
+    const six = await signUp(app, "Six");
+    const seven = await signUp(app, "Seven");
+    const post = await read(await call(app, six, "POST", "/api/posts", { title: "Async", status: "published" }));
+    expect((await read(await call(app, six, "GET", "/api/posts"))).total).toBe(1);
+    expect((await read(await call(app, seven, "GET", "/api/posts"))).total).toBe(0);
+    expect((await call(app, seven, "GET", `/api/posts/${String(post.id)}`)).status).toBe(404);
+    expect((await call(app, six, "PATCH", `/api/posts/${String(post.id)}`, { title: "Changed" })).status).toBe(200);
+  });
+
   test("a scope that throws Unauthorized or fails is answered in JSON", async () => {
     const { app } = makeApp(
       { production: true, site: { url: "https://example.com" }, onError: () => undefined },

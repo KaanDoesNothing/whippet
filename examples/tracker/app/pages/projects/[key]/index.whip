@@ -1,5 +1,4 @@
-@import { can } from "whippet-lang/accounts"
-@import { allowed } from "../../../access"
+@import { authorize, can } from "whippet-lang/accounts"
 @import { localePath, t } from "whippet-lang/i18n"
 @import IssueList from "../../../components/IssueList.whip"
 @import Labels from "../../../components/Labels.whip"
@@ -12,7 +11,7 @@
 @route
   params: t.Object({ key: t.String({ pattern: "^[A-Za-z][A-Za-z0-9]{1,9}$" }) })
   query: t.Object({ q: t.Optional(t.String({ maxLength: 100 })), status: t.Optional(t.UnionEnum(["open", "closed", "all"])) })
-  load project = allowed(ctx, "projects.view", (await projectByKey(params.key)) ?? notFound())
+  load project = authorize(ctx, "projects.view", (await projectByKey(params.key)) ?? notFound())
   load team = await teamById(project.teamId)
   load title = `${project.key} · ${project.name}`
 

@@ -1,0 +1,9 @@
+@import { can } from "../../../../src/accounts/index"
+
+@route
+  load team = { teamId: 1 }
+
+@if can("teams.manage", team)
+  p Manages the team.
+@else
+  p Reads the team.

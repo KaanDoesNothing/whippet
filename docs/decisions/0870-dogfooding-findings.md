@@ -48,6 +48,9 @@ so a rule sees it in the row. The docs' sample only shows a role on the user.
 cached on `ctx`, whose result every rule receives as a third argument; a blueprint `scope` may return a promise. Rules
 stay synchronous, so templates keep calling `can()`.
 
+**Done** in [0895](0895-policies-load-per-request.md), with `policyData` and `loadPolicies`; the tracker's copies
+(`data.teams`, `issues.teamId`) are gone.
+
 ### 2. No Postgres account and session stores (medium)
 
 With `DATABASE_URL=postgres://...` the tracker's models live in Postgres (tested against `postgres:16`), but accounts,
@@ -56,6 +59,8 @@ SQLite notifications table. An app on several machines cannot share them.
 
 **Proposal:** `postgresAccountStore(db)` and `postgresSessionStore(db)` taking a `defineData` Postgres object, and
 `notifications.database` accepting the same.
+
+**Done** for accounts and sessions in [0896](0896-postgres-account-and-session-stores.md); notifications stay open.
 
 ### 3. `@route` has no guard, so a check is a load nobody reads (medium)
 
@@ -66,6 +71,9 @@ record (`app/access.ts`).
 **Proposal (API):** `authorize` returns its subject (`void` to `T`, not breaking), so
 `load project = authorize(ctx, "projects.view", (await find(key)) ?? notFound())` reads naturally.
 **Proposal (syntax, for the user to decide):** `guard` lines in `@route`, as in `@server`.
+
+The API half is **done** in [0895](0895-policies-load-per-request.md): `authorize` answers its subject, and the
+tracker's `allowed` wrapper is gone. The `guard` line is still for the user to decide.
 
 ### 4. Blueprint `create` cannot fill derived values (medium)
 

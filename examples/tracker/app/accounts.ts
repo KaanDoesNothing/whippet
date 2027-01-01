@@ -1,16 +1,19 @@
 /**
- * Accounts: the built-in sign-up, sign-in, email confirmation and password reset pages, with users in the SQLite
- * file. Each account gets a `people` row (its public name and email) when it signs up, so lists load names with
- * `with("author")`. The account's `data.teams` mirrors its memberships, because authorization rules are synchronous
- * and read only the stored user (see app/policies.ts and app/teams.ts).
+ * Accounts: the built-in sign-up, sign-in, email confirmation and password reset pages, with users next to the
+ * models: in the SQLite file, or in Postgres with a `postgres://` `DATABASE_URL`. Each account gets a `people` row
+ * (its public name and email) when it signs up, so lists load names with `with("author")`. Roles are not on the
+ * account: they live in the members table, which the policies load (app/policies.ts).
  */
-import { sqliteAccountStore, type AccountsOptions, type AccountUser } from "whippet-lang/accounts";
-import { database } from "./db";
-import db from "./db";
-import type { Role } from "./models";
+import {
+  postgresAccountStore,
+  sqliteAccountStore,
+  type AccountsOptions,
+  type AccountUser,
+} from "whippet-lang/accounts";
+import db, { database } from "./db";
 
-/** The store, kept here so membership changes can update `data.teams`. */
-export const accountStore = sqliteAccountStore(database);
+/** The store, kept here for the seeder. */
+export const accountStore = db.dialect === "postgres" ? postgresAccountStore(db) : sqliteAccountStore(database);
 
 /** The public row of an account, created on its first sign-up or sign-in. */
 export async function ensurePerson(user: Pick<AccountUser, "id" | "name" | "email">): Promise<void> {
@@ -40,15 +43,3 @@ export const accounts: AccountsOptions = {
     },
   },
 };
-
-/** The roles an account holds, by team id, from `data.teams`. */
-export function rolesOf(user: AccountUser | null): Readonly<Record<string, Role>> {
-  const teams = user?.data.teams;
-  if (typeof teams !== "object" || teams === null) return {};
-  const roles: Record<string, Role> = {};
-  for (const team of Object.keys(teams)) {
-    const role: unknown = Reflect.get(teams, team);
-    if (role === "owner" || role === "member" || role === "viewer") roles[team] = role;
-  }
-  return roles;
-}

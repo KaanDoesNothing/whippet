@@ -1,4 +1,4 @@
-@import { allowed } from "../../access"
+@import { authorize } from "whippet-lang/accounts"
 @import { localePath, t } from "whippet-lang/i18n"
 @import CommentThread from "../../components/CommentThread.whip"
 @import IssueEditor from "../../components/IssueEditor.whip"
@@ -9,7 +9,7 @@
 @route
   params: t.Object({ ref: t.String({ pattern: "^[A-Za-z][A-Za-z0-9]{1,9}-[0-9]{1,9}$" }) })
   load project = (await projectByKey(params.ref.split("-")[0] ?? "")) ?? notFound()
-  load issue = allowed(ctx, "issues.show", (await findIssue(project, Number(params.ref.split("-")[1]))) ?? notFound())
+  load issue = authorize(ctx, "issues.show", (await findIssue(project, Number(params.ref.split("-")[1]))) ?? notFound())
   load title = `${project.key}-${issue.number} ${issue.title}`
   load description = issue.body.slice(0, 160)
 

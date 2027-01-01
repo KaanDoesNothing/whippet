@@ -22,8 +22,8 @@ export interface StoredSession {
 }
 
 /**
- * A server-side session store: `sqliteSessionStore(db)`, `memorySessionStore()`, or your own. Keys are the SHA-256 hash of the
- * cookie's random token (base64url), never the token itself, so reading the store does not reveal sessions
+ * A server-side session store: `sqliteSessionStore(db)`, `postgresSessionStore(db)`, `memorySessionStore()`, or
+ * your own. Keys are the SHA-256 hash of the cookie's random token (base64url), never the token itself, so reading the store does not reveal sessions
  * anyone could use. Methods may be synchronous or return promises.
  *
  * @example
@@ -52,8 +52,8 @@ export interface SessionStore {
 export interface SessionOptions {
   /**
    * Where sessions live. `"cookie"` (the default) keeps the data in an AES-256-GCM encrypted cookie of at most
-   * about 4 KB that cannot be revoked before it expires. A {@link SessionStore} keeps it on the server; the cookie
-   * then holds only a random token.
+   * about 4 KB that cannot be revoked before it expires. A {@link SessionStore} (`sqliteSessionStore(db)`,
+   * `postgresSessionStore(db)` or your own) keeps it on the server; the cookie then holds only a random token.
    */
   readonly store?: "cookie" | SessionStore;
   /** How long a session lasts: seconds, or a string such as `"8h"`. Defaults to `"8h"`. */

@@ -33,7 +33,7 @@ This config sets the core options, most to their defaults. The [configuration re
 | Option | Default | What it does |
 | --- | --- | --- |
 | `secret` | required | At least 32 bytes, or an array of keys. The first key signs and encrypts; every key verifies and decrypts. A short or missing key stops the server from starting. Whippet never makes one up, because a generated key would sign everyone out on every restart. |
-| `session` | off | Turns sessions on. `{}` is an encrypted cookie for 8 hours. Fields: `store` (`"cookie"`, `sqliteSessionStore(db)`, `memorySessionStore()` or your own), `maxAge` (seconds or `"8h"`), `rolling` (`false`) and `cookieName` (`"whippet_session"`). See [sessions and sign-in](/guides/sessions). |
+| `session` | off | Turns sessions on. `{}` is an encrypted cookie for 8 hours. Fields: `store` (`"cookie"`, `sqliteSessionStore(db)`, `postgresSessionStore(db)`, `memorySessionStore()` or your own), `maxAge` (seconds or `"8h"`), `rolling` (`false`) and `cookieName` (`"whippet_session"`). See [sessions and sign-in](/guides/sessions). |
 | `auth.loginPath` | `"/login"` | Where `requireSession` and `requireRole` send signed-out visitors. Checked at startup. |
 | `crossSite` | on | The check that refuses cross-site POST, PUT, PATCH and DELETE requests. `allowOrigins` lists other origins whose pages may send them, such as `"https://admin.example.com"` (origins only, no paths). `skip(request)` exempts requests, such as webhooks that are signed by their sender. `false` turns the check off. |
 | `pages` | `"app/pages"` when it exists | The folder of file routes. It must be named `pages`. See [pages and routing](/guides/routing). |

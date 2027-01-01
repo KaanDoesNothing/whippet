@@ -1,11 +1,13 @@
 /**
  * Authorization (decision 0565): gates for single abilities, policies for the actions on one kind of thing, and
  * `can` / `authorize` to check them in guards, actions, server routes and templates. Checks are synchronous, so a
- * template can call `can(ctx, "update", post)` in an `@if`; load what a rule needs before checking.
+ * template can call `can(ctx, "update", post)` in an `@if`. What a rule needs from the database comes from the
+ * policy's `load`, which the plugin runs once per request before anything checks (decision 0895).
  */
 import { Forbidden } from "../server/forbidden";
+import { clearLoaders, loadedValue, registerLoader, runLoaders, type Loader } from "./policy-data";
 import { authState, scopedContext } from "./runtime";
-import type { AccountUser } from "./types";
+import type { AccountUser, MaybePromise } from "./types";
 
 /**
  * A gate made by {@link defineGate}: pass it to `can` for typed arguments, or use its name.
@@ -23,24 +25,29 @@ export interface Gate<Args extends readonly unknown[]> {
 
 /**
  * The rules of a policy: one function per action, and optionally `before` (answer `true` or `false` to decide
- * for every action, such as for admins, or `undefined` to go on) and `matches` (which subjects it is for).
+ * for every action, such as for admins, or `undefined` to go on), `matches` (which subjects it is for) and `load`
+ * (what the rules need from the database, such as the user's roles: run once per request, before the first check,
+ * and passed to every rule as its third argument). Rules are synchronous; `load` may be async.
  *
  * @example
  * ```ts
- * const rules: PolicyRules<Post> = {
+ * const rules: PolicyRules<Post, Set<number>> = {
  *   matches: (value): value is Post => typeof value === "object" && value !== null && "authorId" in value,
+ *   load: async (user) => new Set(await editableBlogs(user.id)),
  *   view: () => true,
- *   update: (user, post) => post.authorId === user.id,
+ *   update: (user, post: Post, blogs: Set<number>) => post.authorId === user.id || blogs.has(post.blogId),
  * };
  * ```
  */
-export interface PolicyRules<Subject> {
+export interface PolicyRules<Subject, Loaded = undefined> {
   readonly matches?: (value: unknown) => value is Subject;
-  readonly before?: (user: AccountUser, action: string) => boolean | undefined;
+  readonly load?: (user: AccountUser, ctx: object) => MaybePromise<Loaded>;
+  readonly before?: (user: AccountUser, action: string, loaded: Loaded) => boolean | undefined;
   readonly [action: string]:
-    | ((user: AccountUser, subject: Subject) => boolean)
+    | ((user: AccountUser, subject: Subject, loaded: Loaded) => boolean)
     | ((value: unknown) => value is Subject)
-    | ((user: AccountUser, action: string) => boolean | undefined)
+    | ((user: AccountUser, ctx: object) => MaybePromise<Loaded>)
+    | ((user: AccountUser, action: string, loaded: Loaded) => boolean | undefined)
     | undefined;
 }
 
@@ -52,14 +59,17 @@ export interface PolicyRules<Subject> {
  * posts.name; // "posts"
  * ```
  */
-export interface Policy<Subject> {
+export interface Policy<Subject, Loaded = undefined> {
   readonly kind: "policy";
   readonly name: string;
-  readonly rules: PolicyRules<Subject>;
+  readonly rules: PolicyRules<Subject, Loaded>;
 }
 
+/** A policy as the registry keeps it: without its subject and load types. */
+type StoredPolicy = Policy<never, unknown>;
+
 const gates = new Map<string, Gate<readonly never[]>>();
-const policies = new Map<string, Policy<never>>();
+const policies = new Map<string, StoredPolicy>();
 
 /**
  * Defines a gate: one named ability and the rule that decides it. Guests are always refused, so the rule always
@@ -88,6 +98,8 @@ export function defineGate<Args extends readonly unknown[]>(
 /**
  * Defines a policy: the actions on one kind of thing (`view`, `update`, `delete`, or any name). `can(ctx,
  * "update", post)` finds the policy whose `matches` accepts `post`; `can(ctx, "posts.update", post)` names it.
+ * With `load`, the plugin runs it once per request of a signed-in user, before the page, action or route, and
+ * every rule receives its result; policies that share one `load` function share one call.
  *
  * @example
  * ```ts
@@ -100,30 +112,68 @@ export function defineGate<Args extends readonly unknown[]>(
  *   update: (user, post) => post.authorId === user.id,
  *   delete: (user, post) => post.authorId === user.id,
  * });
+ *
+ * // Roles in a table: loaded once per request, read by every rule.
+ * export const projects = definePolicy<Project, Roles>("projects", {
+ *   matches: isProject,
+ *   load: (user) => rolesOf(user.id),
+ *   view: (user, project: Project, roles: Roles) => roles.has(project.teamId),
+ * });
  * ```
  */
-export function definePolicy<Subject>(name: string, rules: PolicyRules<Subject>): Policy<Subject> {
+export function definePolicy<Subject, Loaded = undefined>(
+  name: string,
+  rules: PolicyRules<Subject, Loaded>,
+): Policy<Subject, Loaded> {
   if (!/^[\w-]{1,64}$/.test(name)) {
     throw new TypeError(`definePolicy(name): ${JSON.stringify(name)} must be letters, digits, "-" or "_".`);
   }
-  const policy: Policy<Subject> = Object.freeze({ kind: "policy", name, rules });
-  // Stored without its subject type; `can` checks the subject with `matches` before calling a rule.
-  policies.set(name, policy as unknown as Policy<never>);
+  if (rules.load !== undefined && typeof rules.load !== "function") {
+    throw new TypeError(`definePolicy("${name}", { load }): load must be a function of the user and the context.`);
+  }
+  const policy: Policy<Subject, Loaded> = Object.freeze({ kind: "policy", name, rules });
+  // Stored without its subject and load types; `can` checks the subject with `matches` before calling a rule.
+  policies.set(name, policy as unknown as StoredPolicy);
+  registerLoader(name, rules.load);
   return policy;
 }
 
-/** Calls one policy rule; a missing rule refuses. */
-function policyAllows(policy: Policy<never>, action: string, user: AccountUser, subject: unknown): boolean {
-  const before = policy.rules.before?.(user, action);
-  if (before !== undefined) return before;
-  if (action === "matches" || action === "before") return false;
-  const rule = policy.rules[action];
-  if (typeof rule !== "function") return false;
-  // An action rule takes the user and the subject; `matches` and `before` are excluded above.
-  return (rule as (user: AccountUser, subject: unknown) => boolean)(user, subject);
+/** The answer of a rule: only `true` allows. A promise means an async rule, which must never allow by being truthy. */
+function answer(result: unknown, what: string): boolean {
+  if (typeof result === "object" && result !== null && typeof Reflect.get(result, "then") === "function") {
+    throw new TypeError(
+      `${what} returned a promise. Rules are synchronous so templates can check them: read what they need in the policy's load.`,
+    );
+  }
+  return result === true;
 }
 
-function findPolicy(subject: unknown): Policy<never> | undefined {
+/** What the policy's load answered for this request; it must have run. */
+function loadedFor(policy: StoredPolicy, ctx: object | undefined, user: AccountUser): unknown {
+  const load: Loader | undefined = policy.rules.load;
+  if (load === undefined) return undefined;
+  const loaded = ctx === undefined ? { found: false, value: undefined } : loadedValue(ctx, user, load);
+  if (!loaded.found) {
+    throw new Error(
+      `The "${policy.name}" policy's load has not run for this request. Define policies in a module whippet.config.ts imports, so they exist before the first request; outside a request, call await loadPolicies(ctx) first.`,
+    );
+  }
+  return loaded.value;
+}
+
+/** Calls one policy rule; a missing rule refuses. */
+function policyAllows(policy: StoredPolicy, action: string, user: AccountUser, subject: unknown, loaded: unknown) {
+  const before = policy.rules.before?.(user, action, loaded);
+  if (before !== undefined) return answer(before, `The "${policy.name}" policy's before`);
+  if (action === "matches" || action === "before" || action === "load") return false;
+  const rule = policy.rules[action];
+  if (typeof rule !== "function") return false;
+  // An action rule takes the user, the subject and what the policy loaded; the other keys are excluded above.
+  const result = (rule as (user: AccountUser, subject: unknown, loaded: unknown) => unknown)(user, subject, loaded);
+  return answer(result, `The "${policy.name}.${action}" rule`);
+}
+
+function findPolicy(subject: unknown): StoredPolicy | undefined {
   for (const policy of policies.values()) if (policy.rules.matches?.(subject) === true) return policy;
   return undefined;
 }
@@ -154,8 +204,8 @@ function check(ctx: object | undefined, ability: Ability, args: readonly unknown
   const gate = typeof ability === "string" ? gates.get(ability) : ability;
   if (gate !== undefined) {
     // A gate accepts whatever arguments its definition declared; they come from the caller.
-    const rule = gate.check as (user: AccountUser, ...rest: readonly unknown[]) => boolean;
-    return scoped(state.scopes, gate.name) && rule(user, ...args);
+    const rule = gate.check as (user: AccountUser, ...rest: readonly unknown[]) => unknown;
+    return scoped(state.scopes, gate.name) && answer(rule(user, ...args), `The "${gate.name}" gate`);
   }
   const name = ability as string; // not a gate, so a name
   const dot = name.indexOf(".");
@@ -164,7 +214,8 @@ function check(ctx: object | undefined, ability: Ability, args: readonly unknown
   if (policy === undefined) return false;
   const action = dot === -1 ? name : name.slice(dot + 1);
   if (policy.rules.matches !== undefined && subject !== undefined && !policy.rules.matches(subject)) return false;
-  return scoped(state.scopes, `${policy.name}.${action}`) && policyAllows(policy, action, user, subject);
+  if (!scoped(state.scopes, `${policy.name}.${action}`)) return false;
+  return policyAllows(policy, action, user, subject, loadedFor(policy, ctx, user));
 }
 
 /**
@@ -197,26 +248,36 @@ function scoped(scopes: readonly string[] | null, name: string): boolean {
   return scopes === null || scopes.includes(name) || scopes.includes("*");
 }
 
+/** The first argument of a gate, which `authorize` answers. */
+type FirstOf<Args extends readonly unknown[]> = Args extends readonly [infer First, ...unknown[]] ? First : undefined;
+
 /**
  * Like {@link can}, but throws `Forbidden` (answered with 403) when refused, so a guard, an action or a server
- * route stops there.
+ * route stops there. Answers its subject (the first argument after the ability), so a `@route` load checks and
+ * keeps the record in one line.
  *
  * @example
  * ```ts
  * export async function PATCH({ ctx, params }: ApiContext) {
- *   const post = findPost(params.id) ?? notFound();
- *   authorize(ctx, "update", post);
- *   // �
+ *   const post = authorize(ctx, "update", (await findPost(params.id)) ?? notFound());
+ *   // post is the record, and the user may update it
  * }
  * ```
  */
-export function authorize<Args extends readonly unknown[]>(ctx: object, ability: Gate<Args>, ...args: Args): void;
-export function authorize(ctx: object, ability: string, ...args: readonly unknown[]): void;
-export function authorize<Args extends readonly unknown[]>(ability: Gate<Args>, ...args: Args): void;
-export function authorize(ability: string, ...args: readonly unknown[]): void;
-export function authorize(first: unknown, ...rest: readonly unknown[]): void {
+export function authorize<Args extends readonly unknown[]>(
+  ctx: object,
+  ability: Gate<Args>,
+  ...args: Args
+): FirstOf<Args>;
+export function authorize<T>(ctx: object, ability: string, subject: T, ...rest: readonly unknown[]): T;
+export function authorize(ctx: object, ability: string): undefined;
+export function authorize<Args extends readonly unknown[]>(ability: Gate<Args>, ...args: Args): FirstOf<Args>;
+export function authorize<T>(ability: string, subject: T, ...rest: readonly unknown[]): T;
+export function authorize(ability: string): undefined;
+export function authorize(first: unknown, ...rest: readonly unknown[]): unknown {
   const { ctx, ability, args } = split(first, rest);
   if (!check(ctx, ability, args)) throw new Forbidden();
+  return args[0];
 }
 
 /**
@@ -230,4 +291,38 @@ export function authorize(first: unknown, ...rest: readonly unknown[]): void {
 export function resetAuthorization(): void {
   gates.clear();
   policies.clear();
+  clearLoaders();
+}
+
+/**
+ * Runs every policy's `load` again for the request's user. The plugin runs them once per request, before the page,
+ * action or route; call this when the same request changed what they load (a new role) and checks again, or for a
+ * context the plugin did not prepare. Guests load nothing.
+ *
+ * @example
+ * ```ts
+ * await db.members.insert({ teamId: team.id, userId: user.id, role: "owner" });
+ * await loadPolicies(ctx);
+ * authorize(ctx, "teams.manage", team);
+ * ```
+ */
+export async function loadPolicies(ctx: object): Promise<void> {
+  const user = authState(ctx).user;
+  if (user !== null) await runLoaders(ctx, user, true);
+}
+
+/**
+ * What a policy's `load` answered for this request, such as the roles its rules read: for a blueprint's `scope`
+ * or a template that shows them. `undefined` for guests and for a policy without `load`.
+ *
+ * @example
+ * ```ts
+ * scope: (ctx) => ({ teamId: [...(policyData(ctx, issues)?.keys() ?? [])] }),
+ * ```
+ */
+export function policyData<Subject, Loaded>(ctx: object, policy: Policy<Subject, Loaded>): Loaded | undefined {
+  const user = authState(ctx).user;
+  if (user === null || policy.rules.load === undefined) return undefined;
+  // The value this policy's own `load` answered, kept untyped next to the others.
+  return loadedFor(policy as unknown as StoredPolicy, ctx, user) as Loaded;
 }

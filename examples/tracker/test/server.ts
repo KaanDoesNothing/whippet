@@ -39,6 +39,9 @@ export async function startTracker(): Promise<TrackerServer> {
   const app = await createApp(await loadConfig(root), { root, dev: true });
   const { default: db } = await import("../app/db");
   const { default: seed } = await import("../app/db/seed");
+  // With a Postgres DATABASE_URL (a database the test may empty), the models' tables start empty and migrated;
+  // the accounts and sessions tables are the stores' own, and the seeder reuses the demo accounts in them.
+  if (db.dialect === "postgres") await db.fresh();
   await seed(db);
   app.listen({ port: 0, hostname: "127.0.0.1" });
   return {

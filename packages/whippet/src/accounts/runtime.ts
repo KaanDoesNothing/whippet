@@ -26,6 +26,7 @@ import {
 } from "./hooks";
 import type { AccountsConfig } from "./options";
 import type { AuthProvider, Notice, ProviderResult, ProviderTools } from "./providers";
+import { runLoaders } from "./policy-data";
 import { normalizeEmail } from "./store";
 import { codeKey, hashCode, hashToken, newToken, sameSecret } from "./tokens";
 import type { AccountUser, MaybePromise, TokenKind, TokenRecord } from "./types";
@@ -349,6 +350,9 @@ export function createAccounts(config: AccountsConfig, env: AccountsEnvironment)
       state.via = "session";
       state.scopes = null;
     }
+    // Signed in during this request: what the policies load is this user's now (decision 0895).
+    const loading = runLoaders(ctx, user);
+    if (loading !== undefined) await loading;
   };
 
   /** Ends every session and remembered device of `user`: their `authVersion` goes up. */
@@ -512,6 +516,41 @@ export function createAccounts(config: AccountsConfig, env: AccountsEnvironment)
     };
   };
 
+  /** Works out who the request is from: its session, a remembered device, or an API token under `/api`. */
+  const identify = async (
+    ctx: ResolvedContext,
+    request: Request,
+    cookies: CookieAccess,
+    address: string,
+  ): Promise<void> => {
+    requests.set(request, { ctx, cookies, address });
+    const state: AuthState = { user: null, via: null, scopes: null, api: isApiPath(new URL(request.url).pathname) };
+    states.set(ctx, state);
+    const data = ctx.session.data;
+    if (data !== null) {
+      const id: unknown = Reflect.get(data, "userId");
+      const version: unknown = Reflect.get(data, "authVersion");
+      if (typeof version !== "number" || typeof id !== "string") return; // a session the app wrote itself
+      const user = await store.findUserById(id);
+      // A custom store that reuses the id of a deleted account would otherwise hand its leftover sessions to
+      // the next account with that id: that account was created later (decision 0818).
+      if (user?.authVersion === version && Reflect.get(data, "userCreatedAt") === user.createdAt) {
+        state.user = user;
+        state.via = "session";
+        return;
+      }
+      // Signed out everywhere, password changed, deleted, or another account under the same id: it ends now.
+      await ctx.session.clear();
+    }
+    const remembered = config.rememberFor === null ? undefined : cookies.get(rememberName);
+    if (remembered !== undefined && remembered !== "") {
+      await resumeRemembered(ctx, cookies, remembered);
+      if (state.user !== null) return;
+    }
+    const header = request.headers.get("authorization");
+    if (state.api && header !== null) await resumeToken(state, header);
+  };
+
   return {
     config,
     rememberName,
@@ -525,34 +564,13 @@ export function createAccounts(config: AccountsConfig, env: AccountsEnvironment)
       while (pending.size > 0) await Promise.all([...pending]);
     },
 
-    /** Works out who the request is from; the plugin calls it once per request. */
+    /** Works out who the request is from, then what the policies load; the plugin calls it once per request. */
     async attach(ctx: ResolvedContext, request: Request, cookies: CookieAccess, address: string): Promise<void> {
-      requests.set(request, { ctx, cookies, address });
-      const state: AuthState = { user: null, via: null, scopes: null, api: isApiPath(new URL(request.url).pathname) };
-      states.set(ctx, state);
-      const data = ctx.session.data;
-      if (data !== null) {
-        const id: unknown = Reflect.get(data, "userId");
-        const version: unknown = Reflect.get(data, "authVersion");
-        if (typeof version !== "number" || typeof id !== "string") return; // a session the app wrote itself
-        const user = await store.findUserById(id);
-        // A custom store that reuses the id of a deleted account would otherwise hand its leftover sessions to
-        // the next account with that id: that account was created later (decision 0818).
-        if (user?.authVersion === version && Reflect.get(data, "userCreatedAt") === user.createdAt) {
-          state.user = user;
-          state.via = "session";
-          return;
-        }
-        // Signed out everywhere, password changed, deleted, or another account under the same id: it ends now.
-        await ctx.session.clear();
-      }
-      const remembered = config.rememberFor === null ? undefined : cookies.get(rememberName);
-      if (remembered !== undefined && remembered !== "") {
-        await resumeRemembered(ctx, cookies, remembered);
-        if (state.user !== null) return;
-      }
-      const header = request.headers.get("authorization");
-      if (state.api && header !== null) await resumeToken(state, header);
+      await identify(ctx, request, cookies, address);
+      const user = authState(ctx).user;
+      // Without a policy that loads nothing is awaited, so sync policies cost a request nothing (decision 0895).
+      const loading = user === null ? undefined : runLoaders(ctx, user);
+      if (loading !== undefined) await loading;
     },
 
     /** Counts an attempt; the number of seconds to wait when over the limit, else 0. */

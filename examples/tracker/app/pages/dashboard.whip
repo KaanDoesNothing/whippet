@@ -1,6 +1,6 @@
-@import { requireUser } from "whippet-lang/accounts"
+@import { policyData, requireUser } from "whippet-lang/accounts"
 @import { t, translate } from "whippet-lang/i18n"
-@import { rolesOf } from "../accounts"
+@import { projectsPolicy } from "../policies"
 @import CountTable from "../components/CountTable.whip"
 @import Skeleton from "../components/ui/Skeleton.whip"
 @import { activePeople, openByProject, priorities, quickStats } from "../stats"
@@ -9,11 +9,12 @@
 // they finish. ctx.signal stops them when the visitor leaves.
 @route
   load me = requireUser(ctx)
-  load teamIds = Object.keys(rolesOf(me)).map(Number)
-  load quick = await quickStats(teamIds, me.id, ctx.signal)
-  load byProject = defer(openByProject(teamIds, ctx.signal))
-  load byPriority = defer(priorities(teamIds, ctx.signal))
-  load people = defer(activePeople(teamIds, ctx.signal))
+  // The projects of the visitor's teams: what the policies loaded for this request, no second query.
+  load projectIds = [...(policyData(ctx, projectsPolicy)?.projectTeams.keys() ?? [])]
+  load quick = await quickStats(projectIds, me.id, ctx.signal)
+  load byProject = defer(openByProject(projectIds, ctx.signal))
+  load byPriority = defer(priorities(projectIds, ctx.signal))
+  load people = defer(activePeople(projectIds, ctx.signal))
   load title = translate("dashboard.title")
 
 div(class="grid gap-6")

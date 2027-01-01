@@ -23,12 +23,12 @@
   issueId: number
 
 @server
-  guard authorize(ctx, "issues.show", (await issueById(issueId)) ?? { teamId: 0, number: 0, authorId: "" })
+  guard authorize(ctx, "issues.show", (await issueById(issueId)) ?? { projectId: 0, number: 0, authorId: "" })
   listen `issue:${issueId}`
   state editing = false
   state title: t.String({ maxLength: 200 }) = ""
   state body: t.String({ maxLength: 20000 }) = ""
-  load row = (await issueById(issueId)) ?? { projectId: 0, teamId: 0, number: 0, authorId: "" }
+  load row = (await issueById(issueId)) ?? { projectId: 0, number: 0, authorId: "" }
   load project = (await projectById(row.projectId)) ?? { id: 0, key: "", name: "", teamId: 0 }
   load issue = await findIssue(project, row.number)
   load labels = await labelsOf(project.id)
@@ -61,7 +61,7 @@
 
   action assign(userId: t.String({ maxLength: 64 }))
     const current = await writable(ctx, issueId)
-    const members = await membersOf(current.teamId)
+    const members = await membersOf((await projectById(current.projectId))?.teamId ?? 0)
     const assigneeId = members.some((member) => member.userId === userId) ? userId : null
     await updateIssue(current, requireUser(ctx).id, { assigneeId })
 

@@ -19,11 +19,12 @@
  * ```
  */
 export { currentUser, requireUser, type RequireUserOptions } from "./user";
-export { authorize, can, defineGate, definePolicy, resetAuthorization } from "./authorize";
+export { authorize, can, defineGate, definePolicy, loadPolicies, policyData, resetAuthorization } from "./authorize";
 export type { Gate, Policy, PolicyRules } from "./authorize";
 export { defineAuthProvider, emailCode, magicLink } from "./providers";
 export type { AuthProvider, Notice, ProviderField, ProviderInput, ProviderResult, ProviderTools } from "./providers";
 export { memoryAccountStore, normalizeEmail, sqliteAccountStore, type SeedUser } from "./store";
+export { postgresAccountStore } from "./postgres";
 export type { AccountStore, AccountUser, MaybePromise, NewUser, TokenKind, TokenRecord, UserPatch } from "./types";
 export type {
   AccountsEvent,
