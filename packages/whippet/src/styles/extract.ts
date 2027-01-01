@@ -106,6 +106,6 @@ export async function extractStyles(options: ExtractOptions): Promise<number> {
   const dir = join(options.outdir, relative(options.root, pluginRoot), STYLES_DIR);
   await mkdir(dir, { recursive: true });
   for (const [name, css] of files) await writeFile(join(dir, name), css);
-  await writeFile(join(dir, MANIFEST), `${JSON.stringify({ pages: manifest }, null, 2)}\n`);
+  await writeFile(join(dir, MANIFEST), `${JSON.stringify({ pages: manifest, shared }, null, 2)}\n`);
   return files.size;
 }

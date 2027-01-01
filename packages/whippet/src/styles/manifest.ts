@@ -21,6 +21,11 @@ export const MANIFEST = "manifest.json";
  */
 export interface StyleManifest {
   readonly pages: Readonly<Record<string, readonly string[]>>;
+  /**
+   * The stylesheets every page shares, such as Tailwind's: what a page outside `app/pages` links, such as the
+   * accounts pages (decision 0878). Missing in manifests of older builds.
+   */
+  readonly shared?: readonly string[];
 }
 
 /**
@@ -51,11 +56,11 @@ export async function readManifest(root: string): Promise<StyleManifest | null> 
   if (typeof data !== "object" || data === null) return null;
   const pages: unknown = Reflect.get(data, "pages");
   if (typeof pages !== "object" || pages === null) return null;
-  const valid = Object.entries(pages).filter(
-    (entry): entry is [string, string[]] =>
-      Array.isArray(entry[1]) && entry[1].every((name) => typeof name === "string" && /^[a-f0-9]+\.css$/.test(name)),
-  );
-  return { pages: Object.fromEntries(valid) };
+  const sheets = (value: unknown): value is string[] =>
+    Array.isArray(value) && value.every((name) => typeof name === "string" && /^[a-f0-9]+\.css$/.test(name));
+  const valid = Object.entries(pages).filter((entry): entry is [string, string[]] => sheets(entry[1]));
+  const shared: unknown = Reflect.get(data, "shared");
+  return { pages: Object.fromEntries(valid), ...(sheets(shared) ? { shared } : {}) };
 }
 
 /**
