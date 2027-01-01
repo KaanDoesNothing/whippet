@@ -1,0 +1,34 @@
+@import { colorMode } from "whippet-lang/client"
+@import { t } from "whippet-lang/i18n"
+@import DropdownMenu from "./ui/DropdownMenu.whip"
+@import DropdownMenuItem from "./ui/DropdownMenuItem.whip"
+@import DropdownMenuLabel from "./ui/DropdownMenuLabel.whip"
+@import DropdownMenuSeparator from "./ui/DropdownMenuSeparator.whip"
+@import DropdownMenuSub from "./ui/DropdownMenuSub.whip"
+@import DropdownMenuSubTrigger from "./ui/DropdownMenuSubTrigger.whip"
+@import DropdownMenuSubContent from "./ui/DropdownMenuSubContent.whip"
+
+// The signed-in visitor's menu: settings, the colour mode in a submenu, and signing out, which posts the hidden
+// form next to the menu (a menu item cannot be a form's button).
+@props
+  name: string
+  settings: string
+  signOut: string
+
+@client
+  store colorMode
+
+div(class="flex items-center")
+  DropdownMenu(id="account-menu" label={name} align="end" variant="ghost")
+    DropdownMenuLabel {t("nav.account")}
+    DropdownMenuItem(href={settings}) {t("nav.settings")}
+    DropdownMenuSeparator
+    DropdownMenuSub
+      DropdownMenuSubTrigger {t("nav.theme")}
+      DropdownMenuSubContent
+        DropdownMenuItem(value="light" on:select={colorMode.preference = "light"}) {t("nav.light")}
+        DropdownMenuItem(value="dark" on:select={colorMode.preference = "dark"}) {t("nav.dark")}
+        DropdownMenuItem(value="system" on:select={colorMode.preference = "system"}) {t("nav.system")}
+    DropdownMenuSeparator
+    DropdownMenuItem(value="sign-out" on:select={document.forms.namedItem("sign-out")?.requestSubmit()}) {t("nav.signOut")}
+  form(name="sign-out" method="post" action={signOut} hidden)

@@ -26,7 +26,7 @@ You need Bun 1.4.5 or later. Make a folder for the app next to a checkout of the
 
 A component is one file. In the `hello` folder, save this as `views/Hello.whip`:
 
-::Sample(name="start/Hello")
+::Sample(name="start/views/Hello")
 
 Let Bun import .whip files with a preload in `bunfig.toml`:
 
@@ -42,7 +42,7 @@ Start it with a random secret:
 
 Rendered with its default props, the component returns this HTML. The route above passes Ada instead of world:
 
-::Output(name="start/Hello")
+::Output(name="start/views/Hello")
 
 ## Next
 

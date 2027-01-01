@@ -1,0 +1,33 @@
+@import type { ElementTag } from "whippet-lang/ui"
+@import { buttonVariants, type ButtonSize, type ButtonVariant } from "./button-variants"
+
+// Button (decision 0655), shadcn/ui's button. With `href` it is a link that looks like a button; `as` renders any
+// other element (decision 0673), as shadcn/ui's `asChild` does, such as `as="label"` around a file input or
+// `as="span"` inside another control. Other attributes, such as `name`, `aria-label` or `commandfor`, go on the
+// element, and so does `on:click` (decision 0671).
+@props
+  variant: ButtonVariant = "default"
+  size: ButtonSize = "default"
+  type: "button" | "submit" | "reset" = "button"
+  href: string | null = null
+  as: ElementTag | null = null
+  disabled: boolean = false
+  class: string = ""
+  ...attrs
+
+@let tag = as ?? (href === null ? "button" : "a")
+@let native = tag === "button"
+
+{tag}(
+  href={href}
+  type={native ? type : null}
+  class={buttonVariants({ variant, size, class: className })}
+  disabled={native && disabled}
+  data-slot="button"
+  data-variant={variant}
+  data-size={size}
+  aria-disabled={!native && disabled ? "true" : null}
+  tabindex={!native && disabled ? "-1" : null}
+  {...attrs}
+)
+  @children

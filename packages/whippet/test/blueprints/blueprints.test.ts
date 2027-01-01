@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { currentUser, definePolicy, memoryAccountStore, type AccountUser } from "../../src/accounts/index";
-import { defineBlueprints, defineModel, type BlueprintOptions } from "../../src/data/index";
+import { defineBlueprints, defineModel, sql, type BlueprintOptions } from "../../src/data/index";
 import { whippet, type WhippetOptions } from "../../src/elysia";
 import { testData } from "../../src/test/data";
 import type { Column } from "../../src/data/columns";
@@ -34,6 +34,10 @@ const tags = defineModel("tags", {
   indexes: [{ columns: ["name"], unique: true }],
 });
 definePolicy("tags", { create: () => true });
+// Cards may be written on the open board only: the rules need the values, not just the user (decision 0882).
+const cards = defineModel("cards", { columns: { id: t.Integer(), board: t.String(), title: t.String() } });
+const onOpenBoard = (_: AccountUser, card: { board?: unknown }) => card.board === "open";
+definePolicy("cards", { show: () => true, create: onOpenBoard, update: onOpenBoard });
 
 definePolicy("posts", {
   list: () => true,
@@ -56,7 +60,7 @@ const POSTS: BlueprintOptions<typeof posts> = {
 };
 
 function makeApp(extra: Partial<WhippetOptions> = {}, postsOptions: BlueprintOptions<typeof posts> = POSTS) {
-  const db = testData({ posts, notes, tags });
+  const db = testData({ posts, notes, tags, cards });
   const store = memoryAccountStore();
   const app = new Elysia().use(
     whippet({
@@ -72,6 +76,7 @@ function makeApp(extra: Partial<WhippetOptions> = {}, postsOptions: BlueprintOpt
           posts: postsOptions,
           notes: { actions: ["list", "create"], fields: ["text"], writable: ["text"] },
           tags: { actions: ["create"], fields: ["name"], writable: ["name"] },
+          cards: { actions: ["show", "create", "update"], fields: ["board", "title"], writable: ["board", "title"] },
         },
       }),
       ...extra,
@@ -323,6 +328,21 @@ describe("who may call", () => {
     }
   });
 
+  test("create and update rules see the values, so a row cannot be written or moved where it may not be", async () => {
+    const locked = await call(shared.app, ada, "POST", "/api/cards", { board: "locked", title: "x" });
+    expect(locked.status).toBe(403);
+    expect(await shared.db.cards.count()).toBe(0);
+    const created = await call(shared.app, ada, "POST", "/api/cards", { board: "open", title: "x" });
+    expect(created.status).toBe(201);
+    const id = String((await read(created)).id);
+    const moved = await call(shared.app, ada, "PATCH", `/api/cards/${id}`, { board: "locked" });
+    expect(moved.status).toBe(403);
+    expect((await shared.db.cards.find(Number(id)))?.board).toBe("open");
+    const renamed = await call(shared.app, ada, "PATCH", `/api/cards/${id}`, { title: "y" });
+    expect(renamed.status).toBe(200);
+    expect((await call(shared.app, null, "POST", "/api/cards", { nope: 1 })).status).toBe(401);
+  });
+
   test("a model without a policy refuses everyone", async () => {
     expect((await call(shared.app, ada, "GET", "/api/notes")).status).toBe(403);
     expect((await call(shared.app, ada, "POST", "/api/notes", { text: "x" })).status).toBe(403);
@@ -359,6 +379,19 @@ describe("scope", () => {
     expect(theirs.total).toBe(0);
     expect((await call(app, two, "GET", `/api/posts/${String(post.id)}`)).status).toBe(404);
     expect((await call(app, one, "GET", `/api/posts/${String(post.id)}`)).status).toBe(200);
+  });
+
+  test("a scope may be a sql fragment, such as one that matches nothing", async () => {
+    const { app } = makeApp(
+      {},
+      { ...POSTS, scope: (ctx) => (currentUser(ctx)?.name === "Four" ? sql`1 = 0` : undefined) },
+    );
+    const four = await signUp(app, "Four");
+    const five = await signUp(app, "Five");
+    const post = await read(await call(app, five, "POST", "/api/posts", { title: "Open", status: "published" }));
+    expect((await read(await call(app, four, "GET", "/api/posts"))).total).toBe(0);
+    expect((await call(app, four, "GET", `/api/posts/${String(post.id)}`)).status).toBe(404);
+    expect((await read(await call(app, five, "GET", "/api/posts"))).total).toBe(1);
   });
 
   test("a scope that throws Unauthorized or fails is answered in JSON", async () => {

@@ -1,0 +1,56 @@
+@import type { PageInfo } from "whippet-lang"
+@import { currentUser } from "whippet-lang/accounts"
+@import { localePath, locales, t } from "whippet-lang/i18n"
+@import AccountMenu from "../components/AccountMenu.whip"
+@import Commands from "../components/Commands.whip"
+@import InboxBadge from "../components/InboxBadge.whip"
+@import Toaster from "../components/ui/Toaster.whip"
+@import { projectsForUser } from "../nav"
+
+@props
+  page: PageInfo
+
+@route
+  load visitor = currentUser(ctx)
+  load projects = visitor === null ? [] : await projectsForUser(visitor.id)
+
+@doctype
+html(lang={page.locale ?? "en"})
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title {page.title === null ? t("site.name") : `${page.title} · ${t("site.name")}`}
+    @whippetHead
+  body(class="min-h-screen bg-background text-foreground antialiased")
+    a(
+      href="#main"
+      class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:px-3 focus:py-2"
+    ) {t("nav.skip")}
+    header(class="border-b")
+      div(class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3")
+        a(href={localePath("/")} class="font-semibold tracking-tight") {t("site.name")}
+        nav(aria-label={t("nav.label")} class="flex items-center gap-3 text-sm")
+          @if visitor
+            a(href={localePath("/dashboard")}) {t("nav.dashboard")}
+        div(class="ml-auto flex flex-wrap items-center gap-2")
+          nav(aria-label={t("nav.languages")} class="flex gap-1 text-xs")
+            @for code in locales() key code
+              @if code === page.locale
+                span(lang={code} aria-current="true" class="rounded px-1.5 py-0.5 font-semibold") {code.toUpperCase()}
+              @else
+                a(
+                  href={localePath(page.path, code)}
+                  hreflang={code}
+                  lang={code}
+                  class="rounded px-1.5 py-0.5 text-muted-foreground hover:text-foreground"
+                ) {code.toUpperCase()}
+          @if visitor
+            Commands(projects={projects})
+            InboxBadge()
+            AccountMenu(name={visitor.name} settings="/auth/settings" signOut="/logout")
+          @else
+            a(href="/login" class="text-sm") {t("nav.signIn")}
+            a(href="/signup" class="text-sm font-medium") {t("nav.signUp")}
+    main#main(class="mx-auto max-w-6xl px-4 py-6" tabindex="-1")
+      @children
+    Toaster(position="bottom-right" richColors={true})

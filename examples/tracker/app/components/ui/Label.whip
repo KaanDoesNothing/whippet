@@ -1,0 +1,16 @@
+@import { cn } from "whippet-lang/ui"
+
+// Label (decision 0655), shadcn/ui's label. `for` names the control's id; it dims when the control after it (as a
+// `peer`) or its group is disabled.
+@props
+  for: string | null = null
+  class: string = ""
+  ...attrs
+
+label(
+  for={htmlFor}
+  class={cn("flex items-center gap-2 text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50", className)}
+  data-slot="label"
+  {...attrs}
+)
+  @children

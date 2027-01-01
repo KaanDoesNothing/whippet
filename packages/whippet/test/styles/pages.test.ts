@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runBuild } from "../../src/cli/build";
@@ -129,6 +129,8 @@ describe("whippet build", () => {
     expect(await production.styles.head([], join(dist, "app", "pages", "index.whip"))).toBe(
       `<link rel="stylesheet" href="/_whippet/styles/${indexSheet ?? ""}">`,
     );
+    // Without Tailwind no sheet is shared, so a page the build did not see inlines its components' styles.
+    expect(manifest?.shared).toEqual([]);
     expect(await production.styles.head([Card], null)).toStartWith("<style>.card[");
     const serve = async (path: string, method = "GET") =>
       production.serve(new Request(`http://localhost${path}`, { method }));
@@ -162,6 +164,27 @@ describe("createPageStyles", () => {
     expect(await prod.serve(new Request("http://x/_whippet/styles/abc.css"))).toBeNull();
     expect(await prod.serve(new Request("http://x/_whippet/styles/abc.css", { method: "POST" }))).toBeNull();
     expect(await prod.serve(new Request("http://x/other"))).toBeNull();
+  });
+
+  test("a built app links the shared sheet for a page the build did not see, and never compiles Tailwind", async () => {
+    // An accounts page of a Tailwind app (decision 0888): dist/ has no Tailwind input, so compiling failed with 500.
+    const dist = mkdtempSync(join(tmpdir(), "whippet-styles-shared-"));
+    roots.push(dist);
+    mkdirSync(join(dist, "_whippet/styles"), { recursive: true });
+    writeFileSync(
+      join(dist, "_whippet/styles/manifest.json"),
+      JSON.stringify({ pages: { "app/pages/index.whip": ["aa11.css", "bb22.css"] }, shared: ["aa11.css", "x/../y"] }),
+    );
+    expect(await readManifest(dist)).toEqual({ pages: { "app/pages/index.whip": ["aa11.css", "bb22.css"] } });
+    writeFileSync(
+      join(dist, "_whippet/styles/manifest.json"),
+      JSON.stringify({ pages: { "app/pages/index.whip": ["aa11.css", "bb22.css"] }, shared: ["aa11.css"] }),
+    );
+    const built = createPageStyles({ root: dist, production: true, path: "/_whippet", tailwind: true });
+    expect(await built.styles.head([Card], null)).toStartWith(
+      '<link rel="stylesheet" href="/_whippet/styles/aa11.css"><style>.card[',
+    );
+    expect(await built.styles.head([], null)).toBe('<link rel="stylesheet" href="/_whippet/styles/aa11.css">');
   });
 
   test("pageKey and readManifest", async () => {

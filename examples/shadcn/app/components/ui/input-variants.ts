@@ -1,7 +1,7 @@
 /**
- * The classes of shadcn/ui's input and textarea (decision 0655). Input and Textarea use them; a field with
- * `bind:value` in a live or client component uses them on the element itself, because a binding cannot pass
- * through a component call: `input(class={inputVariants()} bind:value={form.email})`.
+ * The classes of shadcn/ui's input and textarea (decision 0655). Input and Textarea use them, and so can a native
+ * field: `input(class={inputVariants()} bind:value={form.email})`. A binding also passes through a call:
+ * `Input(bind:value={form.email})` (decision 0671).
  * Adapted from shadcn/ui (MIT licence, see ./LICENSE.md).
  */
 import { variants } from "whippet-lang/ui";

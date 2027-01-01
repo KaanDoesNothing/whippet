@@ -1,0 +1,50 @@
+@import { authorize } from "whippet-lang/accounts"
+@import { localePath, translate } from "whippet-lang/i18n"
+@import Input from "./ui/Input.whip"
+@import Label from "./ui/Label.whip"
+@import { buttonVariants } from "./ui/button-variants"
+@import { createProject, projectByKey } from "../issues"
+@import { teamById } from "../teams"
+
+// A new project in the team; owners only. The guard runs again before the action, against the current roles.
+@props
+  teamId: number
+
+@server
+  guard authorize(ctx, "teams.createProject", (await teamById(teamId)) ?? { id: 0, slug: "" })
+  state key: t.String({ maxLength: 10 }) = ""
+  state name: t.String({ maxLength: 100 }) = ""
+
+  action create()
+    const cleanKey = key.trim().toUpperCase()
+    if (!/^[A-Z][A-Z0-9]{1,9}$/.test(cleanKey)) return fail({ key: translate("team.projectKeyHint") })
+    if (name.trim() === "") return fail({ name: translate("form.required") })
+    if ((await projectByKey(cleanKey)) !== null) return fail({ key: "That key is taken." })
+    await createProject(teamId, cleanKey, name.trim(), "")
+    redirect(localePath(`/projects/${cleanKey}`))
+
+form(class="grid max-w-md gap-3 rounded-lg border p-4" on:submit.prevent={create()} novalidate)
+  h3(class="font-semibold") {translate("team.newProject")}
+  div(class="grid gap-1.5")
+    Label(for="project-key") {translate("team.projectKey")}
+    Input(
+      id="project-key"
+      name="key"
+      bind:value={key}
+      aria-invalid={errors.key ? "true" : null}
+      aria-describedby="project-key-hint project-key-error"
+    )
+    p#project-key-hint(class="text-xs text-muted-foreground") {translate("team.projectKeyHint")}
+    p#project-key-error(class="text-sm text-destructive") {errors.key ?? ""}
+  div(class="grid gap-1.5")
+    Label(for="project-name") {translate("team.projectName")}
+    Input(
+      id="project-name"
+      name="name"
+      bind:value={name}
+      aria-invalid={errors.name ? "true" : null}
+      aria-describedby="project-name-error"
+    )
+    p#project-name-error(class="text-sm text-destructive") {errors.name ?? ""}
+  div
+    button(type="submit" class={buttonVariants()} disabled={pending(create)}) {translate("team.createProject")}

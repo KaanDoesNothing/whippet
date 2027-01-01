@@ -1,0 +1,28 @@
+@import { t } from "whippet-lang/i18n"
+
+// The weekly digest: the open issues assigned to one person.
+@props
+  name: string
+  issues: readonly { reference: string, title: string, link: string }[]
+
+@style
+  .card { background: #ffffff; color: #0f172a; padding: 24px; font-family: Arial, sans-serif; }
+  .ref { color: #475569; }
+  @media (prefers-color-scheme: dark) {
+    .card { background: #0f172a; color: #e2e8f0; }
+  }
+
+title {t("email.digestSubject")}
+meta(name="preheader" content={t("email.digestIntro")})
+div.card
+  h1 {name}
+  @if issues.length > 0
+    p {t("email.digestIntro")}
+    ul
+      @for issue in issues key issue.reference
+        li
+          a(href={issue.link})
+            span.ref {issue.reference}
+            |  {issue.title}
+  @else
+    p {t("email.digestNone")}

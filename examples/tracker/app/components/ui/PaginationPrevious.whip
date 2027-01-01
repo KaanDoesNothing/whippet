@@ -1,0 +1,18 @@
+@import { cn } from "whippet-lang/ui"
+@import LucideIcon from "./LucideIcon.whip"
+@import PaginationLink from "./PaginationLink.whip"
+
+// PaginationPrevious (decision 0655), from shadcn/ui (MIT): the link to the previous page.
+@props
+  href: string
+  label: string = "Previous"
+  class: string = ""
+
+PaginationLink(
+  href={href}
+  size="default"
+  class={cn("gap-1 px-2.5 sm:pl-2.5", className)}
+  aria-label="Go to previous page"
+)
+  LucideIcon(name="chevron-left")
+  span(class="hidden sm:block") {label}

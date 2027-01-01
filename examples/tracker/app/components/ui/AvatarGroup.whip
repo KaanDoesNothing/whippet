@@ -1,0 +1,13 @@
+@import { cn } from "whippet-lang/ui"
+
+// AvatarGroup (decision 0655), from shadcn/ui (MIT). Overlapping avatars.
+@props
+  class: string = ""
+  ...attrs
+
+div(
+  class={cn("group/avatar-group flex -space-x-2 *:data-[slot=avatar]:ring-2 *:data-[slot=avatar]:ring-background", className)}
+  data-slot="avatar-group"
+  {...attrs}
+)
+  @children

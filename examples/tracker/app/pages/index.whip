@@ -1,0 +1,42 @@
+@import { currentUser } from "whippet-lang/accounts"
+@import { localePath, t, translate } from "whippet-lang/i18n"
+@import NewTeam from "../components/NewTeam.whip"
+@import Card from "../components/ui/Card.whip"
+@import CardHeader from "../components/ui/CardHeader.whip"
+@import CardTitle from "../components/ui/CardTitle.whip"
+@import CardDescription from "../components/ui/CardDescription.whip"
+@import Badge from "../components/ui/Badge.whip"
+@import { teamsOf } from "../teams"
+
+@route
+  load me = currentUser(ctx)
+  load teams = me === null ? [] : await teamsOf(me.id)
+  load title = translate("home.title")
+  load description = translate("site.description")
+
+@if me
+  div(class="grid gap-6")
+    div(class="flex flex-wrap items-end justify-between gap-4")
+      div
+        h1(class="text-2xl font-semibold tracking-tight") {t("home.title")}
+        p(class="text-muted-foreground") {t("home.intro")}
+    ul(class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={t("home.title")})
+      @for membership in teams key membership.id
+        @if membership.team
+          li
+            Card(class="h-full")
+              CardHeader
+                CardTitle
+                  a(href={localePath(`/teams/${membership.team.slug}`)} class="hover:underline") {membership.team.name}
+                CardDescription
+                  Badge(variant="secondary") {t("home.role", { role: membership.role })}
+      @empty
+        li(class="text-muted-foreground") {t("home.none")}
+    NewTeam()
+@else
+  section(class="mx-auto grid max-w-xl gap-4 py-12 text-center")
+    h1(class="text-3xl font-semibold tracking-tight") {t("site.name")}
+    p(class="text-muted-foreground") {t("home.guest")}
+    p(class="flex justify-center gap-3")
+      a(href="/signup" class="rounded-md bg-primary px-4 py-2 text-primary-foreground") {t("nav.signUp")}
+      a(href="/login" class="rounded-md border px-4 py-2") {t("nav.signIn")}

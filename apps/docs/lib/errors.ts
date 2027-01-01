@@ -130,10 +130,12 @@ export const errorDocs: readonly ErrorDoc[] = [
     reason: [
       "A prop is written name: Type or name: Type = default. An @let is written @let name = expression.",
       "The same code reports a line of @server that is incomplete, such as a listen line without a topic, or a refresh line whose interval is missing, not a whole number, shorter than one second or longer than a day, or a second refresh line.",
+      "It also reports a name a live component cannot use: one declared twice, one of the @server built-ins (ctx, t, fail, dispatch, redirect, errors, pending), or an import of the same name, which the built-in would hide everywhere in the component, template included.",
     ],
     fix: [
       "Add the missing colon, type, equals sign or value.",
       "Write refresh every followed by a whole number and s, m or h, as in refresh every 30s, once per component.",
+      "Rename the declaration, or import under another name. For translations in a live component, import translate from whippet-lang/i18n: it is the same function as t.",
     ],
     unchecked: null,
   },

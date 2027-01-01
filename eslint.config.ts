@@ -48,8 +48,13 @@ export default defineConfig([
   },
   {
     // The UI kit's handlers move focus and read the DOM in the browser (decision 0521); these are the globals they use.
-    // The shadcn/ui port's copies in examples/shadcn are the same code (decision 0650).
-    files: ["packages/whippet/src/ui/**/*.whip", "examples/shadcn/app/components/ui/**/*.whip"],
+    // The shadcn/ui port's copies in examples/shadcn are the same code (decision 0650), and the tracker's handlers
+    // (examples/tracker) use the same browser globals.
+    files: [
+      "packages/whippet/src/ui/**/*.whip",
+      "examples/shadcn/app/components/ui/**/*.whip",
+      "examples/tracker/app/**/*.whip",
+    ],
     languageOptions: {
       globals: Object.fromEntries(
         [

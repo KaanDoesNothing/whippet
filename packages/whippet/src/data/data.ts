@@ -29,6 +29,7 @@ import {
 } from "./query";
 import { render, sql, type Dialect, type Fragment } from "./sql";
 import { isAbsolute, resolve } from "node:path";
+import { projectRoot } from "../db/root";
 
 /**
  * Models by the name the app uses for them: `{ users, posts }` gives `db.users` and `db.posts`.
@@ -294,7 +295,8 @@ function hostOf(url: string): string {
 }
 
 function source(options: DataOptions<ModelMap>): Source {
-  const root = options.root ?? process.cwd();
+  // Like defineDatabase: the project the framework is loading, else the working directory (decision 0886).
+  const root = options.root ?? projectRoot() ?? process.cwd();
   const url = options.url;
   if (options.database !== undefined && url !== undefined) {
     throw new TypeError("defineData: give a database or a url, not both.");

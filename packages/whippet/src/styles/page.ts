@@ -97,9 +97,11 @@ export function createPageStyles(options: PageStylesOptions): PluginStyles {
     async head(roots, page) {
       const built = await manifest;
       const files = page === null ? undefined : built?.pages[pageKey(page, root)];
-      if (files !== undefined) {
-        return files.map((name) => `<link rel="stylesheet" href="${escapeAttribute(prefix + name)}">`).join("");
-      }
+      const link = (name: string) => `<link rel="stylesheet" href="${escapeAttribute(prefix + name)}">`;
+      if (files !== undefined) return files.map(link).join("");
+      // A built app never compiles Tailwind: a page the build did not see, such as an accounts page, links the
+      // shared stylesheet and inlines its components' styles (decision 0888).
+      if (built !== null) return (built.shared ?? []).map(link).join("") + inlineStyles(roots);
       const base = await tailwindCss();
       if (base === "") return inlineStyles(roots);
       return styleElement([base, ...collectStyles(roots).map((style) => style.css)].join("\n"));

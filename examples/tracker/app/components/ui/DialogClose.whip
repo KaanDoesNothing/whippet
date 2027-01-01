@@ -1,0 +1,22 @@
+@import Button from "./Button.whip"
+@import type { ButtonSize, ButtonVariant } from "./button-variants"
+
+// DialogClose (decision 0656), from shadcn/ui (MIT). A button that closes the Dialog it is in. `for` is the id of the dialog. It is a Button, so it takes
+// `variant`, `size` and `class`; the browser's invoker commands do the rest, without a script.
+@props
+  for: string
+  variant: ButtonVariant = "outline"
+  size: ButtonSize = "default"
+  class: string = ""
+  ...attrs
+
+Button(
+  variant={variant}
+  size={size}
+  class={className}
+  commandfor={htmlFor}
+  command="close"
+  data-slot="dialog-close"
+  {...attrs}
+)
+  @children

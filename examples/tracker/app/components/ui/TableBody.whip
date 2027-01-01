@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// TableBody (decision 0655), from shadcn/ui (MIT). The body rows.
+@props
+  class: string = ""
+  ...attrs
+
+tbody(class={cn("[&_tr:last-child]:border-0", className)} data-slot="table-body" {...attrs})
+  @children

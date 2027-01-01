@@ -33,6 +33,7 @@ Import `t` from `whippet-lang/i18n`. It reads the language of the request being 
 ::Snippet(file="examples/site/app/pages/about.whip")
 
 - In `@route`, `t` is the schema builder, so loads use `translate`, the same function under another name. A translated `title` or `description` load reaches the head as usual.
+- In a live component `t` is the schema builder everywhere, template included, so import `translate` there too. Importing `t` from `whippet-lang/i18n` into a component with `@server` is [WHIP2008](/errors/whip2008).
 - `locale()` is the current language, for `Intl` formatters: `new Intl.DateTimeFormat(locale()).format(date)`.
 - `localePath(path)` is `path` in the current language; `localePath(path, "de")` in German.
 

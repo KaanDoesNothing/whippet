@@ -1,0 +1,90 @@
+@import { authorize, requireUser } from "whippet-lang/accounts"
+@import { localePath, translate } from "whippet-lang/i18n"
+@import { createIssue, labelsOf, projectById } from "../issues"
+@import { PRIORITIES } from "../models"
+@import { membersOf } from "../teams"
+@import { inputVariants, textareaVariants } from "./ui/input-variants"
+@import { buttonVariants } from "./ui/button-variants"
+
+// Files an issue under the project's next number, then opens it. The assignee gets an email through a job.
+@props
+  projectId: number
+
+@server
+  guard authorize(ctx, "projects.createIssue", (await projectById(projectId)) ?? { teamId: 0, key: "" })
+  state title: t.String({ maxLength: 200 }) = ""
+  state body: t.String({ maxLength: 20000 }) = ""
+  state priority: t.UnionEnum(["low", "medium", "high"]) = "medium"
+  state assignee: t.String({ maxLength: 64 }) = ""
+  state labelIds: t.Array(t.Integer(), { maxItems: 20 }) = []
+  load project = (await projectById(projectId)) ?? { id: 0, key: "", teamId: 0, name: "" }
+  load labels = await labelsOf(projectId)
+  load people = await membersOf(project.teamId)
+
+  action toggleLabel(id: t.Integer())
+    labelIds = labelIds.includes(id) ? labelIds.filter((item) => item !== id) : [...labelIds, id]
+
+  action create()
+    const me = requireUser(ctx)
+    const found = await projectById(projectId)
+    if (found === null) return fail({ title: "Gone." })
+    authorize(ctx, "projects.createIssue", found)
+    if (title.trim() === "") return fail({ title: translate("form.required") })
+    const members = await membersOf(found.teamId)
+    const assigneeId = members.some((member) => member.userId === assignee) ? assignee : null
+    const issue = await createIssue(found, me.id, {
+      title: title.trim(),
+      body,
+      priority,
+      assigneeId,
+      labelIds,
+    })
+    redirect(localePath(`/issues/${found.key}-${issue.number}`))
+
+form(class="grid gap-4" on:submit.prevent={create()} novalidate)
+  div(class="grid gap-1.5")
+    label(for="issue-title" class="text-sm font-medium") {translate("issue.titleField")}
+    input#issue-title(
+      class={inputVariants()}
+      bind:value={title}
+      autofocus
+      aria-invalid={errors.title ? "true" : null}
+      aria-describedby="issue-title-error"
+    )
+    p#issue-title-error(class="text-sm text-destructive") {errors.title ?? ""}
+  div(class="grid gap-1.5")
+    label(for="issue-body" class="text-sm font-medium") {translate("issue.body")}
+    textarea#issue-body(
+      class={textareaVariants({ class: "min-h-40 font-mono" })}
+      bind:value={body}
+      aria-describedby="issue-body-hint"
+    )
+    p#issue-body-hint(class="text-xs text-muted-foreground") {translate("issue.bodyHint")}
+  div(class="flex flex-wrap gap-4")
+    div(class="grid gap-1.5")
+      label(for="issue-priority" class="text-sm font-medium") {translate("issues.priority")}
+      select#issue-priority(class={inputVariants({ class: "w-auto" })} bind:value={priority})
+        @for option in PRIORITIES key option
+          option(value={option}) {translate(`issues.${option}`)}
+    div(class="grid gap-1.5")
+      label(for="issue-assignee-new" class="text-sm font-medium") {translate("issues.assignee")}
+      select#issue-assignee-new(class={inputVariants({ class: "w-auto" })} bind:value={assignee})
+        option(value="") {translate("issues.nobody")}
+        @for member in people key member.userId
+          option(value={member.userId}) {member.person?.name ?? member.userId}
+  @if labels.length > 0
+    fieldset(class="grid gap-2")
+      legend(class="text-sm font-medium") {translate("issue.labels")}
+      div(class="flex flex-wrap gap-3")
+        @for label in labels key label.id
+          label(class="flex items-center gap-1.5 text-sm")
+            input(
+              type="checkbox"
+              value={label.id}
+              checked={labelIds.includes(label.id)}
+              on:change={toggleLabel(label.id)}
+            )
+            span(class="size-2.5 rounded-full" style:background={label.color})
+            | {label.name}
+  div
+    button#create-issue(type="submit" class={buttonVariants()} disabled={pending(create)}) {translate("issues.new")}

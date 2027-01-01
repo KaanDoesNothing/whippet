@@ -1,0 +1,27 @@
+@import { requireUser } from "whippet-lang/accounts"
+@import { listNotifications, markAsRead } from "whippet-lang/notifications"
+@import { localePath, translate } from "whippet-lang/i18n"
+@import { buttonVariants } from "./ui/button-variants"
+
+// The visitor's notifications, newest first; it renders again when one arrives (notifications:<user id>).
+@server
+  guard requireUser(ctx)
+  listen `notifications:${requireUser(ctx).id}`
+  load items = await listNotifications(requireUser(ctx).id, { limit: 50 })
+
+  action readAll()
+    await markAsRead(requireUser(ctx).id)
+
+div(class="grid gap-3")
+  div
+    button#mark-read(type="button" class={buttonVariants({ variant: "outline", size: "sm" })} on:click={readAll()}) {translate("inbox.markRead")}
+  ul#notifications(class="divide-y rounded-lg border")
+    @for item in items key item.id
+      @let data = item.data as { kind?: string; actor?: string; reference?: string; title?: string; path?: string }
+      li(class={item.readAt === null ? "px-4 py-3 font-medium" : "px-4 py-3 text-muted-foreground"})
+        a(href={localePath(data.path ?? "/")} class="hover:underline")
+          | {translate(data.kind === "assigned" ? "inbox.assigned" : "inbox.mentioned", { actor: data.actor ?? "?", reference: data.reference ?? "" })}
+        @if data.title
+          span(class="block text-sm text-muted-foreground") {data.title}
+    @empty
+      li(class="px-4 py-6 text-center text-muted-foreground") {translate("inbox.none")}

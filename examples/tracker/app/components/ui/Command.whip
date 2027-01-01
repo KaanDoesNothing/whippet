@@ -1,0 +1,162 @@
+@import { cn } from "whippet-lang/ui"
+@import LucideIcon from "./LucideIcon.whip"
+@import CommandGroup from "./CommandGroup.whip"
+@import CommandItem from "./CommandItem.whip"
+@import CommandSeparator from "./CommandSeparator.whip"
+@import { commandGroups, type CommandGroupEntry } from "./command"
+
+// Command (decisions 0675 and 0691), shadcn/ui's command menu inline on the page (CommandDialog is the one in a
+// dialog): a search field over a list of grouped items that filters as you type (WAI-ARIA combobox with a listbox).
+// The items are CommandGroup, CommandItem and CommandSeparator parts in its content (decision 0690), or `groups`.
+// Up and Down move through the matches, Enter chooses one: a link navigates, any other item sends `commandselect`
+// with its value (and a part its own `select`). Items match on their text and `keywords`.
+@props
+  id: string
+  label: string
+  groups: readonly CommandGroupEntry[] = []
+  children: CommandGroup | CommandItem | CommandSeparator
+  placeholder: string = "Type a command or search..."
+  empty: string = "No results found."
+  class: string = ""
+  on:commandselect: string
+  ...attrs
+
+@client
+  state query = ""
+  state active = 0
+
+@let all = await commandGroups(children, groups)
+@let flat = all.flatMap((group) => group.items)
+// What the search needs in the browser: each item's text, in lower case, and whether it is disabled.
+@let search = flat.map((item) => ({ text: `${item.label} ${item.keywords ?? ""}`.toLowerCase(), disabled: item.disabled === true }))
+
+div(
+  class={cn("flex h-full w-full flex-col overflow-hidden rounded-md border bg-popover text-popover-foreground", className)}
+  data-slot="command"
+  {...attrs}
+)
+  div(class="flex h-9 items-center gap-2 border-b px-3" data-slot="command-input-wrapper")
+    LucideIcon(name="search" class="size-4 shrink-0 opacity-50")
+    input(
+      id="{id}-input"
+      type="text"
+      role="combobox"
+      aria-label={label}
+      aria-expanded="true"
+      aria-controls="{id}-list"
+      aria-autocomplete="list"
+      aria-activedescendant={`${id}-item-${String(active)}`}
+      autocomplete="off"
+      placeholder={placeholder}
+      class="flex h-10 w-full rounded-md bg-transparent py-3 text-sm outline-hidden placeholder:text-muted-foreground"
+      data-slot="command-input"
+      on:input={
+        const input = $event.target;
+        if (!(input instanceof HTMLInputElement)) return;
+        query = input.value;
+        const needle = query.trim().toLowerCase();
+        const first = search.findIndex((item) => !item.disabled && item.text.includes(needle));
+        active = Math.max(0, first);
+      }
+      on:keydown={
+        const needle = query.trim().toLowerCase();
+        const shown = search.flatMap((item, index) => (!item.disabled && item.text.includes(needle) ? [index] : []));
+        const at = shown.indexOf(active);
+        if ($event.key === "ArrowDown" || $event.key === "ArrowUp") {
+          $event.preventDefault();
+          if (shown.length === 0) return;
+          const next = $event.key === "ArrowDown" ? (at + 1) % shown.length : (at - 1 + shown.length) % shown.length;
+          active = shown[next] ?? 0;
+          document.getElementById(`${id}-item-${String(active)}`)?.scrollIntoView({ block: "nearest" });
+        } else if ($event.key === "Home" || $event.key === "End") {
+          $event.preventDefault();
+          active = ($event.key === "Home" ? shown[0] : shown.at(-1)) ?? 0;
+        } else if ($event.key === "Enter" && at >= 0) {
+          $event.preventDefault();
+          document.getElementById(`${id}-item-${String(active)}`)?.click();
+        }
+      }
+    )
+  div(
+    id="{id}-list"
+    role="listbox"
+    aria-label={label}
+    class="max-h-[300px] scroll-py-1 overflow-x-hidden overflow-y-auto"
+    data-slot="command-list"
+    on:mousedown={$event.preventDefault()}
+    on:click={
+      const option = $event.target instanceof Element ? $event.target.closest("[role=option]") : null;
+      if (option === null || option.getAttribute("aria-disabled") === "true") return;
+      if (option instanceof HTMLAnchorElement) return;
+      const value = option.getAttribute("data-value") ?? "";
+      // A part (decision 0691) sends its own event from its element, where its call's handlers are.
+      if (option.hasAttribute("data-part"))
+        option.dispatchEvent(new CustomEvent("select", { detail: value, bubbles: true }));
+      dispatch("commandselect", value);
+    }
+  )
+    p(
+      class="py-6 text-center text-sm"
+      role="status"
+      show={!search.some((item) => item.text.includes(query.trim().toLowerCase()))}
+      data-slot="command-empty"
+    ) {empty}
+    // eslint-disable-next-line whippet/valid-key -- groups written as parts may have no heading; none moves.
+    @for group, at in all key at
+      @let texts = group.items.map((item) => `${item.label} ${item.keywords ?? ""}`.toLowerCase())
+      @if group.separated
+        div(
+          role="separator"
+          class="-mx-1 h-px bg-border"
+          show={texts.some((text) => text.includes(query.trim().toLowerCase()))}
+          data-slot="command-separator"
+        )
+      div(
+        role="group"
+        aria-labelledby={group.heading === "" ? null : `${id}-group-${String(at)}`}
+        class="overflow-hidden p-1 text-foreground"
+        show={texts.some((text) => text.includes(query.trim().toLowerCase()))}
+        data-slot="command-group"
+      )
+        @if group.heading !== ""
+          div(id="{id}-group-{at}" class="px-2 py-1.5 text-xs font-medium text-muted-foreground") {group.heading}
+        @for item in group.items key item.value
+          @let index = flat.indexOf(item)
+          @if item.href
+            a(
+              id="{id}-item-{index}"
+              role="option"
+              href={item.href}
+              tabindex="-1"
+              aria-selected={index === active}
+              aria-disabled={item.disabled === true ? "true" : null}
+              class="relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-selected:bg-accent aria-selected:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+              show={`${item.label} ${item.keywords ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())}
+              data-slot="command-item"
+              {...item.attrs}
+            )
+              @if item.content
+                @children item.content
+              @else
+                | {item.label}
+              @if item.shortcut
+                span(class="ms-auto text-xs tracking-widest text-muted-foreground") {item.shortcut}
+          @else
+            div(
+              id="{id}-item-{index}"
+              role="option"
+              aria-selected={index === active}
+              aria-disabled={item.disabled === true ? "true" : null}
+              data-value={item.value}
+              data-part={item.attrs === undefined ? null : "true"}
+              class="relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-selected:bg-accent aria-selected:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+              show={`${item.label} ${item.keywords ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())}
+              data-slot="command-item"
+              {...item.attrs}
+            )
+              @if item.content
+                @children item.content
+              @else
+                | {item.label}
+              @if item.shortcut
+                span(class="ms-auto text-xs tracking-widest text-muted-foreground") {item.shortcut}

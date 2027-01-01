@@ -7,6 +7,7 @@ import { existsSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { AppDatabase, MigrationStatus } from "../db/index";
+import { importInProject } from "../db/root";
 import { newMigration } from "../db/migrations";
 import { isData, type Data, type ModelMap } from "../data/data";
 import { COMMAND_USAGE } from "./usage";
@@ -75,7 +76,7 @@ export async function loadDatabase(root: string): Promise<AppDatabase | Data<Mod
   if (file === undefined) {
     return 'no database: create app/db.ts with export default defineDatabase({ path: "data/app.sqlite" }).';
   }
-  const module: unknown = await import(pathToFileURL(file).href);
+  const module: unknown = await importInProject(root, () => import(pathToFileURL(file).href));
   const value: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
   if (!isData(value) && !isDatabase(value)) {
     return `${relative(root, file).replaceAll("\\", "/")} must export default defineDatabase({ ... }) or defineData({ ... }).`;
@@ -129,7 +130,7 @@ async function loadSeeder(root: string): Promise<((db: Data<ModelMap>) => unknow
   const file = join(root, "app/db/seed.ts");
   if (!existsSync(file))
     return "no seeder: create app/db/seed.ts with export default defineSeeder(async (db) => { ... }).";
-  const module: unknown = await import(pathToFileURL(file).href);
+  const module: unknown = await importInProject(root, () => import(pathToFileURL(file).href));
   const value: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
   if (typeof value !== "function") return "app/db/seed.ts must export default defineSeeder(async (db) => { ... }).";
   // A default-exported function, which defineSeeder types as a Seeder.

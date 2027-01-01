@@ -1,0 +1,35 @@
+@import { can, requireUser } from "whippet-lang/accounts"
+@import { allowed } from "../../access"
+@import { localePath, t } from "whippet-lang/i18n"
+@import NewProject from "../../components/NewProject.whip"
+@import TeamMembers from "../../components/TeamMembers.whip"
+@import { projectsOf } from "../../issues"
+@import { teamBySlug } from "../../teams"
+
+@route
+  params: t.Object({ slug: t.String({ pattern: "^[a-z0-9-]{2,40}$" }) })
+  load me = requireUser(ctx)
+  load team = allowed(ctx, "teams.view", (await teamBySlug(params.slug)) ?? notFound())
+  load projects = await projectsOf(team.id)
+  load title = team.name
+
+div(class="grid gap-8")
+  div
+    p(class="text-sm text-muted-foreground")
+      a(href={localePath("/")} class="hover:underline") {t("nav.home")}
+    h1(class="text-2xl font-semibold tracking-tight") {team.name}
+  section(class="grid gap-3" aria-labelledby="projects-title")
+    h2#projects-title(class="text-lg font-semibold") {t("team.projects")}
+    ul(class="grid gap-3 sm:grid-cols-2")
+      @for project in projects key project.id
+        li(class="rounded-lg border p-4")
+          a(href={localePath(`/projects/${project.key}`)} class="font-medium hover:underline")
+            span(class="font-mono text-muted-foreground") {project.key}
+            |  {project.name}
+          @if project.description
+            p(class="mt-1 text-sm text-muted-foreground") {project.description}
+      @empty
+        li(class="text-muted-foreground") {t("team.noProjects")}
+    @if can("teams.createProject", team)
+      NewProject(teamId={team.id})
+  TeamMembers(teamId={team.id} meId={me.id})

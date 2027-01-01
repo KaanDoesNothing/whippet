@@ -1,0 +1,21 @@
+@import { t } from "whippet-lang/i18n"
+
+// A small table of labels and counts, for the dashboard.
+@props
+  id: string
+  rows: readonly { label: string, count: number }[]
+  heading: string
+
+table(id={id} class="w-full text-sm")
+  thead
+    tr
+      th(scope="col" class="text-left font-medium text-muted-foreground") {heading}
+      th(scope="col" class="text-right font-medium text-muted-foreground") {t("dashboard.count")}
+  tbody
+    @for row in rows key row.label
+      tr(class="border-t")
+        th(scope="row" class="py-1 text-left font-normal") {row.label}
+        td(class="py-1 text-right tabular-nums") {row.count}
+    @empty
+      tr
+        td(colspan="2" class="py-2 text-muted-foreground") –

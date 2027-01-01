@@ -1,0 +1,103 @@
+@import { authorize } from "whippet-lang/accounts"
+@import { localePath, translate } from "whippet-lang/i18n"
+@import { listIssues } from "../issues"
+@import { labelsOf } from "../issues"
+@import { membersOf } from "../teams"
+@import { projectById } from "../issues"
+@import { inputVariants } from "./ui/input-variants"
+@import { buttonVariants } from "./ui/button-variants"
+@import { badgeVariants } from "./ui/badge-variants"
+
+// A project's issues: search, filters and pages as state, so the list is computed on the server with the
+// visitor's permissions. It listens to project:<id>, which app/issues.ts publishes after every change, so a new
+// or closed issue appears in every open browser. `/` focuses the search; the search waits 250 ms after typing.
+@props
+  projectId: number
+  initialQuery: string = ""
+  initialStatus: "open" | "closed" | "all" = "open"
+
+@server
+  guard authorize(ctx, "projects.view", (await projectById(projectId)) ?? { teamId: 0, key: "" })
+  listen `project:${projectId}`
+  state q: t.String({ maxLength: 100 }) = initialQuery
+  state status: t.UnionEnum(["open", "closed", "all"]) = initialStatus
+  state label: t.Integer({ minimum: 0 }) = 0
+  state assignee: t.String({ maxLength: 64 }) = ""
+  state page: t.Integer({ minimum: 1 }) = 1
+  load project = (await projectById(projectId)) ?? { id: 0, key: "", teamId: 0 }
+  load issues = await listIssues(projectId, { q, status, labelId: label === 0 ? null : label, assigneeId: assignee === "" ? null : assignee, page }, ctx.signal)
+  load labels = await labelsOf(projectId)
+  load people = await membersOf(project.teamId)
+
+  action search()
+    page = 1
+
+  action goTo(target: t.Integer({ minimum: 1 }))
+    page = target
+
+section(class="grid gap-4" aria-labelledby="issues-title")
+  div(class="flex flex-wrap items-end gap-3")
+    h2#issues-title(class="sr-only") {translate("issues.title")}
+    div(class="grid flex-1 gap-1.5" style="min-width: 14rem")
+      label(for="issue-search" class="text-sm font-medium") {translate("issues.search")}
+      input#issue-search(
+        type="search"
+        class={inputVariants()}
+        placeholder={translate("issues.searchHint")}
+        bind:value={q}
+        on:input.debounce.250ms={search()}
+        on:keydown.window.slash.prevent={document.getElementById("issue-search")?.focus()}
+        data-shortcut={translate("shortcuts.search")}
+      )
+    div(class="grid gap-1.5")
+      label(for="issue-status" class="text-sm font-medium") {translate("issues.status")}
+      select#issue-status(class={inputVariants({ class: "w-auto" })} bind:value={status} on:change={search()})
+        option(value="open") {translate("issues.open")}
+        option(value="closed") {translate("issues.closed")}
+        option(value="all") {translate("issues.all")}
+    div(class="grid gap-1.5")
+      label(for="issue-label" class="text-sm font-medium") {translate("issues.label")}
+      select#issue-label(class={inputVariants({ class: "w-auto" })} bind:value={label} on:change={search()})
+        option(value="0") {translate("issues.anyLabel")}
+        @for item in labels key item.id
+          option(value={item.id}) {item.name}
+    div(class="grid gap-1.5")
+      label(for="issue-assignee" class="text-sm font-medium") {translate("issues.assignee")}
+      select#issue-assignee(class={inputVariants({ class: "w-auto" })} bind:value={assignee} on:change={search()})
+        option(value="") {translate("issues.anyone")}
+        @for member in people key member.userId
+          option(value={member.userId}) {member.person?.name ?? member.userId}
+  p#issue-count(class="text-sm text-muted-foreground" aria-live="polite") {translate("issues.count", { count: issues.total })}
+  ul#issues(class="divide-y rounded-lg border" aria-labelledby="issues-title" aria-busy={pending() ? "true" : "false"})
+    @for issue in issues.rows key issue.id
+      li(class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3")
+        span(
+          class={issue.status === "open" ? "size-2 rounded-full bg-emerald-500" : "size-2 rounded-full bg-violet-500"}
+          aria-hidden="true"
+        )
+        a(href={localePath(`/issues/${project.key}-${issue.number}`)} class="font-medium hover:underline")
+          span(class="font-mono text-muted-foreground") {project.key}-{issue.number}
+          |  {issue.title}
+        @for item in issue.labels key item.id
+          span(class={badgeVariants({ variant: "outline" })} style:border-color={item.color}) {item.name}
+        span(class="ml-auto text-xs text-muted-foreground")
+          | {translate("issues.opened", { name: issue.author?.name ?? "?" })}
+          @if issue.assignee
+            |  · → {issue.assignee.name}
+    @empty
+      li(class="px-4 py-6 text-center text-muted-foreground") {translate("issues.none")}
+  @if issues.pages > 1
+    nav(class="flex items-center justify-between" aria-label={translate("issues.title")})
+      button(
+        type="button"
+        class={buttonVariants({ variant: "outline", size: "sm" })}
+        disabled={issues.page <= 1}
+        on:click={goTo(issues.page - 1)}
+      ) {translate("issues.previous")}
+      span(class="text-sm text-muted-foreground") {translate("issues.page", { page: issues.page, pages: issues.pages })}
+      button(
+        type="button"
+        class={buttonVariants({ variant: "outline", size: "sm" })}
+        disabled={issues.page >= issues.pages}
+        on:click={goTo(issues.page + 1)}
+      ) {translate("issues.next")}

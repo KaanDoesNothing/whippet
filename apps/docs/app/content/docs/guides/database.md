@@ -36,9 +36,11 @@ bunx whippet db seed             # runs app/db/seed.ts (needs defineData, see Se
 | `path`       | `string`                          | (required)            | `"data/app.sqlite"`  |
 | `migrations` | `string`                          | `"app/db/migrations"` | `"db/migrations"`    |
 | `migrate`    | `"auto"`, `"always"`, `"manual"`  | `"auto"`              | `"manual"`           |
-| `root`       | `string`                          | the working directory | `import.meta.dir`    |
+| `root`       | `string`                          | the project           | `import.meta.dir`    |
 
 `"auto"` migrates on first use outside production; `"always"` also in production, which suits one server that owns its file; `"manual"` only through `whippet db migrate` or `db.migrate()`.
+
+Paths are relative to the project: the folder of `whippet.config.ts` when the config imports the database, as the starter does, or the folder `whippet db` runs for, so `bun test` from a monorepo's root finds the same file and migrations as `whippet dev`. A database the config does not import falls back to the working directory; set `root` for it.
 
 ## Limits
 

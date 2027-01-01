@@ -18,6 +18,7 @@ import { Database, type SQLQueryBindings } from "bun:sqlite";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { fresh, migrate, migrationStatus, MIGRATIONS_DIR, rollback, type MigrationStatus } from "./migrations";
+import { projectRoot } from "./root";
 
 export type { MigrationModule, MigrationStatus } from "./migrations";
 
@@ -40,7 +41,7 @@ export interface DatabaseOptions {
    * before the new version starts serving.
    */
   readonly migrate?: "auto" | "always" | "manual";
-  /** The project root the paths are relative to. Default: the working directory. */
+  /** The project root the paths are relative to. Default: the project the app runs from, else the working directory. */
   readonly root?: string;
 }
 
@@ -101,7 +102,8 @@ export interface AppDatabase {
  * ```
  */
 export function defineDatabase(options: DatabaseOptions): AppDatabase {
-  const root = options.root ?? process.cwd();
+  // Without `root`, the project the framework is loading, else the working directory (decision 0886).
+  const root = options.root ?? projectRoot() ?? process.cwd();
   const at = (path: string) => (isAbsolute(path) ? path : resolve(root, path));
   const database = options.path === ":memory:" ? ":memory:" : at(options.path);
   const migrationsOption = options.migrations ?? MIGRATIONS_DIR;

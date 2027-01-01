@@ -1,0 +1,15 @@
+@import { allowed } from "../../../access"
+@import { localePath, t, translate } from "whippet-lang/i18n"
+@import NewIssue from "../../../components/NewIssue.whip"
+@import { projectByKey } from "../../../issues"
+
+@route
+  params: t.Object({ key: t.String({ pattern: "^[A-Za-z][A-Za-z0-9]{1,9}$" }) })
+  load project = allowed(ctx, "projects.createIssue", (await projectByKey(params.key)) ?? notFound())
+  load title = translate("issues.new")
+
+div(class="grid max-w-2xl gap-4")
+  p(class="text-sm text-muted-foreground")
+    a(href={localePath(`/projects/${project.key}`)} class="hover:underline") {project.key} · {project.name}
+  h1(class="text-2xl font-semibold tracking-tight") {t("issues.new")}
+  NewIssue(projectId={project.id})

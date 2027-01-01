@@ -237,6 +237,28 @@ describe("the server section", () => {
     ]);
   });
 
+  test("an import named like a built-in is hidden by it, so it is WHIP2008 (decision 0883)", () => {
+    const source = (imports: string) => `${imports}\n\n@server\n  state n = 1\n\np {n}\n`;
+    const found = compile(
+      source('@import { t, locale } from "whippet-lang/i18n"\n@import { fail as f, ctx } from "./x"'),
+      {
+        filename: "Live.whip",
+        id: "test/Live",
+      },
+    ).diagnostics;
+    expect(
+      found.map((d) => `${d.code} ${String(d.span.start.line)}:${String(d.span.start.column)} ${d.message}`),
+    ).toEqual([
+      "WHIP2008 1:1 The import `t` is hidden by the built-in `t` of `@server`, the schema builder.",
+      "WHIP2008 2:1 The import `ctx` is hidden by the built-in `ctx` of `@server`.",
+    ]);
+    expect(found[0]?.suggestion).toContain("Import `translate` from whippet-lang/i18n");
+    expect(found[1]?.suggestion).toBe("Import it under another name: `{ ctx as other }`.");
+    // Elysia's `t` is the built-in; a component without @server has no built-ins.
+    expect(problems(source('@import { t } from "elysia"'))).toEqual([]);
+    expect(problems('@import { t } from "whippet-lang/i18n"\n\np {t("hi")}\n')).toEqual([]);
+  });
+
   test("@server in a page with @route is WHIP3014", () => {
     expect(problems("@route\n  load x = 1\n\n@server\n  state n = 1\n\np {x}\n", "pages/x.whip")).toEqual([
       "WHIP3014 4:1 A page with `@route` cannot have `@server`: an action re-renders the live component without the request's route data.",

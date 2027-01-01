@@ -54,11 +54,11 @@ Read [Markdown and content](/guides/markdown) and [prerendering](/guides/prerend
 
 ### app
 
-Accounts and a protected page: sign up and sign in with forms that work without JavaScript, sessions stored in SQLite with `sqliteSessionStore`, so signing out ends a session at once, and a notes page with a form, only for signed-in visitors.
+Accounts and a protected page: the ready-made sign-up, sign-in, password reset and settings pages of [accounts](/guides/accounts), which work without JavaScript, users and sessions stored in SQLite, so signing out ends a session at once, and a notes page with a form, only for signed-in visitors. The notes table is a model with its first migration.
 
 ::Snippet(file="create/app.txt")
 
-Read [sessions and sign-in](/guides/sessions) next.
+Read [accounts](/guides/accounts) and [models](/guides/models) next.
 
 ## What every project has
 

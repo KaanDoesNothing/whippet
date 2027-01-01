@@ -51,6 +51,7 @@ The browser runtime, morphing and focus need a browser. Test them in Chromium wi
 Name browser tests `*.e2e.ts`. `bun test` does not pick them up by itself, so the fast run stays fast, and you run them by path.
 
 - Use one browser context per test: a new context is a new visitor, with no cookies.
+- With [accounts](/guides/accounts), sign each person in once through the sign-in page and give later contexts its cookies with `browser.newContext({ storageState })`: every browser of a test is one client, and the accounts rate limit counts sign-ins per client and per address.
 - Find elements by role and label, as a person would. Tests then also catch a missing label.
 - After an action, poll for the result: the answer arrives asynchronously.
 - Check accessibility with `@axe-core/playwright` in the same test.

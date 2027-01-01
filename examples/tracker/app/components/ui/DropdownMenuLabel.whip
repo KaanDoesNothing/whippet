@@ -1,0 +1,4 @@
+// DropdownMenuLabel (decision 0691), a part of DropdownMenu, ContextMenu and MenubarMenu (decision 0690): a heading
+// inside the menu, its content. The menu renders it; on its own it renders nothing.
+@props
+  ...attrs

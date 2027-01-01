@@ -1,0 +1,159 @@
+@import { authorize, can, requireUser } from "whippet-lang/accounts"
+@import { renderMarkdown } from "whippet-lang/content"
+@import { translate } from "whippet-lang/i18n"
+@import { issueById, labelsOf, projectById, setStatus, toggleLabel, updateIssue, findIssue } from "../issues"
+@import { PRIORITIES } from "../models"
+@import { writable } from "../access"
+@import { membersOf } from "../teams"
+@import DropdownMenu from "./ui/DropdownMenu.whip"
+@import DropdownMenuItem from "./ui/DropdownMenuItem.whip"
+@import DropdownMenuLabel from "./ui/DropdownMenuLabel.whip"
+@import DropdownMenuSeparator from "./ui/DropdownMenuSeparator.whip"
+@import DropdownMenuSub from "./ui/DropdownMenuSub.whip"
+@import DropdownMenuSubTrigger from "./ui/DropdownMenuSubTrigger.whip"
+@import DropdownMenuSubContent from "./ui/DropdownMenuSubContent.whip"
+@import { inputVariants, textareaVariants } from "./ui/input-variants"
+@import { buttonVariants } from "./ui/button-variants"
+@import { badgeVariants } from "./ui/badge-variants"
+
+// The issue itself: title, description, status, priority, assignee and labels. Members edit; viewers read. It
+// listens to issue:<id>, so an edit in one browser shows in every other. Closing and labels show at once
+// (pending with arguments) and fall back if the server refuses.
+@props
+  issueId: number
+
+@server
+  guard authorize(ctx, "issues.show", (await issueById(issueId)) ?? { teamId: 0, number: 0, authorId: "" })
+  listen `issue:${issueId}`
+  state editing = false
+  state title: t.String({ maxLength: 200 }) = ""
+  state body: t.String({ maxLength: 20000 }) = ""
+  load row = (await issueById(issueId)) ?? { projectId: 0, teamId: 0, number: 0, authorId: "" }
+  load project = (await projectById(row.projectId)) ?? { id: 0, key: "", name: "", teamId: 0 }
+  load issue = await findIssue(project, row.number)
+  load labels = await labelsOf(project.id)
+  load people = await membersOf(project.teamId)
+  load writer = issue !== null && can(ctx, "issues.update", issue)
+
+  action edit()
+    const current = await writable(ctx, issueId)
+    title = current.title
+    body = current.body
+    editing = true
+
+  action cancel()
+    editing = false
+
+  action save()
+    const current = await writable(ctx, issueId)
+    if (title.trim() === "") return fail({ title: translate("form.required") })
+    await updateIssue(current, requireUser(ctx).id, { title: title.trim(), body })
+    editing = false
+    dispatch("toast", { message: translate("issue.saved"), tone: "success" })
+
+  action close()
+    const current = await writable(ctx, issueId)
+    await setStatus(current, "closed")
+
+  action reopen()
+    const current = await writable(ctx, issueId)
+    await setStatus(current, "open")
+
+  action assign(userId: t.String({ maxLength: 64 }))
+    const current = await writable(ctx, issueId)
+    const members = await membersOf(current.teamId)
+    const assigneeId = members.some((member) => member.userId === userId) ? userId : null
+    await updateIssue(current, requireUser(ctx).id, { assigneeId })
+
+  action prioritize(priority: t.UnionEnum(["low", "medium", "high"]))
+    const current = await writable(ctx, issueId)
+    await updateIssue(current, requireUser(ctx).id, { priority })
+
+  action label(labelId: t.Integer())
+    const current = await writable(ctx, issueId)
+    await toggleLabel(current, labelId)
+
+@if issue
+  article(class="grid gap-4" aria-labelledby="issue-title")
+    div(class="flex flex-wrap items-start gap-3")
+      @if editing
+        form#edit-form(class="grid w-full gap-3" on:submit.prevent={save()} novalidate)
+          label(for="edit-title" class="text-sm font-medium") {translate("issue.titleField")}
+          input#edit-title(class={inputVariants()} bind:value={title} aria-describedby="edit-title-error")
+          p#edit-title-error(class="text-sm text-destructive") {errors.title ?? ""}
+          label(for="edit-body" class="text-sm font-medium") {translate("issue.body")}
+          textarea#edit-body(
+            class={textareaVariants({ class: "min-h-48 font-mono" })}
+            bind:value={body}
+            aria-describedby="edit-body-hint"
+          )
+          p#edit-body-hint(class="text-xs text-muted-foreground") {translate("issue.bodyHint")}
+          div(class="flex gap-2")
+            button(type="submit" class={buttonVariants()} disabled={pending(save)}) {translate("issue.save")}
+            button(type="button" class={buttonVariants({ variant: "ghost" })} on:click={cancel()}) {translate("issue.cancel")}
+      @else
+        h1#issue-title(class="flex-1 text-2xl font-semibold tracking-tight")
+          span(class="font-mono text-muted-foreground") {project.key}-{issue.number}
+          |  {issue.title}
+        // Closing and reopening show at once, and fall back if the server refuses (optimistic updates).
+        span#issue-status(class={badgeVariants({ variant: "outline" })})
+          span(show={!(pending(close) || (issue.status === "closed" && !pending(reopen)))}) {translate("issues.open")}
+          span(show={pending(close) || (issue.status === "closed" && !pending(reopen))}) {translate("issues.closed")}
+    @if !editing
+      dl(class="flex flex-wrap gap-x-6 gap-y-1 text-sm")
+        div(class="flex gap-1")
+          dt(class="text-muted-foreground") {translate("issues.priority")}:
+          dd#issue-priority {translate(`issues.${issue.priority}`)}
+        div(class="flex gap-1")
+          dt(class="text-muted-foreground") {translate("issues.assignee")}:
+          dd#issue-assignee {issue.assignee?.name ?? translate("issue.unassigned")}
+        div(class="flex gap-1")
+          dt(class="text-muted-foreground") {translate("issue.labels")}:
+          dd#issue-labels(class="flex flex-wrap gap-1")
+            @for item in issue.labels key item.id
+              span(class={badgeVariants({ variant: "outline" })} style:border-color={item.color}) {item.name}
+            @empty
+              span {translate("issue.noLabels")}
+      div#issue-body(class="prose max-w-none rounded-lg border p-4 text-sm leading-relaxed dark:prose-invert")
+        @if issue.body.trim() === ""
+          p(class="text-muted-foreground") {translate("issue.noBody")}
+        @else
+          // Safe for @html: renderMarkdown shows raw HTML as text and replaces unsafe URLs.
+          @html renderMarkdown(issue.body)
+      @if writer
+        div(class="flex flex-wrap items-center gap-2")
+          button#edit-issue(type="button" class={buttonVariants({ variant: "outline" })} on:click={edit()}) {translate("issue.edit")}
+          button#reopen-issue(
+            type="button"
+            class={buttonVariants({ variant: "outline" })}
+            show={pending(close) || (issue.status === "closed" && !pending(reopen))}
+            on:click={reopen()}
+          ) {translate("issue.reopen")}
+          button#close-issue(
+            type="button"
+            class={buttonVariants({ variant: "outline" })}
+            show={!(pending(close) || (issue.status === "closed" && !pending(reopen)))}
+            on:click={close()}
+          ) {translate("issue.close")}
+          DropdownMenu(id="issue-actions" label={translate("issue.actions")})
+            DropdownMenuLabel {translate("issue.actions")}
+            DropdownMenuSub
+              DropdownMenuSubTrigger {translate("issue.assignTo")}
+              DropdownMenuSubContent
+                DropdownMenuItem(value="" on:select={assign("")}) {translate("issue.unassigned")}
+                @for member in people key member.userId
+                  DropdownMenuItem(value={member.userId} on:select={assign(member.userId)}) {member.person?.name ?? member.userId}
+            DropdownMenuSub
+              DropdownMenuSubTrigger {translate("issue.setPriority")}
+              DropdownMenuSubContent
+                @for option in PRIORITIES key option
+                  DropdownMenuItem(value={option} on:select={prioritize(option)}) {translate(`issues.${option}`)}
+            @if labels.length > 0
+              DropdownMenuSeparator
+              DropdownMenuSub
+                DropdownMenuSubTrigger {translate("issue.labels")}
+                DropdownMenuSubContent
+                  @for item in labels key item.id
+                    DropdownMenuItem(value={String(item.id)} on:select={label(item.id)}) {item.name}
+      @else
+        p(class="text-sm text-muted-foreground") {translate("issue.readOnly")}

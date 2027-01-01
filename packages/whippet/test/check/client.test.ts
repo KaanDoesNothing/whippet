@@ -22,7 +22,20 @@ describe("$event", () => {
           "input(on:keydown={key = $event.key} on:click={x = $event.clientX})\n" +
           "input(on:input={x = $event.key})\n",
       ),
-    ).toEqual(["WHIP5001 6:28 Property 'key' does not exist on type 'InputEvent'. (TS2339)"]);
+    ).toEqual([
+      "WHIP5001 6:28 Property 'key' does not exist on type 'InputEvent & { readonly currentTarget: HTMLInputElement; }'. (TS2339)",
+    ]);
+  });
+
+  test("currentTarget is the element the handler is written on (decision 0884)", () => {
+    expect(
+      typeProblems(
+        '@client\n  state v = ""\n  state n = 0\n\n' +
+          'select(on:change={v = $event.currentTarget.value})\n  option(value="a") A\n' +
+          "input(on:input={n = $event.currentTarget.valueAsNumber})\n" +
+          "div(on:click={v = $event.currentTarget.value}) a\n",
+      ),
+    ).toEqual(["WHIP5001 8:40 Property 'value' does not exist on type 'EventTarget & HTMLDivElement'. (TS2339)"]);
   });
 
   test("window events with .window, custom events otherwise", () => {

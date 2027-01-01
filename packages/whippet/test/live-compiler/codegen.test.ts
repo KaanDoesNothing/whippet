@@ -143,6 +143,16 @@ input(type="checkbox" bind:checked={open})
     expect(boundPaths(parse(source, "T.whip").file)).not.toContain("form.id");
   });
 
+  test("a binding on an element with a browser handler is listed too (decision 0887)", () => {
+    const source = `@server
+  state q: t.String() = ""
+  action search()
+
+input#q(bind:value={q} on:input={search()} on:keydown.window.slash.prevent={document.getElementById("q")?.focus()})
+`;
+    expect(compileOrThrow(source, "T")).toContain('bindings: ["q"],');
+  });
+
   test("a bound select marks its option selected and a bound textarea writes its text (decision 0321)", () => {
     const code = compileOrThrow('@server\n  state s: t.String() = "a"\n\nselect(bind:value={s})\n  option a\n', "T");
     expect(code).toContain(

@@ -1,0 +1,52 @@
+@import { requireUser } from "whippet-lang/accounts"
+@import { localePath, translate } from "whippet-lang/i18n"
+@import { buttonVariants } from "./ui/button-variants"
+@import Input from "./ui/Input.whip"
+@import Label from "./ui/Label.whip"
+@import { createTeam, TeamError } from "../teams"
+
+// Creates a team with the visitor as its owner, then opens it.
+@server
+  guard requireUser(ctx)
+  state name: t.String({ maxLength: 100 }) = ""
+  state slug: t.String({ maxLength: 40 }) = ""
+
+  action create()
+    const me = requireUser(ctx)
+    const cleanName = name.trim()
+    const cleanSlug = slug.trim().toLowerCase()
+    if (cleanName === "") return fail({ name: translate("form.required") })
+    if (!/^[a-z0-9-]{2,40}$/.test(cleanSlug)) return fail({ slug: translate("team.slugHint") })
+    try {
+      await createTeam(me.id, cleanName, cleanSlug)
+    } catch (error) {
+      if (error instanceof TeamError) return fail({ slug: error.message })
+      throw error
+    }
+    redirect(localePath(`/teams/${cleanSlug}`))
+
+form(class="grid max-w-md gap-3 rounded-lg border p-4" on:submit.prevent={create()} novalidate)
+  h2(class="font-semibold") {translate("home.newTeam")}
+  div(class="grid gap-1.5")
+    Label(for="team-name") {translate("team.name")}
+    Input(
+      id="team-name"
+      name="name"
+      bind:value={name}
+      aria-invalid={errors.name ? "true" : null}
+      aria-describedby="team-name-error"
+    )
+    p#team-name-error(class="text-sm text-destructive") {errors.name ?? ""}
+  div(class="grid gap-1.5")
+    Label(for="team-slug") {translate("team.slug")}
+    Input(
+      id="team-slug"
+      name="slug"
+      bind:value={slug}
+      aria-invalid={errors.slug ? "true" : null}
+      aria-describedby="team-slug-hint team-slug-error"
+    )
+    p#team-slug-hint(class="text-xs text-muted-foreground") {translate("team.slugHint")}
+    p#team-slug-error(class="text-sm text-destructive") {errors.slug ?? ""}
+  div
+    button(type="submit" class={buttonVariants()} disabled={pending(create)}) {translate("team.create")}

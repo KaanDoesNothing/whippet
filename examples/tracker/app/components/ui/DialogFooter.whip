@@ -1,0 +1,13 @@
+@import { cn } from "whippet-lang/ui"
+
+// DialogFooter (decision 0656), from shadcn/ui (MIT). The dialog's buttons.
+@props
+  class: string = ""
+  ...attrs
+
+div(
+  class={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
+  data-slot="dialog-footer"
+  {...attrs}
+)
+  @children

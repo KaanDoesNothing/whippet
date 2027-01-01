@@ -30,5 +30,13 @@
     "apps/docs/test",
     "*.ts"
   ],
-  "exclude": ["**/node_modules", "**/dist", "examples/admin", "examples/site", "examples/dropin", "examples/engine"]
+  "exclude": [
+    "**/node_modules",
+    "**/dist",
+    "examples/admin",
+    "examples/site",
+    "examples/dropin",
+    "examples/engine",
+    "examples/tracker"
+  ]
 }

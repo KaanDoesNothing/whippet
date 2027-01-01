@@ -1,0 +1,42 @@
+@import { authorize } from "whippet-lang/accounts"
+@import { translate } from "whippet-lang/i18n"
+@import { createLabel, labelsOf, projectById } from "../issues"
+@import { inputVariants } from "./ui/input-variants"
+@import { buttonVariants } from "./ui/button-variants"
+@import { badgeVariants } from "./ui/badge-variants"
+
+// A project's labels, and a form for a new one. Members and owners only; checked again on every action.
+@props
+  projectId: number
+
+@server
+  guard authorize(ctx, "projects.manageLabels", (await projectById(projectId)) ?? { teamId: 0, key: "" })
+  listen `project:${projectId}`
+  state name: t.String({ maxLength: 40 }) = ""
+  state color: t.String({ pattern: "^#[0-9a-f]{6}$" }) = "#2563eb"
+  load labels = await labelsOf(projectId)
+
+  action add()
+    const clean = name.trim()
+    if (clean === "") return fail({ name: translate("form.required") })
+    const existing = await labelsOf(projectId)
+    if (existing.some((label) => label.name.toLowerCase() === clean.toLowerCase()))
+      return fail({ name: "Already there." })
+    await createLabel(projectId, clean, color)
+    name = ""
+
+section(class="grid gap-3" aria-label={translate("issue.labels")})
+  ul(class="flex flex-wrap gap-2")
+    @for label in labels key label.id
+      li(class={badgeVariants({ variant: "outline" })} style:border-color={label.color}) {label.name}
+    @empty
+      li(class="text-sm text-muted-foreground") {translate("issue.noLabels")}
+  form(class="flex flex-wrap items-end gap-2" on:submit.prevent={add()} novalidate)
+    div(class="grid gap-1.5")
+      label(for="label-name" class="text-sm font-medium") {translate("issue.labelName")}
+      input#label-name(class={inputVariants({ class: "w-48" })} bind:value={name} aria-describedby="label-name-error")
+    div(class="grid gap-1.5")
+      label(for="label-color" class="text-sm font-medium") {translate("issue.labelColor")}
+      input#label-color(type="color" class="h-9 w-14 rounded-md border" bind:value={color})
+    button(type="submit" class={buttonVariants({ variant: "secondary" })} disabled={pending(add)}) {translate("issue.addLabel")}
+    p#label-name-error(class="w-full text-sm text-destructive") {errors.name ?? ""}

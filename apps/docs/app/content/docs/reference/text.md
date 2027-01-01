@@ -39,7 +39,7 @@ Escaping depends on the context: text, quoted attributes, URL attributes, style 
 ::Output(name="reference/raw-html")
 
 ::Callout(title="Only for HTML you trust" tone="warning")
-  `@html` writes a value without escaping. Never pass it anything a user typed. Explain each use in a comment above it.
+  `@html` writes a value without escaping. Never pass it anything a user typed, except through [`renderMarkdown()`](/guides/markdown#markdown-from-visitors), which makes it safe. Explain each use in a comment above it.
 
 ## Compiled result
 
