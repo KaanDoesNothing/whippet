@@ -1,0 +1,4 @@
+// CommandSeparator (decision 0691), a part of Command and CommandDialog (decision 0690): a line before the next
+// group. The command renders it; on its own it renders nothing.
+@props
+  ...attrs

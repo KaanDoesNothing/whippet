@@ -1,0 +1,67 @@
+@import { requireUser } from "whippet-lang/accounts"
+@import { t, translate } from "whippet-lang/i18n"
+@import { rolesOf } from "../accounts"
+@import CountTable from "../components/CountTable.whip"
+@import Skeleton from "../components/ui/Skeleton.whip"
+@import { activePeople, openByProject, priorities, quickStats } from "../stats"
+
+// Streamed: the quick counts are awaited, the slow aggregates are deferred and arrive in the same response as
+// they finish. ctx.signal stops them when the visitor leaves.
+@route
+  load me = requireUser(ctx)
+  load teamIds = Object.keys(rolesOf(me)).map(Number)
+  load quick = await quickStats(teamIds, me.id, ctx.signal)
+  load byProject = defer(openByProject(teamIds, ctx.signal))
+  load byPriority = defer(priorities(teamIds, ctx.signal))
+  load people = defer(activePeople(teamIds, ctx.signal))
+  load title = translate("dashboard.title")
+
+div(class="grid gap-6")
+  div
+    h1(class="text-2xl font-semibold tracking-tight") {t("dashboard.title")}
+    p(class="text-muted-foreground") {t("dashboard.intro")}
+  dl(class="grid gap-4 sm:grid-cols-3")
+    div(class="rounded-lg border p-4")
+      dt(class="text-sm text-muted-foreground") {t("dashboard.open")}
+      dd#stat-open(class="text-3xl font-semibold") {quick.open}
+    div(class="rounded-lg border p-4")
+      dt(class="text-sm text-muted-foreground") {t("dashboard.assigned")}
+      dd#stat-assigned(class="text-3xl font-semibold") {quick.assigned}
+    div(class="rounded-lg border p-4")
+      dt(class="text-sm text-muted-foreground") {t("dashboard.closedWeek")}
+      dd#stat-closed(class="text-3xl font-semibold")
+        @await byPriority
+          | {byPriority.closedWeek}
+        @pending
+          Skeleton(class="h-9 w-12")
+        @catch
+          | –
+  div(class="grid gap-6 lg:grid-cols-3")
+    section(class="rounded-lg border p-4" aria-labelledby="by-project")
+      h2#by-project(class="mb-2 font-semibold") {t("dashboard.byProject")}
+      @await byProject
+        CountTable(id="table-projects" rows={byProject} heading={t("dashboard.project")})
+      @pending
+        p(role="status" class="text-sm text-muted-foreground") {t("dashboard.loading")}
+      @catch
+        p(role="alert" class="text-sm text-destructive") {t("dashboard.failed")}
+    section(class="rounded-lg border p-4" aria-labelledby="by-priority")
+      h2#by-priority(class="mb-2 font-semibold") {t("dashboard.byPriority")}
+      @await byPriority
+        CountTable(
+          id="table-priorities"
+          rows={byPriority.rows.map((row) => ({ label: t(row.label === "high" ? "issues.high" : row.label === "low" ? "issues.low" : "issues.medium"), count: row.count }))}
+          heading={t("issues.priority")}
+        )
+      @pending
+        p(role="status" class="text-sm text-muted-foreground") {t("dashboard.loading")}
+      @catch
+        p(role="alert" class="text-sm text-destructive") {t("dashboard.failed")}
+    section(class="rounded-lg border p-4" aria-labelledby="active-people")
+      h2#active-people(class="mb-2 font-semibold") {t("dashboard.activity")}
+      @await people
+        CountTable(id="table-people" rows={people} heading={t("dashboard.person")})
+      @pending
+        p(role="status" class="text-sm text-muted-foreground") {t("dashboard.loading")}
+      @catch
+        p(role="alert" class="text-sm text-destructive") {t("dashboard.failed")}

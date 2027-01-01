@@ -1,0 +1,16 @@
+@import { cn } from "whippet-lang/ui"
+
+// Avatar (decision 0655), shadcn/ui's avatar: a round frame for AvatarImage over AvatarFallback. The fallback sits
+// under the image, so it shows while the image loads and when there is none (decision 0669 on broken images).
+@props
+  size: "sm" | "default" | "lg" = "default"
+  class: string = ""
+  ...attrs
+
+span(
+  class={cn("group/avatar relative flex size-8 shrink-0 overflow-hidden rounded-full select-none data-[size=lg]:size-10 data-[size=sm]:size-6", className)}
+  data-slot="avatar"
+  data-size={size}
+  {...attrs}
+)
+  @children

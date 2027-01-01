@@ -144,6 +144,16 @@
         "whippet-lang": "workspace:*",
       },
     },
+    "examples/tracker": {
+      "name": "whippet-example-tracker",
+      "dependencies": {
+        "@tailwindcss/postcss": "^4.3.5",
+        "elysia": "^1.4.34",
+        "postcss": "^8.5.35",
+        "tailwindcss": "^4.3.5",
+        "whippet-lang": "workspace:*",
+      },
+    },
     "examples/ui": {
       "name": "whippet-example-ui",
       "dependencies": {
@@ -881,6 +891,8 @@
     "whippet-example-spa": ["whippet-example-spa@workspace:examples/spa"],
 
     "whippet-example-todo": ["whippet-example-todo@workspace:examples/todo"],
+
+    "whippet-example-tracker": ["whippet-example-tracker@workspace:examples/tracker"],
 
     "whippet-example-ui": ["whippet-example-ui@workspace:examples/ui"],
 

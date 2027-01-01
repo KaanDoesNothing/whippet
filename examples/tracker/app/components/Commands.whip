@@ -1,0 +1,48 @@
+@import { colorMode } from "whippet-lang/client"
+@import { localePath, t } from "whippet-lang/i18n"
+@import CommandDialog from "./ui/CommandDialog.whip"
+@import CommandGroup from "./ui/CommandGroup.whip"
+@import CommandItem from "./ui/CommandItem.whip"
+@import type { ProjectLink } from "../nav"
+
+// The command menu, on Ctrl+K (Cmd+K): every project of the visitor's teams, a new issue in each, and the pages
+// and settings. Items with a link navigate; the colour modes arrive as `paletteselect` events.
+@props
+  projects: readonly ProjectLink[]
+
+@client
+  store colorMode
+
+div(
+  on:paletteselect={
+    const mode = $event.detail;
+    if (mode === "light" || mode === "dark" || mode === "system") colorMode.preference = mode;
+  }
+)
+  CommandDialog(
+    id="commands"
+    label={t("nav.commands")}
+    items={[
+      ...projects.map((project) => ({
+        id: `project-${project.key}`,
+        label: `${project.key} · ${project.name}`,
+        href: localePath(`/projects/${project.key}`),
+        group: t("team.projects"),
+        keywords: project.team,
+      })),
+      ...projects.map((project) => ({
+        id: `new-${project.key}`,
+        label: `${t("issues.new")}: ${project.key}`,
+        href: localePath(`/projects/${project.key}/new`),
+        group: t("issues.new"),
+      })),
+    ]}
+  )
+    CommandGroup(heading={t("nav.label")})
+      CommandItem(value="dashboard" href={localePath("/dashboard")}) {t("nav.dashboard")}
+      CommandItem(value="inbox" href={localePath("/inbox")}) {t("inbox.title")}
+      CommandItem(value="settings" href="/auth/settings") {t("nav.settings")}
+    CommandGroup(heading={t("nav.theme")})
+      CommandItem(value="light") {t("nav.light")}
+      CommandItem(value="dark") {t("nav.dark")}
+      CommandItem(value="system") {t("nav.system")}

@@ -1,0 +1,13 @@
+@import { cn } from "whippet-lang/ui"
+
+// AlertTitle (decision 0655), from shadcn/ui (MIT). The alert's title.
+@props
+  class: string = ""
+  ...attrs
+
+div(
+  class={cn("col-start-2 line-clamp-1 min-h-4 font-medium tracking-tight", className)}
+  data-slot="alert-title"
+  {...attrs}
+)
+  @children

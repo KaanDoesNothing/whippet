@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// CardContent (decision 0655), from shadcn/ui (MIT). The card's body.
+@props
+  class: string = ""
+  ...attrs
+
+div(class={cn("px-6", className)} data-slot="card-content" {...attrs})
+  @children

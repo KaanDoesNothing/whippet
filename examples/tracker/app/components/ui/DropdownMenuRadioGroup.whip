@@ -1,0 +1,10 @@
+@import DropdownMenuRadioItem from "./DropdownMenuRadioItem.whip"
+
+// DropdownMenuRadioGroup (decision 0691), a part of DropdownMenu, ContextMenu and MenubarMenu (decision 0690): radio
+// items of which one is chosen. `value` is bindable: `bind:value={position}` follows its `valuechange` event. The
+// menu renders it; on its own it renders nothing.
+@props
+  value: string = ""
+  children: DropdownMenuRadioItem
+  on:valuechange: string
+  ...attrs

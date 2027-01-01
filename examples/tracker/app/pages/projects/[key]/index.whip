@@ -1,0 +1,35 @@
+@import { can } from "whippet-lang/accounts"
+@import { allowed } from "../../../access"
+@import { localePath, t } from "whippet-lang/i18n"
+@import IssueList from "../../../components/IssueList.whip"
+@import Labels from "../../../components/Labels.whip"
+@import { buttonVariants } from "../../../components/ui/button-variants"
+@import { projectByKey } from "../../../issues"
+@import { teamById } from "../../../teams"
+
+@route
+  params: t.Object({ key: t.String({ pattern: "^[A-Za-z][A-Za-z0-9]{1,9}$" }) })
+  query: t.Object({ q: t.Optional(t.String({ maxLength: 100 })), status: t.Optional(t.UnionEnum(["open", "closed", "all"])) })
+  load project = allowed(ctx, "projects.view", (await projectByKey(params.key)) ?? notFound())
+  load team = await teamById(project.teamId)
+  load title = `${project.key} · ${project.name}`
+
+div(class="grid gap-6")
+  div(class="flex flex-wrap items-end justify-between gap-4")
+    div
+      @if team
+        p(class="text-sm text-muted-foreground")
+          a(href={localePath(`/teams/${team.slug}`)} class="hover:underline") {team.name}
+      h1(class="text-2xl font-semibold tracking-tight")
+        span(class="font-mono text-muted-foreground") {project.key}
+        |  {project.name}
+    @if can("projects.createIssue", project)
+      a#new-issue(
+        href={localePath(`/projects/${project.key}/new`)}
+        class={buttonVariants()}
+        on:keydown.window.c={document.getElementById("new-issue")?.click()}
+        data-shortcut={t("shortcuts.newIssue")}
+      ) {t("issues.new")}
+  IssueList(projectId={project.id} initialQuery={query.q ?? ""} initialStatus={query.status ?? "open"})
+  @if can("projects.manageLabels", project)
+    Labels(projectId={project.id})

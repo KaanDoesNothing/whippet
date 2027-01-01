@@ -1,0 +1,361 @@
+@import { cn } from "whippet-lang/ui"
+@import LucideIcon from "./LucideIcon.whip"
+@import { checkedValues, type MenuEntry } from "./menu-types"
+
+// MenuPanel (decision 0675), the menu of DropdownMenu, ContextMenu and Menubar: the WAI-ARIA menu pattern with
+// plain, checkbox and radio items, labels, separators, shortcuts and one level of submenus. Arrow keys, Home, End
+// and a typed letter move between items; Right and Left open and close a submenu; Escape closes the submenu, then
+// the menu, and gives focus back to `labelledby`. Plain items send `menuselect` with their value and close the menu;
+// checkbox and radio items stay open and send `checkedchange` and `radiochange`. `open` is bindable (decision 0671).
+@props
+  id: string
+  items: readonly MenuEntry[]
+  labelledby: string | null = null
+  label: string | null = null
+  open: boolean = false
+  class: string = ""
+  on:openchange: boolean
+  on:menuselect: string
+  on:checkedchange: { value: string, checked: boolean }
+  on:radiochange: { group: string, value: string }
+  ...attrs
+
+@client
+  state checks: string[] = checkedValues(items)
+  state sub = -1
+
+@let item = "relative flex w-full cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+@let indented = "relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 ps-8 pe-2 text-start text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50"
+@let panel = "z-50 m-0 min-w-[8rem] list-none overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+
+ul(
+  id={id}
+  role="menu"
+  aria-labelledby={labelledby}
+  aria-label={label}
+  class={cn(panel, className)}
+  show={open}
+  data-slot="dropdown-menu-content"
+  on:keydown={
+    const target = $event.target instanceof HTMLElement ? $event.target : null;
+    const menu = target?.closest("[role=menu]");
+    if (!(menu instanceof HTMLElement) || target === null) return;
+    const entries = [...menu.querySelectorAll<HTMLElement>(":scope > li > [role^=menuitem]")];
+    const at = entries.indexOf(target);
+    const inSub = menu.id !== id;
+    const close = () => {
+      open = false;
+      sub = -1;
+      dispatch("openchange", false);
+      if (labelledby !== null) document.getElementById(labelledby)?.focus();
+    };
+    let next = -1;
+    if ($event.key === "ArrowDown") next = (at + 1) % entries.length;
+    else if ($event.key === "ArrowUp") next = (at - 1 + entries.length) % entries.length;
+    else if ($event.key === "Home") next = 0;
+    else if ($event.key === "End") next = entries.length - 1;
+    else if ($event.key === "ArrowRight" && target.hasAttribute("data-sub")) {
+      $event.preventDefault();
+      $event.stopPropagation();
+      const index = Number(target.getAttribute("data-sub"));
+      sub = index;
+      setTimeout(
+        () =>
+          document
+            .getElementById(`${id}-sub-${String(index)}`)
+            ?.querySelector<HTMLElement>("[role^=menuitem]")
+            ?.focus(),
+        0,
+      );
+      return;
+    } else if (inSub && ($event.key === "ArrowLeft" || $event.key === "Escape")) {
+      $event.preventDefault();
+      $event.stopPropagation();
+      const index = sub;
+      sub = -1;
+      document
+        .getElementById(id)
+        ?.querySelector<HTMLElement>(`[data-sub="${String(index)}"]`)
+        ?.focus();
+      return;
+    } else if ($event.key === "Escape") {
+      $event.preventDefault();
+      close();
+      return;
+    } else if ($event.key === "Tab") {
+      open = false;
+      sub = -1;
+      dispatch("openchange", false);
+      return;
+    } else if ($event.key.length === 1 && /\S/.test($event.key)) {
+      const letter = $event.key.toLowerCase();
+      const order = [...entries.slice(at + 1), ...entries.slice(0, at + 1)];
+      const found = order.find((entry) => (entry.textContent ?? "").trim().toLowerCase().startsWith(letter));
+      next = found === undefined ? -1 : entries.indexOf(found);
+    }
+    if (next >= 0) {
+      $event.preventDefault();
+      entries[next]?.focus();
+    }
+  }
+  on:click={
+    const entry = $event.target instanceof Element ? $event.target.closest("[role^=menuitem]") : null;
+    if (entry === null) return;
+    if (entry.getAttribute("aria-disabled") === "true") {
+      $event.preventDefault();
+      return;
+    }
+    if (entry.hasAttribute("data-sub")) {
+      const index = Number(entry.getAttribute("data-sub"));
+      sub = sub === index ? -1 : index;
+      return;
+    }
+    const value = entry.getAttribute("data-value") ?? "";
+    const kind = entry.getAttribute("data-kind");
+    // An entry written as a part (decision 0691) sends its own event from its element, where the handlers and
+    // bindings of its call are; a listed entry sends the menu's.
+    const part = entry.hasAttribute("data-part");
+    const send = (name: string, detail: unknown) =>
+      entry.dispatchEvent(new CustomEvent(name, { detail, bubbles: true }));
+    if (kind === "checkbox") {
+      const checked = !checks.includes(value);
+      checks = checked ? [...checks, value] : checks.filter((chosen) => chosen !== value);
+      if (part) send("checkedchange", checked);
+      else dispatch("checkedchange", { value, checked });
+      return;
+    }
+    if (kind === "radio") {
+      const group = entry.getAttribute("data-group") ?? "";
+      checks = [...checks.filter((chosen) => !chosen.startsWith(`${group}:`)), `${group}:${value}`];
+      if (part) send("valuechange", value);
+      else dispatch("radiochange", { group, value });
+      return;
+    }
+    open = false;
+    sub = -1;
+    dispatch("openchange", false);
+    if (labelledby !== null) document.getElementById(labelledby)?.focus();
+    if (kind !== "item") return;
+    if (part) send("select", value);
+    dispatch("menuselect", value);
+  }
+  {...attrs}
+)
+  // Entries are data from props, never reordered in the browser: their position is their identity. An entry written
+  // as a part (decision 0691) has `content` in place of its label and the `attrs` of its call.
+  // eslint-disable-next-line whippet/valid-key -- separators and labels have no value to key by.
+  @for entry, index in items key index
+    @if entry.type === "separator"
+      li(role="separator" class="-mx-1 my-1 h-px bg-border" data-slot="dropdown-menu-separator")
+    @else if entry.type === "label"
+      li(role="presentation" class="px-2 py-1.5 text-sm font-medium" data-slot="dropdown-menu-label" {...entry.attrs})
+        @if entry.content
+          @children entry.content
+        @else
+          | {entry.label}
+    @else if entry.type === "checkbox"
+      li(role="none")
+        button(
+          type="button"
+          role="menuitemcheckbox"
+          class="group/item {indented}"
+          tabindex="-1"
+          aria-checked={checks.includes(entry.value)}
+          aria-disabled={entry.disabled === true ? "true" : null}
+          data-kind="checkbox"
+          data-value={entry.value}
+          data-part={entry.attrs === undefined ? null : "true"}
+          data-slot="dropdown-menu-checkbox-item"
+          {...entry.attrs}
+        )
+          span(
+            class="pointer-events-none absolute start-2 flex size-3.5 items-center justify-center invisible group-aria-checked/item:visible"
+          )
+            LucideIcon(name="check" class="size-4")
+          @if entry.content
+            @children entry.content
+          @else
+            | {entry.label}
+          @if entry.shortcut
+            span(class="ms-auto text-xs tracking-widest text-muted-foreground") {entry.shortcut}
+    @else if entry.type === "radio"
+      li(role="none")
+        button(
+          type="button"
+          role="menuitemradio"
+          class="group/item {indented}"
+          tabindex="-1"
+          aria-checked={checks.includes(`${entry.group}:${entry.value}`)}
+          aria-disabled={entry.disabled === true ? "true" : null}
+          data-kind="radio"
+          data-group={entry.group}
+          data-value={entry.value}
+          data-part={entry.attrs === undefined ? null : "true"}
+          data-slot="dropdown-menu-radio-item"
+          {...entry.groupAttrs}
+          {...entry.attrs}
+        )
+          span(
+            class="pointer-events-none absolute start-2 flex size-3.5 items-center justify-center invisible group-aria-checked/item:visible"
+          )
+            LucideIcon(name="circle" class="size-2 fill-current")
+          @if entry.content
+            @children entry.content
+          @else
+            | {entry.label}
+    @else if entry.type === "sub"
+      li(role="none" class="relative")
+        button(
+          type="button"
+          id="{id}-sub-{index}-trigger"
+          role="menuitem"
+          class={item}
+          tabindex="-1"
+          aria-haspopup="menu"
+          aria-expanded={sub === index}
+          aria-controls="{id}-sub-{index}"
+          aria-disabled={entry.disabled === true ? "true" : null}
+          data-sub={index}
+          data-slot="dropdown-menu-sub-trigger"
+          {...entry.attrs}
+        )
+          @if entry.content
+            @children entry.content
+          @else
+            | {entry.label}
+          LucideIcon(name="chevron-right" class="ms-auto size-4 rtl:rotate-180")
+        ul(
+          id="{id}-sub-{index}"
+          role="menu"
+          aria-labelledby="{id}-sub-{index}-trigger"
+          class="{panel} absolute start-full top-0 ms-1"
+          show={sub === index}
+          data-slot="dropdown-menu-sub-content"
+        )
+          // eslint-disable-next-line whippet/valid-key -- as above, for the submenu's entries.
+          @for child, at in entry.items key at
+            @if child.type === "separator"
+              li(role="separator" class="-mx-1 my-1 h-px bg-border")
+            @else if child.type === "label"
+              li(role="presentation" class="px-2 py-1.5 text-sm font-medium" {...child.attrs})
+                @if child.content
+                  @children child.content
+                @else
+                  | {child.label}
+            @else if child.type === "checkbox"
+              li(role="none")
+                button(
+                  type="button"
+                  role="menuitemcheckbox"
+                  class="group/item {indented}"
+                  tabindex="-1"
+                  aria-checked={checks.includes(child.value)}
+                  aria-disabled={child.disabled === true ? "true" : null}
+                  data-kind="checkbox"
+                  data-value={child.value}
+                  data-part={child.attrs === undefined ? null : "true"}
+                  {...child.attrs}
+                )
+                  span(
+                    class="pointer-events-none absolute start-2 flex size-3.5 items-center justify-center invisible group-aria-checked/item:visible"
+                  )
+                    LucideIcon(name="check" class="size-4")
+                  @if child.content
+                    @children child.content
+                  @else
+                    | {child.label}
+            @else if child.type === "radio"
+              li(role="none")
+                button(
+                  type="button"
+                  role="menuitemradio"
+                  class="group/item {indented}"
+                  tabindex="-1"
+                  aria-checked={checks.includes(`${child.group}:${child.value}`)}
+                  aria-disabled={child.disabled === true ? "true" : null}
+                  data-kind="radio"
+                  data-group={child.group}
+                  data-value={child.value}
+                  data-part={child.attrs === undefined ? null : "true"}
+                  {...child.groupAttrs}
+                  {...child.attrs}
+                )
+                  span(
+                    class="pointer-events-none absolute start-2 flex size-3.5 items-center justify-center invisible group-aria-checked/item:visible"
+                  )
+                    LucideIcon(name="circle" class="size-2 fill-current")
+                  @if child.content
+                    @children child.content
+                  @else
+                    | {child.label}
+            @else if child.href
+              li(role="none")
+                a(
+                  role="menuitem"
+                  href={child.href}
+                  class={item}
+                  tabindex="-1"
+                  aria-disabled={child.disabled === true ? "true" : null}
+                  {...child.attrs}
+                )
+                  @if child.content
+                    @children child.content
+                  @else
+                    | {child.label}
+            @else
+              li(role="none")
+                button(
+                  type="button"
+                  role="menuitem"
+                  class={cn(item, child.variant === "destructive" ? "text-destructive focus:bg-destructive/10 focus:text-destructive" : "")}
+                  tabindex="-1"
+                  aria-disabled={child.disabled === true ? "true" : null}
+                  data-kind="item"
+                  data-value={child.value ?? child.label}
+                  data-part={child.attrs === undefined ? null : "true"}
+                  {...child.attrs}
+                )
+                  @if child.content
+                    @children child.content
+                  @else
+                    | {child.label}
+                  @if child.shortcut
+                    span(class="ms-auto text-xs tracking-widest text-muted-foreground") {child.shortcut}
+    @else if entry.href
+      li(role="none")
+        a(
+          role="menuitem"
+          href={entry.href}
+          class={item}
+          tabindex="-1"
+          aria-disabled={entry.disabled === true ? "true" : null}
+          data-slot="dropdown-menu-item"
+          {...entry.attrs}
+        )
+          @if entry.content
+            @children entry.content
+          @else
+            | {entry.label}
+          @if entry.shortcut
+            span(class="ms-auto text-xs tracking-widest text-muted-foreground") {entry.shortcut}
+    @else
+      li(role="none")
+        button(
+          type="button"
+          role="menuitem"
+          class={cn(item, entry.variant === "destructive" ? "text-destructive focus:bg-destructive/10 focus:text-destructive" : "")}
+          tabindex="-1"
+          aria-disabled={entry.disabled === true ? "true" : null}
+          data-kind="item"
+          data-value={entry.value ?? entry.label}
+          data-part={entry.attrs === undefined ? null : "true"}
+          data-slot="dropdown-menu-item"
+          data-variant={entry.variant ?? "default"}
+          {...entry.attrs}
+        )
+          @if entry.content
+            @children entry.content
+          @else
+            | {entry.label}
+          @if entry.shortcut
+            span(class="ms-auto text-xs tracking-widest text-muted-foreground") {entry.shortcut}

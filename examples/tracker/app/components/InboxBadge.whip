@@ -1,0 +1,22 @@
+@import { requireUser } from "whippet-lang/accounts"
+@import { countUnread } from "whippet-lang/notifications"
+@import { localePath, translate } from "whippet-lang/i18n"
+
+// The unread count in the header. `notify` publishes on notifications:<user id>, so it renders again the moment
+// someone assigns or mentions the visitor, on every page they have open.
+@server
+  guard requireUser(ctx)
+  listen `notifications:${requireUser(ctx).id}`
+  load unread = await countUnread(requireUser(ctx).id)
+
+a#inbox-link(
+  href={localePath("/inbox")}
+  class="relative inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm hover:bg-accent"
+  aria-label={translate("inbox.unread", { count: unread })}
+)
+  | {translate("inbox.title")}
+  @if unread > 0
+    span#inbox-count(
+      class="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground"
+      aria-hidden="true"
+    ) {unread}

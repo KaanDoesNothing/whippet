@@ -1,0 +1,53 @@
+@import { cn } from "whippet-lang/ui"
+@import DialogDescription from "./DialogDescription.whip"
+@import DialogHeader from "./DialogHeader.whip"
+@import DialogTitle from "./DialogTitle.whip"
+@import LucideIcon from "./LucideIcon.whip"
+
+// Dialog (decision 0656), shadcn/ui's dialog on the browser's own modal `<dialog>`: a DialogTrigger opens it,
+// focus moves in, the page behind is inert, Escape or a click on the backdrop closes it, and focus returns to the
+// trigger. Buttons use invoker commands. `title` and `description` write the header; for your own, use
+// DialogHeader, DialogTitle and DialogDescription with `for` set to this id (and `hasDescription`). `open` is
+// bindable (decision 0671): `bind:open={x}` opens and closes it from the caller's state, and the caller hears
+// `openchange` when the visitor opens or closes it.
+@props
+  id: string
+  title: string | null = null
+  description: string | null = null
+  hasDescription: boolean = false
+  open: boolean = false
+  showCloseButton: boolean = true
+  class: string = ""
+  on:openchange: boolean
+  ...attrs
+
+@client
+
+dialog(
+  id={id}
+  class={cn("fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] scale-95 gap-4 overflow-y-auto rounded-lg border bg-background p-6 text-foreground shadow-lg open:grid open:scale-100 starting:open:scale-95 sm:max-w-lg opacity-0 transition-[opacity,scale,translate,display,overlay] transition-discrete duration-200 open:opacity-100 starting:open:opacity-0 motion-reduce:transition-none backdrop:bg-black/50", className)}
+  data-slot="dialog-content"
+  modal
+  show={open}
+  on:toggle={open = $event.newState === "open"; dispatch("openchange", open)}
+  closedby="any"
+  aria-labelledby="{id}-title"
+  aria-describedby={description !== null || hasDescription ? `${id}-description` : null}
+  {...attrs}
+)
+  @if title !== null
+    DialogHeader
+      DialogTitle(for={id}) {title}
+      @if description !== null
+        DialogDescription(for={id}) {description}
+  @children
+  @if showCloseButton
+    button(
+      type="button"
+      commandfor={id}
+      command="close"
+      class="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden"
+      data-slot="dialog-close"
+    )
+      LucideIcon(name="x")
+      span.sr-only Close

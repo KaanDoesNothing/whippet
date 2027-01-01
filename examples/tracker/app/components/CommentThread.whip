@@ -1,0 +1,86 @@
+@import { authorize, can, requireUser } from "whippet-lang/accounts"
+@import { renderMarkdown } from "whippet-lang/content"
+@import { translate } from "whippet-lang/i18n"
+@import { commentable, deletable } from "../access"
+@import { addComment, deleteComment, issueById, listComments } from "../issues"
+@import { attachmentForm } from "../uploads"
+@import { buttonVariants } from "./ui/button-variants"
+@import { textareaVariants } from "./ui/input-variants"
+
+// The comments of an issue, live: a comment sent in one browser appears in every other (issue:<id>). Viewers may
+// comment too. A file chosen for a comment uploads at once with its progress; the comment saves it. Deleting waits
+// five seconds behind an Undo toast, and the comment disappears at once.
+@props
+  issueId: number
+
+@server
+  guard authorize(ctx, "issues.comment", (await issueById(issueId)) ?? { teamId: 0, number: 0, authorId: "" })
+  listen `issue:${issueId}`
+  state draft: t.String({ maxLength: 10000 }) = ""
+  state file: t.String({ maxLength: 2048 }) = ""
+  load issue = (await issueById(issueId)) ?? { teamId: 0 }
+  load comments = await listComments(issueId)
+
+  action send()
+    const current = await commentable(ctx, issueId)
+    if (draft.trim() === "") return fail({ draft: translate("comments.empty") })
+    let attachment = null
+    if (file !== "") {
+      const parsed = await attachmentForm.parse({ attachment: file }, ctx)
+      if (!parsed.ok) return fail({ file: parsed.errors.attachment ?? "?" })
+      const received = parsed.data.attachment
+      attachment = { key: await received.save({ prefix: "comments" }), name: received.name, type: received.type }
+    }
+    await addComment(current, requireUser(ctx).id, draft.trim(), attachment)
+    draft = ""
+    file = ""
+
+  action remove(commentId: t.Integer())
+    const { comment, issue: current } = await deletable(ctx, commentId)
+    await deleteComment(comment, current)
+
+section(class="grid gap-4" aria-labelledby="comments-title")
+  h2#comments-title(class="text-lg font-semibold") {translate("comments.title")}
+  ol#comments(class="grid gap-3" aria-live="polite")
+    @for comment in comments key comment.id
+      li(id="comment-{comment.id}" class="rounded-lg border" show={!pending(remove, comment.id)})
+        div(class="flex items-center gap-2 border-b bg-muted/40 px-4 py-2 text-sm")
+          strong {comment.author?.name ?? "?"}
+          time(class="text-muted-foreground" datetime={comment.createdAt.toISOString()}) {comment.createdAt.toISOString().slice(0, 16).replace("T", " ")}
+          @if can("comments.delete", { ...comment, teamId: issue.teamId })
+            button(
+              type="button"
+              class={buttonVariants({ variant: "ghost", size: "sm", class: "ml-auto" })}
+              aria-label="{translate('comments.delete')}: {comment.author?.name ?? ''}"
+              data-undo={translate("comments.deleted")}
+              on:click.undo={remove(comment.id)}
+            ) {translate("comments.delete")}
+        div(class="prose max-w-none px-4 py-3 text-sm dark:prose-invert")
+          // Safe for @html: renderMarkdown shows raw HTML as text and replaces unsafe URLs.
+          @html renderMarkdown(comment.body)
+        @if comment.fileKey && comment.fileName
+          p(class="px-4 pb-3 text-sm")
+            a(href="/api/files/{comment.id}" class="underline") {translate("comments.attachment", { name: comment.fileName })}
+    @empty
+      li#no-comments(class="text-sm text-muted-foreground") {translate("comments.none")}
+  form#comment-form(class="grid gap-2" method="post" on:submit.prevent={send()} novalidate)
+    label(for="comment-body" class="text-sm font-medium") {translate("comments.write")}
+    textarea#comment-body(
+      class={textareaVariants({ class: "min-h-28" })}
+      bind:value={draft}
+      aria-invalid={errors.draft ? "true" : null}
+      aria-describedby="comment-body-error"
+    )
+    p#comment-body-error(class="text-sm text-destructive") {errors.draft ?? ""}
+    label(for="comment-file" class="text-sm") {translate("comments.attach")}
+    input#comment-file(
+      type="file"
+      name="attachment"
+      accept="image/png,image/jpeg,image/webp,application/pdf,text/plain"
+      bind:value={file}
+      aria-describedby="comment-file-error"
+    )
+    progress(data-progress-for="comment-file" max="1" value="0" aria-label={translate("comments.progress")})
+    p#comment-file-error(class="text-sm text-destructive") {errors.file ?? ""}
+    div
+      button#send-comment(type="submit" class={buttonVariants()} disabled={pending(send)}) {translate("comments.send")}

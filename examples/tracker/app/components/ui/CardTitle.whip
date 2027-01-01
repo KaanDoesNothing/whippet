@@ -1,0 +1,17 @@
+@import { cn } from "whippet-lang/ui"
+
+// CardTitle (decision 0655), from shadcn/ui (MIT). A `div` as in shadcn/ui; give it `level` to make it a heading
+// of that level for assistive technology, without the browser's heading styles.
+@props
+  level: 1 | 2 | 3 | 4 | 5 | 6 | null = null
+  class: string = ""
+  ...attrs
+
+div(
+  class={cn("leading-none font-semibold", className)}
+  data-slot="card-title"
+  role={level === null ? null : "heading"}
+  aria-level={level}
+  {...attrs}
+)
+  @children

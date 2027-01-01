@@ -1,0 +1,8 @@
+@import DropdownMenuSubTrigger from "./DropdownMenuSubTrigger.whip"
+@import DropdownMenuSubContent from "./DropdownMenuSubContent.whip"
+
+// DropdownMenuSub (decision 0691), a part of DropdownMenu, ContextMenu and MenubarMenu (decision 0690): a submenu,
+// written as a DropdownMenuSubTrigger (the item that opens it) and a DropdownMenuSubContent (its items). Menus have
+// one level of submenus.
+@props
+  children: DropdownMenuSubTrigger | DropdownMenuSubContent

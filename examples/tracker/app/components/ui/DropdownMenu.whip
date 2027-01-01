@@ -1,0 +1,95 @@
+@import { cn } from "whippet-lang/ui"
+@import { buttonVariants, type ButtonVariant } from "./button-variants"
+@import LucideIcon from "./LucideIcon.whip"
+@import MenuPanel from "./MenuPanel.whip"
+@import DropdownMenuItem from "./DropdownMenuItem.whip"
+@import DropdownMenuCheckboxItem from "./DropdownMenuCheckboxItem.whip"
+@import DropdownMenuRadioGroup from "./DropdownMenuRadioGroup.whip"
+@import DropdownMenuLabel from "./DropdownMenuLabel.whip"
+@import DropdownMenuSeparator from "./DropdownMenuSeparator.whip"
+@import DropdownMenuGroup from "./DropdownMenuGroup.whip"
+@import DropdownMenuSub from "./DropdownMenuSub.whip"
+@import { menuEntries, type MenuEntry } from "./menu-types"
+
+// DropdownMenu (decisions 0658, 0675 and 0691), shadcn/ui's dropdown menu: a button that opens a menu (WAI-ARIA menu
+// button). Its entries are written as parts in its content (DropdownMenuItem, DropdownMenuCheckboxItem,
+// DropdownMenuRadioGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuGroup, DropdownMenuSub; decision
+// 0690), or given as `items` (see MenuPanel). Enter, Space and the arrow keys open it. A part sends its own events
+// (`on:select`, `bind:checked`, `bind:value`); `on:menuselect` on the call receives any plain item's value, and
+// `on:checkedchange` and `on:radiochange` those of listed entries (decision 0671). `align="end"` lines it up with
+// the trigger's end. Inside a Menubar its trigger is a menu item (`trigger="menubar"`).
+@props
+  id: string
+  label: string
+  items: readonly MenuEntry[] = []
+  children: DropdownMenuItem | DropdownMenuCheckboxItem | DropdownMenuRadioGroup | DropdownMenuLabel | DropdownMenuSeparator | DropdownMenuGroup | DropdownMenuSub
+  align: "start" | "end" = "start"
+  variant: ButtonVariant = "outline"
+  trigger: "button" | "menubar" = "button"
+  tabstop: boolean = true
+  class: string = ""
+  on:menuselect: string
+  on:checkedchange: { value: string, checked: boolean }
+  on:radiochange: { group: string, value: string }
+  ...attrs
+
+@client
+  state open = false
+
+div(
+  class={cn("relative inline-block", className)}
+  data-slot="dropdown-menu"
+  on:focusout={
+    const root = $event.target instanceof Element ? $event.target.closest("[data-slot=dropdown-menu]") : null;
+    if (root instanceof Node && !($event.relatedTarget instanceof Node && root.contains($event.relatedTarget)))
+      open = false;
+  }
+  on:keydown={
+    // Escape closes the menu even before focus has moved into it.
+    if ($event.key !== "Escape" || !open) return;
+    open = false;
+    document.getElementById(`${id}-button`)?.focus();
+  }
+  {...attrs}
+)
+  button(
+    type="button"
+    id="{id}-button"
+    role={trigger === "menubar" ? "menuitem" : null}
+    tabindex={trigger === "menubar" ? (tabstop ? "0" : "-1") : null}
+    class={trigger === "menubar" ? "flex items-center rounded-sm px-2 py-1 text-sm font-medium outline-hidden select-none hover:bg-accent focus:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus:text-accent-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground" : buttonVariants({ variant })}
+    aria-haspopup="menu"
+    aria-expanded={open}
+    aria-controls="{id}-menu"
+    data-slot="dropdown-menu-trigger"
+    on:click={
+      open = !open;
+      if (open)
+        setTimeout(
+          () => document.getElementById(`${id}-menu`)?.querySelector<HTMLElement>("[role^=menuitem]")?.focus(),
+          0,
+        );
+    }
+    on:keydown={
+      if ($event.key !== "ArrowDown" && $event.key !== "ArrowUp") return;
+      $event.preventDefault();
+      open = true;
+      const last = $event.key === "ArrowUp";
+      setTimeout(() => {
+        const entries = document
+          .getElementById(`${id}-menu`)
+          ?.querySelectorAll<HTMLElement>(":scope > li > [role^=menuitem]");
+        entries?.[last ? entries.length - 1 : 0]?.focus();
+      }, 0);
+    }
+  )
+    | {label}
+    @if trigger === "button"
+      LucideIcon(name="chevron-down" class="size-4 opacity-50")
+  MenuPanel(
+    id="{id}-menu"
+    labelledby="{id}-button"
+    items={menuEntries(children, items)}
+    bind:open={open}
+    class={align === "end" ? "absolute end-0 top-full mt-1" : "absolute start-0 top-full mt-1"}
+  )

@@ -1,0 +1,19 @@
+{
+  "name": "whippet-example-tracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "whippet dev",
+    "build": "whippet build",
+    "start": "whippet start --workers 2",
+    "check": "whippet check",
+    "seed": "whippet db seed"
+  },
+  "dependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "elysia": "^1.4.34",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^4.3.5",
+    "whippet-lang": "workspace:*"
+  }
+}

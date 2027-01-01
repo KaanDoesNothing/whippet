@@ -1,0 +1,20 @@
+@import { allowed } from "../../access"
+@import { localePath, t } from "whippet-lang/i18n"
+@import CommentThread from "../../components/CommentThread.whip"
+@import IssueEditor from "../../components/IssueEditor.whip"
+@import { findIssue, projectByKey } from "../../issues"
+
+// One issue, as WEB-12: the live editor and the live comment thread side by side, each refreshed in every open
+// browser when the other changes the issue.
+@route
+  params: t.Object({ ref: t.String({ pattern: "^[A-Za-z][A-Za-z0-9]{1,9}-[0-9]{1,9}$" }) })
+  load project = (await projectByKey(params.ref.split("-")[0] ?? "")) ?? notFound()
+  load issue = allowed(ctx, "issues.show", (await findIssue(project, Number(params.ref.split("-")[1]))) ?? notFound())
+  load title = `${project.key}-${issue.number} ${issue.title}`
+  load description = issue.body.slice(0, 160)
+
+div(class="grid gap-6")
+  p(class="text-sm text-muted-foreground")
+    a(href={localePath(`/projects/${project.key}`)} class="hover:underline") {project.key} · {project.name}
+  IssueEditor(issueId={issue.id})
+  CommentThread(issueId={issue.id})

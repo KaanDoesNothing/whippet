@@ -1,0 +1,9 @@
+@import { cn } from "whippet-lang/ui"
+
+// CardFooter (decision 0655), from shadcn/ui (MIT). Actions under the content.
+@props
+  class: string = ""
+  ...attrs
+
+div(class={cn("flex items-center px-6 [.border-t]:pt-6", className)} data-slot="card-footer" {...attrs})
+  @children
