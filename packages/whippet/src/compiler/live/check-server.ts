@@ -7,7 +7,7 @@
 import type { Action, Code, File, State } from "../ast";
 import { codeSpan } from "../codegen/positions";
 import type { Diagnostic, DiagnosticCode, Span } from "../diagnostics";
-import { parseCode } from "../ts";
+import { importNames, parseCode } from "../ts";
 import { SERVER_BUILTINS, type FileNames, type NameKind } from "./names";
 import { freeReferences, type Reference } from "./scope";
 import { propLocal } from "../props";
@@ -162,6 +162,24 @@ function checkNames(c: LiveCheck, file: File): void {
     }
     seen.add(name);
   };
+  // A built-in wins over an import of the same name in the whole component, template included, so the import
+  // would be dead code that type-checks strangely: `t("key")` from whippet-lang/i18n calls the schema builder
+  // (decision 0873). Elysia's `t` is the built-in itself.
+  for (const node of file.imports) {
+    for (const name of importNames(node.statement.code)) {
+      if (!builtins.has(name) || (name === "t" && node.source === "elysia")) continue;
+      const translate = name === "t" && node.source.startsWith("whippet-lang/i18n");
+      report(
+        c,
+        "WHIP2008",
+        `The import \`${name}\` is hidden by the built-in \`${name}\` of \`@server\`${name === "t" ? ", the schema builder" : ""}.`,
+        node.span,
+        translate
+          ? "Import `translate` from whippet-lang/i18n instead: it is the same function as its `t`."
+          : `Import it under another name: \`{ ${name} as other }\`.`,
+      );
+    }
+  }
   for (const prop of file.props?.props ?? []) declare(propLocal(prop.name), prop.span);
   for (const declaration of file.server?.declarations ?? []) {
     if (declaration.kind !== "Guard" && declaration.kind !== "Listen" && declaration.kind !== "Refresh") {
