@@ -272,14 +272,42 @@ function split(token: string): { readonly variants: string; readonly base: strin
   return { variants: parts.sort().join(":"), base, important };
 }
 
+/**
+ * How many answers each cache below keeps. Components call `cn` with the same few class lists on every render (the
+ * issue list of examples/tracker called `badgeVariants` once per label per issue, decision 0890), but class names can
+ * also come from data, so both caches are bounded: when one is full, its oldest entry goes.
+ */
+const CACHE_LIMIT = 1024;
+
+function remember<V>(cache: Map<string, V>, key: string, value: V): V {
+  if (cache.size >= CACHE_LIMIT) {
+    const oldest = cache.keys().next();
+    if (oldest.done !== true) cache.delete(oldest.value);
+  }
+  cache.set(key, value);
+  return value;
+}
+
+/** Each base's group: finding it tries up to 150 patterns. */
+const groups = new Map<string, string | null>();
+
 /** The group of a class's base, or `null` for a class `cn` does not know (always kept). */
 function groupOf(base: string): string | null {
+  const known = groups.get(base);
+  if (known !== undefined) return known;
+  return remember(groups, base, findGroup(base));
+}
+
+function findGroup(base: string): string | null {
   const plain = base.startsWith("-") ? base.slice(1) : base;
   // `text-[14px]` is a size, `text-[#333]` a color; the same for `border-[2px]`.
   if (plain.startsWith("text-[")) return LENGTH.test(plain.slice(5)) ? "font-size" : "text-color";
   for (const [group, pattern] of GROUPS) if (pattern.test(plain)) return group;
   return null;
 }
+
+/** Each list of classes, joined by single spaces, and what `cn` made of it: the answer depends on nothing else. */
+const merged = new Map<string, string>();
 
 /**
  * Joins class values and resolves Tailwind conflicts: the last class of a group wins, per set of variants.
@@ -294,6 +322,15 @@ function groupOf(base: string): string | null {
 export function cn(...inputs: readonly ClassValue[]): string {
   const tokens: string[] = [];
   collect(inputs, tokens);
+  // Tokens never hold spaces, so the joined list names them exactly.
+  const list = tokens.join(" ");
+  const known = merged.get(list);
+  if (known !== undefined) return known;
+  return remember(merged, list, resolve(tokens));
+}
+
+/** The kept tokens of a class list, in order: the last class of a group wins, per set of variants. */
+function resolve(tokens: readonly string[]): string {
   const taken = new Set<string>();
   const kept: string[] = [];
   for (let i = tokens.length - 1; i >= 0; i -= 1) {

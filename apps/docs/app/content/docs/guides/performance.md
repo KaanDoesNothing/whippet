@@ -129,6 +129,22 @@ Path      Requests  Errors  p50     p99
 
 Paths on the URL's origin are written short. The `--json` report has the same rows in `paths`. Thresholds apply to the whole run.
 
+### Finding what is slow
+
+With 20 connections, a p50 of 100 ms means about 5 ms of work per request, queued 20 deep, not one slow step of 100 ms. To see where those milliseconds go, run the built server under Bun's CPU profiler while `whippet bench` loads it, then open the `.cpuprofile` file in Chrome DevTools (Performance, load profile) or VS Code:
+
+```sh
+whippet build
+NODE_ENV=production bun --cpu-prof --cpu-prof-dir=profiles dist/server.js
+whippet bench http://localhost:3000/projects/WEB --duration 15s --concurrency 20 --header "Cookie: ..."
+```
+
+Ctrl+C stops the server gracefully, and the profile is written as it exits. Sort by total time and look for your own loads and components, the queries under `traceQuery`, and functions that run once per row. Time the server spends waiting shows up under whatever ran last, often the jobs worker or a `setTimeout`, so read those large native entries as idle.
+
+For the queries themselves, the **Page** tab of the [DevTools](/guides/devtools) in `whippet dev` shows each request's trace, with every query and its duration. A live component runs its guard and loads again on every refresh, so a component that reads a row the page has also read costs one more query on the first render; that is usually cheaper than the state it would take to pass the row down.
+
+[Decision 0890](/contributing/decisions) has the measurements of the tracker example found this way.
+
 ## Options
 
 Both are set with `http` in `whippet.config.ts` or in the plugin's options.

@@ -80,11 +80,40 @@ export function variants<V extends VariantMap = VariantMap>(
 ): (selection?: VariantSelection<V>) => string {
   const map: VariantMap = config.variants ?? {};
   const defaults: Readonly<Record<string, unknown>> = config.defaultVariants ?? {};
+  // Every name the answer can depend on: the variants and the names compound variants test.
+  const names = new Set(Object.keys(map));
+  for (const compound of config.compoundVariants ?? []) {
+    for (const name of Object.keys(compound)) if (name !== "class" && name !== "className") names.add(name);
+  }
+  // The answer depends only on the value chosen for each name and on the caller's classes, so it is remembered by
+  // them when the caller's classes are text: a button renders with the same few selections on every page, and
+  // merging 300 characters of classes each time was measurable (decision 0890). Bounded, as values may come from
+  // data.
+  const results = new Map<string, string>();
   return (selection = {}) => {
     const chosen = (name: string): string | null => {
       const given = key(Reflect.get(selection, name));
       return given ?? key(defaults[name]);
     };
+    const extra = [selection.class, selection.className];
+    const text = extra.every((value) => value === undefined || value === null || typeof value === "string");
+    const cacheKey = text ? JSON.stringify([...[...names].map(chosen), ...extra]) : null;
+    if (cacheKey !== null) {
+      const known = results.get(cacheKey);
+      if (known !== undefined) return known;
+    }
+    const merged = resolve(chosen, selection);
+    if (cacheKey !== null) {
+      if (results.size >= RESULT_LIMIT) {
+        const oldest = results.keys().next();
+        if (oldest.done !== true) results.delete(oldest.value);
+      }
+      results.set(cacheKey, merged);
+    }
+    return merged;
+  };
+
+  function resolve(chosen: (name: string) => string | null, selection: VariantSelection<V>): string {
     const parts: ClassValue[] = [base];
     for (const [name, values] of Object.entries(map)) {
       const value = chosen(name);
@@ -100,5 +129,8 @@ export function variants<V extends VariantMap = VariantMap>(
     }
     parts.push(selection.class, selection.className);
     return cn(parts);
-  };
+  }
 }
+
+/** How many answers each `variants()` function remembers. */
+const RESULT_LIMIT = 256;
