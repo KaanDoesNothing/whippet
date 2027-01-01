@@ -2,6 +2,9 @@
  * The tracker's authorization rules, one role at a time: owners manage, members work on issues, viewers read and
  * comment, and people outside a team can do nothing in it, whatever record they name.
  */
+// First: the in-memory database and the project's config, before app/policies.ts imports app/db.ts.
+import "./setup";
+import "./project";
 import { describe, expect, test } from "bun:test";
 import type { AccountUser } from "whippet-lang/accounts";
 import { commentsPolicy, issuesPolicy, projectsPolicy, roleIn, teamsPolicy } from "../app/policies";
