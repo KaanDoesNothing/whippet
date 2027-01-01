@@ -11,6 +11,7 @@ import { recordBuiltModules } from "../../src/built-modules";
 import { compileMarkdown } from "../../src/compiler/markdown";
 import { loadConfig } from "../../src/config";
 import { configureSite, siteUrl } from "../../src/router/site-url";
+import { withLocale } from "../../src/i18n/context";
 import {
   collection,
   CollectionError,
@@ -18,8 +19,10 @@ import {
   content,
   loadCollection,
   readingTime,
+  renderEntry,
   slugFromPath,
   tableOfContents,
+  type CollectionConfig,
   type ContentSource,
   type MarkdownComponent,
 } from "../../src/content";
@@ -207,6 +210,14 @@ describe("loadCollection", () => {
     );
   });
 
+  test("renderEntry renders an entry outside a page, for a feed (decision 0921)", async () => {
+    const posts = await loadCollection(FIXTURES, "blog", { highlight: (code) => code, allowHtml: false });
+    const first = posts.find((post) => post.slug === "first");
+    expect(first === undefined ? "" : await renderEntry(first)).toBe(
+      '<h1 id="first-post">First post</h1>\n<p>Hello there, this is the first post.</p>\n<h2 id="details">Details</h2>\n',
+    );
+  });
+
   test("a pattern selects files", async () => {
     const posts = await loadCollection(FIXTURES, "blog", { pattern: "*.md" });
     expect(posts.map((post) => post.slug)).toEqual(["first"]);
@@ -288,6 +299,62 @@ describe("content() after loadConfig", () => {
     } finally {
       configureContent({ root: process.cwd(), content: {}, markdown: {} });
       configureSite(null);
+    }
+  });
+});
+
+describe("collections with i18n (decision 0922)", () => {
+  const i18n = { locales: ["en", "fr"], defaultLocale: "en" };
+  const setupWith = (collections: Record<string, CollectionConfig>, languages: typeof i18n | null = i18n) => {
+    configureContent({
+      root: import.meta.dir,
+      content: { dir: "fixtures", collections },
+      markdown: {},
+      i18n: languages,
+    });
+  };
+  const reset = () => {
+    configureContent({ root: process.cwd(), content: {}, markdown: {} });
+  };
+
+  test("answer one language's entries, slugs without the folder, and the languages of each slug", async () => {
+    try {
+      setupWith({ stories: { i18n: true } });
+      // Outside a request: the default language.
+      const english = await content("stories");
+      expect(english.map((entry) => [entry.slug, entry.locale, entry.locales])).toEqual([
+        ["kiln", "en", ["en", "fr"]],
+        ["harbour", "en", ["en"]],
+      ]);
+      const french = await content("stories", "fr");
+      expect(french.map((entry) => [entry.slug, entry.data.title, entry.locales])).toEqual([
+        ["kiln", "Le four", ["en", "fr"]],
+      ]);
+      // Inside a request: the request's language.
+      const config = { ...i18n, strategy: "prefix_except_default" as const, messages: "", detect: false };
+      const state = { locale: "fr", config, messages: new Map(), fallback: new Map() };
+      const inRequest = await withLocale(state, () => content("stories"));
+      expect(inRequest.map((entry) => entry.slug)).toEqual(["kiln"]);
+      await expect(content("stories", "de")).rejects.toThrow('"de" is not one of the site\'s locales');
+    } finally {
+      reset();
+    }
+  });
+
+  test("a file outside the language folders, a missing i18n config and a language for a plain collection fail", async () => {
+    try {
+      setupWith({ blog: { i18n: true } });
+      await expect(content("blog")).rejects.toThrow(
+        "not in a language folder. Move each file to blog/<locale>/ (en, fr)",
+      );
+      setupWith({ stories: { i18n: true } }, null);
+      await expect(content("stories")).rejects.toThrow(
+        "the collection has i18n: true, but whippet.config.ts has no i18n",
+      );
+      setupWith({});
+      expect(() => content("blog", "fr")).toThrow("only a collection with i18n: true has languages");
+    } finally {
+      reset();
     }
   });
 });

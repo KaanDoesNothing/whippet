@@ -355,6 +355,9 @@ describe("head tags and sitemaps", () => {
     const tags = headTags({
       ...base,
       locale: "pt-BR",
+      locales: ["en", "de"],
+      type: "website",
+      article: null,
       alternates: [
         { locale: "en", path: "/about", url: "https://example.com/about" },
         { locale: "de", path: "/de/about", url: null },

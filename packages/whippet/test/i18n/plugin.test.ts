@@ -87,6 +87,66 @@ describe("prefix_except_default", () => {
   });
 });
 
+describe("pages that exist in some languages only (decision 0922)", () => {
+  test("about.de.md is the German text of about.md, with alternates to both", async () => {
+    const app = appWith("prefix_except_default");
+    const english = await get(app, "/about");
+    expect(english.body).toContain('<h1 id="about-us">About us</h1>');
+    expect(english.body).toContain('<link rel="alternate" hreflang="de" href="https://example.com/de/about">');
+    const german = await get(app, "/de/about");
+    expect(german.body).toContain('<html lang="de">');
+    expect(german.body).toContain("<title>Über uns</title>");
+    // The variant is no page of its own.
+    expect((await get(app, "/about.de")).status).toBe(404);
+  });
+
+  test("imprint.en.md exists in English only: a 404 in German, and no alternate to it", async () => {
+    const app = appWith("prefix_except_default");
+    const english = await get(app, "/imprint");
+    expect(english.status).toBe(200);
+    expect(english.body).toContain('hreflang="en"');
+    expect(english.body).toContain('hreflang="x-default"');
+    expect(english.body).not.toContain('hreflang="de"');
+    const german = await app.handle(
+      new Request("http://localhost/de/imprint", { headers: { "x-whippet-prerender": "1" } }),
+    );
+    expect(german.status).toBe(404);
+    // The prerender pass skips it instead of failing.
+    expect(german.headers.get("x-whippet-missing-locale")).toBe("1");
+    // A visitor's 404 does not carry the build's header.
+    expect(
+      (await app.handle(new Request("http://localhost/de/imprint"))).headers.get("x-whippet-missing-locale"),
+    ).toBeNull();
+  });
+
+  test("a locales load limits a page to its languages, ignoring codes the site does not have", async () => {
+    const app = appWith("prefix_except_default");
+    expect((await get(app, "/de/stories/local")).status).toBe(404);
+    const local = await get(app, "/stories/local");
+    expect(local.body).toContain("<p>story local</p>");
+    expect(local.body).not.toContain('hreflang="de"');
+    const shared = await get(app, "/de/stories/shared");
+    expect(shared.status).toBe(200);
+    expect(shared.body).toContain('hreflang="en"');
+    expect(shared.body).toContain('hreflang="de"');
+    expect(shared.body).not.toContain('hreflang="xx"');
+  });
+
+  test("the sitemap lists a Markdown page in its languages only", async () => {
+    const body = (await get(appWith("prefix_except_default"), "/sitemap.xml")).body;
+    expect(body).toContain("<loc>https://example.com/de/about</loc>");
+    expect(body).toContain("<loc>https://example.com/imprint</loc>");
+    expect(body).not.toContain("<loc>https://example.com/de/imprint</loc>");
+  });
+
+  test("two texts of one language stop the server", () => {
+    const root = temp({ "app/pages/about.md": "# A\n", "app/pages/about.en.md": "# B\n" });
+    expect(() =>
+      whippet({ secret: SECRET, root, pages: "app/pages", i18n: { locales: ["en", "de"], defaultLocale: "en" } }),
+    ).toThrow('is the "en" text of the same page as');
+  });
+});
+
 describe("startup", () => {
   test("a page folder named like a locale stops the server", () => {
     const root = temp({ "app/pages/de/index.whip": "p x\n" });

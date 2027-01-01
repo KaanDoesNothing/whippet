@@ -1,6 +1,6 @@
 # 0302: `whippet build --static`: only `dist/public`
 
-**Status:** accepted, 2026-12-30. Item 7 of [after milestone 9](../plans/after-milestone-9.md).
+**Status:** accepted, 2026-12-30. Item 7 of [after milestone 9](../plans/after-milestone-9.md). Amended by [0920](0920-static-without-server.md): the check lists what modules add, and `--without-server` builds without the server parts.
 
 ## Decision
 

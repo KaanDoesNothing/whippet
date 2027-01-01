@@ -29,7 +29,7 @@ Each page goes to `dist/public/<path>/index.html`, next to the copy of your `pub
 
 ### Feeds and other files
 
-A listed path with a file extension, such as `/feed.xml` or `/search.json`, is written as that file, whatever it answers: an RSS feed or a JSON index from an Elysia route in `app/server.ts`, or from a server route. It must answer `200`. `whippet start` and static hosts then serve it from `dist/public` like a file of `public/`, with the type its extension gives. Files are not pages: they stay out of the sitemap, and the crawl never follows links to them. `examples/magazine` writes its feeds and its search index this way.
+A listed path with a file extension, such as `/feed.xml` or `/search.json`, is written as that file, whatever it answers: an RSS feed or a JSON index from an Elysia route in `app/server.ts`, or from a server route. It must answer `200`. `whippet start` and static hosts then serve it from `dist/public` like a file of `public/`, with the type its extension gives. Files are not pages: they stay out of the sitemap, and the crawl never follows links to them. `examples/magazine` writes its feeds and its search index this way; [feeds](/guides/feeds) shows how to make one with `feed()`.
 
 The build runs the new server bundle in a separate process and requests every page from it, exactly as a browser without cookies would. A page answers in one of three ways:
 
@@ -49,7 +49,7 @@ A failed build leaves the previous `dist/` as it was.
 - `prerender: true` in `whippet.config.ts` does it in every build, and `prerender: { routes, exclude, crawl }` does it with options. `prerender: false` turns it off unless the flag is given.
 - Without either, a build still writes the `.md` pages whose frontmatter says `prerender: true`, and only those.
 
-Paths in `prerender.exclude` are never written; a final `*` matches the rest of the path, as in `"/admin/*"`.
+Paths in `prerender.exclude` are never written; a final `*` matches the rest of the path, as in `"/admin/*"`. With `i18n`, a pattern without a language prefix applies in every language, as in `site.sitemap.exclude`: `"/newsletter/*"` leaves out `/fr/newsletter/*` too, and `"/fr/*"` only the French pages.
 
 | Option | Type | Default | Example |
 | --- | --- | --- | --- |

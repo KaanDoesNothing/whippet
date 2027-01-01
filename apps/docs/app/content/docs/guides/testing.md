@@ -73,7 +73,7 @@ Name browser tests `*.e2e.ts`. `bun test` does not pick them up by itself, so th
 | `callAction(…, { as })` | `Session` | none | `{ as: { userId: 1 } }` signs in first |
 | `callAction(…, { bindings })` | object | none | `{ bindings: { draft: "Milk" } }` |
 
-`createTestApp` sets `WHIPPET_SECRET` to a test secret when the environment has none.
+`createTestApp` sets `WHIPPET_SECRET` to a test secret when the environment has none, and gives the test secret to a config whose `secret` is empty, as it is when an earlier test of the run imported `whippet.config.ts` before the variable was set.
 
 ## Security
 

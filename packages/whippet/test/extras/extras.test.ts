@@ -15,6 +15,8 @@ import type { Context } from "../../src/index";
 const SECRET = "x".repeat(32);
 const ROOT = join(import.meta.dir, "fixture");
 const OG_FONT = join(import.meta.dir, "../../../../examples/site/app/og/inter-bold.ttf");
+// A Latin-1 subset of DejaVu Sans: it has the accents the ASCII subset of Inter lacks.
+const OG_FALLBACK = join(import.meta.dir, "../../../../examples/magazine/app/og/dejavu-sans-bold.ttf");
 // These tests read no Context field. The assertion keeps them type-checking whatever fields an application adds.
 const emptyContext = (): Context => Object.create(null) as Context;
 
@@ -75,7 +77,7 @@ describe("color mode", () => {
     expect(script.status).toBe(200);
     expect(script.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     expect(script.headers.get("content-type")).toBe("text/javascript; charset=utf-8");
-    expect(text(script.body)).toContain("prefers-color-scheme: dark");
+    expect(text(script.body)).toContain("prefers-color-scheme:dark");
     expect((await call(site, "/_whippet/color-mode.0000000000000000.js")).status).toBe(404);
   });
 
@@ -209,6 +211,39 @@ describe("Open Graph images", () => {
     // Files already there are kept.
     expect(await writeExtrasFiles((request) => site.handle(request), dir, false)).toBe(0);
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("text a font cannot draw is a warning naming the characters, once per image (decision 0923)", async () => {
+    const records: { level: string; message: string }[] = [];
+    const logging = {
+      channels: {
+        memory: {
+          driver: "custom" as const,
+          write: (record: { level: string; message: string }) => void records.push(record),
+        },
+      },
+    };
+    const site = app({
+      site: { url: "https://example.com" },
+      og: { template: "app/og/Card.whip", fonts: [OG_FONT] },
+      logging,
+    });
+    await call(site, "/accents");
+    await call(site, "/accents");
+    const warnings = records.filter((record) => record.level === "warn").map((record) => record.message);
+    expect(warnings).toEqual([
+      'og: /accents: no font in og.fonts has "é" (U+00E9), "Ü" (U+00DC), so the image draws a box instead. ' +
+        "Add a font that has them to og.fonts; later fonts fill in for characters the first lacks.",
+    ]);
+    // A fallback font that has them silences it.
+    records.length = 0;
+    const fallback = app({
+      site: { url: "https://example.com" },
+      og: { template: "app/og/Card.whip", fonts: [OG_FONT, OG_FALLBACK] },
+      logging,
+    });
+    await call(fallback, "/accents");
+    expect(records.filter((record) => record.level === "warn")).toEqual([]);
   });
 
   test("bad options stop startup", () => {

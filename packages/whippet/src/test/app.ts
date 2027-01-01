@@ -157,9 +157,12 @@ export async function createTestApp(options: TestAppOptions): Promise<TestApp> {
   const root = resolve(options.root);
   Bun.env.WHIPPET_SECRET ??= TEST_SECRET;
   const loaded = await loadConfig(root);
+  // A config that read `WHIPPET_SECRET` when an earlier test of the run imported it, before the variable was set,
+  // holds an empty secret for the rest of the run (the module is cached): it gets the test secret too (0926).
+  const secret = loaded.secret === "" ? { secret: Bun.env.WHIPPET_SECRET || TEST_SECRET } : {};
   // The overrides are options of the same plugin; together they are still one valid config. The merge keeps the
   // project's modules, whose plugins a plain spread dropped (decision 0914).
-  const config = withOverrides(loaded, options.config);
+  const config = withOverrides(loaded, { ...secret, ...options.config });
   const app = await withServerFile(await createApp(config, { root, dev: true }), root, config);
   // Writes the session the way the app does, so its cookie is real (see signIn). Only test apps have this route.
   app.post(TEST_SESSION_PATH, async ({ session, body }) => {

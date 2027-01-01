@@ -5,9 +5,9 @@
 import type { ApiContext } from "whippet-lang/app";
 import { locale, localePath } from "whippet-lang/i18n";
 import { enqueue } from "whippet-lang/jobs";
-import { newsletter } from "../../app/forms";
-import confirmSubscription from "../../app/jobs/confirm-subscription";
-import { subscribe } from "../../app/newsletter";
+import { newsletter } from "../forms";
+import confirmSubscription from "../jobs/confirm-subscription";
+import { subscribe } from "../newsletter";
 
 export async function POST({ body, redirect }: ApiContext) {
   const result = await newsletter.parse(body);

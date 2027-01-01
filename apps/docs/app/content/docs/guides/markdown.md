@@ -20,6 +20,8 @@ A `.md` file under `app/pages` is a page, named like a `.whip` page: `about.md` 
 
 The YAML between the `---` lines is the frontmatter. Every heading gets an `id` made the way GitHub makes them (`## Requirements` becomes `requirements`), so links to sections keep working.
 
+With `i18n`, `about.fr.md` is the French text of `about.md`, served at `/fr/about`; see [translated content](/guides/internationalization#translated-content). Collections can have a folder per language the same way, with `i18n: true`.
+
 ### Titles and layouts
 
 Every layout receives one prop, `page`, which says what it is wrapping: the page's `title`, its URL `path`, and for a Markdown page its `frontmatter` and `headings`. A layout that declares it can fill the `<title>` and a table of contents:
@@ -53,11 +55,15 @@ Each entry has `slug` (the path without `.md`, or the frontmatter's `slug`), `da
 
 ::Sample(name="framework/app/pages/blog/[slug]")
 
+A collection's `pattern` is a glob of the files it reads, relative to its folder (to each language folder with `i18n: true`): `"**/*.md"` by default, every Markdown file below it; `"*.md"` only the top level; `"2026/*.md"` one folder; `"{guides,tutorials}/**/*.md"` two of them. Files the pattern leaves out are not entries, and their slugs can be reused.
+
 A file whose frontmatter does not match the schema stops the request with an error that lists every problem in every file, so a typo cannot hide. Entries are read once per server process. A script or a unit test that reads a collection without starting the app calls `loadConfig(root)` from `whippet-lang/config` first, so the config's schemas apply there too. `content(name, options)` takes the same options as the config for one call, and types the entries by that schema.
 
 To type `content("blog")` from the config's schema, declare it once:
 
 ::Snippet(file="framework/content.ts")
+
+An RSS or Atom feed of a collection is one call, `feed()`; see [feeds](/guides/feeds).
 
 ### Markdown inside templates
 
@@ -105,7 +111,7 @@ In `whippet.config.ts`:
 | `markdown.allowHtml` | boolean | `false` | `true` for Markdown your team writes |
 | `markdown.emoji` | boolean | `false` | `true` for `:shortcode:` emoji ([emoji](/guides/emoji)) |
 | `content.dir` | path | `"app/content"` | `"content"` |
-| `content.collections` | per collection: `schema`, `sort`, `order`, `wordsPerMinute`, `pattern`, `allowHtml` | none | `{ blog: { schema, sort: "date" } }` |
+| `content.collections` | per collection: `schema`, `sort`, `order`, `wordsPerMinute`, `pattern`, `allowHtml`, `i18n` | none | `{ blog: { schema, sort: "date" } }` |
 
 ## Security
 

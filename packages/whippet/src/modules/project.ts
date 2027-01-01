@@ -33,6 +33,19 @@ export interface Contribution {
   readonly source: string;
 }
 
+/**
+ * A part of a module that runs only on a server: a server route, middleware or an Elysia plugin. `whippet build
+ * --static` lists them (decision 0920): a module's files can live anywhere, so their paths do not say it.
+ */
+export interface ModuleServerPart {
+  readonly module: string;
+  readonly kind: "route" | "middleware" | "plugin";
+  /** The URL path of a server route. */
+  readonly path?: string;
+  /** The absolute file of a server route or middleware. */
+  readonly file?: string;
+}
+
 /** Everything the modules and layers of a project added, kept next to its final config. */
 export interface ResolvedProject {
   readonly root: string;
@@ -44,6 +57,8 @@ export interface ResolvedProject {
   readonly moduleFiles: readonly string[];
   /** Every file or folder a module handed over, in call order; `whippet build` copies them (decision 0437). */
   readonly contributions: readonly Contribution[];
+  /** The server routes, middleware and plugins each module added, in call order (decision 0920). */
+  readonly serverParts: readonly ModuleServerPart[];
   readonly hooks: ReadonlyMap<ModuleHookName, readonly ((value: never) => void | Promise<void>)[]>;
 }
 
@@ -228,6 +243,7 @@ async function apply(raw: WhippetConfig, root: string): Promise<WhippetConfig> {
   const hooks = new Map<ModuleHookName, ((value: never) => void | Promise<void>)[]>();
   const loaded = dedupe(await Promise.all(asList(config.modules).map((entry) => loadModule(entry as ModuleEntry))));
   const contributions: Contribution[] = [];
+  const serverParts: ModuleServerPart[] = [];
   // In a build's output, module code is bundled and `import.meta.dir` points at the bundle, so the files a module
   // names are taken from the build's manifest, in the order the module named them at build time (decision 0437).
   const recorded = builtContributions(own.root);
@@ -262,10 +278,21 @@ async function apply(raw: WhippetConfig, root: string): Promise<WhippetConfig> {
       },
       addPagesDir: (dir) => void added.pages.push(abs(dir, "dir")),
       addPage: (page: FileRoute) => void added.pages.push({ path: page.path, file: abs(page.file) }),
-      addApiRoute: (route: FileRoute) => void added.api.push({ path: route.path, file: abs(route.file) }),
-      addMiddleware: (file) => void added.middleware.push(abs(file)),
+      addApiRoute(route: FileRoute) {
+        const file = abs(route.file);
+        added.api.push({ path: route.path, file });
+        serverParts.push({ module: name, kind: "route", path: route.path, file });
+      },
+      addMiddleware(file) {
+        const path = abs(file);
+        added.middleware.push(path);
+        serverParts.push({ module: name, kind: "middleware", file: path });
+      },
       addPublicDir: (dir) => void added.public.push(abs(dir, "public")),
-      addPlugin: (plugin) => void plugins.push(plugin),
+      addPlugin(plugin) {
+        plugins.push(plugin);
+        serverParts.push({ module: name, kind: "plugin" });
+      },
       addHead(head) {
         config = { ...config, head: mergeHead(config.head as HeadOptions | undefined, head) };
       },
@@ -316,6 +343,7 @@ async function apply(raw: WhippetConfig, root: string): Promise<WhippetConfig> {
     components,
     moduleFiles: loaded.flatMap((item) => (item.file === null ? [] : [item.file])),
     contributions,
+    serverParts,
     hooks,
   };
   projects.set(final, project);

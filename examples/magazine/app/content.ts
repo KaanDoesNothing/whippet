@@ -1,7 +1,8 @@
 /**
  * The frontmatter of the two collections, checked for every file when a collection is first read. Each article
- * and author exists once per language, in `app/content/<collection>/<locale>/<slug>.md`; the file name is the same
- * in every language, so a page's address is the same too and the language switcher can move between them.
+ * and author has one file per language it exists in, in `app/content/<collection>/<locale>/<slug>.md` (the
+ * collections have `i18n: true`, decision 0922); the file name is the same in every language, so a page's address
+ * is the same too and the language switcher can move between them.
  */
 import { t, type Static } from "elysia";
 
@@ -34,12 +35,6 @@ export const article = t.Object({
   draft: t.Optional(t.Boolean()),
 });
 
-/** A page of fixed text, such as About, in one language. */
-export const page = t.Object({
-  title: t.String({ minLength: 1 }),
-  description: t.String({ minLength: 1 }),
-});
-
 export const author = t.Object({
   name: t.String({ minLength: 1 }),
   role: t.String({ minLength: 1 }),
@@ -49,6 +44,5 @@ declare module "whippet-lang/content" {
   interface ContentCollections {
     articles: Static<typeof article>;
     authors: Static<typeof author>;
-    pages: Static<typeof page>;
   }
 }

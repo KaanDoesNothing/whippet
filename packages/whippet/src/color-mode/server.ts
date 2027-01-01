@@ -44,17 +44,33 @@ export interface ColorModeConfig {
 /**
  * The script, written by hand and kept short: it runs before anything is painted, on every page. It must not throw
  * where storage is blocked, and it records the preference for the `colorMode` store.
+ *
+ * It also makes plain buttons theme toggles, without the browser runtime (decision 0925): a click on an element
+ * with `data-color-toggle` switches between light and dark, or to the mode it names (`data-color-toggle="system"`),
+ * remembers the choice, tells the `colorMode` store with the same event `setColorMode` sends, and sets
+ * `aria-pressed` on every such element (dark for a bare toggle, its own mode for a named one) once the document is
+ * parsed, after each change (its own or the store's, through that event) and after smooth navigation swaps a page
+ * in (`whippet:navigated`), so the browser runtime needs no code for these buttons.
  */
 export const COLOR_MODE_SCRIPT =
-  "(function(){var s=document.currentScript,h=document.documentElement," +
-  'k=s&&s.getAttribute("data-w-color-key")||"whippet-color-mode",' +
-  'a=s&&s.getAttribute("data-w-color-attribute")||"class",' +
-  'p=s&&s.getAttribute("data-w-color-default")||"system",v=null;' +
-  "try{v=localStorage.getItem(k)}catch(e){}" +
-  'if(v==="light"||v==="dark"||v==="system")p=v;' +
-  'var m=p==="system"?(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;' +
-  'if(a==="class"){h.classList.remove(m==="dark"?"light":"dark");h.classList.add(m)}else h.setAttribute(a,m);' +
-  'h.style.colorScheme=m;h.setAttribute("data-w-color-preference",p)})();\n';
+  '(function(){var d=document,s=d.currentScript,h=d.documentElement,G="getAttribute",S="setAttribute",' +
+  'L="addEventListener",D="dark",W="light",N="data-color-toggle",Q="["+N+"]",P="data-w-color-preference",' +
+  'E="whippet:color-mode",M=/^(light|dark|system)$/,' +
+  'g=function(n){return s[G]("data-w-color-"+n)},' +
+  'k=g("key"),a=g("attribute"),p=g("default"),v,l;' +
+  "try{v=(l=localStorage).getItem(k)}catch(e){}" +
+  "M.test(v)&&(p=v);" +
+  'function m(p){return p=="system"?matchMedia("(prefers-color-scheme:dark)").matches?D:W:p}' +
+  "function u(p){var x=m(p),c=h.classList;" +
+  'a=="class"?(c.remove(W,D),c.add(x)):h[S](a,x);' +
+  "h.style.colorScheme=x;h[S](P,p);return x}" +
+  "function y(p){p=h[G](P);d.querySelectorAll(Q).forEach(function(b,t){t=b[G](N);" +
+  'b[S]("aria-pressed",M.test(t)?t==p:m(p)==D)})}' +
+  'u(p);d[L]("DOMContentLoaded",y);d[L]("whippet:navigated",y);d[L](E,y);' +
+  'd[L]("click",function(e,b,t){if(b=(e=e.target).closest&&e.closest(Q)){' +
+  "M.test(t=b[G](N))||(t=m(h[G](P))==D?W:D);" +
+  "try{l.setItem(k,t)}catch(e){}" +
+  "u(t);d.dispatchEvent(new CustomEvent(E))}})})()";
 
 const KEY = /^[\w.:-]{1,64}$/;
 

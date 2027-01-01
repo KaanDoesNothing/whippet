@@ -10,6 +10,8 @@ import { pathToFileURL } from "node:url";
 import { isComponent } from "../server/component";
 import { storage } from "../storage/registry";
 import type { PageExports, PageInfo } from "../router/page-info";
+import { logger } from "../log/index";
+import { fontCoverage, glyphWarning, missingGlyphs, svgText } from "./glyphs";
 import { OG_HEIGHT, OG_WIDTH, svgToPng } from "./render";
 
 /**
@@ -28,7 +30,8 @@ export interface OgOptions {
   readonly template: string;
   /**
    * TrueType or OpenType files for the image's text, relative to the project root. The renderer has no system
-   * fonts, so text needs at least one; the first is the default family.
+   * fonts, so text needs at least one; the first is the default family, and the others fill in for characters it
+   * lacks. A character no font has is logged as a warning (decision 0923).
    */
   readonly fonts: readonly string[];
 }
@@ -153,7 +156,13 @@ export async function withOgImage(
   }
   // A hash of what is drawn, never of a path or a time, so the same source gives the same URL on every build and
   // machine, and a changed template or font gives a new one (decision 0467).
-  const hash = hashOf(`${await svgOf(og, props)}\0${await fontsDigest(og)}`);
+  const svg = await svgOf(og, props);
+  const hash = hashOf(`${svg}\0${await fontsDigest(og)}`);
+  // Said once per image, in `whippet dev` and in the build's prerender pass, which renders every page (0923).
+  if (!seen.has(hash)) {
+    const missing = missingGlyphs(svgText(svg), await coverages(og));
+    if (missing.length > 0) logger().warn(glyphWarning(page.path, missing), { path: page.path });
+  }
   seen.add(hash);
   // Kept, so the image can be rendered by another process or after a restart (with a persistent storage driver).
   const store = storage("og");
@@ -187,6 +196,20 @@ function fontsDigest(og: OgService): Promise<string> {
     digest = reading;
   }
   return digest;
+}
+
+const covered = new Map<string, Promise<((code: number) => boolean)[]>>();
+
+/** What each font of `og.fonts` can draw, read once per process. */
+function coverages(og: OgService): Promise<((code: number) => boolean)[]> {
+  const key = og.fonts.join("\0");
+  let found = covered.get(key);
+  if (found === undefined) {
+    found = Promise.all(og.fonts.map(async (font) => fontCoverage(await Bun.file(font).bytes())));
+    found.catch(() => covered.delete(key));
+    covered.set(key, found);
+  }
+  return found;
 }
 
 async function render(og: OgService, props: OgProps): Promise<Uint8Array<ArrayBuffer>> {

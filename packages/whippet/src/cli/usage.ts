@@ -15,7 +15,7 @@
 export const COMMAND_USAGE = {
   dev: "Usage: whippet dev [--port <n>] [--root <dir>]",
   build:
-    "Usage: whippet build [--prerender] [--compile [--target <t>] | --static [--spa] | --preset vercel] [--root <dir>]",
+    "Usage: whippet build [--prerender] [--compile [--target <t>] | --static [--spa] [--without-server] | --preset vercel] [--root <dir>]",
   start: "Usage: whippet start [--port <n>] [--workers <n|auto>] [--root <dir>]",
   init: "Usage: whippet init docker [--force] [--root <dir>]",
   check: "Usage: whippet check [-p, --project <tsconfig.json>] [paths...]",

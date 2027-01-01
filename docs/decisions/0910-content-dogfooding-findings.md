@@ -1,6 +1,7 @@
 # 0910: What building the magazine found
 
-**Status:** open for the user's decisions, 2027-01-01. The plan of [0026](0026-dogfooding-a-content-site.md):
+**Status:** findings 1 to 4 and 6 to 9 done (records 0920 to 0926, each with a "Done" note below); finding 5, a
+syntax proposal, stays open for the user, 2027-01-01. The plan of [0026](0026-dogfooding-a-content-site.md):
 `examples/magazine`, an invented bilingual magazine (English and French) built from the docs site and the public API
 only, reading Whippet's source only when the docs did not say how, reported like the tracker's
 [0870](0870-dogfooding-findings.md). This record lists the bugs fixed (each with its own record and test), the small
@@ -50,6 +51,12 @@ file ("answers only on a server; the static site will not have it"), and their G
 broken controls. Either way, the check should see module contributions. The user decides whether refusal (0302)
 stays the default.
 
+**Done ([0920](0920-static-without-server.md)):** the report lists every server part, the module-added ones
+included, with what the static site loses; refusing stays the default, and `whippet build --static
+--without-server` builds anyway, writing listed GET paths such as the feeds as files. Live components still fail.
+The magazine's server parts are back in `app/api` and `app/server.ts`, and its module, `MAGAZINE_STATIC` and
+`scripts/static-files.ts` are gone; `app/edition.ts` reads the now documented `WHIPPET_STATIC`.
+
 ### 2. No feeds (medium)
 
 Nothing in the docs mentions RSS or Atom. The magazine writes both by hand (`app/feeds.ts`): XML escaping, RFC 822 and
@@ -59,6 +66,9 @@ feed needs.
 **Proposal:** `feed(entries, { format: "rss" | "atom", title, link, map })` in `whippet-lang/content`, returning the
 XML, plus a "Feeds" section in the Markdown guide showing it in a route listed in `prerender.routes`. Full content in a
 feed would also need a documented way to render an entry's component to a string outside a page.
+
+**Done ([0921](0921-feeds.md)):** `feed(items, { format, title, path, item, ... })` and `renderEntry(entry)` in
+`whippet-lang/content`, a Feeds guide, and the magazine's `app/feeds.ts` now calls `feed()` instead of writing XML.
 
 ### 3. Translated content has no pattern (medium)
 
@@ -72,6 +82,11 @@ loads a `pages` collection.
 entries of the request's language (falling back to the default language's), with `slug` without the locale and
 `entry.locale`; `.md` pages may have language variants (`about.fr.md`).
 
+**Done ([0922](0922-translated-content.md)):** collections take `i18n: true` (without the fallback: a French
+listing lists French entries), `content(name, locale)` reads another language, entries have `locale` and `locales`,
+and `about.fr.md` translates `about.md`. The guide has a "Translated content" section. The magazine's collections
+use it, its About page is `about.md` + `about.fr.md`, and its `pages` collection and slug splitting are gone.
+
 ### 4. Alternates assume every page exists in every language (medium)
 
 `page.alternates`, the `hreflang` links, the sitemap and the switcher list every locale for every page. A story
@@ -80,6 +95,11 @@ which languages it has.
 
 **Proposal:** a `@route` load named `locales` (like `title`), the languages this page exists in; alternates, the
 sitemap and `locales()` in the layout follow it.
+
+**Done ([0922](0922-translated-content.md)):** the `locales` load, or a Markdown page's variants, set
+`page.locales`; alternates and `hreflang` follow it, the page is a 404 in other languages, and the prerendered build
+skips those and leaves them out of its sitemap. `locales()` stays the site's list; the switcher reads `page.locales`.
+The magazine has a story in English only to prove it.
 
 ### 5. Browser code: no derived values, no translations (medium)
 
@@ -99,6 +119,10 @@ in the build.
 **Proposal:** the renderer checks each text against the fonts' character maps and logs a warning (in `whippet dev`
 and the build) naming the characters and the page; replace the example site's font with a Latin-1 subset.
 
+**Done ([0923](0923-open-graph-missing-glyphs.md)):** the warning, once per image, in dev and in the build's
+prerender pass. Later fonts in `og.fonts` are the fallbacks (resvg already uses them); the guide says so, and
+`examples/site` now lists the Latin-1 DejaVu subset after its ASCII Inter subset, so its German preview has its "Ü".
+
 ### 7. Open Graph details for articles (low)
 
 `og:type` is always `website`, `og:locale` is written as `fr` rather than `fr_FR`, and there is no
@@ -106,6 +130,10 @@ and the build) naming the characters and the page; replace the example site's fo
 
 **Proposal:** `load og` (or the frontmatter) may carry `type`, `publishedTime` and `author`, written as `og:type` and
 `article:*` tags; `og:locale` as the Open Graph format.
+
+**Done ([0924](0924-open-graph-articles-and-locales.md)):** as proposed, plus `modifiedTime` and `tags`;
+`og:locale` is `fr_FR`, the region from the tag or its likely one. The magazine's articles are `og:type` `article`
+with their date, author and translated tags.
 
 ### 8. A theme toggle costs the whole browser runtime (low)
 
@@ -115,6 +143,10 @@ runs before paint already knows how to switch.
 
 **Proposal:** a `data-color-toggle` attribute on a plain button, handled by the 600-byte color mode script, for pages
 that need nothing else in the browser.
+
+**Done ([0925](0925-color-toggle-without-runtime.md)):** as proposed; the script is now 1,000 bytes (606 gzipped)
+and keeps `aria-pressed` right. The magazine's toggle is a plain button: a page without the search island went from
+about 15.5 kB to 4.1 kB gzipped (home page, static build), and from 45 kB to 12 kB uncompressed in Chromium.
 
 ### 9. Smaller papercuts (low)
 
@@ -131,6 +163,11 @@ that need nothing else in the browser.
 - The collection option `pattern` is listed in the Markdown guide without saying what it matches.
 - Image `sizes` must be worked out by hand from the layout; a comment next to each call was the only way to keep
   them in step with the CSS grid.
+
+**Done ([0926](0926-content-papercuts.md)):** `prerender.exclude` patterns apply in every language, `--static`
+writes a `404.html` per language prefix, `createTestApp` gives a config with an empty secret the test secret, and
+the guides document `pattern` and the Safari `Secure` cookie. The magazine lists one exclude pattern and no longer
+sets the secret before loading its config. Image `sizes` stays as it is.
 
 ## Numbers
 

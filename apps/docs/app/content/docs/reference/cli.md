@@ -32,13 +32,14 @@ Serves the project on `http://localhost:3000`, rebuilds when a file changes and 
 
 ## whippet build
 
-`whippet build [--prerender] [--compile [--target <t>] | --static [--spa] | --preset vercel] [--root <dir>]`
+`whippet build [--prerender] [--compile [--target <t>] | --static [--spa] [--without-server] | --preset vercel] [--root <dir>]`
 
 Bundles the project into `dist/`: every template, `whippet.config.ts` and `app/server.ts` into `dist/server.js`, and a copy of `public/`. A template with errors fails the build, and `dist/` is only replaced by a build that succeeded. See [deploying](/guides/deploying).
 
 - `--prerender` also writes every page that can be prerendered as static HTML.
 - `--compile` also compiles `dist/server` (`server.exe` on Windows), one executable with the whole build inside; `--target` picks another platform, such as `bun-linux-x64`.
-- `--static` writes only `dist/public`, every page prerendered, and fails with a list of the files that need a server.
+- `--static` writes only `dist/public`, every page prerendered, and fails with a list of the parts that need a server: `app/server.ts`, server routes, middleware, and the server routes, middleware and plugins that modules add.
+- `--static --without-server` builds the static site anyway and lists each of those parts and what the site loses. GET paths listed in `prerender.routes` are still written as files. Live components always fail the build. See [static and SPA output](/guides/static-and-spa#server-parts).
 - `--static --spa` writes every page as a shell whose `fetch` lines load in the browser, one shell per page with parameters, and a `200.html` fallback; it turns smooth navigation on. See [static and SPA output](/guides/static-and-spa).
 - `--preset vercel` writes Vercel's Build Output API to `.vercel/output` instead of `dist/`: static files, and one Bun function for everything else. It prints a warning for each feature that cannot run in a function, and fails when the function would import a package it cannot load at startup. See [deploying to Vercel](/guides/deploying#deploying-to-vercel).
 

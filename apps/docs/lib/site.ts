@@ -252,6 +252,7 @@ const NAV: readonly { title: string; header?: string; part?: string; paths: read
     paths: [
       "/guides/markdown",
       "/guides/prerendering",
+      "/guides/feeds",
       "/guides/static-and-spa",
       "/guides/head-and-seo",
       "/guides/open-graph-images",

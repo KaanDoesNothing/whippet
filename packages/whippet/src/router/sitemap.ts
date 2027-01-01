@@ -60,11 +60,20 @@ export function sitemapPaths(
   exclude: readonly string[],
   i18n: I18nConfig | null = null,
 ): string[] {
-  const statics = (table?.pages ?? []).map((page) => page.path).filter((path) => !/[:*]/.test(path));
+  const statics = (table?.pages ?? []).filter((page) => !/[:*]/.test(page.path));
+  // A Markdown page with language variants is listed in its languages only (decision 0922).
+  const variants = new Map(statics.map((page) => [page.path, page.variants]));
   const paths: string[] = [];
-  for (const path of [...statics, ...extra]) {
+  for (const path of [...statics.map((page) => page.path), ...extra]) {
     if (isExcluded(path, exclude)) continue;
-    const versions = i18n === null ? [path] : localizedRoutes(splitLocale(path, i18n).path, i18n).map(([, at]) => at);
+    const page = i18n === null ? null : splitLocale(path, i18n).path;
+    const only = page === null ? undefined : variants.get(page);
+    const versions =
+      i18n === null || page === null
+        ? [path]
+        : localizedRoutes(page, i18n)
+            .filter(([locale]) => only === undefined || only[locale] !== undefined)
+            .map(([, at]) => at);
     for (const version of versions) {
       if (!paths.includes(version) && !isExcluded(version, exclude)) paths.push(version);
     }

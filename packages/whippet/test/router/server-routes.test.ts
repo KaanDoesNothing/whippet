@@ -11,9 +11,9 @@ import { defineRoute, jsonError } from "../../src/router/api-route";
 import { errorProps, GENERIC_MESSAGE } from "../../src/router/error-page";
 import { apiFallbacks } from "../../src/router/file-routes";
 import { isModuleName, listMiddleware, withHeaders } from "../../src/router/middleware";
-import type { PageInfo } from "../../src/router/page-info";
+import { pageInfo, type PageInfo } from "../../src/router/page-info";
 import { errorPageFor, scanPages } from "../../src/router/scan";
-import { headTags } from "../../src/router/seo";
+import { graphLocale, headTags } from "../../src/router/seo";
 import { checkSiteUrl, siteUrl } from "../../src/router/site";
 import {
   listedRoutes,
@@ -169,6 +169,9 @@ const page = (overrides: Partial<PageInfo>): PageInfo => ({
   url: null,
   locale: null,
   alternates: [],
+  locales: [],
+  type: "website",
+  article: null,
   frontmatter: {},
   headings: [],
   ...overrides,
@@ -193,6 +196,43 @@ describe("headTags", () => {
     expect(withUrl).toContain('<meta property="og:image" content="https://example.com/a.png">');
     expect(headTags(page({ image: "/a.png" }))).toBe("");
     expect(headTags(page({ image: "javascript:alert(1)", url: "https://example.com/" }))).not.toContain("og:image");
+  });
+
+  test("an og load with type article gives og:type and the article tags (decision 0924)", () => {
+    const og = {
+      type: "article",
+      publishedTime: new Date("2026-10-12T00:00:00Z"),
+      modifiedTime: "2026-10-14",
+      author: ["Ines Vautrin", 7],
+      tags: ["craft", "history"],
+    };
+    const info = pageInfo({ frontmatter: {}, headings: [] }, { og, title: "Kiln" }, "/kiln", "https://example.com");
+    expect(info.type).toBe("article");
+    expect(headTags(info)).toContain(
+      '<meta property="og:type" content="article">' +
+        '<meta property="article:published_time" content="2026-10-12T00:00:00.000Z">' +
+        '<meta property="article:modified_time" content="2026-10-14T00:00:00.000Z">' +
+        '<meta property="article:author" content="Ines Vautrin">' +
+        '<meta property="article:tag" content="craft"><meta property="article:tag" content="history">' +
+        '<meta name="twitter:card" content="summary">',
+    );
+    // Frontmatter works the same; another type has no article tags; a value that is no type is ignored.
+    const profile = pageInfo({ frontmatter: { og: { type: "profile", tags: ["x"] } }, headings: [] }, undefined, "/");
+    expect([profile.type, profile.article]).toEqual(["profile", null]);
+    expect(pageInfo({ frontmatter: {}, headings: [] }, { og: { type: "<script>" } }, "/").type).toBe("website");
+    expect(pageInfo({ frontmatter: {}, headings: [] }, { og: true }, "/").type).toBe("website");
+  });
+
+  test("og:locale is language_REGION, with the likely region of a bare language (decision 0924)", () => {
+    expect(["fr", "en", "de", "pt-BR", "zh-Hant", "sr-Latn"].map(graphLocale)).toEqual([
+      "fr_FR",
+      "en_US",
+      "de_DE",
+      "pt_BR",
+      "zh_TW",
+      "sr_RS",
+    ]);
+    expect(headTags(page({ description: "D", locale: "fr" }))).toContain('<meta property="og:locale" content="fr_FR">');
   });
 });
 

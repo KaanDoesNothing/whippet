@@ -4,14 +4,16 @@
  * design), each page stays within its weight budget, and the feeds, sitemap, robots.txt and 404 page are there.
  */
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { buildEdition, publicDir } from "./builds";
+import { buildEdition, lastStaticLog, publicDir } from "./builds";
 
 setDefaultTimeout(180_000);
 
 /** HTML + CSS + JS of one page, gzipped, in bytes. See README.md for the numbers. */
 export const PAGE_BUDGET = 24 * 1024;
+/** The same for a page without the search island, which loads no browser runtime (decision 0925). */
+export const PLAIN_PAGE_BUDGET = 8 * 1024;
 
 interface Tag {
   readonly name: string;
@@ -85,7 +87,44 @@ describe("the static edition", () => {
     }
     // Forms need a server: the static edition says so instead of offering a form that cannot be sent.
     expect(pages).toContain("contact/index.html");
+    const contact = readFileSync(join(publicDir, "contact", "index.html"), "utf8");
+    expect(contact).toContain("mailto:desk@magazine.example.com");
+    expect(contact).not.toContain('action="/api/contact"');
     expect(pages.length).toBeGreaterThan(60);
+  });
+
+  test("a story in English only has no French file and no French entry in the sitemap (decision 0922)", async () => {
+    expect(fileOf("/articles/tide-tables")).not.toBeNull();
+    expect(fileOf("/fr/articles/tide-tables")).toBeNull();
+    expect(lastStaticLog).toContain("skipped 1 page missing in its language");
+    const sitemap = await Bun.file(join(publicDir, "sitemap.xml")).text();
+    expect(sitemap).toContain("<loc>https://magazine.example.com/articles/tide-tables</loc>");
+    expect(sitemap).not.toContain("/fr/articles/tide-tables");
+    // about.fr.md is the French About page.
+    expect(readFileSync(join(publicDir, "fr", "about", "index.html"), "utf8")).toContain("À propos de la Revue");
+  });
+
+  test("a 404 page per language, and exclude patterns in every language (decision 0926)", () => {
+    const french = readFileSync(join(publicDir, "fr", "404.html"), "utf8");
+    expect(french).toContain('<html lang="fr">');
+    expect(french).toContain("Page introuvable");
+    expect(readFileSync(join(publicDir, "404.html"), "utf8")).toContain('<html lang="en">');
+    expect(lastStaticLog).toContain("wrote 404.html, fr/404.html");
+    // "/newsletter/*" leaves out the French confirmation page too.
+    expect(fileOf("/newsletter/confirm")).toBeNull();
+    expect(fileOf("/fr/newsletter/confirm")).toBeNull();
+  });
+
+  test("every preview image's text is in the preview font: no glyph warning (decision 0923)", () => {
+    expect(lastStaticLog).toContain("generated files");
+    expect(lastStaticLog).not.toContain("no font in og.fonts has");
+  });
+
+  test("the build names each server part it left out (decision 0920)", () => {
+    expect(lastStaticLog).toContain("building without the parts that need a server");
+    expect(lastStaticLog).toContain("app/server.ts:");
+    expect(lastStaticLog).toContain("app/api/contact.ts (server route)");
+    expect(lastStaticLog).toContain("app/api/newsletter.ts (server route)");
   });
 
   test("every link, image, stylesheet and script points at a file of the build", async () => {
@@ -146,6 +185,8 @@ describe("the static edition", () => {
     }
     const heavy = Object.entries(weights).filter(([, total]) => total > PAGE_BUDGET);
     expect(heavy).toEqual([]);
+    const plain = Object.entries(weights).filter(([page]) => !page.includes("search/"));
+    expect(plain.filter(([, total]) => total > PLAIN_PAGE_BUDGET)).toEqual([]);
   });
 
   test("the sitemap lists every page but the 404 and error pages, with absolute addresses", async () => {

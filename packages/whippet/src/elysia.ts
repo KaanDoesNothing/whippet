@@ -11,7 +11,8 @@ import { Elysia, t, type Context as ElysiaContext } from "elysia";
 import { parseCookie } from "elysia/cookies";
 import { resolve as resolvePath } from "node:path";
 import { isNotFound, isRedirect, redirect, type Component, type Context } from "./index";
-import { InvalidQuery, renderEntry } from "./router/page";
+import { InvalidQuery, isMissingLocale, renderEntry } from "./router/page";
+import { MISSING_LOCALE_HEADER } from "./router/page-info";
 import { errorPageFor, notFoundPage, scanPages, type PageTable } from "./router/scan";
 import { staticFiles } from "./router/static";
 import { DEFAULT_PUBLIC_CACHE_CONTROL, type HttpOptions } from "./server/cache";
@@ -99,10 +100,10 @@ import { createExtras } from "./extras";
 import type { ColorModeOption } from "./color-mode/server";
 import type { FontsOptions } from "./fonts/options";
 import type { OgOptions } from "./og/serve";
-import type { I18nOptions } from "./i18n/config";
+import { i18nOf, type I18nOptions } from "./i18n/config";
 import { answerLocalizedPage, localeOfPath, rootResponse } from "./i18n/pages";
 import { createI18n, refererLocale, type I18n } from "./i18n/request";
-import { checkNoLocaleDirectory, localizedRoutes, splitLocale } from "./i18n/routing";
+import { checkNoLocaleDirectory, localizedRoutes, localizePath, splitLocale } from "./i18n/routing";
 import { createEngine, type EngineOptions } from "./engine";
 import type { AutoImportsOptions } from "./auto-imports/config";
 import { recordRoutes, tracing } from "./devtools/trace";
@@ -547,7 +548,10 @@ async function notFoundResponse(
     try {
       // The static build's 404.html is served at every missing address, so it must not link to the made-up path
       // it was rendered for (a language switcher built from `page.path` would): it renders as the home page's.
-      const shown = path === PROBE ? "/" : path;
+      // Each language's `404.html` renders as that language's home page (decision 0926).
+      const probed = (localized?.path ?? path) === PROBE;
+      const home = localized === null || i18n === null ? "/" : localizePath("/", localized.locale.locale, i18n.config);
+      const shown = probed ? home : path;
       const page = {
         params: {},
         query: queryOf(request),
@@ -648,7 +652,8 @@ export function whippet(options: WhippetOptions) {
         console.warn(message);
       };
   // Scanned now, so a bad file name or a duplicate route stops the server from starting.
-  const table = options.pages === undefined ? null : scanPages(sourcesOf(root, options.pages));
+  // With `i18n`, `about.fr.md` is the French text of `about.md` (decision 0922).
+  const table = options.pages === undefined ? null : scanPages(sourcesOf(root, options.pages), i18nOf(options));
   // Server routes, global middleware and the site address (decisions 0210 to 0215), checked at startup too.
   const apiTable = options.api === undefined ? null : scanApi(sourcesOf(root, options.api));
   if (apiTable !== null && table !== null) checkPagesOutsideApi(table);
@@ -813,7 +818,7 @@ export function whippet(options: WhippetOptions) {
   setAssetBase(options.path ?? DEFAULT_PATH);
   const serveAssets = createAssetServer({ root, production, path: options.path ?? DEFAULT_PATH, compress });
   // `content("blog")` in a `@route` load reads the collections of the app that was created last (decision 0163).
-  configureContent({ root, content: options.content ?? {}, markdown: options.markdown ?? {} });
+  configureContent({ root, content: options.content ?? {}, markdown: options.markdown ?? {}, i18n: i18nOf(options) });
 
   // The resolved context of each request, so `onError` can render a 404 page with it.
   const contexts = new WeakMap<Request, ResolvedContext>();
@@ -1022,7 +1027,12 @@ export function whippet(options: WhippetOptions) {
           return resolveRequest({ request, cookie: jar, headers, set, server, path });
         };
         if (isNotFound(error) || unrouted) {
-          return notFoundResponse(table, request, await contextOf(), pageStyles.styles, i18n, site);
+          const answer = await notFoundResponse(table, request, await contextOf(), pageStyles.styles, i18n, site);
+          // The prerender pass skips a page in a language it does not exist in, rather than failing (0922).
+          if (isMissingLocale(error) && request.headers.get("x-whippet-prerender") === "1") {
+            answer.headers.set(MISSING_LOCALE_HEADER, "1");
+          }
+          return answer;
         }
         if (!isServerFault(kind)) return;
         // The nearest error.whip answers in development too, with the error's message (decision 0213).

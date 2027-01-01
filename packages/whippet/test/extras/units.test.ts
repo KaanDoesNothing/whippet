@@ -17,7 +17,7 @@ import { lookupIcon } from "../../src/icons/sets";
 import { addIcons } from "../../src/icons/registry";
 import { iconSvg } from "../../src/icons/index";
 import { robotsConfig, robotsResponse, writeRobots } from "../../src/router/robots";
-import { colorModeConfig } from "../../src/color-mode/server";
+import { COLOR_MODE_SCRIPT, colorModeConfig } from "../../src/color-mode/server";
 import { buildOgFiles } from "../../src/og/build";
 
 const FIXTURE = join(import.meta.dir, "fixture");
@@ -414,5 +414,114 @@ describe("color mode option", () => {
     expect(colorModeConfig(true)).toEqual({ default: "system", storageKey: "whippet-color-mode", attribute: "class" });
     // @ts-expect-error -- a plain JavaScript config may pass any value.
     expect(() => colorModeConfig({ default: "sepia" })).toThrow("whippet: colorMode.default: is not a mode");
+  });
+});
+
+/** Just enough of a document for the color mode script, which reads and writes a handful of attributes. */
+function fakePage(saved: string | null, systemDark: boolean) {
+  const attributes = (initial: Record<string, string>) => {
+    const values = new Map(Object.entries(initial));
+    return {
+      values,
+      getAttribute: (name: string) => values.get(name) ?? null,
+      setAttribute: (name: string, value: unknown) => void values.set(name, String(value)),
+    };
+  };
+  const classes = new Set<string>();
+  const html = {
+    ...attributes({}),
+    style: {} as Record<string, string>,
+    classList: {
+      add: (name: string) => void classes.add(name),
+      remove: (...names: string[]) => {
+        for (const name of names) classes.delete(name);
+      },
+    },
+  };
+  const script = attributes({
+    "data-w-color-key": "mode",
+    "data-w-color-attribute": "class",
+    "data-w-color-default": "system",
+  });
+  // A template writes a bare attribute as `data-color-toggle="true"`; anything but a mode name is a plain toggle.
+  const toggle = { ...attributes({ "data-color-toggle": "true" }), closest: () => toggle };
+  const system = { ...attributes({ "data-color-toggle": "system" }), closest: () => system };
+  const listeners = new Map<string, (event: unknown) => void>();
+  const events: unknown[] = [];
+  const storage = new Map<string, string>(saved === null ? [] : [["mode", saved]]);
+  const document = {
+    currentScript: script,
+    documentElement: html,
+    querySelectorAll: (selector: string) => (selector === "[data-color-toggle]" ? [toggle, system] : []),
+    addEventListener: (type: string, listener: (event: unknown) => void) => void listeners.set(type, listener),
+    dispatchEvent: (event: { readonly type: string }) => {
+      events.push(event);
+      listeners.get(event.type)?.(event);
+    },
+  };
+  const localStorage = {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => void storage.set(key, value),
+  };
+  const matchMedia = () => ({ matches: systemDark });
+  class CustomEvent {
+    constructor(
+      readonly type: string,
+      readonly init: unknown,
+    ) {}
+  }
+  // The script is the plugin's own constant, run here with stand-ins for the browser globals it reads. Pages load
+  // it as a file; only this test turns the text into a function.
+  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- running the served script outside a browser.
+  const run = new Function("document", "localStorage", "matchMedia", "CustomEvent", COLOR_MODE_SCRIPT) as (
+    ...globals: unknown[]
+  ) => void; // The Function constructor returns an untyped function; these are its four parameters.
+  run(document, localStorage, matchMedia, CustomEvent);
+  const click = (target: unknown) => listeners.get("click")?.({ target });
+  return { classes, html, toggle, system, listeners, events, storage, click };
+}
+
+describe("color mode script (decision 0925)", () => {
+  test("sets the mode before paint, from the saved choice, else the system", () => {
+    const page = fakePage(null, true);
+    expect([...page.classes]).toEqual(["dark"]);
+    expect(page.html.style.colorScheme).toBe("dark");
+    expect(page.html.values.get("data-w-color-preference")).toBe("system");
+    expect([...fakePage("light", true).classes]).toEqual(["light"]);
+  });
+
+  test("a data-color-toggle button switches, remembers, tells the store and keeps aria-pressed right", () => {
+    const page = fakePage(null, true);
+    // The bare toggle is pressed in dark mode; the named one when its mode is the preference.
+    page.listeners.get("DOMContentLoaded")?.({});
+    expect(page.toggle.values.get("aria-pressed")).toBe("true");
+    expect(page.system.values.get("aria-pressed")).toBe("true");
+    page.click(page.toggle);
+    expect([...page.classes]).toEqual(["light"]);
+    expect(page.storage.get("mode")).toBe("light");
+    expect(page.toggle.values.get("aria-pressed")).toBe("false");
+    expect(page.system.values.get("aria-pressed")).toBe("false");
+    expect(page.events).toEqual([{ type: "whippet:color-mode", init: undefined }]);
+    page.click(page.system);
+    expect(page.storage.get("mode")).toBe("system");
+    expect([...page.classes]).toEqual(["dark"]);
+    // A click elsewhere does nothing.
+    page.click({ closest: () => null });
+    expect(page.events).toHaveLength(2);
+  });
+
+  test("the store's changes and smooth navigation update the toggles too", () => {
+    const page = fakePage("light", false);
+    // What setColorMode does in the runtime: apply the mode, then send the event.
+    page.html.setAttribute("data-w-color-preference", "dark");
+    page.listeners.get("whippet:color-mode")?.({});
+    expect(page.toggle.values.get("aria-pressed")).toBe("true");
+    page.toggle.setAttribute("aria-pressed", "false");
+    page.listeners.get("whippet:navigated")?.({});
+    expect(page.toggle.values.get("aria-pressed")).toBe("true");
+  });
+
+  test("stays under a kilobyte, since it blocks the first paint", () => {
+    expect(new TextEncoder().encode(COLOR_MODE_SCRIPT).byteLength).toBeLessThan(1024);
   });
 });

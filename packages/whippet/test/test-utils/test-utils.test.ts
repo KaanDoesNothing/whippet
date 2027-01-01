@@ -74,6 +74,13 @@ describe("createTestApp", () => {
     }
   });
 
+  test("gives a config whose secret was read empty the test secret (decision 0926)", async () => {
+    const app = await createTestApp({ root: join(import.meta.dir, "unset-secret") });
+    expect(app.config.secret).not.toBe("");
+    expect((await app.page("/")).text("h1")).toBe("Signed");
+    await signIn(app, { userId: 1 });
+  });
+
   test("answers requests in memory and keeps the visitor's cookies", async () => {
     const app = await createTestApp({ root });
     const plain = await app.handle(new Request("http://localhost/"));

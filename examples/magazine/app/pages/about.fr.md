@@ -1,7 +1,10 @@
 ---
 title: À propos de la Revue de Fernwick
 description: Un magazine inventé sur une ville inventée, fait pour tester Whippet.
+layout: prose
 ---
+
+# À propos de la Revue de Fernwick
 
 La Revue de Fernwick est un magazine sur une ville qui n'existe pas. Ses auteurs, les personnes de ses histoires et
 chaque lieu visité sont inventés. Les photos sont dessinées par un petit programme.

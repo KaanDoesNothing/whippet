@@ -1,7 +1,8 @@
 /**
  * `whippet build --static` (decision 0302): for a site whose every route can be prerendered, a build that is only
  * `dist/public`, ready for any static host. Projects that need a server are refused before anything is built,
- * with every reason listed: server routes, `app/server.ts`, middleware and live components. After prerendering,
+ * with every reason listed: server routes, `app/server.ts`, middleware, what modules add, and live components.
+ * `--without-server` builds anyway without the server parts, never with live components (decision 0920). After prerendering,
  * a page with route parameters of which no URL was prerendered fails the build too, because a static host could
  * never answer it.
  */
@@ -24,6 +25,7 @@ import { NAVIGATION_CHUNKS_FILE, NAVIGATION_FILE } from "../client/navigate/serv
 import { bundledFiles, runBuild, type BuildOptions } from "./build";
 import { builtSource } from "../modules/build";
 import { builtLayers } from "../modules/layers";
+import { builtPath, projectAt } from "../modules/project";
 import { filesUnder } from "./embedded";
 
 /** The output folder of a layer's files in a build (decision 0437). */
@@ -35,33 +37,60 @@ const STAGE = join(".whippet", "static");
 /** The plugin path when the config sets none: stylesheets are served under `<path>/styles/` (decision 0152). */
 const DEFAULT_PATH = "/_whippet";
 
+/** What a static site loses for each kind of server part, said once per line of the report. */
+const LOST = {
+  server: "the routes, plugins and hooks it adds answer only on a server; the static site has none of them.",
+  route: "answers only on a server; on a static host a form or fetch that calls it gets the host's 404.",
+  middleware: "ran while prerendering, but runs on no visitor's request (redirects, headers, checks).",
+  plugin: "its routes and hooks answer only on a server; the static site has none of them.",
+} as const;
+
 /**
- * Why the project at `root` cannot be a static site, one line per file; empty when nothing stands in the way.
+ * What stands between the project at `root` and a static site (decisions 0302 and 0920). `server` lists the parts
+ * that need a server, one line each: `app/server.ts`, server routes, middleware, and the server routes, middleware
+ * and plugins that modules add. `whippet build --static --without-server` builds without them. `live` lists the
+ * templates with a live component, whose controls would be broken on a static host, so they always fail the build.
  * `files` are the project-relative paths `whippet build` bundles.
  *
  * @example
  * ```ts
  * await staticProblems("/repo/site", ["app/api/users.ts", "app/pages/index.whip"]);
- * // ["app/api/users.ts: a server route answers requests at runtime."]
+ * // { server: ["app/api/users.ts: a server route; ..."], live: [] }
  * ```
  */
-export async function staticProblems(root: string, files: readonly string[]): Promise<string[]> {
-  const problems: string[] = [];
+export async function staticProblems(
+  root: string,
+  files: readonly string[],
+): Promise<{ readonly server: string[]; readonly live: string[] }> {
+  const server: string[] = [];
+  const live: string[] = [];
   for (const key of files) {
     // A layer's file has the same meaning as the project's at the same place (decision 0484).
     const file = key.replace(LAYER_PREFIX, "");
     const name = file.slice(file.lastIndexOf("/") + 1);
     if (file === "app/server.ts") {
-      problems.push(`${key}: adds routes, plugins or hooks that run on a server.`);
+      server.push(`${key}: ${LOST.server}`);
     } else if (name === "_middleware.ts" || file.startsWith("app/middleware/")) {
-      problems.push(`${key}: middleware runs on every request.`);
+      server.push(`${key} (middleware): ${LOST.middleware}`);
     } else if (file.startsWith("app/api/")) {
-      problems.push(`${key}: a server route answers requests at runtime (GET, POST, ...).`);
+      server.push(`${key} (server route): ${LOST.route}`);
     } else if (file.endsWith(".whip") && /^@server\b/m.test(await Bun.file(builtSource(root, key)).text())) {
-      problems.push(`${key}: a live component (@server) sends its actions to the server.`);
+      live.push(`${key}: a live component (@server) sends its actions to the server.`);
     }
   }
-  return problems;
+  // A module's files can live anywhere, so what it added is read from the resolved project (decision 0920).
+  const project = projectAt(root);
+  for (const part of project === null ? [] : project.serverParts) {
+    const file = part.file === undefined || project === null ? "" : (builtPath(project, part.file) ?? part.file);
+    const label =
+      part.kind === "route"
+        ? `server route ${part.path ?? ""} (${file})`
+        : part.kind === "middleware"
+          ? `middleware ${file}`
+          : "Elysia plugin";
+    server.push(`module ${part.module}, ${label}: ${LOST[part.kind]}`);
+  }
+  return { server, live };
 }
 
 /** A regular expression for the URLs an Elysia path such as `/users/:id` or `/docs/*` matches. */
@@ -212,9 +241,12 @@ export async function missingBrowserAssets(publicDir: string, path: string): Pro
  * process.exitCode = await runStaticBuild({ root: process.cwd(), log: console.log, error: console.error });
  * ```
  */
-export async function runStaticBuild(options: BuildOptions & { readonly spa?: boolean }): Promise<number> {
+export async function runStaticBuild(
+  options: BuildOptions & { readonly spa?: boolean; readonly withoutServer?: boolean },
+): Promise<number> {
   const { root } = options;
   const outdir = join(root, options.outdir ?? "dist");
+  // Reading the settings resolves the modules, so their server parts are known below.
   const settings = await readSettings(root);
   const problems = await staticProblems(root, await bundledFiles(root, settings.content.dir, settings.pages));
   const fail = (lines: readonly string[], why: string): number => {
@@ -223,8 +255,23 @@ export async function runStaticBuild(options: BuildOptions & { readonly spa?: bo
     options.error(`whippet build --static: failed; ${options.outdir ?? "dist"}/ was not changed.`);
     return 1;
   };
-  if (problems.length > 0) {
-    return fail(problems, "these files need a server, so the site cannot be static. Use `whippet build` instead:");
+  if (problems.live.length > 0) {
+    return fail(
+      [...problems.live, ...problems.server],
+      "these files need a server, so the site cannot be static. Use `whippet build` instead:",
+    );
+  }
+  if (problems.server.length > 0 && options.withoutServer !== true) {
+    return fail(
+      problems.server,
+      "these parts need a server. Use `whippet build`, or `whippet build --static --without-server` to build the " +
+        "static site without them (GET paths listed in `prerender.routes` are still written as files):",
+    );
+  }
+  if (problems.server.length > 0) {
+    // Built anyway on request (decision 0920); each part is said once more, so the build log keeps the list.
+    options.log("whippet build --static: building without the parts that need a server (--without-server):");
+    for (const line of problems.server) options.log(`  ${line}`);
   }
   const stage = join(root, STAGE);
   await rm(stage, { recursive: true, force: true });

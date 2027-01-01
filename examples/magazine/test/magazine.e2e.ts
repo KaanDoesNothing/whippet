@@ -100,6 +100,16 @@ describe("dark mode", () => {
     expect(await page.evaluate(() => String(Reflect.get(window, "firstClass")))).toContain("dark");
     const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(background).toBe("rgb(23, 21, 19)");
+    // The toggle is a plain button that the color mode script runs: no page but search loads the browser runtime,
+    // and the next page's toggle says it is pressed (decision 0925).
+    expect(await page.locator("button[data-color-toggle]").getAttribute("aria-pressed")).toBe("true");
+    const scripts = await page.evaluate(() =>
+      performance.getEntriesByType("resource").map((entry) => new URL(entry.name).pathname),
+    );
+    expect(scripts.filter((path) => /\/_whippet\/(?:runtime|client)\//.test(path))).toEqual([]);
+    // Back to light, remembered too.
+    await page.locator("button[data-color-toggle]").click();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("whippet-color-mode"))).toBe("light");
   });
 });
 
@@ -259,5 +269,27 @@ describe("weight and links", () => {
     const feed = await fetch(url("/fr/feed.xml"));
     expect(feed.headers.get("etag")).not.toBeNull();
     expect(await feed.text()).toContain("<language>fr</language>");
+  });
+
+  test("the browser's XML parser reads every feed without an error (decision 0921)", async () => {
+    const { page } = await visitor();
+    await page.goto(url("/"), { waitUntil: "domcontentloaded" });
+    for (const path of ["/feed.xml", "/atom.xml", "/fr/feed.xml", "/fr/atom.xml"]) {
+      const xml = await (await fetch(url(path))).text();
+      const read = await page.evaluate((text) => {
+        const doc = new DOMParser().parseFromString(text, "application/xml");
+        return {
+          error: doc.getElementsByTagName("parsererror").length > 0,
+          root: doc.documentElement.localName,
+          items: doc.querySelectorAll("item, entry").length,
+        };
+      }, xml);
+      expect({ path, ...read }).toEqual({
+        path,
+        error: false,
+        root: path.endsWith("feed.xml") ? "rss" : "feed",
+        items: path.startsWith("/fr") ? 10 : 11,
+      });
+    }
   });
 });

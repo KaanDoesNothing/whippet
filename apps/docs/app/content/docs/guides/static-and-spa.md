@@ -31,6 +31,21 @@ Whippet renders on the server by default. Two builds need no server at all: `whi
 | `runtimeConfig.public` | `apiBase` | Where relative `fetch` URLs go. |
 | `fetch` | `origins` | Other origins `fetch` lines may call. |
 
+## Server parts
+
+`--static` refuses a project with parts that need a server, before it builds anything, and lists each one with what the static site would lose:
+
+- `app/server.ts`: the routes, plugins and hooks it adds.
+- Server routes under `app/api`, of any method: a form or `fetch` that calls one gets the host's 404.
+- Middleware (`app/middleware`, `_middleware.ts`): it runs while prerendering, but on no visitor's request.
+- The server routes, middleware and Elysia plugins that a module adds, named with the module.
+
+When the site is meant to work without them, such as a blog whose newsletter form only works on the full server build, build with `whippet build --static --without-server`. The build prints the same list and goes on. The app still runs while prerendering, so a GET path of a server route or plugin that is listed in `prerender.routes`, such as `/feed.xml`, is written as a file (see [prerendering](/guides/prerendering#feeds-and-other-files)). Live components (`@server`) always fail the build: their controls would be broken.
+
+While `--static` prerenders, `Bun.env.WHIPPET_STATIC` is `"1"`, so a page can show something else in place of a form that posts to a server route, such as an email address:
+
+::Snippet(file="examples/magazine/app/edition.ts")
+
 ## Hosting
 
 Serve `dist/public`. The host must answer a path it has no file for with `200.html`, status 200 (or with `404.html`, which works too but logs a 404):
@@ -54,6 +69,6 @@ Serve `dist/public`. The host must answer a path it has no file for with `200.ht
 ::Callout(title="Shells do not know their parameters on the server" tone="warning")
   A shell is rendered once, with `[id]` in place of each parameter. Use route parameters in browser code, such as a `fetch` URL, where the browser fills them in. Text the server renders from `params` shows the placeholder, and a `params` schema must accept text such as `[id]` (`t.String()`), or the build fails.
 
-- Pages that need sessions, actions or live components still need a server; `--static` refuses projects with `app/api`, middleware or `@server`.
+- Pages that need sessions, actions or live components still need a server; `--static` refuses projects with server routes, middleware, `app/server.ts` or `@server`, and `--without-server` builds without all but `@server`.
 - Query strings are not filled into shells: read the query in browser code, or keep it in client state.
 - Pages rendered for the browser only are blank to search engines and link previews until their data loads; prefer `--static` for public content.
