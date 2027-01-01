@@ -76,7 +76,7 @@ export async function prerenderBuilt<Config>(
   // which a server would otherwise answer (decisions 0467 and 0468).
   const staticSite = Bun.env[STATIC_ENV] === "1";
   const extras = await writeExtrasFiles((request) => app.handle(request), join(root, "public"), staticSite);
-  if (extras > 0) console.log(`wrote ${String(extras)} generated files`);
+  if (extras > 0) console.log(`wrote ${String(extras)} generated file${extras === 1 ? "" : "s"}`);
   if (staticSite && (await writeRobots(config, join(root, "public"))) !== null) console.log("wrote robots.txt");
   return 0;
 }

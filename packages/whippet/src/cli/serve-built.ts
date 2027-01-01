@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { offerPrerendered, prerenderedFiles } from "../prerender/serve";
 import { buildApp, defaultFramework, type Framework } from "./framework";
 import { extractEmbedded } from "./embedded";
+import { startupMessage } from "./startup-error";
 import { prerenderBuilt, prerenderMode } from "./prerender";
 import { shutdownTimeout, stopOnSignal } from "./shutdown";
 import { reportStartFailure, requestedWorkers, runWorkers, serveAsWorker } from "./workers";
@@ -115,6 +116,35 @@ export function listenOptions(env: Readonly<Record<string, string | undefined>>)
 }
 
 /**
+ * The address to print for a server: one listening on every interface (`0.0.0.0`, `::`) is shown as `localhost`,
+ * which a browser can open; some refuse `http://0.0.0.0:3000/`, Chrome on Windows among them.
+ *
+ * @example
+ * ```ts
+ * displayUrl(new URL("http://0.0.0.0:3000/")); // "http://localhost:3000/"
+ * ```
+ */
+export function displayUrl(url: URL | undefined): string {
+  if (url === undefined) return "?";
+  if (url.hostname !== "0.0.0.0" && url.hostname !== "[::]") return url.href;
+  const shown = new URL(url.href);
+  shown.hostname = "localhost";
+  return shown.href;
+}
+
+/**
+ * Ends a server that could not start. As the process's entry (`bun dist/server.js`, the executable), a port in
+ * use or a failed startup check is one line, since Bun would print the minified bundle lines above the error;
+ * otherwise the error goes to the caller, where `whippet start` explains it the same way.
+ */
+function explainAndExit(error: unknown, main: boolean): never {
+  const message = main ? startupMessage(error, "whippet start") : null;
+  if (message === null) throw error;
+  console.error(message);
+  process.exit(1);
+}
+
+/**
  * Entry of the generated server bundle: creates the app with the framework core (or `framework`, in tests) and
  * starts listening.
  *
@@ -153,8 +183,13 @@ export async function serveBuilt<Config>(bundle: BuiltApp, framework?: Framework
   const built = Bun.isStandaloneExecutable ? { ...bundle, root: await extractEmbedded(bundle.root) } : bundle;
   // Where `whippet-lang/db` finds the migrations the build copied (decision 0483), read on its first query.
   Bun.env.WHIPPET_BUILT_ROOT = built.root;
-  const app =
-    framework === undefined ? await createBuiltApp(built, defaultFramework) : await createBuiltApp(built, framework);
+  let app: AnyElysia;
+  try {
+    app =
+      framework === undefined ? await createBuiltApp(built, defaultFramework) : await createBuiltApp(built, framework);
+  } catch (error) {
+    explainAndExit(error, built.main === true && !supervised);
+  }
   const mode = prerenderMode(Bun.env);
   if (mode !== null) {
     // `whippet build` ran this bundle to prerender it; it prints its own summary and exits.
@@ -172,13 +207,13 @@ export async function serveBuilt<Config>(bundle: BuiltApp, framework?: Framework
   try {
     app.listen({ ...listenOptions(process.env), reusePort });
   } catch (error) {
-    if (!supervised) throw error;
+    if (!supervised) explainAndExit(error, built.main === true);
     reportStartFailure(error);
     return app;
   }
   if (supervised) serveAsWorker(app, timeout);
   else if (built.main === true) stopOnSignal(app, timeout);
   const worker = supervised ? ` (worker ${Bun.env.WHIPPET_WORKER_ID ?? "?"})` : "";
-  console.log(`whippet start: listening on ${app.server?.url.href ?? "?"}${worker}`);
+  console.log(`whippet start: listening on ${displayUrl(app.server?.url)}${worker}`);
   return app;
 }

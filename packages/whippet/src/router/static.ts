@@ -3,7 +3,7 @@
  * is a plain name: no `..`, no hidden files, no separators or drive letters, and the real path, after symbolic
  * links, still lies inside the directory. Anything else is not a static file and falls through to the routes.
  */
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileResponse, type FileOptions } from "../server/cache";
@@ -67,6 +67,12 @@ function hidden(root: string, real: string): boolean {
  * ```
  */
 export function staticFiles(dir: string, options: FileOptions = {}): (request: Request) => Promise<Response | null> {
+  if (!existsSync(resolve(dir))) {
+    // Without this, the app stops at start with a bare ENOENT from realpathSync.
+    throw new Error(
+      `whippet: public: the folder ${resolve(dir)} does not exist. Create it, or leave out the \`public\` option.`,
+    );
+  }
   const root = realpathSync(resolve(dir));
   return async (request) => {
     if (request.method !== "GET" && request.method !== "HEAD") return null;

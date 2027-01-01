@@ -53,7 +53,7 @@ describe("secret", () => {
 
   test("refuses an empty array and an empty string", () => {
     expect(() => app({ secret: [] })).toThrow("at least one key");
-    expect(() => app({ secret: "" })).toThrow("0 bytes");
+    expect(() => app({ secret: "" })).toThrow("secret is empty");
   });
 });
 
