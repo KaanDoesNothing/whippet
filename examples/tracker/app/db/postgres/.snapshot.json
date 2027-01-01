@@ -1,0 +1,611 @@
+{
+  "version": 1,
+  "dialect": "postgres",
+  "tables": {
+    "comments": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "issueId": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "authorId": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "body": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "fileKey": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null,
+          "check": null
+        },
+        "fileName": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null,
+          "check": null
+        },
+        "fileType": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null,
+          "check": null
+        },
+        "createdAt": {
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "updatedAt": {
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "default": null,
+          "check": null
+        }
+      },
+      "primaryKey": "id",
+      "generated": true,
+      "indexes": [
+        {
+          "name": "comments_issueId_createdAt_index",
+          "columns": [
+            "issueId",
+            "createdAt"
+          ],
+          "unique": false
+        },
+        {
+          "name": "comments_authorId_index",
+          "columns": [
+            "authorId"
+          ],
+          "unique": false
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "comments_issueId_fkey",
+          "column": "issueId",
+          "table": "issues",
+          "references": "id",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "comments_authorId_fkey",
+          "column": "authorId",
+          "table": "people",
+          "references": "id",
+          "onDelete": "cascade"
+        }
+      ]
+    },
+    "issueLabels": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "issueId": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "labelId": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        }
+      },
+      "primaryKey": "id",
+      "generated": true,
+      "indexes": [
+        {
+          "name": "issueLabels_issueId_labelId_unique",
+          "columns": [
+            "issueId",
+            "labelId"
+          ],
+          "unique": true
+        },
+        {
+          "name": "issueLabels_labelId_index",
+          "columns": [
+            "labelId"
+          ],
+          "unique": false
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "issueLabels_issueId_fkey",
+          "column": "issueId",
+          "table": "issues",
+          "references": "id",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "issueLabels_labelId_fkey",
+          "column": "labelId",
+          "table": "labels",
+          "references": "id",
+          "onDelete": "cascade"
+        }
+      ]
+    },
+    "issues": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "teamId": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "projectId": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "number": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "title": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "body": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": "''",
+          "check": null
+        },
+        "status": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": "'open'",
+          "check": "CONSTRAINT \"issues_status_check\" CHECK (\"status\" IN ('open', 'closed'))"
+        },
+        "priority": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": "'medium'",
+          "check": "CONSTRAINT \"issues_priority_check\" CHECK (\"priority\" IN ('low', 'medium', 'high'))"
+        },
+        "authorId": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "assigneeId": {
+          "type": "TEXT",
+          "nullable": true,
+          "default": null,
+          "check": null
+        },
+        "closedAt": {
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "default": null,
+          "check": null
+        },
+        "createdAt": {
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "updatedAt": {
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "default": null,
+          "check": null
+        }
+      },
+      "primaryKey": "id",
+      "generated": true,
+      "indexes": [
+        {
+          "name": "issues_projectId_number_unique",
+          "columns": [
+            "projectId",
+            "number"
+          ],
+          "unique": true
+        },
+        {
+          "name": "issues_projectId_status_updatedAt_index",
+          "columns": [
+            "projectId",
+            "status",
+            "updatedAt"
+          ],
+          "unique": false
+        },
+        {
+          "name": "issues_assigneeId_index",
+          "columns": [
+            "assigneeId"
+          ],
+          "unique": false
+        },
+        {
+          "name": "issues_teamId_index",
+          "columns": [
+            "teamId"
+          ],
+          "unique": false
+        },
+        {
+          "name": "issues_authorId_index",
+          "columns": [
+            "authorId"
+          ],
+          "unique": false
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "issues_teamId_fkey",
+          "column": "teamId",
+          "table": "teams",
+          "references": "id",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "issues_projectId_fkey",
+          "column": "projectId",
+          "table": "projects",
+          "references": "id",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "issues_authorId_fkey",
+          "column": "authorId",
+          "table": "people",
+          "references": "id",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "issues_assigneeId_fkey",
+          "column": "assigneeId",
+          "table": "people",
+          "references": "id",
+          "onDelete": "set null"
+        }
+      ]
+    },
+    "labels": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "projectId": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "name": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "color": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        }
+      },
+      "primaryKey": "id",
+      "generated": true,
+      "indexes": [
+        {
+          "name": "labels_projectId_name_unique",
+          "columns": [
+            "projectId",
+            "name"
+          ],
+          "unique": true
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "labels_projectId_fkey",
+          "column": "projectId",
+          "table": "projects",
+          "references": "id",
+          "onDelete": "cascade"
+        }
+      ]
+    },
+    "members": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "teamId": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "userId": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "role": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": "CONSTRAINT \"members_role_check\" CHECK (\"role\" IN ('owner', 'member', 'viewer'))"
+        },
+        "createdAt": {
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "updatedAt": {
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "default": null,
+          "check": null
+        }
+      },
+      "primaryKey": "id",
+      "generated": true,
+      "indexes": [
+        {
+          "name": "members_teamId_userId_unique",
+          "columns": [
+            "teamId",
+            "userId"
+          ],
+          "unique": true
+        },
+        {
+          "name": "members_userId_index",
+          "columns": [
+            "userId"
+          ],
+          "unique": false
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "members_teamId_fkey",
+          "column": "teamId",
+          "table": "teams",
+          "references": "id",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "members_userId_fkey",
+          "column": "userId",
+          "table": "people",
+          "references": "id",
+          "onDelete": "cascade"
+        }
+      ]
+    },
+    "people": {
+      "columns": {
+        "id": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "name": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "email": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "locale": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": "'en'",
+          "check": null
+        },
+        "digest": {
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "TRUE",
+          "check": null
+        },
+        "createdAt": {
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "updatedAt": {
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "default": null,
+          "check": null
+        }
+      },
+      "primaryKey": "id",
+      "generated": false,
+      "indexes": [
+        {
+          "name": "people_email_unique",
+          "columns": [
+            "email"
+          ],
+          "unique": true
+        }
+      ],
+      "foreignKeys": []
+    },
+    "projects": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "teamId": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "key": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "name": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "description": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": "''",
+          "check": null
+        },
+        "createdAt": {
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "updatedAt": {
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "default": null,
+          "check": null
+        }
+      },
+      "primaryKey": "id",
+      "generated": true,
+      "indexes": [
+        {
+          "name": "projects_key_unique",
+          "columns": [
+            "key"
+          ],
+          "unique": true
+        },
+        {
+          "name": "projects_teamId_index",
+          "columns": [
+            "teamId"
+          ],
+          "unique": false
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "projects_teamId_fkey",
+          "column": "teamId",
+          "table": "teams",
+          "references": "id",
+          "onDelete": "cascade"
+        }
+      ]
+    },
+    "teams": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "slug": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "name": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "createdAt": {
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "default": null,
+          "check": null
+        },
+        "updatedAt": {
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "default": null,
+          "check": null
+        }
+      },
+      "primaryKey": "id",
+      "generated": true,
+      "indexes": [
+        {
+          "name": "teams_slug_unique",
+          "columns": [
+            "slug"
+          ],
+          "unique": true
+        }
+      ],
+      "foreignKeys": []
+    }
+  }
+}
