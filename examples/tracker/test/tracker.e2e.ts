@@ -9,8 +9,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { type Browser, type BrowserContext, type Page } from "playwright";
 import { accountsSettled } from "whippet-lang/accounts";
+import { runTask } from "whippet-lang/app";
 import { mailer } from "whippet-lang/email";
-import { launchBrowser, pressMod } from "../../../packages/whippet/test/e2e-browser.ts";
+import { launchBrowser, pressMod, recordViolations } from "../../../packages/whippet/test/e2e-browser.ts";
 import { startTracker, type TrackerServer } from "./server";
 
 setDefaultTimeout(60_000);
@@ -23,6 +24,7 @@ const poll = <T>(fn: () => T | Promise<T>) => expect.poll(fn, { timeout: 8000 })
 let browser: Browser;
 let server: TrackerServer;
 let contexts: BrowserContext[] = [];
+const violations: string[] = [];
 
 beforeAll(async () => {
   server = await startTracker();
@@ -37,6 +39,8 @@ afterAll(async () => {
 afterEach(async () => {
   for (const context of contexts) await context.close();
   contexts = [];
+  // No page of the tracker breaks its Content Security Policy.
+  expect(violations.splice(0)).toEqual([]);
 });
 
 const url = (path: string): string => new URL(path, server.url).href;
@@ -44,6 +48,7 @@ const url = (path: string): string => new URL(path, server.url).href;
 /** A new visitor with no cookies; browser errors fail the test. */
 async function visitor(): Promise<{ context: BrowserContext; page: Page; errors: string[] }> {
   const context = await browser.newContext();
+  await recordViolations(context, (text) => violations.push(text));
   contexts.push(context);
   const page = await context.newPage();
   const errors: string[] = [];
@@ -114,6 +119,7 @@ const sessions = new Map<string, Awaited<ReturnType<BrowserContext["storageState
 async function as(email: string, path: string, password = PASSWORD): Promise<{ page: Page; errors: string[] }> {
   const saved = sessions.get(email);
   const context = await browser.newContext(saved === undefined ? {} : { storageState: saved });
+  await recordViolations(context, (text) => violations.push(text));
   contexts.push(context);
   const page = await context.newPage();
   const errors: string[] = [];
@@ -254,6 +260,26 @@ describe("issues", () => {
 });
 
 describe("the rest of the app", () => {
+  test("labels are managed in a dialog and offered as a filter at once", async () => {
+    const { page } = await as("grace@example.com", "/projects/API");
+    await page.getByRole("button", { name: "Labels" }).click();
+    const dialog = page.getByRole("dialog", { name: "Labels" });
+    await dialog.waitFor();
+    await dialog.getByLabel("Label name").fill("urgent");
+    await dialog.getByRole("button", { name: "Add label" }).click();
+    await poll(() => dialog.getByText("urgent", { exact: true }).count()).toBe(1);
+    await page.keyboard.press("Escape");
+    await poll(() => dialog.isVisible()).toBe(false);
+    await poll(() => page.locator("#issue-label option").allInnerTexts()).toContain("urgent");
+  });
+
+  test("the weekly digest emails each person their open issues", async () => {
+    await runTask("digest");
+    const digest = mailer().outbox?.last("grace@example.com")?.message;
+    expect(digest?.subject).toBe("Your week in Tracker");
+    expect(digest?.html).toContain("/issues/WEB-");
+  });
+
   test("the dashboard streams its slow numbers", async () => {
     const { page } = await as("ada@example.com", "/");
     const response = await page.goto(url("/dashboard"));

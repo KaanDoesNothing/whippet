@@ -3,6 +3,8 @@
 @import { localePath, t } from "whippet-lang/i18n"
 @import IssueList from "../../../components/IssueList.whip"
 @import Labels from "../../../components/Labels.whip"
+@import Dialog from "../../../components/ui/Dialog.whip"
+@import DialogTrigger from "../../../components/ui/DialogTrigger.whip"
 @import { buttonVariants } from "../../../components/ui/button-variants"
 @import { projectByKey } from "../../../issues"
 @import { teamById } from "../../../teams"
@@ -32,4 +34,7 @@ div(class="grid gap-6")
       ) {t("issues.new")}
   IssueList(projectId={project.id} initialQuery={query.q ?? ""} initialStatus={query.status ?? "open"})
   @if can("projects.manageLabels", project)
-    Labels(projectId={project.id})
+    div
+      DialogTrigger(for="labels-dialog" variant="outline") {t("issue.labels")}
+    Dialog(id="labels-dialog" title={t("issue.labels")} description={t("issue.newLabel")})
+      Labels(projectId={project.id})

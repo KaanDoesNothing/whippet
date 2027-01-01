@@ -62,7 +62,10 @@ export async function labelsOf(projectId: number): Promise<Label[]> {
 }
 
 export async function createLabel(projectId: number, name: string, color: string): Promise<Label> {
-  return db.labels.insert({ projectId, name, color });
+  const label = await db.labels.insert({ projectId, name, color });
+  // The issue list of the project offers it as a filter at once.
+  await publish(`project:${String(projectId)}`);
+  return label;
 }
 
 /** The labels of each issue, in one query for all of them. */

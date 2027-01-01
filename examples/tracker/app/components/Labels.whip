@@ -25,8 +25,7 @@
     await createLabel(projectId, clean, color)
     name = ""
 
-section(class="grid gap-3" aria-labelledby="labels-title")
-  h2#labels-title(class="text-lg font-semibold") {translate("issue.labels")}
+section(class="grid gap-3" aria-label={translate("issue.labels")})
   ul(class="flex flex-wrap gap-2")
     @for label in labels key label.id
       li(class={badgeVariants({ variant: "outline" })} style:border-color={label.color}) {label.name}
