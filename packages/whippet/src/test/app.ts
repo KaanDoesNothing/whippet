@@ -4,11 +4,22 @@
  * and call actions of live components through the real endpoint with the snapshot a real page carries.
  */
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { createApp, type WhippetApp } from "../app";
+import { applyServer, serverEntry } from "../cli/project";
 import { loadConfig, type WhippetConfig } from "../config";
+import { layerServerEntry, withOverrides } from "../modules/project";
 import type { Session } from "../index";
 import { queryHtml, type QueryableHtml } from "./query";
 import { TEST_SECRET } from "./render";
+
+/** `app` with the project's `app/server.ts` (or a layer's) applied, as `whippet dev` applies it (decision 0914). */
+async function withServerFile(app: WhippetApp, root: string, config: WhippetConfig): Promise<WhippetApp> {
+  const entry = serverEntry(root) ?? layerServerEntry(config);
+  if (entry === null) return app;
+  // app/server.ts returns the app it received with routes added (applyServer checks that it is an Elysia app).
+  return (await applyServer(app, await import(pathToFileURL(entry).href), "app/server.ts")) as WhippetApp;
+}
 
 /**
  * The route a test app adds so {@link signIn} can write a real session cookie. Only test apps have it.
@@ -146,9 +157,10 @@ export async function createTestApp(options: TestAppOptions): Promise<TestApp> {
   const root = resolve(options.root);
   Bun.env.WHIPPET_SECRET ??= TEST_SECRET;
   const loaded = await loadConfig(root);
-  // The overrides are options of the same plugin; together they are still one valid config.
-  const config = { ...loaded, ...options.config } as WhippetConfig;
-  const app = await createApp(config, { root, dev: true });
+  // The overrides are options of the same plugin; together they are still one valid config. The merge keeps the
+  // project's modules, whose plugins a plain spread dropped (decision 0914).
+  const config = withOverrides(loaded, options.config);
+  const app = await withServerFile(await createApp(config, { root, dev: true }), root, config);
   // Writes the session the way the app does, so its cookie is real (see signIn). Only test apps have this route.
   app.post(TEST_SESSION_PATH, async ({ session, body }) => {
     if (body === null) await session.clear();
