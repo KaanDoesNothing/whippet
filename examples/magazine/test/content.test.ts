@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { loadConfig } from "whippet-lang/config";
-import { atomFeed, fold, rssFeed, searchIndex } from "../app/feeds";
+import { fold, searchIndex, storyFeed } from "../app/feeds";
 import { articles, authors, LOCALES, paginate, related, tagCounts } from "../app/magazine";
 import { prerenderPaths } from "../app/paths";
 import { photo, photoNames } from "../app/photos";
@@ -88,7 +88,7 @@ describe("queries", () => {
 
 describe("feeds and search", () => {
   test("RSS has absolute links from site.url and escapes text", async () => {
-    const rss = await rssFeed("fr");
+    const rss = await storyFeed("fr", "rss");
     expect(rss.startsWith('<?xml version="1.0" encoding="utf-8"?>')).toBe(true);
     expect(rss).toContain("<language>fr</language>");
     expect(rss).toContain("<link>https://magazine.example.com/fr/articles/salt-marsh</link>");
@@ -98,9 +98,11 @@ describe("feeds and search", () => {
   });
 
   test("Atom has one entry per story with an id, dates and an author", async () => {
-    const atom = await atomFeed("en");
+    const atom = await storyFeed("en", "atom");
     expect(atom).toContain('<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">');
-    expect(atom).toContain('<link rel="self" href="https://magazine.example.com/atom.xml"/>');
+    expect(atom).toContain(
+      '<link rel="self" type="application/atom+xml" href="https://magazine.example.com/atom.xml"/>',
+    );
     expect(atom.match(/<entry>/g)).toHaveLength(10);
     expect(atom).toContain("<published>2026-11-28T00:00:00.000Z</published>");
     expect(atom).toContain("<author><name>Ines Vautrin</name></author>");

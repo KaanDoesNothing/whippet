@@ -18,6 +18,7 @@ import {
   content,
   loadCollection,
   readingTime,
+  renderEntry,
   slugFromPath,
   tableOfContents,
   type ContentSource,
@@ -203,6 +204,14 @@ describe("loadCollection", () => {
     const first = posts.find((post) => post.slug === "first");
     const page = await first?.load();
     expect(await page?.render({})).toBe(
+      '<h1 id="first-post">First post</h1>\n<p>Hello there, this is the first post.</p>\n<h2 id="details">Details</h2>\n',
+    );
+  });
+
+  test("renderEntry renders an entry outside a page, for a feed (decision 0921)", async () => {
+    const posts = await loadCollection(FIXTURES, "blog", { highlight: (code) => code, allowHtml: false });
+    const first = posts.find((post) => post.slug === "first");
+    expect(first === undefined ? "" : await renderEntry(first)).toBe(
       '<h1 id="first-post">First post</h1>\n<p>Hello there, this is the first post.</p>\n<h2 id="details">Details</h2>\n',
     );
   });

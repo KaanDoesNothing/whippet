@@ -66,6 +66,9 @@ feed needs.
 XML, plus a "Feeds" section in the Markdown guide showing it in a route listed in `prerender.routes`. Full content in a
 feed would also need a documented way to render an entry's component to a string outside a page.
 
+**Done ([0921](0921-feeds.md)):** `feed(items, { format, title, path, item, ... })` and `renderEntry(entry)` in
+`whippet-lang/content`, a Feeds guide, and the magazine's `app/feeds.ts` now calls `feed()` instead of writing XML.
+
 ### 3. Translated content has no pattern (medium)
 
 The i18n guide covers messages, not content. The magazine keeps one folder per language in each collection

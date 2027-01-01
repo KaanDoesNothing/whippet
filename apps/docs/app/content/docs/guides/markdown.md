@@ -59,6 +59,8 @@ To type `content("blog")` from the config's schema, declare it once:
 
 ::Snippet(file="framework/content.ts")
 
+An RSS or Atom feed of a collection is one call, `feed()`; see [feeds](/guides/feeds).
+
 ### Markdown inside templates
 
 A `@markdown` block in a `.whip` file is Markdown with `{expression}` interpolation, read like a `p.` text block: every line indented below it belongs to it, `//` is text, and `\{` writes a brace.

@@ -259,4 +259,26 @@ describe("weight and links", () => {
     expect(feed.headers.get("etag")).not.toBeNull();
     expect(await feed.text()).toContain("<language>fr</language>");
   });
+
+  test("the browser's XML parser reads every feed without an error (decision 0921)", async () => {
+    const { page } = await visitor();
+    await page.goto(url("/"), { waitUntil: "domcontentloaded" });
+    for (const path of ["/feed.xml", "/atom.xml", "/fr/feed.xml", "/fr/atom.xml"]) {
+      const xml = await (await fetch(url(path))).text();
+      const read = await page.evaluate((text) => {
+        const doc = new DOMParser().parseFromString(text, "application/xml");
+        return {
+          error: doc.getElementsByTagName("parsererror").length > 0,
+          root: doc.documentElement.localName,
+          items: doc.querySelectorAll("item, entry").length,
+        };
+      }, xml);
+      expect({ path, ...read }).toEqual({
+        path,
+        error: false,
+        root: path.endsWith("feed.xml") ? "rss" : "feed",
+        items: 10,
+      });
+    }
+  });
 });
