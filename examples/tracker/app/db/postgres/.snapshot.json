@@ -64,17 +64,12 @@
       "indexes": [
         {
           "name": "comments_issueId_createdAt_index",
-          "columns": [
-            "issueId",
-            "createdAt"
-          ],
+          "columns": ["issueId", "createdAt"],
           "unique": false
         },
         {
           "name": "comments_authorId_index",
-          "columns": [
-            "authorId"
-          ],
+          "columns": ["authorId"],
           "unique": false
         }
       ],
@@ -121,17 +116,12 @@
       "indexes": [
         {
           "name": "issueLabels_issueId_labelId_unique",
-          "columns": [
-            "issueId",
-            "labelId"
-          ],
+          "columns": ["issueId", "labelId"],
           "unique": true
         },
         {
           "name": "issueLabels_labelId_index",
-          "columns": [
-            "labelId"
-          ],
+          "columns": ["labelId"],
           "unique": false
         }
       ],
@@ -238,40 +228,27 @@
       "indexes": [
         {
           "name": "issues_projectId_number_unique",
-          "columns": [
-            "projectId",
-            "number"
-          ],
+          "columns": ["projectId", "number"],
           "unique": true
         },
         {
           "name": "issues_projectId_status_updatedAt_index",
-          "columns": [
-            "projectId",
-            "status",
-            "updatedAt"
-          ],
+          "columns": ["projectId", "status", "updatedAt"],
           "unique": false
         },
         {
           "name": "issues_assigneeId_index",
-          "columns": [
-            "assigneeId"
-          ],
+          "columns": ["assigneeId"],
           "unique": false
         },
         {
           "name": "issues_teamId_index",
-          "columns": [
-            "teamId"
-          ],
+          "columns": ["teamId"],
           "unique": false
         },
         {
           "name": "issues_authorId_index",
-          "columns": [
-            "authorId"
-          ],
+          "columns": ["authorId"],
           "unique": false
         }
       ],
@@ -338,10 +315,7 @@
       "indexes": [
         {
           "name": "labels_projectId_name_unique",
-          "columns": [
-            "projectId",
-            "name"
-          ],
+          "columns": ["projectId", "name"],
           "unique": true
         }
       ],
@@ -399,17 +373,12 @@
       "indexes": [
         {
           "name": "members_teamId_userId_unique",
-          "columns": [
-            "teamId",
-            "userId"
-          ],
+          "columns": ["teamId", "userId"],
           "unique": true
         },
         {
           "name": "members_userId_index",
-          "columns": [
-            "userId"
-          ],
+          "columns": ["userId"],
           "unique": false
         }
       ],
@@ -480,9 +449,7 @@
       "indexes": [
         {
           "name": "people_email_unique",
-          "columns": [
-            "email"
-          ],
+          "columns": ["email"],
           "unique": true
         }
       ],
@@ -538,16 +505,12 @@
       "indexes": [
         {
           "name": "projects_key_unique",
-          "columns": [
-            "key"
-          ],
+          "columns": ["key"],
           "unique": true
         },
         {
           "name": "projects_teamId_index",
-          "columns": [
-            "teamId"
-          ],
+          "columns": ["teamId"],
           "unique": false
         }
       ],
@@ -599,9 +562,7 @@
       "indexes": [
         {
           "name": "teams_slug_unique",
-          "columns": [
-            "slug"
-          ],
+          "columns": ["slug"],
           "unique": true
         }
       ],

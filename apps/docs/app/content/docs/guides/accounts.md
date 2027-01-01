@@ -82,7 +82,7 @@ Emails go out after the response, so a test waits for them with `accountsSettled
 - **Passwords:** argon2id through `Bun.password`. A failed sign-in takes as long as a password check, whether the account exists or not, and shows one message: "Wrong email or password."
 - **Links and codes:** 32 random bytes (six digits for codes), stored only as a SHA-256 hash (an HMAC under your secret for codes), compared in constant time, used once, and expiring. Lifetimes have ceilings no option lifts.
 - **Unknown addresses:** "forgot password", magic links and codes answer the same, as fast, whether the address exists; emails go out after the response.
-- **Rate limits:** per address and per client, before any handler runs. `max` can be lower, never off.
+- **Rate limits:** per address (`max`, 10 in 15 minutes by default) and per client (five times `max`), before any handler runs. `max` is 1 to 100; the limits cannot be turned off.
 - **Cross-site posts:** every accounts form refuses other sites, even with `crossSite: false`. Signing out is a post, so a link cannot sign anyone out.
 - **Links in emails** use `site.url`, never the request's `Host` header, in production.
 - **Custom stores** must never reuse an id: a session names its user by id. Use UUIDs, or integer keys that never go back (SQLite `AUTOINCREMENT`), and keep `createdAt` as it was set. Sessions also carry the account's `createdAt` and end when it differs, so a leftover session of a deleted account cannot open a later one under the same id.
