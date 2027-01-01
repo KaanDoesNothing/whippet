@@ -9,6 +9,7 @@ import { join, resolve } from "node:path";
 import repl from "node:repl";
 import { pathToFileURL } from "node:url";
 import type { CliIo } from "../cli";
+import { importInProject } from "../db/root";
 import { parseServeArgs } from "./commands";
 import { COMMAND_USAGE } from "./usage";
 
@@ -113,7 +114,7 @@ export async function runConsole(args: readonly string[], io: CliIo, options: Co
     });
     const dbFile = ["app/db.ts", "app/db/index.ts"].map((name) => join(root, name)).find((path) => existsSync(path));
     if (dbFile !== undefined) {
-      const module: unknown = await import(pathToFileURL(dbFile).href);
+      const module: unknown = await importInProject(root, () => import(pathToFileURL(dbFile).href));
       context.db = typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
     }
     const models: Record<string, unknown> = {};
