@@ -4,13 +4,14 @@
  * and sign out everywhere. The ready pages pass axe.
  *
  * Run with `bun test ./examples/site/test/accounts.e2e.ts` (Chromium once: `bunx playwright install chromium`).
- * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845). Navigations without
+ * JavaScript wait for `domcontentloaded`, not `load` (decision 0868).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { type Browser, type BrowserContext, type Page } from "playwright";
-import { launchBrowser } from "../../../packages/whippet/test/e2e-browser.ts";
+import { launchBrowser, loadState } from "../../../packages/whippet/test/e2e-browser.ts";
 import { accountsSettled } from "whippet-lang/accounts";
 import { createApp } from "whippet-lang/app";
 import { loadConfig } from "whippet-lang/config";
@@ -41,11 +42,20 @@ afterEach(async () => {
   contexts = [];
 });
 
+/** Pages opened without JavaScript. */
+const withoutJavaScript = new WeakSet<Page>();
+
+/** What a navigation of `page` waits for: not `load` without JavaScript, which WebKit may never fire (0868). */
+const until = (page: Page): { waitUntil: "load" | "domcontentloaded" } => ({
+  waitUntil: loadState(!withoutJavaScript.has(page)),
+});
+
 async function open(path: string, javaScript: boolean): Promise<Page> {
   const context = await browser.newContext({ javaScriptEnabled: javaScript });
   contexts.push(context);
   const page = await context.newPage();
-  await page.goto(`${base}${path}`);
+  if (!javaScript) withoutJavaScript.add(page);
+  await page.goto(`${base}${path}`, until(page));
   return page;
 }
 
@@ -60,12 +70,12 @@ async function emailedLink(address: string): Promise<string> {
 }
 
 async function signIn(page: Page, email: string, password: string, remember = false): Promise<void> {
-  await page.goto(`${base}/login`);
+  await page.goto(`${base}/login`, until(page));
   await page.fill("#sign-in-email", email);
   await page.fill("#sign-in-password", password);
   if (remember) await page.check("input[name=remember]");
   await page.click("form[action='/login'] button[type=submit]");
-  await page.waitForURL(`${base}/users/me`);
+  await page.waitForURL(`${base}/users/me`, until(page));
 }
 
 async function axe(page: Page): Promise<string[]> {
@@ -89,39 +99,39 @@ describe.each([
     await page.fill("#sign-up-email", email);
     await page.fill("#sign-up-password", password);
     await page.click("button[type=submit]");
-    await page.waitForURL(`${base}/`);
+    await page.waitForURL(`${base}/`, until(page));
     expect(await page.textContent("header")).toContain(`Tester ${label}`);
 
     // Confirm the address from the outbox.
-    await page.goto(`${base}${await emailedLink(email)}`);
-    await page.waitForURL(`${base}/auth/settings?notice=email-verified`);
+    await page.goto(`${base}${await emailedLink(email)}`, until(page));
+    await page.waitForURL(`${base}/auth/settings?notice=email-verified`, until(page));
     expect(await page.textContent("[role=status]")).toBe("Your email address is confirmed.");
 
     // Sign out, then in again with "remember me"; the device stays signed in without its session.
-    await page.goto(`${base}/users/me`);
+    await page.goto(`${base}/users/me`, until(page));
     await page.click("form[action='/logout'] button");
-    await page.waitForURL(`${base}/`);
+    await page.waitForURL(`${base}/`, until(page));
     await signIn(page, email, password, true);
     await page.context().clearCookies({ name: "whippet_session" });
-    await page.goto(`${base}/users/me`);
+    await page.goto(`${base}/users/me`, until(page));
     expect(page.url()).toBe(`${base}/users/me`);
 
     // Reset the password from the emailed link.
     await page.click("form[action='/logout'] button");
-    await page.goto(`${base}/auth/forgot-password`);
+    await page.goto(`${base}/auth/forgot-password`, until(page));
     await page.fill("#forgot-email", email);
     await page.click("button[type=submit]");
-    await page.waitForURL(`${base}/auth/forgot-password?notice=reset-sent`);
-    await page.goto(`${base}${await emailedLink(email)}`);
+    await page.waitForURL(`${base}/auth/forgot-password?notice=reset-sent`, until(page));
+    await page.goto(`${base}${await emailedLink(email)}`, until(page));
     await page.fill("#reset-password", fresh);
     await page.click("button[type=submit]");
-    await page.waitForURL(`${base}/users/me`);
+    await page.waitForURL(`${base}/users/me`, until(page));
 
     // A personal API token, shown once, works as Bearer.
-    await page.goto(`${base}/auth/settings`);
+    await page.goto(`${base}/auth/settings`, until(page));
     await page.fill("#token-name", "e2e");
     await page.click("form[action='/auth/settings/tokens'] button[type=submit]");
-    await page.waitForURL(`${base}/auth/settings`);
+    await page.waitForURL(`${base}/auth/settings`, until(page));
     const token = (await page.textContent(".auth-secret")) ?? "";
     expect(token).toMatch(/^whp_[\w-]{43}$/);
     const whoami = await fetch(`${base}/api/whoami`, { headers: { authorization: `Bearer ${token}` } });
@@ -131,8 +141,8 @@ describe.each([
     const laptop = await open("/login", javaScript);
     await signIn(laptop, email, fresh);
     await page.click("form[action='/auth/settings/sign-out-everywhere'] button");
-    await page.waitForURL(`${base}/login?notice=signed-out-everywhere`);
-    await laptop.goto(`${base}/users/me`);
+    await page.waitForURL(`${base}/login?notice=signed-out-everywhere`, until(page));
+    await laptop.goto(`${base}/users/me`, until(laptop));
     expect(laptop.url()).toBe(`${base}/login`);
   });
 
