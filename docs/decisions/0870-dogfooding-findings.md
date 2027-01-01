@@ -116,6 +116,8 @@ tracker's `app/site.ts` helper is gone.
 `listNotifications()` answers `data: unknown`, so the inbox template casts it. **Proposal:** `listNotifications(user,
 { type: issueActivity })` typed by the notification's `toDatabase`.
 
+**Done** in [0903](0903-typed-notification-data.md), as proposed; the tracker's inbox has no cast left.
+
 ### 9. Smaller papercuts (low)
 
 - A component call cannot take `#id` shorthand (WHIP2003) while an element can. The message is clear; allowing it is

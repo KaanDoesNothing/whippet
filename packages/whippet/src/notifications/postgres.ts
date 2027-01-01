@@ -83,7 +83,9 @@ export function postgresNotifications(database: PostgresDatabase): NotificationS
     async list(userId, inbox) {
       const unread = inbox.unread === true ? sql` AND read_at IS NULL` : sql``;
       const before = inbox.before === undefined ? sql`` : sql` AND created_at < ${inbox.before}`;
-      const rows = await query<Row>`SELECT * FROM whippet_notifications WHERE user_id = ${userId}${unread}${before}
+      const type = inbox.type === undefined ? sql`` : sql` AND type = ${inbox.type}`;
+      const rows =
+        await query<Row>`SELECT * FROM whippet_notifications WHERE user_id = ${userId}${unread}${before}${type}
         ORDER BY created_at DESC LIMIT ${limitOf(inbox)}`;
       return rows.map(fromRow);
     },

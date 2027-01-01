@@ -21,6 +21,7 @@ export {
   type Channel,
   type MailMessage,
   type Notifiable,
+  type InboxFilter,
   type Notification,
   type NotificationDefinition,
   type PushMessage,

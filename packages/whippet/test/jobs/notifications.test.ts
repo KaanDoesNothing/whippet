@@ -2,7 +2,7 @@
  * Notifications (decisions 0577 and 0578): the mail, database and push channels, queued notifications as jobs,
  * the inbox API on memory and SQLite stores, and the `notifications` option.
  */
-import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, expectTypeOf, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { defineData } from "../../src/data/index";
 import { configureMailer, defineMailer, mailer } from "../../src/email/mailer";
@@ -21,7 +21,12 @@ import {
   notificationStore,
   notify,
 } from "../../src/notifications/notify";
-import { memoryNotifications, sqliteNotifications, type NotificationStore } from "../../src/notifications/store";
+import {
+  memoryNotifications,
+  sqliteNotifications,
+  type NotificationStore,
+  type StoredNotification,
+} from "../../src/notifications/store";
 import { subscribeTopics } from "../../src/realtime/hub";
 import { setJobsClock } from "../../src/jobs/enqueue";
 import Welcome from "../email/fixtures/Welcome.whip";
@@ -245,6 +250,52 @@ describe("postgres notifications", () => {
     const [stored] = await second.list(id, {});
     expect(stored).toMatchObject({ id, data: { a: [1] }, readAt: null });
     expect(await second.remove(id, null)).toBe(1);
+  });
+});
+
+describe("a typed inbox (decision 0903)", () => {
+  test.each([
+    ["memory", (): NotificationStore => memoryNotifications()],
+    ["sqlite", (): NotificationStore => sqliteNotifications(":memory:")],
+    ...(skipPostgres
+      ? []
+      : [
+          [
+            "postgres",
+            (): NotificationStore =>
+              setupNotifications({ database: postgres() }, { root: process.cwd(), production: true }),
+          ] as const,
+        ]),
+  ])("lists one notification's entries on %s, with data typed by toDatabase", async (_, make) => {
+    configureNotifications(make());
+    await deleteNotifications(ada);
+    const mentioned = defineNotification<{ by: string }, User, { text: string }>({
+      name: "mentioned",
+      via: ["database"],
+      toDatabase: (_, data) => ({ text: `${data.by} mentioned you` }),
+    });
+    // Without explicit types, they are inferred from the callbacks.
+    const counted = defineNotification({
+      name: "counted",
+      via: ["database"],
+      toDatabase: (_: User, data: { n: number }) => ({ double: data.n * 2 }),
+    });
+    const plain = defineNotification<{ by: string }>({ name: "plain", via: ["database"] });
+    await notify(ada, mentioned, { by: "Bob" });
+    await notify(ada, counted, { n: 2 });
+    await notify(ada, plain, { by: "Eve" });
+
+    const mentions = await listNotifications(ada, { type: mentioned, unread: true });
+    expectTypeOf(mentions).toEqualTypeOf<StoredNotification<{ text: string }>[]>();
+    expect(mentions.map((item) => item.data.text)).toEqual(["Bob mentioned you"]);
+    const counts = await listNotifications(ada, { type: counted });
+    expectTypeOf(counts).toEqualTypeOf<StoredNotification<{ double: number }>[]>();
+    expect(counts.map((item) => item.data.double)).toEqual([4]);
+    // Untyped notifications and the whole inbox stay `unknown`, as before.
+    expectTypeOf(await listNotifications(ada, { type: plain })).toEqualTypeOf<StoredNotification[]>();
+    const all = await listNotifications(ada);
+    expectTypeOf(all).toEqualTypeOf<StoredNotification[]>();
+    expect(all.map((item) => item.type)).toEqual(["plain", "counted", "mentioned"]);
   });
 });
 

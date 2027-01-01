@@ -53,7 +53,11 @@ Each takes a user or a user id and answers a promise: `await` it, in a `load` or
 | `toPush`     | `(user, data) => { topic?, detail? }`    | the user's topic, `{ type, id }` | `({ topic: "orders:7" })` |
 | `retries`, `backoff`, `timeout` | as for jobs           | as for jobs   |                                          |
 
-`listNotifications(user, { unread, limit, before })`: `unread: true` lists only unread ones, `limit` is 1 to 500 (50 by default), and `before` (milliseconds) pages back from a `createdAt`.
+`listNotifications(user, { unread, limit, before, type })`: `unread: true` lists only unread ones, `limit` is 1 to 500 (50 by default), `before` (milliseconds) pages back from a `createdAt`, and `type` takes one notification, to list only its entries.
+
+### A typed inbox
+
+Listed with `type`, each entry's `data` has the type `toDatabase` answers, so the template reads `item.data.text` without a cast. Give that type as the third type argument, `defineNotification<Data, User, Stored>`, or leave out all three and annotate the callbacks' parameters, and it is inferred. Without `type`, or for a notification whose stored type was not given, `data` stays `unknown`, as before. The type describes what `toDatabase` answers now: entries stored before you changed it keep their old shape.
 
 `notifications` in `whippet.config.ts`:
 
