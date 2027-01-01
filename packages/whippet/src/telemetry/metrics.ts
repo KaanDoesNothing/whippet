@@ -4,7 +4,7 @@
  * 2000 attribute sets; later ones are counted under `otel.metric.overflow=true`, as the OpenTelemetry metrics SDK
  * specification's cardinality limit does, so a route or label explosion cannot grow memory without bound.
  */
-import type { Attributes } from "./tracer";
+import type { Attributes, SpanScope } from "./tracer";
 
 /**
  * The kind of an instrument.
@@ -54,6 +54,8 @@ export interface MetricSnapshot {
   /** When the totals started, in ms since the epoch. */
   readonly start: number;
   readonly points: readonly MetricPoint[];
+  /** The library that made it through `@opentelemetry/api` (decision 0855); Whippet's own and the app's have none. */
+  readonly scope?: SpanScope;
 }
 
 /**
@@ -78,14 +80,21 @@ interface HistogramSeries {
   readonly buckets: number[];
 }
 
+/**
+ * Reads a callback instrument. `round` is one object per collection, so callbacks shared by several instruments
+ * (the API's batch callbacks) run once per collection.
+ */
+type Observe = (round: object) => MetricObservation[] | Promise<MetricObservation[]>;
+
 interface Instrument {
   readonly name: string;
+  readonly scope: SpanScope | undefined;
   readonly description: string;
   readonly unit: string;
   readonly kind: InstrumentKind;
   readonly bounds: readonly number[];
   readonly series: Map<string, { readonly attributes: Attributes; value: number; histogram: HistogramSeries | null }>;
-  readonly observe: (() => MetricObservation[] | Promise<MetricObservation[]>) | null;
+  readonly observe: Observe | null;
 }
 
 /**
@@ -147,19 +156,29 @@ const keyOf = (attributes: Attributes): string =>
       .map((key) => [key, attributes[key]]),
   );
 
+// A library's instruments are kept apart from the app's and from other libraries' of the same name.
+const keyFor = (name: string, scope: SpanScope | undefined): string =>
+  scope === undefined ? name : `${scope.name}\n${scope.version ?? ""}\n${name}`;
+
 function instrument(
   name: string,
   kind: InstrumentKind,
   options: InstrumentOptions,
-  extra: { readonly bounds?: readonly number[]; readonly observe?: Instrument["observe"] } = {},
+  extra: {
+    readonly bounds?: readonly number[];
+    readonly observe?: Instrument["observe"];
+    readonly scope?: SpanScope;
+  } = {},
 ): Instrument {
-  const existing = instruments.get(name);
+  const key = keyFor(name, extra.scope);
+  const existing = instruments.get(key);
   if (existing !== undefined) {
     if (existing.kind !== kind) throw new TypeError(`The metric ${name} is already a ${existing.kind}, not a ${kind}.`);
     return existing;
   }
   const created: Instrument = {
     name,
+    scope: extra.scope,
     description: options.description ?? "",
     unit: options.unit ?? "",
     kind,
@@ -167,7 +186,7 @@ function instrument(
     series: new Map(),
     observe: extra.observe ?? null,
   };
-  instruments.set(name, created);
+  instruments.set(key, created);
   return created;
 }
 
@@ -251,20 +270,76 @@ export function histogram(
   name: string,
   options: InstrumentOptions & { readonly bounds?: readonly number[] } = {},
 ): { record(value: number, attributes?: Attributes): void } {
-  const bounds = options.bounds ?? DURATION_BUCKETS;
-  const target = instrument(name, "histogram", options, { bounds });
+  const target = instrument(name, "histogram", options, { bounds: options.bounds ?? DURATION_BUCKETS });
   return {
     record(value, attributes = {}) {
-      const series = seriesOf(target, attributes).histogram;
-      if (series === null || Number.isNaN(value)) return;
-      series.count += 1;
-      series.sum += value;
-      series.min = Math.min(series.min, value);
-      series.max = Math.max(series.max, value);
-      let index = bounds.findIndex((bound) => value <= bound);
-      if (index < 0) index = bounds.length;
-      series.buckets[index] = (series.buckets[index] ?? 0) + 1;
+      recordIn(target, value, attributes);
     },
+  };
+}
+
+function recordIn(target: Instrument, value: number, attributes: Attributes): void {
+  const series = seriesOf(target, attributes).histogram;
+  if (series === null || Number.isNaN(value)) return;
+  series.count += 1;
+  series.sum += value;
+  series.min = Math.min(series.min, value);
+  series.max = Math.max(series.max, value);
+  let index = target.bounds.findIndex((bound) => value <= bound);
+  if (index < 0) index = target.bounds.length;
+  series.buckets[index] = (series.buckets[index] ?? 0) + 1;
+}
+
+/**
+ * Options of {@link scopedInstrument}.
+ *
+ * @example
+ * ```ts
+ * const options: ScopedInstrumentOptions = { scope: { name: "shop-lib", version: "2.0.0" }, unit: "ms" };
+ * ```
+ */
+export interface ScopedInstrumentOptions extends InstrumentOptions {
+  readonly scope: SpanScope;
+  /** Histogram bucket upper bounds. */
+  readonly bounds?: readonly number[];
+  /** For a callback instrument: read at every collection. */
+  readonly observe?: Observe;
+}
+
+/**
+ * An instrument of a library's instrumentation scope, for the `@opentelemetry/api` bridge (decision 0855). The
+ * returned function adds to a counter or up-down counter, records into a histogram, or sets a gauge's value (the
+ * API's synchronous gauge keeps the last value per attribute set). Throws a `TypeError` when the scope already has
+ * an instrument of that name and another kind.
+ *
+ * @example
+ * ```ts
+ * const add = scopedInstrument("orders.placed", "counter", { scope: { name: "shop-lib" } });
+ * add(1, { "app.plan": "free" });
+ * ```
+ */
+export function scopedInstrument(
+  name: string,
+  kind: InstrumentKind,
+  options: ScopedInstrumentOptions,
+): (value: number, attributes: Attributes) => void {
+  const make = (): Instrument =>
+    instrument(name, kind, options, {
+      scope: options.scope,
+      ...(options.bounds === undefined ? {} : { bounds: options.bounds }),
+      ...(options.observe === undefined ? {} : { observe: options.observe }),
+    });
+  let target = make();
+  let made = generation;
+  return (value, attributes) => {
+    // A library keeps its instrument for the life of the process; after `resetMetrics` (tests) it starts again.
+    if (made !== generation) {
+      target = make();
+      made = generation;
+    }
+    if (kind === "histogram") recordIn(target, value, attributes);
+    else if (kind === "gauge") seriesOf(target, attributes).value = value;
+    else if (kind === "updown" || value >= 0) seriesOf(target, attributes).value += value;
   };
 }
 
@@ -297,11 +372,12 @@ export function gauge(
  */
 export async function collectMetrics(): Promise<MetricSnapshot[]> {
   const out: MetricSnapshot[] = [];
+  const round = {};
   for (const target of instruments.values()) {
     let points: MetricPoint[];
     if (target.observe !== null) {
       try {
-        points = (await target.observe()).map((observation) => ({
+        points = (await target.observe(round)).map((observation) => ({
           attributes: observation.attributes ?? {},
           value: observation.value,
         }));
@@ -330,6 +406,7 @@ export async function collectMetrics(): Promise<MetricSnapshot[]> {
       ...(target.kind === "histogram" ? { bounds: target.bounds } : {}),
       start: started,
       points,
+      ...(target.scope === undefined ? {} : { scope: target.scope }),
     });
   }
   return out;

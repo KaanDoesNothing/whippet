@@ -92,7 +92,15 @@ A span started through the API is then a Whippet span: a child of the current re
 
 ::Snippet(file="framework/telemetry-otel-api.ts")
 
-Without the option, Whippet never imports the package. If an OpenTelemetry SDK (such as `NodeSDK`) already registered a tracer provider, context manager or propagator, Whippet leaves it in place and warns at startup: API spans then go to that SDK, not to Whippet's traces. A missing package is warned about too.
+Metrics, baggage and logs made through the API are bridged too:
+
+- **Metrics.** An instrument from `metrics.getMeter(name, version)` (counter, up-down counter, histogram, gauge, and the observable counter, up-down counter and gauge) is one of Whippet's metrics, under the library's name and version. Over OTLP each library's metrics come in their own `scopeMetrics` entry; on `/_whippet/metrics` each series carries `otel_scope_name` and `otel_scope_version` labels. Observable callbacks, batch callbacks included, run at every export and scrape. A histogram's buckets come from its `advice.explicitBucketBoundaries`, else the SDK's defaults (0 to 10000). Values follow the SDK: integer instruments truncate, and counters and histograms drop negative values.
+- **Baggage.** A request's `baggage` header is the active baggage while it is handled, so `propagation.getActiveBaggage()` reads it, and Whippet's `fetch` (with `fetch` lines) sends the current baggage on, within the W3C limits of 64 entries and 8192 bytes. Whippet never copies baggage into span attributes: it comes from the caller and often carries user ids. Read an entry and set the attribute yourself when you want it.
+- **Logs.** Records a library emits with `logs.getLogger(name, version).emit(...)` (in the package since 1.10) go to `<endpoint>/v1/logs` with Whippet's own, under the library's name, with the same level and redaction, while `logs` is on.
+
+::Snippet(file="framework/telemetry-otel-api-metrics.ts")
+
+Without the option, Whippet never imports the package. If an OpenTelemetry SDK (such as `NodeSDK`) already registered a tracer provider, context manager, propagator, meter provider or logger provider, Whippet registers none of them and warns at startup: what is made through the API then goes to that SDK, not to Whippet. A missing package is warned about too.
 
 ### In development
 
@@ -114,7 +122,7 @@ Under `whippet dev` every request is traced, whatever the config says, and kept 
 | `metrics.endpoint` | `false` | Answers `GET /_whippet/metrics` (under the config's `path`). |
 | `metrics.token` | none | Bearer token the endpoint requires, at least 16 characters. |
 | `metrics.interval` | `"60s"` | How often metrics are sent over OTLP. |
-| `otelApi` | `false` | Records spans made with `@opentelemetry/api` in Whippet's traces. Needs the package installed. |
+| `otelApi` | `false` | Records spans, metrics and logs made with `@opentelemetry/api` with Whippet's own, and propagates baggage. Needs the package installed. |
 
 `telemetry: true` takes every default; the [configuration reference](/reference/options#telemetry) lists every key, and records reach the collector through [logging](/guides/logging). The standard environment variables win over the config, so an operator can point a build elsewhere: `OTEL_SDK_DISABLED`, `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`, `OTEL_EXPORTER_OTLP_ENDPOINT` (and `_TRACES_ENDPOINT`, `_METRICS_ENDPOINT`, `_LOGS_ENDPOINT`), `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_EXPORTER_OTLP_PROTOCOL` and `OTEL_EXPORTER_OTLP_COMPRESSION` (each also per signal, such as `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL`), `OTEL_EXPORTER_OTLP_TIMEOUT`, `OTEL_TRACES_EXPORTER` (`otlp`, `console`, `none`), `OTEL_METRICS_EXPORTER=none`, `OTEL_LOGS_EXPORTER=none`, `OTEL_TRACES_SAMPLER` with `OTEL_TRACES_SAMPLER_ARG`, and `OTEL_METRIC_EXPORT_INTERVAL`. A protocol of `grpc` is warned about at startup and the export goes over HTTP instead.
 
@@ -124,6 +132,7 @@ From `whippet-lang/telemetry`: `span(name, attributes, fn)` runs `fn` in a child
 
 - **Never recorded:** request and response bodies, headers (so cookies and `Authorization`), statement texts and their parameters, email addresses. URLs lose their user and password, and query values under secret names are replaced with `[redacted]`, with the same names as [logging](/guides/logging#security), including your `logging.redact` list. Exception messages lose `Bearer` and `Basic` credentials.
 - **The metrics endpoint is off by default.** With a `token`, it answers only `Authorization: Bearer <token>`, compared in constant time. Without one, it answers only connections from the machine itself, and refuses any request with `Forwarded`, `X-Forwarded-For` or `X-Real-IP`, because a reverse proxy on the same machine also connects from `127.0.0.1`. Behind a proxy, set a token.
+- With `otelApi`, an incoming `baggage` header is the caller's data: Whippet passes it on to the services your `fetch` calls (it is how baggage works), but never records it. Send nothing secret in baggage, and do not trust it for identity.
 - An incoming `traceparent` is trusted for linking traces, not for identity: the request id stays Whippet's own, and a client that asks for sampling only costs you that trace's spans.
 - Attributes you add yourself are sent as they are: do not put secrets or personal data in them.
 
@@ -132,6 +141,6 @@ From `whippet-lang/telemetry`: `span(name, attributes, fn)` runs `fn` in a child
 - OTLP goes over HTTP only, as JSON or protobuf; gRPC is not implemented. Collectors take both encodings on port 4318.
 - Requests answered by your own `onRequest` hooks, added to the Elysia app after Whippet, have no span. A request whose end Elysia never reports (such as a response from such a hook) is taken off `http.server.active_requests` once the server lets go of it, which can take a garbage collection.
 - A refresh links to its publish only when the push stream and the refresh are served by the same process, and only to the newest publish when several arrive together.
-- With `otelApi`, only traces are bridged: metrics and logs made with `@opentelemetry/api` are not recorded, and baggage is not propagated. `context.bind` binds functions but not event emitters. A library loaded through `require` that took its tracer before Whippet started may keep a tracer that records nothing, because the package's CommonJS and ES module copies each keep their own; libraries imported as ES modules are not affected.
+- With `otelApi`, a meter taken with `metrics.getMeter` before Whippet has registered (at module load, before the plugin starts) records nothing, because the API has no stand-in meter provider as it has for tracers; take meters when the work runs. Observable callbacks have no time limit, so a slow one slows the scrape. Exemplars and scope attributes are not recorded, and an SDK cannot take some signals while Whippet takes others. `context.bind` binds functions but not event emitters. A library loaded through `require` that took its tracer before Whippet started may keep a tracer that records nothing, because the package's CommonJS and ES module copies each keep their own; libraries imported as ES modules are not affected.
 - Each process keeps at most 2000 attribute sets per metric; more are counted under `otel.metric.overflow=true`.
 - With tracing on and every trace exported, a page request costs a few percent more in the benchmark (`bun run bench`); with the `telemetry` option absent, the framework only checks one flag per hook.

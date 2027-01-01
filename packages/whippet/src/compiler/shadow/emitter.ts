@@ -6,7 +6,7 @@
  * spaces on continuation lines mean nothing to TypeScript outside strings, and inside strings the parser
  * already kept them, so the copy is equivalent code and maps one to one (decision 0050).
  */
-import type { Code } from "../ast";
+import type { Code, ComponentCall } from "../ast";
 
 /**
  * Why a mapped range exists, when a type error there deserves a Whippet-specific message.
@@ -14,7 +14,7 @@ import type { Code } from "../ast";
  * `live` marks a component called inside a live component, which must not be live itself (WHIP5004); `store` marks
  * the name of a `store` line, which must be a store (WHIP5005); `transition` marks the value of `transition:use`,
  * which must be a `defineTransition` result (WHIP5006); `options` marks a transition's options, whose unknown names
- * analysis already reports (WHIP3019).
+ * analysis already reports (WHIP3019); `slot` marks the name of an `@slot`, which the callee must render (WHIP3003).
  *
  * @example
  * ```ts
@@ -23,6 +23,7 @@ import type { Code } from "../ast";
  */
 export type MappingRole =
   | { readonly kind: "props"; readonly component: string }
+  | { readonly kind: "slot"; readonly component: string; readonly name: string }
   | { readonly kind: "live"; readonly component: string }
   | { readonly kind: "store"; readonly name: string }
   | { readonly kind: "transition"; readonly name: string }
@@ -58,13 +59,15 @@ export interface Emitter {
   next: number;
   /** The file has `@server`: component calls are checked not to be live, and bindings are typed. */
   live: boolean;
+  /** The call whose content a call is written directly in, which may collect it as a part (decision 0690). */
+  readonly parents: Map<ComponentCall, ComponentCall>;
 }
 
 const CODE: MappingRole = { kind: "code" };
 
 /** A fresh emitter for `source`. */
 export function createEmitter(source: string): Emitter {
-  return { source, chunks: [], mappings: [], length: 0, next: 0, live: false };
+  return { source, chunks: [], mappings: [], length: 0, next: 0, live: false, parents: new Map() };
 }
 
 /** Appends unmapped scaffold text. */

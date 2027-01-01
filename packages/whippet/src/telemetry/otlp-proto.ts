@@ -153,6 +153,7 @@ const LOG_RECORD: ProtoMessage = [
   { name: "traceId", number: 9, kind: "hex" },
   { name: "spanId", number: 10, kind: "hex" },
   { name: "observedTimeUnixNano", number: 11, kind: "fixed64" },
+  { name: "eventName", number: 12, kind: "string" },
 ];
 const SCOPE_LOGS: ProtoMessage = [
   { name: "scope", number: 1, kind: "message", message: () => SCOPE },

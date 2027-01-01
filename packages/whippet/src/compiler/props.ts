@@ -65,6 +65,52 @@ export function rendersRest(nodes: readonly MarkupNode[]): boolean {
   });
 }
 
+/**
+ * The slot names a component writes with `@render`, anywhere in its markup but inside its local components, which
+ * have slots of their own (decision 0851). A caller's `@slot` must name one of them (WHIP3003).
+ *
+ * @example
+ * ```ts
+ * renderedSlots(parse("footer\n  @render actions", "Card.whip").file.body); // ["actions"]
+ * ```
+ */
+export function renderedSlots(nodes: readonly MarkupNode[], found = new Set<string>()): string[] {
+  for (const node of nodes) {
+    switch (node.kind) {
+      case "Render":
+        found.add(node.name);
+        break;
+      case "Element":
+        renderedSlots(node.children, found);
+        break;
+      case "ComponentCall":
+        // `@render` inside a call's content passes this component's slot on to the callee.
+        renderedSlots(node.children, found);
+        for (const slot of node.slots) renderedSlots(slot.children, found);
+        break;
+      case "If":
+        for (const branch of node.branches) renderedSlots(branch.children, found);
+        break;
+      case "For":
+        renderedSlots(node.children, found);
+        renderedSlots(node.empty ?? [], found);
+        break;
+      case "Await":
+        renderedSlots(node.children, found);
+        renderedSlots(node.pending ?? [], found);
+        renderedSlots(node.catch?.children ?? [], found);
+        break;
+      case "Match":
+        for (const each of node.cases) renderedSlots(each.children, found);
+        renderedSlots(node.defaultCase ?? [], found);
+        break;
+      default:
+        break;
+    }
+  }
+  return [...found];
+}
+
 /** The key a parts type carries when the component renders the rest of its content (see {@link rendersRest}). */
 export const REST_KEY = "@rest";
 

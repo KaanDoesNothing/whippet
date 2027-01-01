@@ -183,12 +183,16 @@ export const errorDocs: readonly ErrorDoc[] = [
   },
   {
     code: "WHIP3003",
-    summary: "@render or @slot names a slot that does not exist.",
+    summary: "A call fills a slot with @slot that the component never prints with @render.",
     reason: [
-      "@slot name provides content to a component, and the component prints it with @render name. A name used on one side only is almost always a typo.",
+      "@slot name provides content to a component, and the component prints it with @render name. Content for a slot the component does not print would never show, so a name used on the caller's side only is almost always a typo.",
+      "whippet check compares the names across files: the component may be imported from another .whip file, a package or the same file (@component). A @render inside the content the component passes to another component counts too. A slot the component prints but no call fills is fine: it renders nothing. Components written in TypeScript accept any slot name, and so does a part of a compound component, whose parent reads its slots itself.",
     ],
-    fix: ["Use the same slot name in the component and in the call."],
-    unchecked: "No check reports this code yet: slot names are not compared across files.",
+    fix: [
+      "Use the slot name the component prints; the message lists them and suggests the closest one. If the component should take the content, add @render name where it belongs.",
+    ],
+    unchecked: null,
+    typed: true,
   },
   {
     code: "WHIP3004",

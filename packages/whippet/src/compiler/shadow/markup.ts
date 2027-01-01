@@ -15,6 +15,7 @@ import type {
   LocalComponent,
   Match,
   MarkupNode,
+  Slot,
   Template,
   Transition,
 } from "../ast";
@@ -275,7 +276,11 @@ function emitComponentCall(e: Emitter, call: ComponentCall): void {
     if (attribute.kind === "Binding") emitBindingEvent(e, call, attribute);
     else if (!PROP_KINDS.has(attribute.kind)) emitElementAttribute(e, attribute);
   }
-  for (const part of contentCalls(call.children)) emitPartCheck(e, call, part);
+  for (const slot of call.slots) emitSlotCheck(e, call, slot);
+  for (const part of contentCalls(call.children)) {
+    e.parents.set(part, call);
+    emitPartCheck(e, call, part);
+  }
   if (call.children.length > 0) emitBlock(e, call.children);
   for (const slot of call.slots) emitBlock(e, slot.children);
 }
@@ -308,6 +313,30 @@ function emitPartCheck(e: Emitter, parent: ComponentCall, part: ComponentCall): 
     component: part.name,
     parent: parent.name,
   });
+  emit(e, ");\n");
+}
+
+/**
+ * `$$slot(Card, "footer")`: the callee must render the slot with `@render footer` (WHIP3003, decision 0851). The
+ * name maps to the slot's name. A call a compound component collects as a part passes its parent, because the
+ * parent reads the part's slots itself (decision 0690).
+ */
+function emitSlotCheck(e: Emitter, call: ComponentCall, slot: Slot): void {
+  const head = e.source.slice(slot.span.start.offset, slot.span.end.offset);
+  const at = slot.span.start.offset + (/^@slot\s+/.exec(head)?.[0].length ?? 0);
+  emit(e, "$$slot(");
+  emitSource(e, call.nameSpan.start.offset, call.nameSpan.end.offset);
+  emit(e, ", ");
+  emitMapped(e, JSON.stringify(slot.name), at, at + slot.name.length, {
+    kind: "slot",
+    component: call.name,
+    name: slot.name,
+  });
+  const parent = e.parents.get(call);
+  if (parent !== undefined) {
+    emit(e, ", ");
+    emitSource(e, parent.nameSpan.start.offset, parent.nameSpan.end.offset);
+  }
   emit(e, ");\n");
 }
 

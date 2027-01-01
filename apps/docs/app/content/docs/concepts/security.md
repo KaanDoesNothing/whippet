@@ -41,7 +41,7 @@ Browsers send cookies with requests that other sites start, such as a form poste
 2. When the browser sends `Sec-Fetch-Site` (every current browser does), only `same-origin` and `none` pass. **`same-site` is refused too**: a request from a sibling subdomain such as `blog.example.com` to `app.example.com` gets 403, because a sibling subdomain may be run by someone else. List your own sibling origins in `allowOrigins`.
 3. Without `Sec-Fetch-Site`, a request without `Origin` passes (no other page started it), one with `Origin: null` is refused, and any other passes only when its host equals the request's `Host`.
 
-A refusal is 403 with a plain-text body. No token is needed, so plain HTML forms keep working. GET requests are not checked, so a GET must never change anything. Behind a proxy that rewrites `Host`, browsers without `Sec-Fetch-Site` are refused; keep the header, or list the public origin.
+A refusal is 403 with a plain-text body; the action endpoint's is in its JSON, like its other answers. No token is needed, so plain HTML forms keep working. GET requests are not checked, so a GET must never change anything. Behind a proxy that rewrites `Host`, browsers without `Sec-Fetch-Site` are refused; keep the header, or list the public origin.
 
 ## Security headers
 
@@ -104,6 +104,8 @@ Live components call their actions with `POST /_whippet` (the `path` option). [O
 | A user whose rights changed since the page loaded                | The guard runs before every action, after all the checks above.                                                                                                                                                                                                                                                                        |
 | Too many actions                                                 | The `live.rateLimit` hook runs before the guard of every action; returning `false` answers 429.                                                                                                                                                                                                                                        |
 | Error details leaking                                            | In production every refusal and error answers with a generic message and an id; the details go to the log.                                                                                                                                                                                                                             |
+
+The endpoint always answers in JSON, never with an HTML page: an error in your `live.rateLimit` or `identity` hook, in the app's `context`, in the session or in a hook of your own Elysia app is a 500 with the error's message in development, or a generic message and an id in production. A thrown `redirect()` is an instruction the browser follows, `Forbidden` is a 403 (the page reloads) and a thrown Elysia `status(...)` keeps the answer you gave it.
 
 Requests are handled independently: two requests carrying the same snapshot each start from it, and neither sees the other's changes. The browser runtime queues a component's requests, but the server does not rely on it.
 

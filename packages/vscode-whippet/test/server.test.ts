@@ -53,6 +53,15 @@ describe("diagnostics", () => {
     expect(found[0]?.message).toContain('Did you mean "label"?');
   });
 
+  test("a slot the component does not render is WHIP3003 at its name (decision 0851)", async () => {
+    const text = "@component Box()\n  div\n    @render footer\n\nBox\n  @slot footr\n    | F\n";
+    const uri = await client.open("views/Slot.whip", text);
+    const found = await client.diagnostics(uri);
+    expect(found.map((d) => d.code)).toEqual(["WHIP3003"]);
+    expect(found[0]?.range.start).toEqual(positionOf(text, "footr"));
+    expect(found[0]?.message).toContain('Did you mean "footer"?');
+  });
+
   test("edits are checked again at the new version", async () => {
     const text = "@props\n  count: number\n\np {count.toFixed(2)}\n";
     const uri = await client.open("views/Edited.whip", text);

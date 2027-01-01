@@ -5,8 +5,8 @@
  */
 import type { LogLevel, LogRecord } from "../log/logger";
 import type { SpanContext } from "./context";
-import { keyValues, nanos, SCOPE, type OtlpKeyValue, type OtlpValue } from "./otlp";
-import type { Attributes } from "./tracer";
+import { byScope, keyValues, nanos, type OtlpKeyValue, type OtlpValue } from "./otlp";
+import type { Attributes, SpanScope } from "./tracer";
 
 /**
  * A log record waiting for export.
@@ -27,6 +27,14 @@ export interface ExportedLog {
   readonly traceId: string | null;
   readonly spanId: string | null;
   readonly sampled: boolean;
+  /** A record emitted through `@opentelemetry/api` (decision 0858): its library, severity, body and event name. */
+  readonly api?: {
+    readonly scope: SpanScope;
+    readonly severity: number;
+    readonly severityText?: string;
+    readonly body: unknown;
+    readonly eventName?: string;
+  };
 }
 
 /**
@@ -123,22 +131,29 @@ export function encodeLogs(items: readonly ExportedLog[], resource: Attributes) 
     resourceLogs: [
       {
         resource: { attributes: keyValues(resource) },
-        scopeLogs: [
-          {
-            scope: SCOPE,
-            logRecords: items.map((item) => ({
-              timeUnixNano: nanos(item.time),
-              observedTimeUnixNano: nanos(item.observed),
-              severityNumber: SEVERITY[item.level],
-              severityText: item.level.toUpperCase(),
-              body: { stringValue: item.message },
-              attributes: pairs(item.attributes, 1),
-              ...(item.traceId === null || item.spanId === null
-                ? {}
-                : { traceId: item.traceId, spanId: item.spanId, flags: item.sampled ? 1 : 0 }),
-            })),
-          },
-        ],
+        scopeLogs: byScope(items.map((item) => ({ item, scope: item.api?.scope }))).map(([scope, scoped]) => ({
+          scope,
+          logRecords: scoped.map(({ item }) => ({
+            timeUnixNano: nanos(item.time),
+            observedTimeUnixNano: nanos(item.observed),
+            ...(item.api === undefined
+              ? {
+                  severityNumber: SEVERITY[item.level],
+                  severityText: item.level.toUpperCase(),
+                  body: { stringValue: item.message },
+                }
+              : {
+                  severityNumber: item.api.severity,
+                  ...(item.api.severityText === undefined ? {} : { severityText: item.api.severityText }),
+                  ...(item.api.body === undefined ? {} : { body: anyValue(item.api.body) }),
+                  ...(item.api.eventName === undefined ? {} : { eventName: item.api.eventName }),
+                }),
+            attributes: pairs(item.attributes, 1),
+            ...(item.traceId === null || item.spanId === null
+              ? {}
+              : { traceId: item.traceId, spanId: item.spanId, flags: item.sampled ? 1 : 0 }),
+          })),
+        })),
       },
     ],
   };

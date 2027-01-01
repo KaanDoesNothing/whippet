@@ -4,6 +4,7 @@
  * span records the method, the URL without credentials and with secret query values hidden, and the status; never
  * headers or bodies.
  */
+import { baggageIsolated, baggageOut } from "./baggage";
 import { injectContext } from "./context";
 import { REDACTED } from "../log/redact";
 import { SpanKind, isolated, redactedQuery, startSpan, runInSpan, type Span } from "./tracer";
@@ -73,10 +74,12 @@ export async function traceOutgoing(
       ...(url.port === "" ? {} : { "server.port": Number(url.port) }),
     },
   });
+  // Baggage goes on with or without a span: it is the caller's, not the trace's (decision 0857).
+  baggageOut(headers);
   if (span === undefined) return send();
   injectContext(headers, span.context);
   try {
-    return endWith(span, await isolated(() => runInSpan(span, send)));
+    return endWith(span, await isolated(() => baggageIsolated(() => runInSpan(span, send))));
   } catch (error) {
     span.setAttribute("error.type", error instanceof Error ? error.name : "Error");
     span.recordError(error);

@@ -1,4 +1,4 @@
-@import Card from "./Card.whip"
+@import Card from "../reference/Card.whip"
 
 Card(title="Orders")
   @slot footer

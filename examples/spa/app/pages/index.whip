@@ -8,7 +8,7 @@ h1 Posts
 @else if list.error
   p#status.error(role="alert") Could not load the posts: {list.error.message}
   button#retry(type="button" on:click={list.refresh()}) Try again
-@else
+@else if list.data
   ul#posts
     @for post in list.data.posts key post.id
       li

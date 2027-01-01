@@ -2,8 +2,24 @@
  * The declaration TypeScript importers see for a `.whip` file (`Login.d.whip.ts`), so
  * `render(Login, { eror: null })` in a route fails to type-check (decision 0051).
  */
-import type { File } from "../ast";
-import { REST_KEY, rendersRest } from "../props";
+import type { File, MarkupNode } from "../ast";
+import { REST_KEY, renderedSlots, rendersRest } from "../props";
+
+/**
+ * The type a component carries for the slot names it renders (decision 0851): a property that exists only in
+ * types, whose parameter is the union of the names, so `$$slot(Card, "footr")` fails in the caller's shadow
+ * (WHIP3003). A component written in TypeScript has none, and any slot name passes.
+ *
+ * @example
+ * ```ts
+ * slotsType(parse("@render footer", "Card.whip").file.body);
+ * // '{ readonly $$slots?: (name: "footer") => void }'
+ * ```
+ */
+export function slotsType(nodes: readonly MarkupNode[]): string {
+  const names = renderedSlots(nodes).map((name) => JSON.stringify(name));
+  return `{ readonly $$slots?: (name: ${names.length === 0 ? "never" : names.join(" | ")}) => void }`;
+}
 
 /** Options for {@link declaration}. */
 export interface DeclarationOptions {
@@ -51,7 +67,7 @@ export function declaration(file: File, options: DeclarationOptions): string {
     }),
     `import type { Component as $$Component } from "whippet-lang";`,
     // A live component is marked as in its shadow (decision 0171).
-    `declare const $$default: ${component}${file.server === null ? "" : " & { readonly live: object }"};`,
+    `declare const $$default: ${component} & ${slotsType(file.body)}${file.server === null ? "" : " & { readonly live: object }"};`,
     "export default $$default;",
     "",
   ].join("\n");
