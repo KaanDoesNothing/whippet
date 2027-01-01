@@ -7,7 +7,7 @@ import { defineTask } from "whippet-lang/app";
 import { sendEmail } from "whippet-lang/email";
 import db from "../db";
 import Digest from "../emails/Digest.whip";
-import { siteUrl } from "../site";
+import { siteUrl } from "whippet-lang/app";
 
 export default defineTask({
   meta: { description: "Emails each person the open issues assigned to them" },

@@ -19,6 +19,7 @@ export type { RunTaskOptions, TaskDefinition, TaskEvent } from "./tasks/task";
 export type { Middleware, MiddlewareContext } from "./router/middleware";
 export type { ErrorPageProps } from "./router/error-page";
 export type { SiteOptions } from "./router/site";
+export { siteUrl } from "./router/site-url";
 
 /**
  * Options of {@link createApp}.

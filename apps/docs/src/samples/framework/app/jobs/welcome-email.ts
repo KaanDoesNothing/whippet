@@ -1,5 +1,6 @@
 // app/jobs/welcome-email.ts
 import { t } from "elysia";
+import { siteUrl } from "whippet-lang/app";
 import { sendEmail } from "whippet-lang/email";
 import { defineJob } from "whippet-lang/jobs";
 import Welcome from "../emails/Welcome.whip";
@@ -12,7 +13,8 @@ export default defineJob({
   backoff: { type: "exponential", delay: "10s" },
   timeout: "30s",
   async run({ name, email }, ctx) {
-    await sendEmail(Welcome, { name, link: "https://example.com/start" }, { to: email });
+    // A job has no request: siteUrl builds the absolute link from `site.url`.
+    await sendEmail(Welcome, { name, link: siteUrl("/start") }, { to: email });
     return { attempt: ctx.attempt };
   },
 });

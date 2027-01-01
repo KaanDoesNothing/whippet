@@ -99,7 +99,7 @@ With `queue`, a message becomes the built-in [job](/guides/queues-and-jobs) `ema
 ::Callout(title="Header injection is refused" tone="note")
   Addresses, names, the subject and extra headers cannot contain line breaks, so a value from a form can never add a recipient or a header. Addresses must be plain `local@domain`, with internationalized domains in their `xn--` form.
 
-- Template values are escaped like on any page. Keep links absolute: mail clients have no base address.
+- Template values are escaped like on any page. Keep links absolute: mail clients have no base address. From a job or a task, build them with [`siteUrl(path)`](/guides/head-and-seo#links-outside-a-request).
 - SMTP sends a password only over TLS, except to a server on this machine. TLS certificates are checked.
 - Error messages name the status and at most 300 characters of a provider's answer, never the API key or the password. Put keys in the environment, not in the config file.
 - The DevTools preview an email in a sandboxed frame without scripts, and only under `whippet dev`.

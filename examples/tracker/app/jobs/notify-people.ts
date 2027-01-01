@@ -8,7 +8,7 @@ import { defineJob } from "whippet-lang/jobs";
 import { notify } from "whippet-lang/notifications";
 import db from "../db";
 import issueActivity, { type Recipient } from "../notifications/issue-activity";
-import { siteUrl } from "../site";
+import { siteUrl } from "whippet-lang/app";
 
 export default defineJob({
   name: "issues:notify",

@@ -108,6 +108,9 @@ tracker reads `SITE_URL` itself (`app/site.ts`).
 
 **Proposal:** `siteUrl(path)` in `whippet-lang/app`, reading the config's `site.url`.
 
+**Done** in [0902](0902-site-url-outside-requests.md); it throws in production without `site.url`, and the
+tracker's `app/site.ts` helper is gone.
+
 ### 8. Notification data is untyped (low)
 
 `listNotifications()` answers `data: unknown`, so the inbox template casts it. **Proposal:** `listNotifications(user,
