@@ -1,0 +1,49 @@
+@import type { PageInfo } from "whippet-lang"
+@import { localePath, locales, t } from "whippet-lang/i18n"
+// The theme first, so component styles can build on it.
+@import "../theme.css"
+@import ThemeToggle from "../components/ThemeToggle.whip"
+
+@props
+  page: PageInfo
+
+@doctype
+html(lang={page.locale ?? "en"})
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title {page.title === null ? t("site.name") : `${page.title} · ${t("site.name")}`}
+    link(rel="alternate" type="application/rss+xml" title={t("feeds.rss")} href={localePath("/feed.xml")})
+    link(rel="alternate" type="application/atom+xml" title={t("feeds.atom")} href={localePath("/atom.xml")})
+    @whippetHead
+  body
+    a.skip(href="#content") {t("nav.skip")}
+    header.masthead
+      div.wrap
+        a.brand(href={localePath("/")}) {t("site.name")}
+        nav(aria-label={t("nav.label")})
+          a(href={localePath("/")}) {t("nav.home")}
+          a(href={localePath("/authors")}) {t("nav.authors")}
+          a(href={localePath("/search")}) {t("nav.search")}
+          a(href={localePath("/about")}) {t("nav.about")}
+          a(href={localePath("/contact")}) {t("nav.contact")}
+          a(href={localePath("/newsletter")}) {t("nav.newsletter")}
+        div.tools
+          nav(aria-label={t("nav.languages")})
+            @for code in locales() key code
+              @if code === page.locale
+                span(lang={code} aria-current="true") {code.toUpperCase()}
+              @else
+                a(href={localePath(page.path, code)} hreflang={code} lang={code}) {code.toUpperCase()}
+          ThemeToggle()
+    main#content.wrap
+      @children
+    footer.colophon
+      div.wrap
+        p {t("site.notice")}
+        p {t("footer.rights")}
+        p
+          | {t("footer.feeds")}:{" "}
+          a(href={localePath("/feed.xml")}) RSS
+          |  ·{" "}
+          a(href={localePath("/atom.xml")}) Atom

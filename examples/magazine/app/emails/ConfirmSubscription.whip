@@ -1,0 +1,21 @@
+@import { t } from "whippet-lang/i18n"
+
+@props
+  link: string
+
+@style
+  .card { background: #fbf8f3; color: #1d1b19; padding: 24px; font-family: Georgia, serif; }
+  .button { background: #8a3b12; color: #ffffff; padding: 12px 20px; text-decoration: none; font-family: Arial, sans-serif; }
+  .small { color: #5b564f; font-size: 14px; }
+  @media (prefers-color-scheme: dark) {
+    .card { background: #171513; color: #ece7df; }
+  }
+
+title {t("email.confirmSubject")}
+meta(name="preheader" content={t("email.confirmIgnore")})
+div.card
+  h1 {t("site.name")}
+  p {t("email.confirmBody")}
+  p
+    a.button(href={link}) {t("email.confirmButton")}
+  p.small {t("email.confirmIgnore")}

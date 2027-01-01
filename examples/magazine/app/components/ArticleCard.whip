@@ -1,0 +1,23 @@
+@import { localePath, t } from "whippet-lang/i18n"
+@import { image } from "whippet-lang/image"
+@import type { Article } from "../magazine"
+@import { formatDate } from "../dates"
+@import { photo } from "../photos"
+
+// One story in a list. The grid is at most three columns of 18rem or more in a 64rem page, so `sizes` tells the
+// browser how wide the photo is drawn and it picks the smallest copy that is sharp enough.
+@props
+  article: Article
+  priority: boolean = false
+
+article.card
+  img(
+    {...image(photo(article.entry.data.image), { alt: article.entry.data.imageAlt, sizes: "(min-width: 64rem) 20rem, (min-width: 40rem) 50vw, 100vw", priority })}
+  )
+  div.body
+    h2
+      a(href={localePath(`/articles/${article.slug}`)}) {article.entry.data.title}
+    p {article.entry.data.description}
+    p.meta
+      time(datetime={article.entry.data.date.toISOString().slice(0, 10)}) {formatDate(article.entry.data.date)}
+      |  · {t("article.minutes", { minutes: article.entry.readingTime })}

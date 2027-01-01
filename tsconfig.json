@@ -37,6 +37,7 @@
     "examples/site",
     "examples/dropin",
     "examples/engine",
-    "examples/tracker"
+    "examples/tracker",
+    "examples/magazine"
   ]
 }

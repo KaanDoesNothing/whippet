@@ -1,0 +1,23 @@
+@import { localePath, t } from "whippet-lang/i18n"
+
+// Newer and older pages of a list. `base` is the list's first page; page n is at `{prefix}/page/{n}`.
+@props
+  number: number
+  count: number
+  first: string
+  prefix: string
+
+@let previous = number === 2 ? first : `${prefix}/page/${String(number - 1)}`
+@let next = `${prefix}/page/${String(number + 1)}`
+
+@if count > 1
+  nav.pager(aria-label={t("pager.label")})
+    @if number > 1
+      a(href={localePath(previous)} rel="prev") ← {t("pager.previous")}
+    @else
+      span
+    span {t("pager.position", { page: number, count })}
+    @if number < count
+      a(href={localePath(next)} rel="next") {t("pager.next")} →
+    @else
+      span

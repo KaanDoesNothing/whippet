@@ -1,0 +1,29 @@
+@import { t, translate } from "whippet-lang/i18n"
+@import Field from "../../components/Field.whip"
+@import { staticEdition } from "../../edition"
+@import { newsletter } from "../../forms"
+
+@route
+  query: t.Object({ sent: t.Optional(t.Literal("1")) })
+  load submitted = await newsletter.submitted()
+  load title = translate("newsletter.title")
+  load description = translate("newsletter.description")
+
+div.prose
+  h1 {title}
+  @if staticEdition
+    p.notice {t("newsletter.static")}
+  @else if query.sent
+    p.notice(role="status") {t("newsletter.checkInbox")}
+  @else
+    p {t("newsletter.intro")}
+    form.stack(method="post" action="/api/newsletter" novalidate)
+      Field(
+        name="email"
+        type="email"
+        label={t("newsletter.email")}
+        autocomplete="email"
+        value={submitted.values.email}
+        error={submitted.errors.email}
+      )
+      button(type="submit") {t("newsletter.subscribe")}

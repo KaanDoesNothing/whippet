@@ -1,0 +1,17 @@
+@import { localePath, t, translate } from "whippet-lang/i18n"
+@import { confirm } from "../../newsletter"
+
+// The link in the confirmation email. Opening it confirms the address once; an old or reused link says so.
+@route
+  query: t.Object({ token: t.Optional(t.String({ maxLength: 64 })) })
+  load subscriber = query.token === undefined ? null : await confirm(query.token)
+  load title = translate("newsletter.confirmTitle")
+
+div.prose
+  h1 {title}
+  @if subscriber
+    p.notice(role="status") {t("newsletter.confirmed")}
+  @else
+    p.notice(role="alert") {t("newsletter.invalid")}
+    p
+      a(href={localePath("/newsletter")}) {t("newsletter.title")}

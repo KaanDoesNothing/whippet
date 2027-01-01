@@ -1,0 +1,14 @@
+@import { locale, t, translate } from "whippet-lang/i18n"
+@import ArticleList from "../../components/ArticleList.whip"
+@import { articles, paginate } from "../../magazine"
+
+// Older stories: /page/2, /page/3, ... Page 1 is the home page, so /page/1 is not found rather than a copy.
+@route
+  params: t.Object({ number: t.Integer({ minimum: 2 }) })
+  load page = paginate(await articles(locale()), params.number) ?? notFound()
+  load title = translate("home.pageTitle", { page: params.number })
+  load description = translate("home.description")
+
+h1 {title}
+p.meta {t("pager.position", { page: page.number, count: page.count })}
+ArticleList(page={page} first="/" prefix="")

@@ -1,0 +1,47 @@
+@import { t, translate } from "whippet-lang/i18n"
+@import Field from "../components/Field.whip"
+@import { DESK_ADDRESS, staticEdition } from "../edition"
+@import { contact } from "../forms"
+
+// A plain form: it posts to /api/contact with or without JavaScript. After a refused post the page reads the
+// messages and the values once, from the sealed cookie the route set.
+@route
+  query: t.Object({ sent: t.Optional(t.Literal("1")) })
+  load submitted = await contact.submitted()
+  load title = translate("contact.title")
+  load description = translate("contact.description")
+
+div.prose
+  h1 {title}
+  @if staticEdition
+    p.notice
+      | {t("contact.static")}{" "}
+      a(href="mailto:{DESK_ADDRESS}") {DESK_ADDRESS}
+  @else if query.sent
+    p.notice(role="status") {t("contact.sent")}
+  @else
+    p {t("contact.intro")}
+    form.stack(method="post" action="/api/contact" novalidate)
+      Field(
+        name="name"
+        label={t("contact.name")}
+        autocomplete="name"
+        value={submitted.values.name}
+        error={submitted.errors.name}
+      )
+      Field(
+        name="email"
+        type="email"
+        label={t("contact.email")}
+        autocomplete="email"
+        value={submitted.values.email}
+        error={submitted.errors.email}
+      )
+      Field(
+        name="message"
+        multiline={true}
+        label={t("contact.message")}
+        value={submitted.values.message}
+        error={submitted.errors.message}
+      )
+      button(type="submit") {t("contact.send")}
