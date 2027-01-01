@@ -14,7 +14,7 @@ import {
   launchBrowser,
   loadState,
   recordViolations,
-  windowsWebKit,
+  e2eBrowserName,
 } from "../../../packages/whippet/test/e2e-browser.ts";
 import { buildEdition, startBuilt, type Served } from "./builds";
 
@@ -194,9 +194,10 @@ describe("without JavaScript", () => {
     await back;
     await page.waitForLoadState("domcontentloaded");
     // The page was prerendered; after a refused post it is rendered again to show the messages (decision 0913).
-    // The built server is in production, so the values travel in a `Secure` cookie, which Playwright's WebKit on
-    // Windows keeps but never sends over plain http://127.0.0.1 (Chromium and Firefox treat it as secure).
-    if (!windowsWebKit()) {
+    // The built server is in production, so the values travel in a `Secure` cookie, which Playwright's WebKit keeps
+    // but never sends over plain http://127.0.0.1, on Windows and Linux alike (Chromium and Firefox treat it as
+    // secure). Over https, where production runs, WebKit sends it.
+    if (e2eBrowserName() !== "webkit") {
       expect(await page.locator("#field-name-error").textContent()).toBe("Ce champ est obligatoire.");
       expect(await page.locator("#field-message-error").textContent()).toBe("Écrivez au moins 10 caractères.");
       expect(await page.getByLabel("E-mail").inputValue()).toBe("pas une adresse");
