@@ -20,6 +20,8 @@ A `.md` file under `app/pages` is a page, named like a `.whip` page: `about.md` 
 
 The YAML between the `---` lines is the frontmatter. Every heading gets an `id` made the way GitHub makes them (`## Requirements` becomes `requirements`), so links to sections keep working.
 
+With `i18n`, `about.fr.md` is the French text of `about.md`, served at `/fr/about`; see [translated content](/guides/internationalization#translated-content). Collections can have a folder per language the same way, with `i18n: true`.
+
 ### Titles and layouts
 
 Every layout receives one prop, `page`, which says what it is wrapping: the page's `title`, its URL `path`, and for a Markdown page its `frontmatter` and `headings`. A layout that declares it can fill the `<title>` and a table of contents:
@@ -107,7 +109,7 @@ In `whippet.config.ts`:
 | `markdown.allowHtml` | boolean | `false` | `true` for Markdown your team writes |
 | `markdown.emoji` | boolean | `false` | `true` for `:shortcode:` emoji ([emoji](/guides/emoji)) |
 | `content.dir` | path | `"app/content"` | `"content"` |
-| `content.collections` | per collection: `schema`, `sort`, `order`, `wordsPerMinute`, `pattern`, `allowHtml` | none | `{ blog: { schema, sort: "date" } }` |
+| `content.collections` | per collection: `schema`, `sort`, `order`, `wordsPerMinute`, `pattern`, `allowHtml`, `i18n` | none | `{ blog: { schema, sort: "date" } }` |
 
 ## Security
 

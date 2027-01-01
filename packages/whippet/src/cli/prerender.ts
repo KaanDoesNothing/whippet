@@ -61,6 +61,13 @@ export async function prerenderBuilt<Config>(
   for (const warning of result.warnings) console.error(`warning: ${warning}`);
   for (const error of result.errors) console.error(`error: ${error}`);
   console.log(`prerendered ${String(result.written.length)} pages`);
+  const skipped = result.skipped?.length ?? 0;
+  // Pages that do not exist in every language (decision 0922).
+  if (skipped > 0) {
+    console.log(
+      `skipped ${String(skipped)} ${skipped === 1 ? "page missing in its" : "pages missing in their"} language`,
+    );
+  }
   const files = result.files ?? [];
   if (files.length > 0) console.log(`wrote ${String(files.length)} route file${files.length === 1 ? "" : "s"}`);
   if (result.errors.length > 0) return 1;

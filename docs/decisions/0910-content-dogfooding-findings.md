@@ -81,6 +81,11 @@ loads a `pages` collection.
 entries of the request's language (falling back to the default language's), with `slug` without the locale and
 `entry.locale`; `.md` pages may have language variants (`about.fr.md`).
 
+**Done ([0922](0922-translated-content.md)):** collections take `i18n: true` (without the fallback: a French
+listing lists French entries), `content(name, locale)` reads another language, entries have `locale` and `locales`,
+and `about.fr.md` translates `about.md`. The guide has a "Translated content" section. The magazine's collections
+use it, its About page is `about.md` + `about.fr.md`, and its `pages` collection and slug splitting are gone.
+
 ### 4. Alternates assume every page exists in every language (medium)
 
 `page.alternates`, the `hreflang` links, the sitemap and the switcher list every locale for every page. A story
@@ -89,6 +94,11 @@ which languages it has.
 
 **Proposal:** a `@route` load named `locales` (like `title`), the languages this page exists in; alternates, the
 sitemap and `locales()` in the layout follow it.
+
+**Done ([0922](0922-translated-content.md)):** the `locales` load, or a Markdown page's variants, set
+`page.locales`; alternates and `hreflang` follow it, the page is a 404 in other languages, and the prerendered build
+skips those and leaves them out of its sitemap. `locales()` stays the site's list; the switcher reads `page.locales`.
+The magazine has a story in English only to prove it.
 
 ### 5. Browser code: no derived values, no translations (medium)
 

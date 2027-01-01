@@ -12,6 +12,7 @@
  */
 import { existsSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { i18nOf } from "../i18n/config";
 import { routeTree, sourcesOf, type RouteSource, type RouteTree } from "./sources";
 
 /** One page: its Elysia path and the files that render it. */
@@ -26,6 +27,18 @@ export interface PageEntry {
   readonly rest: string | null;
   /** Absolute paths of the `_middleware.ts` files above it, outermost first (decision 0212). */
   readonly middleware: readonly string[];
+  /**
+   * A Markdown page's file per language, with `i18n` (decision 0922): `about.md` (the default language) and
+   * `about.fr.md` give `{ en: ".../about.md", fr: ".../about.fr.md" }`. The page exists only in these languages.
+   * Absent for a page without language variants, which every language serves.
+   */
+  readonly variants?: Readonly<Record<string, string>>;
+}
+
+/** The languages of a site, for {@link scanPages} to find the language variants of Markdown pages. */
+export interface PageLocales {
+  readonly locales: readonly string[];
+  readonly defaultLocale: string;
 }
 
 /** The route table of a pages directory. */
@@ -138,6 +151,54 @@ interface Found {
   readonly layouts: string[];
   readonly middleware: string[];
   readonly where: string;
+  /** The language of a Markdown variant such as `about.fr.md` (decision 0922). */
+  readonly locale?: string;
+  readonly variants?: Readonly<Record<string, string>>;
+}
+
+/** The language suffix of a Markdown page's name, `about.fr` giving `["about", "fr"]`, when it is a site locale. */
+function variantOf(name: string, locales: PageLocales | null): readonly [string, string] | null {
+  if (locales === null) return null;
+  const dot = name.lastIndexOf(".");
+  if (dot <= 0) return null;
+  const locale = name.slice(dot + 1);
+  return locales.locales.includes(locale) ? [name.slice(0, dot), locale] : null;
+}
+
+/**
+ * Merges the language variants of each Markdown page into one page (decision 0922): the file without a suffix is
+ * the default language's, like one with the default language's suffix; naming the same language twice is an error.
+ */
+function mergeVariants(pages: readonly Found[], locales: PageLocales | null): Found[] {
+  if (locales === null) return [...pages];
+  const groups = new Map<string, Found[]>();
+  for (const page of pages) {
+    if (!page.file.endsWith(".md")) continue;
+    const key = shapeOf(page.segments);
+    groups.set(key, [...(groups.get(key) ?? []), page]);
+  }
+  const merged: Found[] = [];
+  const done = new Set<string>();
+  for (const page of pages) {
+    const key = shapeOf(page.segments);
+    const group = page.file.endsWith(".md") ? (groups.get(key) ?? []) : [];
+    if (!group.some((found) => found.locale !== undefined)) {
+      merged.push(page);
+      continue;
+    }
+    if (done.has(key)) continue;
+    done.add(key);
+    const variants: Record<string, string> = {};
+    for (const found of group) {
+      const locale = found.locale ?? locales.defaultLocale;
+      const other = variants[locale];
+      if (other !== undefined) fail(found.where, `it is the "${locale}" text of the same page as ${other}.`);
+      variants[locale] = found.file;
+    }
+    const first = group[0] ?? page;
+    merged.push({ ...first, file: variants[locales.defaultLocale] ?? first.file, variants });
+  }
+  return merged;
 }
 
 function walk(
@@ -147,6 +208,7 @@ function walk(
   middleware: readonly string[],
   relative: string,
   out: { pages: Found[]; notFound: Map<string, PageEntry>; errors: Map<string, PageEntry>; maintenance?: PageEntry },
+  locales: PageLocales | null = null,
 ): void {
   // The tree merges every source folder (decision 0433), so a layer's layout applies unless the project has one.
   const layout = tree.files.get("_layout.whip");
@@ -157,7 +219,7 @@ function walk(
     const where = relative === "" ? name : `${relative}/${name}`;
     const segment = segmentOf(name, where);
     if (segment.kind === "rest") fail(where, "a [...name] catch-all must be a file, not a directory.");
-    walk(child, [...prefix, segment], here, guards, where, out);
+    walk(child, [...prefix, segment], here, guards, where, out, locales);
   }
   for (const [fileName, file] of [...tree.files].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const where = relative === "" ? fileName : `${relative}/${fileName}`;
@@ -177,8 +239,12 @@ function walk(
       (name === "404" ? out.notFound : out.errors).set(key, special);
       continue;
     }
-    const segments = name === "index" ? [...prefix] : [...prefix, segmentOf(name, where)];
-    out.pages.push({ segments, file, layouts: here, middleware: guards, where });
+    // `about.fr.md` is the French text of `about.md` (decision 0922).
+    const variant = extension === ".md" ? variantOf(name, locales) : null;
+    const base = variant?.[0] ?? name;
+    const segments = base === "index" ? [...prefix] : [...prefix, segmentOf(base, where)];
+    const found = { segments, file, layouts: here, middleware: guards, where };
+    out.pages.push(variant === null ? found : { ...found, locale: variant[1] });
   }
 }
 
@@ -192,7 +258,7 @@ function walk(
  * table.pages.map((page) => page.path); // ["/", "/about", "/users/:id", "/*"]
  * ```
  */
-export function scanPages(dir: string | readonly RouteSource[]): PageTable {
+export function scanPages(dir: string | readonly RouteSource[], locales: PageLocales | null = null): PageTable {
   const sources = typeof dir === "string" ? [dir] : dir;
   for (const source of sources) {
     if (typeof source === "string" && basename(resolve(source)) !== "pages") {
@@ -206,7 +272,8 @@ export function scanPages(dir: string | readonly RouteSource[]): PageTable {
   // The last folder is the project's own; a list of single files alone has no folder.
   const root = resolve(folders.at(-1) ?? ".");
   const out: Parameters<typeof walk>[5] = { pages: [], notFound: new Map(), errors: new Map() };
-  walk(routeTree(sources, { folderName: "pages", prefix: "", option: "pages" }), [], [], [], "", out);
+  walk(routeTree(sources, { folderName: "pages", prefix: "", option: "pages" }), [], [], [], "", out, locales);
+  out.pages = mergeVariants(out.pages, locales);
   const seen = new Map<string, string>();
   for (const page of out.pages) {
     const shape = shapeOf(page.segments);
@@ -218,13 +285,14 @@ export function scanPages(dir: string | readonly RouteSource[]): PageTable {
     .sort((a, b) => compareSegments(a.segments, b.segments))
     .map((page): PageEntry => {
       const last = page.segments.at(-1);
-      return {
+      const entry: PageEntry = {
         path: pathOf(page.segments),
         file: page.file,
         layouts: page.layouts,
         rest: last?.kind === "rest" ? last.name : null,
         middleware: page.middleware,
       };
+      return page.variants === undefined ? entry : { ...entry, variants: page.variants };
     });
   const table = { dir: root, pages, notFound: out.notFound, errors: out.errors };
   return out.maintenance === undefined ? table : { ...table, maintenance: out.maintenance };
@@ -279,12 +347,12 @@ export function scanConfiguredPages(config: unknown, root: string): PageTable | 
   if (typeof option === "string") {
     // A configured folder that does not exist yet means no pages, as the default folder does.
     const dir = resolve(root, option);
-    return existsSync(dir) ? scanPages(dir) : null;
+    return existsSync(dir) ? scanPages(dir, i18nOf(config)) : null;
   }
   if (Array.isArray(option)) {
     // The config's own type check (defineConfig) gives a list its RouteSource shape.
-    return scanPages(sourcesOf(root, option as readonly RouteSource[]));
+    return scanPages(sourcesOf(root, option as readonly RouteSource[]), i18nOf(config));
   }
   const fallback = join(root, "app", "pages");
-  return existsSync(fallback) ? scanPages(fallback) : null;
+  return existsSync(fallback) ? scanPages(fallback, i18nOf(config)) : null;
 }

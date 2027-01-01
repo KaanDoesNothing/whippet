@@ -20,13 +20,19 @@ beforeAll(async () => {
 });
 
 describe("collections", () => {
-  test("every article and author exists in both languages, with decoded dates", async () => {
+  test("every article but one and every author exists in both languages, with decoded dates", async () => {
     const [en, fr] = [await articles("en"), await articles("fr")];
-    expect(en.length).toBe(10);
-    expect(fr.map((found) => found.slug)).toEqual(en.map((found) => found.slug));
+    expect(en.length).toBe(11);
+    // One story is in English only (decision 0922); each entry says which languages have it.
+    const englishOnly = en.filter((found) => found.entry.locales?.length === 1);
+    expect(englishOnly.map((found) => [found.slug, found.entry.locales])).toEqual([["tide-tables", ["en"]]]);
+    expect(fr.map((found) => found.slug)).toEqual(
+      en.filter((found) => found.slug !== "tide-tables").map((found) => found.slug),
+    );
     for (const found of [...en, ...fr]) {
       expect(found.entry.data.date).toBeInstanceOf(Date);
       expect(found.entry.readingTime).toBeGreaterThanOrEqual(1);
+      expect(found.locale).toBe(found.entry.locale === "fr" ? "fr" : "en");
     }
     expect((await authors("fr")).map((person) => person.slug)).toEqual((await authors("en")).map((p) => p.slug));
   });
@@ -54,7 +60,7 @@ describe("queries", () => {
       "kiln",
     ]);
     expect(paginate(list, 3)).toMatchObject({ number: 3, count: 3 });
-    expect(paginate(list, 3)?.items).toHaveLength(2);
+    expect(paginate(list, 3)?.items).toHaveLength(3);
     expect(paginate(list, 4)).toBeNull();
     expect(paginate(list, 0)).toBeNull();
     expect(paginate([], 1)).toEqual({ items: [], number: 1, count: 1 });
@@ -71,8 +77,11 @@ describe("queries", () => {
 
   test("tags are counted, most used first", async () => {
     const counts = tagCounts(await articles("en"));
-    expect(counts[0]).toEqual({ tag: "craft", count: 3 });
-    expect(counts.reduce((sum, item) => sum + item.count, 0)).toBe(18);
+    expect(counts.slice(0, 2)).toEqual([
+      { tag: "coast", count: 3 },
+      { tag: "craft", count: 3 },
+    ]);
+    expect(counts.reduce((sum, item) => sum + item.count, 0)).toBe(20);
   });
 
   test("prerender paths cover every article, author, tag and page in both languages", async () => {
@@ -103,7 +112,7 @@ describe("feeds and search", () => {
     expect(atom).toContain(
       '<link rel="self" type="application/atom+xml" href="https://magazine.example.com/atom.xml"/>',
     );
-    expect(atom.match(/<entry>/g)).toHaveLength(10);
+    expect(atom.match(/<entry>/g)).toHaveLength(11);
     expect(atom).toContain("<published>2026-11-28T00:00:00.000Z</published>");
     expect(atom).toContain("<author><name>Ines Vautrin</name></author>");
   });

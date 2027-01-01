@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { configureContent } from "./content/registry";
+import { i18nOf } from "./i18n/config";
 import { importInProject } from "./db/root";
 import { checkSiteUrl } from "./router/site";
 import { configureSite } from "./router/site-url";
@@ -111,6 +112,8 @@ export async function loadConfig(root: string): Promise<WhippetConfig> {
     root: resolved.root === undefined ? root : resolve(root, resolved.root),
     content: resolved.content ?? {},
     markdown: resolved.markdown ?? {},
+    // And the languages of collections with `i18n: true` (decision 0922).
+    i18n: i18nOf(resolved),
   });
   // And `siteUrl()` answers with `site.url` there, rather than a localhost link (decision 0912).
   if (resolved.site !== undefined) {

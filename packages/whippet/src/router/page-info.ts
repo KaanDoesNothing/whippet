@@ -56,10 +56,16 @@ export interface PageInfo {
    */
   readonly locale: string | null;
   /**
-   * The page in every locale, then `x-default`, for a locale switcher and the `hreflang` links `@whippetHead`
-   * writes; `[]` without `i18n`.
+   * The page in every locale it exists in, then `x-default` when the default locale is one of them, for a locale
+   * switcher and the `hreflang` links `@whippetHead` writes; `[]` without `i18n`.
    */
   readonly alternates: readonly PageAlternate[];
+  /**
+   * The locales the page exists in, in config order (decision 0922): every locale, unless a `@route` load named
+   * `locales` lists some, or the page is Markdown with language variants (`about.md`, `about.fr.md`). The page is a
+   * 404 in the others. `[]` without `i18n`.
+   */
+  readonly locales: readonly string[];
   /** A Markdown page's frontmatter without `imports`; `{}` for a `.whip` page. */
   readonly frontmatter: Readonly<Record<string, unknown>>;
   /** A Markdown page's headings in document order, with their ids; `[]` for a `.whip` page. */
@@ -76,8 +82,22 @@ export interface PageInfo {
  */
 export interface PageLocale {
   readonly locale: string;
+  /** Every locale's version, then `x-default`; {@link pageInfo} keeps those the page exists in. */
   readonly alternates: readonly PageAlternate[];
+  /** The locales of a Markdown page's variants (decision 0922); absent when every locale serves the page. */
+  readonly available?: readonly string[];
 }
+
+/**
+ * The header a prerender request's 404 carries when the page does not exist in the requested language (decision
+ * 0922), so the build skips that language instead of failing.
+ *
+ * @example
+ * ```ts
+ * response.headers.get(MISSING_LOCALE_HEADER); // "1"
+ * ```
+ */
+export const MISSING_LOCALE_HEADER = "x-whippet-missing-locale";
 
 /** The parts of a page module that describe it: the exports of a compiled `.md` file. */
 export interface PageExports {
@@ -143,10 +163,35 @@ export function pageInfo(
     image: textOf("image", route, exports),
     url: site === null ? null : siteUrl(site, path),
     locale: locale?.locale ?? null,
-    alternates: locale?.alternates ?? [],
+    ...localesOf(locale, route),
     frontmatter: exports.frontmatter,
     headings: exports.headings,
   };
+}
+
+/**
+ * The locales a page exists in and its alternates in them (decision 0922): a `locales` load that is a list of
+ * strings wins, then a Markdown page's variants, else every locale. Codes that are not locales of the site are
+ * ignored; `x-default` stays only when the default locale's version does.
+ */
+function localesOf(
+  locale: PageLocale | null,
+  route: Readonly<Record<string, unknown>> | undefined,
+): Pick<PageInfo, "locales" | "alternates"> {
+  if (locale === null) return { locales: [], alternates: [] };
+  const all = locale.alternates.filter((alternate) => alternate.locale !== "x-default");
+  const loaded: unknown = route?.locales;
+  const listed =
+    Array.isArray(loaded) && loaded.every((code) => typeof code === "string")
+      ? // `every` checked each element, which TypeScript does not narrow an array by.
+        (loaded as readonly string[])
+      : (locale.available ?? null);
+  const kept = listed === null ? all : all.filter((alternate) => listed.includes(alternate.locale));
+  const paths = new Set(kept.map((alternate) => alternate.path));
+  const fallback = locale.alternates.filter(
+    (alternate) => alternate.locale === "x-default" && paths.has(alternate.path),
+  );
+  return { locales: kept.map((alternate) => alternate.locale), alternates: [...kept, ...fallback] };
 }
 
 /** A `@route` load named `key` when it is a string, else the frontmatter's `key` when it is a string. */

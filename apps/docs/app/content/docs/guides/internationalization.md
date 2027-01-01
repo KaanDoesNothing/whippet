@@ -11,7 +11,7 @@ One set of pages, served in every language of the site: `/about` in English, `/d
 
 ## How it works
 
-Every page file is served once per locale; nothing is copied. A page folder named like a locale, such as `pages/de/`, stops the server, because its addresses would collide with the generated ones. A 404 or error page under `/de/...` is the one for the same path without `/de`, rendered in German.
+Every page file is served once per locale; nothing is copied, except a Markdown page's text, which may have a file per language ([translated content](#translated-content)). A page folder named like a locale, such as `pages/de/`, stops the server, because its addresses would collide with the generated ones. A 404 or error page under `/de/...` is the one for the same path without `/de`, rendered in German.
 
 ### Catalogs
 
@@ -43,7 +43,7 @@ Import `t` from `whippet-lang/i18n`. It reads the language of the request being 
 
 ::Snippet(file="examples/site/app/pages/_layout.whip")
 
-- `page.locale` is the page's language (`null` without `i18n`), and `page.alternates` lists its address in every language, then `x-default`.
+- `page.locale` is the page's language (`null` without `i18n`), `page.locales` the languages the page exists in, and `page.alternates` its address in each of them, then `x-default`. See [translated content](#translated-content).
 - `localePath(page.path, code)` accepts a path that already has a prefix and moves it to the other language, keeping the query string.
 - Mark each switcher link with `hreflang` and `lang`, so screen readers pronounce the language names correctly.
 
@@ -77,6 +77,28 @@ With `site.url` set, `@whippetHead` writes each version's canonical link and an 
 
 `whippet build --prerender` writes every page in every language, `about/index.html` and `de/about/index.html`. Under the `prefix` strategy `/` is a redirect, so a static host needs its own redirect from `/` to the default language.
 
+### Translated content
+
+Messages cover the words of templates; articles and pages of text need a file per language. A page may also exist in some languages only, such as a story that has no French edition yet. Whippet then answers its address in the other languages with a 404, and leaves those languages out of `page.alternates`, the `hreflang` links, the sitemap of a prerendered build and `page.locales`.
+
+**Markdown pages.** `about.md` is the page in the default language, and `about.fr.md` is its French text, at `/fr/about`. Once a page has a file with a language in its name, it exists only in the languages that have one: `imprint.en.md` alone is an English page, a 404 under `/fr`. A page without such files is served in every language, the same text in each.
+
+**Collections.** Give a collection `i18n: true` and one folder per language, with the same file name in each: `app/content/articles/en/kiln.md` and `app/content/articles/fr/kiln.md`. `content("articles")` answers the entries of the request's language (the default language outside a request), `content("articles", "fr")` those of another, and a file outside the language folders is an error.
+
+- `entry.slug` leaves the language folder out (`kiln`), so the story has the same address in every language and `localePath(page.path, code)` finds the translation.
+- `entry.locale` is its language, and `entry.locales` the languages that have a file with its slug.
+- A French listing lists the French entries only; nothing falls back to another language. To show an untranslated story anyway, read it with `content("articles", "en")` and link to its English address.
+
+**Pages that say where they exist.** A `@route` load named `locales`, a list of language codes, limits the page to those languages. A page for a collection entry passes the entry's `locales`:
+
+::Snippet(file="examples/magazine/app/pages/articles/[slug].whip")
+
+The entry is looked up in the other languages too when the request's language lacks it, so that the page can say where it exists: `findArticle` in `examples/magazine/app/magazine.ts` does this. Had the page thrown `notFound()` instead, the visitor would get the same 404, but a prerendered build, which tries every listed path in every language, would fail on it. A `locales` 404 is skipped, and the build says `skipped 1 page missing in its language`.
+
+**The switcher** reads `page.locales`, and sends readers of a language the page lacks to that language's home page:
+
+::Snippet(file="examples/magazine/app/pages/_layout.whip")
+
 ### Outside templates
 
 Middleware, `@route` loads and server routes can call `t()` and `locale()` too. This middleware names each answer's language:
@@ -108,3 +130,5 @@ Middleware, `@route` loads and server routes can call `t()` and `locale()` too. 
 - A page folder named like a locale, such as `pages/de/`, stops the server.
 - Under the `prefix` strategy `/` is a redirect, so a static host needs its own redirect from `/` to the default language.
 - Called outside a request of an app with `i18n`, `t()` throws.
+- The sitemap a running server answers lists every path of `prerender.routes` in every language, since it cannot know which ones a `locales` load turns away without rendering them; the sitemap of a prerendered or static build lists only the pages it wrote. Markdown pages with language variants are right in both.
+- Only Markdown pages have language variants; a `.whip` page is translated with `t()`, or limited with a `locales` load.

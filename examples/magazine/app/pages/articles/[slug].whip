@@ -2,13 +2,15 @@
 @import { image } from "whippet-lang/image"
 @import ArticleCard from "../../components/ArticleCard.whip"
 @import { formatDate } from "../../dates"
-@import { articles, findAuthor, related } from "../../magazine"
+@import { articles, findArticle, findAuthor, related } from "../../magazine"
 @import { photo } from "../../photos"
 
 @route
   params: t.Object({ slug: t.String({ pattern: "^[a-z0-9-]+$" }) })
   load list = await articles(locale())
-  load article = list.find((found) => found.slug === params.slug) ?? notFound()
+  load article = (await findArticle(locale(), params.slug)) ?? notFound()
+  // The languages the story exists in: a 404 in the others, and no switcher link or hreflang to them.
+  load locales = article.entry.locales
   load author = await findAuthor(locale(), article.entry.data.author)
   load title = article.entry.data.title
   load description = article.entry.data.description

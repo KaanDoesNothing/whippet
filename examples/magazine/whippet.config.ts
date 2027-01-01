@@ -1,5 +1,5 @@
 import { defineConfig } from "whippet-lang/config";
-import { article, author, page } from "./app/content";
+import { article, author } from "./app/content";
 import { prerenderPaths } from "./app/paths";
 
 // The Fernwick Review: an invented bilingual magazine. Whippet is an experiment; see README.md.
@@ -12,10 +12,10 @@ export default defineConfig({
   i18n: { locales: ["en", "fr"], defaultLocale: "en" },
   content: {
     collections: {
-      // Newest first; each file lives under its language's folder.
-      articles: { schema: article, sort: "date" },
-      authors: { schema: author, sort: "name", order: "asc" },
-      pages: { schema: page, sort: "title", order: "asc" },
+      // One folder per language (decision 0922): content("articles") answers the request's language, newest
+      // first, and each entry knows the languages that have it.
+      articles: { schema: article, sort: "date", i18n: true },
+      authors: { schema: author, sort: "name", order: "asc", i18n: true },
     },
   },
   // Light and dark mode without a flash.

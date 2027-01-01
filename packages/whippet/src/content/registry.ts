@@ -5,7 +5,9 @@
  * collection without knowing where the project lives. Entries are read once per process and kept: in production
  * the files never change, and `whippet dev` starts a new process after every change.
  */
-import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { currentLocale } from "../i18n/context";
 import type { TSchema } from "elysia";
 import type { CollectionConfig, ContentConfig } from "./config";
 import type { EntryData } from "./collection";
@@ -53,10 +55,13 @@ export interface ContentSetup {
   readonly root: string;
   readonly content: ContentConfig;
   readonly markdown: MarkdownConfig;
+  /** The site's languages, for collections with `i18n: true` (decision 0922). */
+  readonly i18n?: { readonly locales: readonly string[]; readonly defaultLocale: string } | null;
 }
 
 let setup: ContentSetup = { root: process.cwd(), content: {}, markdown: {} };
 const cache = new Map<string, Promise<ContentEntry<unknown>[]>>();
+const translated = new Map<string, Promise<ReadonlyMap<string, ContentEntry<unknown>[]>>>();
 
 /**
  * Records where collections live; the `whippet()` plugin calls it. Forgets entries read before.
@@ -69,6 +74,7 @@ const cache = new Map<string, Promise<ContentEntry<unknown>[]>>();
 export function configureContent(next: ContentSetup): void {
   setup = next;
   cache.clear();
+  translated.clear();
 }
 
 /**
@@ -81,6 +87,71 @@ export function configureContent(next: ContentSetup): void {
  */
 export function contentDir(): string {
   return resolve(setup.root, setup.content.dir ?? DEFAULT_CONTENT_DIR);
+}
+
+/**
+ * Every language's entries of a collection with `i18n: true` (decision 0922): each language folder is read as a
+ * collection of its own, so slugs, sorting and validation work per language; then each entry learns which
+ * languages have its slug. A file outside the language folders fails, so a misplaced translation cannot hide.
+ */
+async function readTranslated(
+  name: string,
+  config: CollectionConfig,
+): Promise<ReadonlyMap<string, ContentEntry<unknown>[]>> {
+  const i18n = setup.i18n;
+  if (i18n === undefined || i18n === null) {
+    throw new TypeError(
+      `content("${name}"): the collection has i18n: true, but whippet.config.ts has no i18n. Add i18n: { locales, defaultLocale }, or remove i18n from the collection.`,
+    );
+  }
+  const { layeredDirs } = await import("../modules/layer-dirs");
+  const dirs = layeredDirs(setup.root, contentDir());
+  const stray: string[] = [];
+  for (const dir of dirs) {
+    if (!existsSync(join(dir, name))) continue;
+    for (const path of await Array.fromAsync(new Bun.Glob("**/*.md").scan({ cwd: join(dir, name) }))) {
+      const folder = path.replaceAll("\\", "/").split("/")[0] ?? "";
+      if (!i18n.locales.includes(folder)) stray.push(`${name}/${path.replaceAll("\\", "/")}`);
+    }
+  }
+  if (stray.length > 0) {
+    throw new TypeError(
+      `content("${name}"): ${stray.join(", ")} ${stray.length === 1 ? "is" : "are"} not in a language folder. Move each file to ${name}/<locale>/ (${i18n.locales.join(", ")}).`,
+    );
+  }
+  const byLocale = new Map<string, ContentEntry<unknown>[]>();
+  for (const locale of i18n.locales) byLocale.set(locale, await read(`${name}/${locale}`, config));
+  const locales = (slug: string): string[] =>
+    i18n.locales.filter((locale) => byLocale.get(locale)?.some((entry) => entry.slug === slug) === true);
+  for (const [locale, entries] of byLocale) {
+    byLocale.set(
+      locale,
+      entries.map((entry) => ({ ...entry, locale, locales: locales(entry.slug) })),
+    );
+  }
+  return byLocale;
+}
+
+/** The entries of `name` in `locale`, read once per process. */
+function inLocale(
+  name: string,
+  config: CollectionConfig,
+  locale: string | undefined,
+): Promise<ContentEntry<unknown>[]> {
+  let found = translated.get(name);
+  if (found === undefined) {
+    found = readTranslated(name, config);
+    translated.set(name, found);
+    found.catch(() => translated.delete(name));
+  }
+  return found.then((byLocale) => {
+    const wanted = locale ?? currentLocale()?.locale ?? setup.i18n?.defaultLocale ?? "";
+    const entries = byLocale.get(wanted);
+    if (entries === undefined) {
+      throw new TypeError(`content("${name}", "${wanted}"): "${wanted}" is not one of the site's locales.`);
+    }
+    return entries;
+  });
 }
 
 async function read(name: string, config: CollectionConfig): Promise<ContentEntry<unknown>[]> {
@@ -103,7 +174,8 @@ async function read(name: string, config: CollectionConfig): Promise<ContentEntr
  * The entries of the collection `name` (the folder `<content dir>/<name>`), validated against the schema the
  * config gives it, sorted, and typed through {@link ContentCollections}. Passing options replaces the config's
  * for this call and types the entries by their own `schema`. Throws `CollectionError` listing every invalid
- * file.
+ * file. In a collection with `i18n: true` it answers the entries of the request's language (the default language
+ * outside a request), or of the language given as the second argument (decision 0922).
  *
  * @example
  * ```pug
@@ -111,17 +183,28 @@ async function read(name: string, config: CollectionConfig): Promise<ContentEntr
  *   import { content } from "whippet-lang/content"
  * @route
  *   load posts = content("blog")
+ *   load french = content("articles", "fr")
  *
  * @for post in posts key post.slug
  *   a(href="/blog/{post.slug}") {post.data.title}
  * ```
  */
-export function content<Name extends string>(name: Name): Promise<ContentEntry<CollectionData<Name>>[]>;
+export function content<Name extends string>(
+  name: Name,
+  locale?: string,
+): Promise<ContentEntry<CollectionData<Name>>[]>;
 export function content<Schema extends TSchema | undefined = undefined>(
   name: string,
   options: Omit<CollectionConfig, "schema"> & { readonly schema?: Schema },
 ): Promise<ContentEntry<EntryData<Schema>>[]>;
-export function content(name: string, options?: CollectionConfig): Promise<ContentEntry<unknown>[]> {
+export function content(name: string, options?: CollectionConfig | string): Promise<ContentEntry<unknown>[]> {
+  const config = typeof options === "object" ? options : (setup.content.collections?.[name] ?? {});
+  if (config.i18n === true) return inLocale(name, config, typeof options === "string" ? options : undefined);
+  if (typeof options === "string") {
+    throw new TypeError(
+      `content("${name}", "${options}"): only a collection with i18n: true has languages. Set it in whippet.config.ts, or leave the language out.`,
+    );
+  }
   if (options !== undefined) return read(name, options);
   let found = cache.get(name);
   if (found === undefined) {

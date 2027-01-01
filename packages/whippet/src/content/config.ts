@@ -21,8 +21,17 @@ export interface CollectionConfig {
   readonly order?: "asc" | "desc";
   /** For reading time. Defaults to 200. */
   readonly wordsPerMinute?: number;
-  /** Files to include, relative to the collection folder. Defaults to every `.md` file below it. */
+  /**
+   * A glob of the files to include, relative to the collection folder (and to each language folder with `i18n`).
+   * Defaults to `"**\/*.md"`, every `.md` file below it; `"*.md"` keeps only the top level, `"2026/*.md"` one folder.
+   */
   readonly pattern?: string;
+  /**
+   * One folder per language (decision 0922): `articles/en/kiln.md`, `articles/fr/kiln.md`. `content("articles")`
+   * answers the entries of the request's language, with the language folder left out of `slug`, and each entry's
+   * `locale` and `locales` (the languages that have a file with its slug). Needs `i18n` in the config.
+   */
+  readonly i18n?: boolean;
   /**
    * Lets raw HTML in this collection's Markdown through, also when the files are imported or routed. Only for
    * Markdown you wrote yourself, never for user content.

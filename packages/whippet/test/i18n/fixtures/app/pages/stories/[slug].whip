@@ -1,0 +1,6 @@
+@route
+  load slug = params.slug
+  // Only the story named "local" is not translated; "xx" is not a locale of the site, so it is ignored.
+  load locales = slug === "local" ? ["en"] : ["en", "de", "xx"]
+
+p story {slug}

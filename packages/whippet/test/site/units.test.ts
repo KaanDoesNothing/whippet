@@ -193,6 +193,7 @@ describe("page info", () => {
       url: null,
       locale: null,
       alternates: [],
+      locales: [],
       frontmatter: {},
       headings: [],
     });
@@ -319,6 +320,21 @@ describe("prerender helpers", () => {
     expect(result.warnings).toEqual([]);
   });
 
+  test("a page missing in its language is skipped, not an error (decision 0922)", async () => {
+    const out = project({});
+    const html = { "content-type": "text/html; charset=utf-8" };
+    const handle = (request: Request): Promise<Response> =>
+      Promise.resolve(
+        new URL(request.url).pathname === "/fr/story"
+          ? new Response("", { status: 404, headers: { "x-whippet-missing-locale": "1", ...html } })
+          : new Response("<p>story</p>", { headers: html }),
+      );
+    const result = await prerender(handle, { paths: ["/story", "/fr/story"], crawl: false, exclude: [] }, out);
+    expect(result.written).toEqual(["/story"]);
+    expect(result.skipped).toEqual(["/fr/story"]);
+    expect(result.errors).toEqual([]);
+  });
+
   test("the plan lists pages without parameters, the config's routes and .md flags", async () => {
     const root = inside({
       "app/pages/index.whip": "p Home",
@@ -338,6 +354,15 @@ describe("prerender helpers", () => {
       exclude: [],
     });
     expect((await planPrerender({}, root, "marked")).paths).toEqual([]);
+  });
+
+  test("the plan has a Markdown page's language variants under its own path (decision 0922)", async () => {
+    const root = inside({
+      "app/pages/about.md": "# About\n",
+      "app/pages/about.fr.md": "# À propos\n",
+    });
+    const plan = await planPrerender({ i18n: { locales: ["en", "fr"], defaultLocale: "en" } }, root, "all");
+    expect(plan.paths).toEqual(["/about", "/fr/about"]);
   });
 
   test("prerenderBuilt reports through the console and returns the exit code", async () => {

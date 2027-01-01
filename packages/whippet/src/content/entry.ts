@@ -57,6 +57,13 @@ export interface ContentEntry<Data> {
   readonly readingTime: number;
   /** Imports the page component, to render the entry. */
   readonly load: () => Promise<MarkdownComponent>;
+  /** The entry's language, in a collection with `i18n: true` (decision 0922). */
+  readonly locale?: string;
+  /**
+   * The languages that have an entry with this slug, in config order, in a collection with `i18n: true`: the
+   * value of a page's `locales` load, so the page exists, and is linked, only in those languages.
+   */
+  readonly locales?: readonly string[];
 }
 
 /**

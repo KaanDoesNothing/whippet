@@ -117,6 +117,32 @@ function check(
   return result.success ? result.data : null;
 }
 
+const MISSING_LOCALE = Symbol.for("whippet.missing-locale");
+
+/**
+ * The `NotFound` thrown for a page requested in a language it does not exist in (decision 0922).
+ *
+ * @example
+ * ```ts
+ * throw missingLocale();
+ * ```
+ */
+export function missingLocale(): Error {
+  return Object.assign(notFound(), { [MISSING_LOCALE]: true });
+}
+
+/**
+ * Whether a thrown value is {@link missingLocale}'s.
+ *
+ * @example
+ * ```ts
+ * isMissingLocale(missingLocale()); // true
+ * ```
+ */
+export function isMissingLocale(value: unknown): boolean {
+  return typeof value === "object" && value !== null && MISSING_LOCALE in value;
+}
+
 const throwRedirect = (url: string): never => {
   throw redirect(url);
 };
@@ -264,6 +290,9 @@ export async function renderEntryOutput(entry: PageEntry, request: PageRequest):
     data[last],
     exports,
   );
+  // A page that says which languages it exists in (a `locales` load, or its Markdown variants) is a 404 in the
+  // others, so no link or crawl reaches a page in a language it lacks (decision 0922).
+  if (page.locale !== null && !page.locales.includes(page.locale)) throw missingLocale();
   const render = async (): Promise<string> => {
     let html = "";
     for (let i = modules.length - 1; i >= 0; i--) {

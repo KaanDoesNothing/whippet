@@ -6,6 +6,7 @@
 @route
   params: t.Object({ slug: t.String({ pattern: "^[a-z0-9-]+$" }) })
   load person = (await findAuthor(locale(), params.slug)) ?? notFound()
+  load locales = person.entry.locales
   load title = person.entry.data.name
   load description = person.entry.data.role
   load Bio = await person.entry.load()

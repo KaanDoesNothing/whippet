@@ -10,9 +10,10 @@ and the preview font is a subset of the freely licensed DejaVu Sans (`app/og/FON
 
 What it uses:
 
-- **Markdown collections** (`app/content.ts`, `app/magazine.ts`): articles, authors and fixed pages, one file per
-  language in `app/content/<collection>/<locale>/`, the same file name in both, so a story has the same address in
-  every language. Frontmatter is checked by a schema (tags are a fixed list); reading time, pages of four, tags and
+- **Markdown collections** (`app/content.ts`, `app/magazine.ts`): articles and authors with `i18n: true`, one file
+  per language in `app/content/<collection>/<locale>/`, the same file name in both, so a story has the same address
+  in every language. One story is in English only: its French address is a 404, and nothing links to it in French
+  (decision 0922). The About page is `about.md` with its French text in `about.fr.md`. Frontmatter is checked by a schema (tags are a fixed list); reading time, pages of four, tags and
   related stories come from the collection.
 - **Two languages** with `i18n`: `/articles/kiln` and `/fr/articles/kiln`, catalogs in `app/locales`, canonical and
   `hreflang` links, a sitemap with alternates, dates and plurals per language.

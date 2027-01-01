@@ -13,7 +13,10 @@ export const PAGE_SIZE = 4;
 export const LOCALES = ["en", "fr"] as const;
 export type Locale = (typeof LOCALES)[number];
 
-/** One article in one language. `slug` is the file name, the same in every language. */
+/**
+ * One article in one language. `slug` is the file name, the same in every language; `entry.locales` lists the
+ * languages it exists in.
+ */
 export interface Article {
   readonly slug: string;
   readonly locale: Locale;
@@ -26,12 +29,9 @@ export interface Author {
   readonly entry: ContentEntry<Static<typeof author>>;
 }
 
-/** `en/kiln` → `["en", "kiln"]`; `null` for a file outside a language folder. */
-function split(slug: string): readonly [Locale, string] | null {
-  const [locale, name, ...rest] = slug.split("/");
-  if (name === undefined || rest.length > 0) return null;
-  const known = LOCALES.find((code) => code === locale);
-  return known === undefined ? null : [known, name];
+/** The entry's language as one of {@link LOCALES}; the collections have `i18n: true`, so every entry has one. */
+function localeOf(code: string | undefined): Locale {
+  return LOCALES.find((known) => known === code) ?? LOCALES[0];
 }
 
 /**
@@ -44,27 +44,34 @@ function split(slug: string): readonly [Locale, string] | null {
  */
 export async function articles(locale: string): Promise<Article[]> {
   const found: Article[] = [];
-  for (const entry of await content("articles")) {
-    const parts = split(entry.slug);
-    if (parts?.[0] !== locale || entry.data.draft === true) continue;
-    found.push({ slug: parts[1], locale: parts[0], entry });
+  for (const entry of await content("articles", locale)) {
+    if (entry.data.draft === true) continue;
+    found.push({ slug: entry.slug, locale: localeOf(entry.locale), entry });
   }
   return found;
 }
 
-/** The article `slug` of `locale`, or `undefined`. */
+/**
+ * The article `slug` in `locale`, else in the first language that has it, else `undefined`. A story in another
+ * language only is still found, so its page's `locales` load can say where it exists: Whippet then answers this
+ * language's address with a 404 that the build skips, rather than a 404 that fails it (decision 0922).
+ *
+ * @example
+ * ```ts
+ * (await findArticle("fr", "tide-tables"))?.entry.locales; // ["en"]
+ * ```
+ */
 export async function findArticle(locale: string, slug: string): Promise<Article | undefined> {
-  return (await articles(locale)).find((found) => found.slug === slug);
+  for (const code of [locale, ...LOCALES]) {
+    const found = (await articles(code)).find((article) => article.slug === slug);
+    if (found !== undefined) return found;
+  }
+  return undefined;
 }
 
 /** The authors of `locale`, by name. */
 export async function authors(locale: string): Promise<Author[]> {
-  const found: Author[] = [];
-  for (const entry of await content("authors")) {
-    const parts = split(entry.slug);
-    if (parts?.[0] === locale) found.push({ slug: parts[1], entry });
-  }
-  return found;
+  return (await content("authors", locale)).map((entry) => ({ slug: entry.slug, entry }));
 }
 
 /** The author `slug` of `locale`, or `undefined`. */

@@ -71,9 +71,26 @@ describe("pages", () => {
     expect((await app.fetch("/fr/page/x")).status).toBe(404);
   });
 
-  test("the About page is translated from the pages collection", async () => {
-    expect((await app.page("/about")).text("h1")).toBe("About the Fernwick Review");
-    expect((await app.page("/fr/about")).text("h1")).toBe("À propos de la Revue de Fernwick");
+  test("the About page is about.md, translated by about.fr.md (decision 0922)", async () => {
+    const english = await app.page("/about");
+    expect(english.text("h1")).toBe("About the Fernwick Review");
+    expect(english.find(".prose h2").length).toBeGreaterThan(0);
+    const french = await app.page("/fr/about");
+    expect(french.text("h1")).toBe("À propos de la Revue de Fernwick");
+    expect(french.attr('meta[name="description"]', "content")).toBe(
+      "Un magazine inventé sur une ville inventée, fait pour tester Whippet.",
+    );
+    expect(french.attr('a[hreflang="en"]', "href")).toBe("/about");
+  });
+
+  test("a story in English only: no French listing, link or hreflang, and a 404 at its French address", async () => {
+    const story = await app.page("/articles/tide-tables");
+    const alternates = story.find('link[rel="alternate"][hreflang]').map((link) => link.attributes.hreflang);
+    expect(alternates).toEqual(["en", "x-default"]);
+    // The switcher sends French readers to the French home page, not to a missing story.
+    expect(story.attr('a[hreflang="fr"]', "href")).toBe("/fr");
+    expect((await app.fetch("/fr/articles/tide-tables")).status).toBe(404);
+    expect(await (await app.fetch("/fr/page/3")).text()).not.toContain("tide-tables");
   });
 
   test("not found and server errors have their own pages, in the visitor's language", async () => {
@@ -108,7 +125,7 @@ describe("pages", () => {
     expect(feed.headers.get("content-type")).toBe("application/rss+xml; charset=utf-8");
     expect((await app.fetch("/atom.xml")).headers.get("content-type")).toBe("application/atom+xml; charset=utf-8");
     const index: unknown = await (await app.fetch("/search.json")).json();
-    expect(Array.isArray(index) ? index.length : 0).toBe(10);
+    expect(Array.isArray(index) ? index.length : 0).toBe(11);
   });
 });
 

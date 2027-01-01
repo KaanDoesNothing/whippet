@@ -30,14 +30,24 @@ html(lang={page.locale ?? "en"})
           a(href={localePath("/newsletter")}) {t("nav.newsletter")}
         div.tools
           nav(aria-label={t("nav.languages")})
+            // A page that is not in a language links to that language's home page (decision 0922).
             @for code in locales() key code
               @if code === page.locale
                 span(lang={code} aria-current="true") {code.toUpperCase()}
               @else
-                a(href={localePath(page.path, code)} hreflang={code} lang={code}) {code.toUpperCase()}
+                a(
+                  href={page.locales.includes(code) ? localePath(page.path, code) : localePath("/", code)}
+                  hreflang={code}
+                  lang={code}
+                ) {code.toUpperCase()}
           ThemeToggle()
     main#content.wrap
-      @children
+      // Markdown pages such as about.md ask for the article typography in their frontmatter.
+      @if page.frontmatter.layout === "prose"
+        div.prose
+          @children
+      @else
+        @children
     footer.colophon
       div.wrap
         p {t("site.notice")}

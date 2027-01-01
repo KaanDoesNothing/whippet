@@ -91,6 +91,17 @@ describe("the static edition", () => {
     expect(pages.length).toBeGreaterThan(60);
   });
 
+  test("a story in English only has no French file and no French entry in the sitemap (decision 0922)", async () => {
+    expect(fileOf("/articles/tide-tables")).not.toBeNull();
+    expect(fileOf("/fr/articles/tide-tables")).toBeNull();
+    expect(lastStaticLog).toContain("skipped 1 page missing in its language");
+    const sitemap = await Bun.file(join(publicDir, "sitemap.xml")).text();
+    expect(sitemap).toContain("<loc>https://magazine.example.com/articles/tide-tables</loc>");
+    expect(sitemap).not.toContain("/fr/articles/tide-tables");
+    // about.fr.md is the French About page.
+    expect(readFileSync(join(publicDir, "fr", "about", "index.html"), "utf8")).toContain("À propos de la Revue");
+  });
+
   test("the build names each server part it left out (decision 0920)", () => {
     expect(lastStaticLog).toContain("building without the parts that need a server");
     expect(lastStaticLog).toContain("app/server.ts:");

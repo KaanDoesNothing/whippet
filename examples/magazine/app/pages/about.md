@@ -1,7 +1,10 @@
 ---
 title: About the Fernwick Review
 description: An invented magazine about an invented town, made to test Whippet.
+layout: prose
 ---
+
+# About the Fernwick Review
 
 The Fernwick Review is a magazine about a town that does not exist. Its writers, the people in its stories and
 every place they visit are made up. The photos are drawn by a small program.

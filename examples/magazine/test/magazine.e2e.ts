@@ -277,7 +277,7 @@ describe("weight and links", () => {
         path,
         error: false,
         root: path.endsWith("feed.xml") ? "rss" : "feed",
-        items: 10,
+        items: path.startsWith("/fr") ? 10 : 11,
       });
     }
   });

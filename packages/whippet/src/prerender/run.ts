@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { i18nOf } from "../i18n/config";
 import { localizedRoutes, splitLocale } from "../i18n/routing";
-import { pageExports } from "../router/page-info";
+import { MISSING_LOCALE_HEADER, pageExports } from "../router/page-info";
 import { scanConfiguredPages } from "../router/scan";
 import { prerenderRules } from "../rules/prerender";
 import { settingsOf } from "../settings";
@@ -52,6 +52,8 @@ export interface PrerenderResult {
   readonly files?: readonly string[];
   readonly errors: readonly string[];
   readonly warnings: readonly string[];
+  /** Paths of pages that do not exist in their language, such as a story only in English (decision 0922). */
+  readonly skipped?: readonly string[];
 }
 
 const ORIGIN = "http://localhost";
@@ -144,6 +146,7 @@ export async function prerender(
   const files: string[] = [];
   const errors: string[] = [];
   const warnings: string[] = [];
+  const skipped: string[] = [];
   const queue: { readonly path: string; readonly required: boolean; readonly from: string | null }[] = plan.paths.map(
     (path) => ({ path, required: true, from: null }),
   );
@@ -166,6 +169,11 @@ export async function prerender(
       const problem = await writeRouteFile(path, segments.slice(0, -1), response, outDir);
       if (problem === null) files.push(path);
       else errors.push(problem);
+      continue;
+    }
+    // A page that does not exist in this language (decision 0922): nothing to write, and nothing wrong.
+    if (response.status === 404 && response.headers.get(MISSING_LOCALE_HEADER) === "1") {
+      skipped.push(path);
       continue;
     }
     if (response.status !== 200 || !type.startsWith("text/html")) {
@@ -192,7 +200,7 @@ export async function prerender(
       queue.push({ path: target, required: false, from: path });
     }
   }
-  return { written, files, errors, warnings };
+  return { written, files, errors, warnings, skipped };
 }
 
 function optionsOf(value: boolean | PrerenderOptions | undefined): PrerenderOptions {

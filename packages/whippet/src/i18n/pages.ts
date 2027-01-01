@@ -6,6 +6,7 @@
  */
 import { answerPage, type PageInput } from "../router/file-routes";
 import type { PageLocale } from "../router/page-info";
+import { missingLocale } from "../router/page";
 import type { PageEntry } from "../router/scan";
 import type { I18n } from "./request";
 import { DETECT_VARY, localeChoice, redirectToLocale, rootRedirect } from "./request";
@@ -52,8 +53,18 @@ export async function answerLocalizedPage(
     const location = rootRedirect(input.request, config);
     if (location !== null) return redirectToLocale(location);
   }
-  const pageLocale: PageLocale = { locale, alternates: alternatesOf(split.path, config, input.site) };
-  const response = await i18n.run(locale, () => answerPage(entry, { ...input, locale: pageLocale }));
+  const alternates = alternatesOf(split.path, config, input.site);
+  // A Markdown page with language variants renders the file of the request's locale, and only exists in the
+  // locales that have one (decision 0922).
+  const variants = entry.variants;
+  const file = variants === undefined ? entry.file : variants[locale];
+  if (file === undefined) throw missingLocale();
+  const pageLocale: PageLocale =
+    variants === undefined
+      ? { locale, alternates }
+      : { locale, alternates, available: config.locales.filter((code) => variants[code] !== undefined) };
+  const page = file === entry.file ? entry : { ...entry, file };
+  const response = await i18n.run(locale, () => answerPage(page, { ...input, locale: pageLocale }));
   const cookie = localeChoice(input.request, locale, config);
   if (cookie !== null) response.headers.append("set-cookie", cookie);
   // The same URL answers a redirect for some visitors, so caches must keep the answers apart.
