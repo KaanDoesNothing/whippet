@@ -22,6 +22,7 @@ Add it to your app with `whippet ui add button`, or import it from `whippet-lang
 - With `href` it renders an `<a>`, which is what shadcn/ui's `asChild` is used for most; `as` renders any other element, such as `as="label"` around a file input ([decision 0673](/contributing/decisions)). `disabled` on anything but a `<button>` sets `aria-disabled` and takes it out of the tab order.
 - Attributes it does not declare, such as `name`, `value`, `aria-label` or `commandfor`, go on the element, through its `...attrs` rest prop.
 - Handlers go on the call: `Button(on:click={save()})` puts the handler on the button ([decision 0671](/contributing/decisions)).
+- In a live component, `disabled={pending(save)}` cannot be a prop: `pending()` changes in the browser, props are passed on the server ([WHIP3015](/errors/whip3015)). Give a native button the classes instead: `button(type="submit" class={buttonVariants()} disabled={pending(save)}) Save`.
 
 ## Options
 
