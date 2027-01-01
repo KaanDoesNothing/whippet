@@ -14,7 +14,6 @@ import type { Action, File, State } from "../ast";
 import { propKey } from "../codegen/attributes";
 import { createWriter, flush, line, type Writer } from "../codegen/writer";
 import { eachChild, parseCode, type AstNode } from "../ts";
-import { boundPaths } from "./bound";
 import type { FileNames } from "./names";
 import { freeReferences } from "./scope";
 
@@ -22,6 +21,11 @@ import { freeReferences } from "./scope";
 export interface LiveInput {
   readonly file: File;
   readonly names: FileNames;
+  /**
+   * The paths the template binds, from the file before the browser plan turned bindings on elements with browser
+   * handlers into attributes (decision 0877).
+   */
+  readonly bound: readonly string[];
   /** `const { a, b = (1) } = …;` without the right-hand side, or `null` without props. */
   readonly props: string | null;
   /** `const name = (init);` for each client state, which the markup reads like server values (decision 0261). */
@@ -206,7 +210,7 @@ function emitRender(w: Writer, input: LiveInput): void {
  *
  * @example
  * ```ts
- * const lines = liveDefinition({ file, names, props: null, markup: (w) => emitNodes(w, file.body, options), counter });
+ * const lines = liveDefinition({ file, names, bound: boundPaths(file), props: null, markup: (w) => emitNodes(w, file.body, options), counter });
  * ```
  */
 export function liveDefinition(input: LiveInput): string[] {
@@ -218,7 +222,7 @@ export function liveDefinition(input: LiveInput): string[] {
   );
   line(w, schemas.length === 0 ? "state: {}," : `state: { ${schemas.join(", ")} },`);
   // The only paths the endpoint accepts as bindings (decision 0320).
-  line(w, `bindings: ${JSON.stringify(boundPaths(input.file))},`);
+  line(w, `bindings: ${JSON.stringify(input.bound)},`);
   emitInit(w, input);
   emitGuard(w, input);
   emitTopics(w, input);

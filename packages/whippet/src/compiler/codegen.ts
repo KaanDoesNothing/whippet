@@ -591,6 +591,8 @@ function liveModule(
   return liveDefinition({
     file,
     names: fileNames(file),
+    // From the file as written: the browser plan turned some bindings into attributes (decision 0877).
+    bound: [...(options.bound ?? [])].sort(),
     props: propsCode(params).pattern,
     client,
     markup: (w) => {
