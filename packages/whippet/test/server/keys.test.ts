@@ -12,6 +12,9 @@ describe("checkSecret", () => {
 
   test("refuses short, empty and non-string keys", () => {
     expect(() => checkSecret("short")).toThrow("secret is 5 bytes; use at least 32");
+    // An unset WHIPPET_SECRET is the usual cause, and PowerShell has no openssl (decision 0875).
+    expect(() => checkSecret("")).toThrow("whippet: secret is empty. Is WHIPPET_SECRET set? Put it in .env");
+    expect(() => checkSecret("")).toThrow("bun -e");
     expect(() => checkSecret([])).toThrow("at least one key");
     // Simulates a plain-JavaScript caller passing a number.
     expect(() => checkSecret([A, 1 as unknown as string])).toThrow("secret[1] must be a string");

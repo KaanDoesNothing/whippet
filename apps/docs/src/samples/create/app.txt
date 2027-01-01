@@ -3,10 +3,10 @@ my-app/
     pages/
       _layout.whip     Sign in and Sign up, or Sign out for a signed-in visitor
       index.whip       /
-      signup.whip      a form that posts to /signup
-      login.whip       a form that posts to /login
       notes.whip       only for signed-in visitors; a form that posts to /notes
-    server.ts          handles the four forms with defineServer
-    db.ts              bun:sqlite: users, notes (and, through sqliteSessionStore, sessions)
+    server.ts          handles the notes form with defineServer
+    models.ts          the notes table, described with defineModel
+    db.ts              bun:sqlite with the models and the migrations (and, through the stores, users and sessions)
+    db/migrations/     0001-create-notes.sql, written by whippet make:migration
     session.ts         what a session holds: userId and name
-  whippet.config.ts    session: { store: sqliteSessionStore(db) }
+  whippet.config.ts    accounts (/signup, /login, /logout) and session: { store: sqliteSessionStore(...) }

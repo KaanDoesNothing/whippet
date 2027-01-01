@@ -3,7 +3,7 @@ import { Elysia } from "elysia";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Framework } from "../../src/cli/framework";
-import { createBuiltApp, listenOptions, registerBuiltModules, serveBuilt } from "../../src/cli/serve-built";
+import { createBuiltApp, displayUrl, listenOptions, registerBuiltModules, serveBuilt } from "../../src/cli/serve-built";
 import { claimPrerendered } from "../../src/prerender/serve";
 import { removeProject, tempProject } from "./helpers";
 
@@ -23,6 +23,15 @@ describe("listenOptions", () => {
   test("refuses a PORT that is not a port", () => {
     expect(() => listenOptions({ PORT: "http" })).toThrow("PORT must be a port number");
     expect(() => listenOptions({ PORT: "70000" })).toThrow("PORT must be a port number");
+  });
+});
+
+describe("displayUrl", () => {
+  test("shows every interface as localhost, which a browser opens", () => {
+    expect(displayUrl(new URL("http://0.0.0.0:3000/"))).toBe("http://localhost:3000/");
+    expect(displayUrl(new URL("http://[::]:8080/"))).toBe("http://localhost:8080/");
+    expect(displayUrl(new URL("http://127.0.0.1:3000/"))).toBe("http://127.0.0.1:3000/");
+    expect(displayUrl(undefined)).toBe("?");
   });
 });
 

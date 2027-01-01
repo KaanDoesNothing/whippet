@@ -179,15 +179,14 @@ export async function loadSamples(dir: string, highlight: Highlight, render: Ren
     );
   }
 
-  // The starter's templates, which the tutorial begins from, are quoted as create-whippet writes them.
+  // The starter's templates, which the tutorial begins from, are quoted as create-whippet writes them: with the
+  // project name filled in, here the tutorial's `todo`, rather than the placeholder a reader never sees.
   const templates = join(dir, "../../../../packages/create-whippet/templates");
   for await (const file of new Bun.Glob("**/*.{ts,whip,json,md}").scan({ cwd: templates })) {
     const name = `create-whippet/templates/${file.replaceAll("\\", "/")}`;
     const ext = name.slice(name.lastIndexOf(".") + 1);
-    snippets.set(
-      name,
-      highlight(await Bun.file(join(templates, file)).text(), ext === "whip" ? "whip" : (LANGUAGES[ext] ?? "text")),
-    );
+    const source = (await Bun.file(join(templates, file)).text()).replaceAll("%APP_NAME%", "todo");
+    snippets.set(name, highlight(source, ext === "whip" ? "whip" : (LANGUAGES[ext] ?? "text")));
   }
 
   if (problems.length > 0) throw new Error(`Docs samples disagree with the compiler:\n${problems.join("\n")}`);

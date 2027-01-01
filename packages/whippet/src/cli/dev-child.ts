@@ -93,10 +93,16 @@ export async function compileErrors(
  * @example
  * ```ts
  * describeError(new Error("boom")); // { title: "Error: boom", text: "Error: boom\n    at ..." }
+ * describeError(new Error("whippet: secret is empty. ...")); // { title: "The app could not start", text: "whippet: ..." }
  * ```
  */
 export function describeError(error: unknown): DevProblem {
   if (error instanceof WhippetCompileError) return { title: error.filename, text: error.message };
+  // Whippet's own startup checks (a short secret, an unknown option) say everything in the message; their stack
+  // only lists Whippet's files.
+  if (error instanceof Error && error.message.startsWith("whippet: ")) {
+    return { title: "The app could not start", text: error.message };
+  }
   if (error instanceof Error) return { title: `${error.name}: ${error.message}`, text: error.stack ?? error.message };
   return { title: "The server could not start", text: String(error) };
 }

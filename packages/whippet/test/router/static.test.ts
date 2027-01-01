@@ -61,6 +61,13 @@ describe("staticFiles", () => {
     expect((await fetchRaw("/img/logo.svg", "HEAD"))?.status).toBe(200);
   });
 
+  test("names a missing folder instead of failing with ENOENT (decision 0875)", () => {
+    const missing = join(tmpdir(), "whippet-no-such-public");
+    expect(() => staticFiles(missing)).toThrow(
+      `whippet: public: the folder ${missing} does not exist. Create it, or leave out the \`public\` option.`,
+    );
+  });
+
   test("ignores other methods, directories and missing files", async () => {
     expect(await fetchRaw("/robots.txt", "POST")).toBeNull();
     expect(await fetchRaw("/img")).toBeNull();

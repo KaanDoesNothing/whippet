@@ -368,7 +368,7 @@ export async function runBuild(options: BuildOptions): Promise<number> {
     const scripts = await browserScripts(root, config === null ? await configVite(root) : config.vite);
     const styleConfig = await readStyleConfig(root);
     const sheets = await extractStyles({ root, outdir: stage, graph: styles, config: styleConfig });
-    if (sheets > 0) options.log(`whippet build: ${String(sheets)} stylesheets extracted`);
+    if (sheets > 0) options.log(`whippet build: ${String(sheets)} stylesheet${sheets === 1 ? "" : "s"} extracted`);
     // Before prerendering, which serves them; under the plugin root, where the built server looks (0371).
     const assetFiles = await writeAssets(
       assets,
@@ -411,7 +411,8 @@ export async function runBuild(options: BuildOptions): Promise<number> {
         runtime,
         bundle: scripts.client,
       });
-      if (bundles > 0) options.log(`whippet build: ${String(bundles)} client bundles written`);
+      if (bundles > 0)
+        options.log(`whippet build: ${String(bundles)} client bundle${bundles === 1 ? "" : "s"} written`);
     }
     // The app helpers script (decision 0530), for any template that uses a helper, live or not: a plain form with
     // `data-autosave` needs it too, and a built server may not have the sources to bundle it from.
