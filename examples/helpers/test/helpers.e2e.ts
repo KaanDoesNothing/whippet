@@ -168,6 +168,8 @@ describe("keyboard shortcuts", () => {
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await poll(() => page.locator("#search-dialog").isVisible()).toBe(false);
+    // WebKit can keep focus in the closed dialog's field for a moment; a key pressed then is typing (decision 0845).
+    await poll(() => page.evaluate(() => !!document.activeElement?.closest("dialog"))).toBe(false);
 
     await page.keyboard.press("h");
     await poll(() => toasts().textContent()).toContain("Hello there");
