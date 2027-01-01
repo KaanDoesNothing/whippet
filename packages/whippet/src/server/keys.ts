@@ -52,10 +52,20 @@ export function checkSecret(secret: string | readonly string[]): readonly string
     const label = typeof secret === "string" ? "secret" : `secret[${index.toString()}]`;
     if (typeof key !== "string") throw new TypeError(`whippet: secret: ${label} must be a string.`);
     const bytes = new TextEncoder().encode(key).byteLength;
+    // A plain Windows terminal has no openssl; `bun -e` works wherever Bun does.
+    const example =
+      "for example the output of `openssl rand -hex 32` or " +
+      '`bun -e "console.log(crypto.getRandomValues(new Uint8Array(32)).toHex())"`';
+    if (bytes === 0) {
+      // Almost always an unset variable: the config reads `Bun.env.WHIPPET_SECRET ?? ""`.
+      throw new Error(
+        `whippet: ${label} is empty. Is WHIPPET_SECRET set? Put it in .env (Bun reads it) or in the environment: ` +
+          `at least ${MIN_SECRET_BYTES.toString()} random bytes, ${example}.`,
+      );
+    }
     if (bytes < MIN_SECRET_BYTES) {
       throw new Error(
-        `whippet: secret: ${label} is ${bytes.toString()} bytes; use at least ${MIN_SECRET_BYTES.toString()}, ` +
-          `for example the output of \`openssl rand -hex 32\`.`,
+        `whippet: ${label} is ${bytes.toString()} bytes; use at least ${MIN_SECRET_BYTES.toString()}, ${example}.`,
       );
     }
     return key;

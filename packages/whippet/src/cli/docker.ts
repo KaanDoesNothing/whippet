@@ -6,7 +6,7 @@
  */
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 
 /**
  * The Dockerfile for a project, with `oven/bun` pinned to `bunVersion` (the Bun running `whippet init`).
@@ -118,6 +118,35 @@ export async function runInitDocker(options: InitDockerOptions): Promise<number>
   if (!/\bhealth\s*:\s*true\b/.test(text)) {
     options.log("  Add `health: true` to whippet.config.ts: the image's HEALTHCHECK requests /_whippet/health.");
   }
-  options.log("  Build: docker build -t my-site .   Run: docker run -p 3000:3000 -e WHIPPET_SECRET=... my-site");
+  const outside = await outsideDependency(options.root);
+  if (outside !== null) {
+    options.log(
+      `  whippet-lang comes from ${outside}, outside the project, so the image cannot install it. Pack it into the ` +
+        "project first: see Docker in the deploying guide.",
+    );
+  }
+  // A build that prerenders starts the app, which reads the secret (decision 0875).
+  const secret = /\bprerender\s*:/.test(text) ? "--secret id=WHIPPET_SECRET,env=WHIPPET_SECRET " : "";
+  options.log(
+    `  Build: docker build ${secret}-t my-site .   Run: docker run -p 3000:3000 -e WHIPPET_SECRET=... my-site`,
+  );
   return 0;
+}
+
+/**
+ * The folder `whippet-lang` is installed from when it is a path outside the project, as `create-whippet --local`
+ * writes while the package is unpublished; `null` for a registry version or a path inside the project.
+ */
+async function outsideDependency(root: string): Promise<string | null> {
+  const path = join(root, "package.json");
+  if (!existsSync(path)) return null;
+  const pkg: unknown = JSON.parse(await readFile(path, "utf8"));
+  const dependencies: unknown = typeof pkg === "object" && pkg !== null ? Reflect.get(pkg, "dependencies") : null;
+  const spec: unknown =
+    typeof dependencies === "object" && dependencies !== null ? Reflect.get(dependencies, "whippet-lang") : null;
+  if (typeof spec !== "string") return null;
+  const target = spec.startsWith("file:") ? spec.slice("file:".length) : spec;
+  if (!/^(?:\.{1,2}[\\/]|[\\/]|[A-Za-z]:)/.test(target)) return null;
+  const inside = relative(root, resolve(root, target));
+  return inside.startsWith("..") || isAbsolute(inside) ? target : null;
 }

@@ -173,7 +173,7 @@ export async function startDev(options: DevOptions): Promise<DevServer> {
     } else {
       child.process.kill();
       problems = result.problems;
-      options.log(`whippet dev: ${problems.map((p) => p.title).join(", ")} failed; showing the error page.`);
+      options.log(`whippet dev: showing the error page in the browser: ${problems.map((p) => p.title).join(", ")}.`);
       for (const problem of problems) options.log(problem.text);
     }
     build += 1;
@@ -231,8 +231,8 @@ export async function startDev(options: DevOptions): Promise<DevServer> {
     return new Response(injectDevScript(await response.text()), { status: response.status, headers: out });
   };
 
-  const first = rebuild();
   const bridge = socketBridge();
+  // Listening comes first: when the port is taken, this throws before an app process starts.
   const server = Bun.serve<ProxiedSocket>({
     port: options.port,
     hostname: options.hostname ?? "localhost",
@@ -264,6 +264,8 @@ export async function startDev(options: DevOptions): Promise<DevServer> {
       return proxy(request, port, srv);
     },
   });
+
+  const first = rebuild();
 
   // One build at a time; changes during a build cause one more build after it, not one per change.
   let queue = first;

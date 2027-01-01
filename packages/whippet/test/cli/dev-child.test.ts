@@ -73,6 +73,13 @@ describe("describeError", () => {
     expect(describeError(bare).text).toBe("no stack");
   });
 
+  test("shows only the message of Whippet's own startup checks", () => {
+    expect(describeError(new Error("whippet: secret is empty."))).toEqual({
+      title: "The app could not start",
+      text: "whippet: secret is empty.",
+    });
+  });
+
   test("turns anything else into text", () => {
     expect(describeError("thrown string")).toEqual({ title: "The server could not start", text: "thrown string" });
   });

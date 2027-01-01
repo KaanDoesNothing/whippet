@@ -20,11 +20,11 @@ There are three ways to start:
 
 ## A template in your own Elysia route
 
-You need Bun 1.4.5 or later. Install the workspace from a checkout of the repository:
+You need Bun 1.4.5 or later. Make a folder for the app next to a checkout of the repository, and add Elysia and the checkout's `whippet-lang` to it:
 
 ::Snippet(file="start/install.sh")
 
-A component is one file. Save this as `views/Hello.whip`:
+A component is one file. In the `hello` folder, save this as `views/Hello.whip`:
 
 ::Sample(name="start/Hello")
 

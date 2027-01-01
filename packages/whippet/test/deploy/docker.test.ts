@@ -4,7 +4,7 @@
  * way the image holds only `dist/`.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runBuild } from "../../src/cli/build";
@@ -132,6 +132,28 @@ describe("whippet init docker", () => {
     expect(readFileSync(join(root, ".dockerignore"), "utf8")).toBe(DOCKERIGNORE);
     expect(out.join("\n")).toContain("Run `bun install` first");
     expect(out.join("\n")).toContain("Add `health: true`");
+  });
+
+  test("says when whippet-lang comes from outside the project, and passes the secret to a prerendering build", async () => {
+    const root = tempProject({
+      "whippet.config.ts": "export default { secret: '', health: true, prerender: { crawl: true } };\n",
+      "package.json": JSON.stringify({ dependencies: { "whippet-lang": "file:../whippet/packages/whippet" } }),
+      "bun.lock": "{}\n",
+    });
+    roots.push(root);
+    const out: string[] = [];
+    expect(await runInitDocker({ root, force: false, log: (t) => out.push(t), error: (t) => out.push(t) })).toBe(0);
+    const text = out.join("\n");
+    expect(text).toContain("whippet-lang comes from ../whippet/packages/whippet, outside the project");
+    expect(text).toContain("docker build --secret id=WHIPPET_SECRET,env=WHIPPET_SECRET -t my-site .");
+
+    // A tarball packed into the project is inside it, and the registry version needs nothing.
+    for (const spec of ["./vendor/whippet-lang-0.0.0.tgz", "0.0.0"]) {
+      writeFileSync(join(root, "package.json"), JSON.stringify({ dependencies: { "whippet-lang": spec } }));
+      const lines: string[] = [];
+      await runInitDocker({ root, force: true, log: (t) => lines.push(t), error: (t) => lines.push(t) });
+      expect(lines.join("\n")).not.toContain("outside the project");
+    }
   });
 
   test("does not replace existing files without --force", async () => {

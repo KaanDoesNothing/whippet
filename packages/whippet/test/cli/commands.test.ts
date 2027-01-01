@@ -5,8 +5,15 @@ import { parseServeArgs, runServeCommand, untilStopped } from "../../src/cli/com
 import { removeProject, tempProject, until } from "./helpers";
 
 const roots: string[] = [];
+// `whippet start` sets NODE_ENV and PORT for the process; later tests of other commands must not see them.
+const ENV_KEYS = ["NODE_ENV", "PORT", "HOST"] as const;
+const savedEnv = ENV_KEYS.map((key) => [key, Bun.env[key]] as const);
 afterEach(() => {
   for (const root of roots.splice(0)) removeProject(root);
+  for (const [key, value] of savedEnv) {
+    if (value === undefined) Reflect.deleteProperty(Bun.env, key);
+    else Bun.env[key] = value;
+  }
 });
 
 function capture(cwd: string): CliIo & { out: string[]; err: string[] } {
@@ -103,6 +110,57 @@ describe("whippet dev, build and start", () => {
         else Bun.env[key] = value;
       }
     }
+  });
+
+  test("dev and start say in one line when the port is in use (decision 0875)", async () => {
+    const root = tempProject({
+      "whippet.config.ts": `export default { secret: "${"s".repeat(32)}" };\n`,
+      "app/pages/index.whip": "p Hi",
+    });
+    roots.push(root);
+    const io = capture(root);
+    expect(await main(["build"], io)).toBe(0);
+    // Taken the way a second terminal takes them: `dev` listens on localhost, `start` on every interface.
+    const busyDev = Bun.serve({ port: 0, hostname: "localhost", fetch: () => new Response("busy") });
+    const busyStart = Bun.serve({ port: 0, hostname: "0.0.0.0", fetch: () => new Response("busy") });
+    const host = Bun.env.HOST;
+    Bun.env.HOST = "0.0.0.0";
+    try {
+      const never = new Promise<void>(() => undefined);
+      const dev = capture(root);
+      expect(await runServeCommand("dev", ["--port", String(busyDev.port)], dev, () => never)).toBe(1);
+      const start = capture(root);
+      expect(await runServeCommand("start", ["--port", String(busyStart.port)], start, () => never)).toBe(1);
+      for (const [command, err, port] of [
+        ["dev", dev.err, busyDev.port ?? 0],
+        ["start", start.err, busyStart.port ?? 0],
+      ] as const) {
+        expect(err).toEqual([
+          `whippet ${command}: port ${String(port)} is already in use, probably by another server still running. ` +
+            `Stop it, or pick another port: whippet ${command} --port ${String(port + 1)} ` +
+            `(or PORT=${String(port + 1)}).`,
+        ]);
+      }
+    } finally {
+      await busyDev.stop(true);
+      await busyStart.stop(true);
+      if (host === undefined) delete Bun.env.HOST;
+      else Bun.env.HOST = host;
+    }
+  });
+
+  test("start says in one line when a startup check fails", async () => {
+    const root = tempProject({
+      "whippet.config.ts": 'export default { secret: Bun.env.FIRST_HOUR_SECRET ?? "" };\n',
+      "app/pages/index.whip": "p Hi",
+    });
+    roots.push(root);
+    const io = capture(root);
+    expect(await main(["build"], io)).toBe(0);
+    const never = new Promise<void>(() => undefined);
+    expect(await runServeCommand("start", ["--port", "0"], io, () => never)).toBe(1);
+    expect(io.err).toHaveLength(1);
+    expect(io.err[0]).toStartWith("whippet start: secret is empty. Is WHIPPET_SECRET set?");
   });
 
   test("untilStopped resolves on SIGINT or SIGTERM and removes its listeners", async () => {

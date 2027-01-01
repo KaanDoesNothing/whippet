@@ -42,6 +42,10 @@ describe.each(TEMPLATES)("the %s template", (template) => {
     expect(read(target, ".gitignore").split("\n")).toContain(".env");
   });
 
+  test("keeps LF line endings in git, so Git for Windows does not warn about every file", () => {
+    expect(read(target, ".gitattributes")).toBe("* text=auto eol=lf\n");
+  });
+
   test("depends on the registry version of whippet-lang, without Tailwind", () => {
     const pkg = packageJson(target);
     expect(pkg.name).toBe(name);
