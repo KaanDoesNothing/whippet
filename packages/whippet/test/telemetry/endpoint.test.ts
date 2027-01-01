@@ -227,6 +227,11 @@ describe("framework helpers", () => {
     ["update `users` set x = 1", "UPDATE users"],
     ["DELETE FROM sessions WHERE expires < ?", "DELETE sessions"],
     ["CREATE TABLE IF NOT EXISTS whippet_jobs (id TEXT)", "CREATE whippet_jobs"],
+    // A FROM inside a function call is not a table; a parenthesised SELECT (a subquery) still names its table.
+    ["SELECT EXTRACT(EPOCH FROM now() - pg_last_xact_replay_timestamp()) AS lag", "SELECT"],
+    ["SELECT TRIM(BOTH ' ' FROM name) FROM people", "SELECT people"],
+    ["SELECT * FROM (SELECT id FROM users) t", "SELECT users"],
+    ["SELECT pg_try_advisory_lock(42) AS taken", "SELECT"],
     ["-- comment\n/* block */ BEGIN", "BEGIN"],
     ["", "SQL"],
   ])("summarizes %j as %j", (text, summary) => {

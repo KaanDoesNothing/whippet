@@ -98,17 +98,19 @@ describe(skip ? `postgres replicas (${reason})` : "postgres replicas", () => {
       });
       expect(await db.primary.teams.count()).toBe(2);
       expect(await db.sql`SELECT pg_try_advisory_lock(${42}) AS taken`).toEqual([{ taken: true }]);
-      // The first read also measures the replica's lag (replicaLag is set): two spans on the replica.
-      expect(nodes()).toEqual([
-        "replica 1",
-        "replica 1",
-        "primary",
-        "replica 1",
-        "primary",
-        "primary",
-        "primary",
-        "primary",
-      ]);
+      // The first read also measures the replica's lag (replicaLag is set). That check starts without being waited
+      // for, so its span may end at any point: count it apart (the only replica span without a table), and check
+      // the order of the statements the test itself ran.
+      const lagCheck = (span: (typeof ended)[number]) =>
+        span.attributes["whippet.db.node"] === "replica 1" && span.attributes["db.collection.name"] === undefined;
+      expect(ended.filter((span) => span.attributes["db.system.name"] === "postgresql" && lagCheck(span))).toHaveLength(
+        1,
+      );
+      expect(
+        ended
+          .filter((span) => span.attributes["db.system.name"] === "postgresql" && !lagCheck(span))
+          .map((span) => span.attributes["whippet.db.node"]),
+      ).toEqual(["replica 1", "primary", "replica 1", "primary", "primary", "primary", "primary"]);
       const replicaSpan = ended.find((span) => span.attributes["whippet.db.node"] === "replica 1");
       expect(replicaSpan?.attributes["server.address"]).toBe(new URL(otherSpelling(url)).hostname);
       expect(typeof replicaSpan?.attributes["server.port"]).toBe("number");
