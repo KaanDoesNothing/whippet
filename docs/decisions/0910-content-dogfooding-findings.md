@@ -130,6 +130,10 @@ prerender pass. Later fonts in `og.fonts` are the fallbacks (resvg already uses 
 **Proposal:** `load og` (or the frontmatter) may carry `type`, `publishedTime` and `author`, written as `og:type` and
 `article:*` tags; `og:locale` as the Open Graph format.
 
+**Done ([0924](0924-open-graph-articles-and-locales.md)):** as proposed, plus `modifiedTime` and `tags`;
+`og:locale` is `fr_FR`, the region from the tag or its likely one. The magazine's articles are `og:type` `article`
+with their date, author and translated tags.
+
 ### 8. A theme toggle costs the whole browser runtime (low)
 
 The toggle is a `@client` component with the `colorMode` store, so every page downloads the runtime (30 kB, 11 kB

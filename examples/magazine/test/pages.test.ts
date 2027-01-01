@@ -38,6 +38,13 @@ describe("pages", () => {
     expect(page.attr('meta[property="og:image"]', "content")).toMatch(
       /^https:\/\/magazine\.example\.com\/_whippet\/og\/\w+\.png$/,
     );
+    // An article, in the Open Graph locale format (decision 0924).
+    expect(page.attr('meta[property="og:type"]', "content")).toBe("article");
+    expect(page.attr('meta[property="og:locale"]', "content")).toBe("fr_FR");
+    expect(page.attr('meta[property="article:published_time"]', "content")).toBe("2026-10-12T00:00:00.000Z");
+    expect(page.attr('meta[property="article:author"]', "content")).toBe("Ines Vautrin");
+    expect(page.find('meta[property="article:tag"]').map((tag) => tag.attributes.content)).toEqual(["artisanat"]);
+    expect((await app.page("/about")).attr('meta[property="og:type"]', "content")).toBe("website");
     expect(page.attr('link[type="application/rss+xml"]', "href")).toBe("/fr/feed.xml");
     expect(page.text("time")).toBe("12 octobre 2026");
     // The switcher keeps the story: same slug in every language.

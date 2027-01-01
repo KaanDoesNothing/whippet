@@ -194,6 +194,8 @@ describe("page info", () => {
       locale: null,
       alternates: [],
       locales: [],
+      type: "website",
+      article: null,
       frontmatter: {},
       headings: [],
     });

@@ -46,9 +46,37 @@ export function headTags(page: PageInfo): string {
   if (page.description !== null) graph.push(property("og:description", page.description));
   if (page.url !== null) graph.push(property("og:url", page.url));
   if (image !== null) graph.push(property("og:image", image));
-  // Open Graph writes locales with an underscore: `pt_BR`.
-  if (page.locale !== null) graph.push(property("og:locale", page.locale.replaceAll("-", "_")));
+  if (page.locale !== null) graph.push(property("og:locale", graphLocale(page.locale)));
   if (graph.length === 0) return tags.join("");
-  graph.push(property("og:type", "website"), meta("twitter:card", image === null ? "summary" : "summary_large_image"));
+  graph.push(property("og:type", page.type));
+  // The article's own properties follow `og:type` (decision 0924).
+  const article = page.article;
+  if (article !== null) {
+    if (article.publishedTime !== null) graph.push(property("article:published_time", article.publishedTime));
+    if (article.modifiedTime !== null) graph.push(property("article:modified_time", article.modifiedTime));
+    for (const author of article.authors) graph.push(property("article:author", author));
+    for (const tag of article.tags) graph.push(property("article:tag", tag));
+  }
+  graph.push(meta("twitter:card", image === null ? "summary" : "summary_large_image"));
   return [...tags, ...graph].join("");
+}
+
+/**
+ * A locale as Open Graph writes it, language and region with an underscore (decision 0924): `pt-BR` is `pt_BR`,
+ * and a tag without a region gets its likely one, so `fr` is `fr_FR` and `en` is `en_US`.
+ *
+ * @example
+ * ```ts
+ * graphLocale("fr"); // "fr_FR"
+ * ```
+ */
+export function graphLocale(tag: string): string {
+  try {
+    const locale = new Intl.Locale(tag);
+    const region = locale.region ?? locale.maximize().region;
+    return region === undefined ? locale.language : `${locale.language}_${region}`;
+  } catch {
+    // Not a valid tag; the i18n option checks its locales, so this is only a safety net.
+    return tag.replaceAll("-", "_");
+  }
 }

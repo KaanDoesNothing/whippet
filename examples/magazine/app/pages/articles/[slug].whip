@@ -1,4 +1,4 @@
-@import { locale, localePath, t } from "whippet-lang/i18n"
+@import { locale, localePath, t, translate } from "whippet-lang/i18n"
 @import { image } from "whippet-lang/image"
 @import ArticleCard from "../../components/ArticleCard.whip"
 @import { formatDate } from "../../dates"
@@ -14,7 +14,14 @@
   load author = await findAuthor(locale(), article.entry.data.author)
   load title = article.entry.data.title
   load description = article.entry.data.description
-  load og = { kicker: author?.entry.data.name ?? "" }
+  // The preview image's kicker, and og:type article with its date, author and tags (decision 0924).
+  load og = {
+    kicker: author?.entry.data.name ?? "",
+    type: "article",
+    publishedTime: article.entry.data.date,
+    author: author?.entry.data.name ?? "",
+    tags: article.entry.data.tags.map((tag) => translate(`tags.${tag}`)),
+  }
   load Body = await article.entry.load()
   load more = related(article, list)
 

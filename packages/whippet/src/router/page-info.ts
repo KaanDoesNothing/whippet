@@ -19,6 +19,24 @@ export interface PageHeading {
 }
 
 /**
+ * What an article page says about itself for link previews (decision 0924), from its `og` load:
+ * `{ type: "article", publishedTime, modifiedTime, author, tags }`.
+ *
+ * @example
+ * ```ts
+ * const article: PageArticle = { publishedTime: "2027-01-01T00:00:00.000Z", modifiedTime: null, authors: ["Ada"], tags: [] };
+ * ```
+ */
+export interface PageArticle {
+  /** An ISO 8601 date and time, from a `Date` or a date string. */
+  readonly publishedTime: string | null;
+  readonly modifiedTime: string | null;
+  /** Names or profile URLs, from `author` (a string or a list). */
+  readonly authors: readonly string[];
+  readonly tags: readonly string[];
+}
+
+/**
  * The `page` prop of every layout.
  *
  * @example
@@ -66,6 +84,16 @@ export interface PageInfo {
    * 404 in the others. `[]` without `i18n`.
    */
   readonly locales: readonly string[];
+  /**
+   * The Open Graph type (decision 0924): the `type` of the page's `og` load (or frontmatter `og`), such as
+   * `"article"`; `"website"` otherwise.
+   */
+  readonly type: string;
+  /**
+   * For `type: "article"`, the article's dates, authors and tags from the same `og` value, written as
+   * `article:published_time`, `article:modified_time`, `article:author` and `article:tag`; `null` otherwise.
+   */
+  readonly article: PageArticle | null;
   /** A Markdown page's frontmatter without `imports`; `{}` for a `.whip` page. */
   readonly frontmatter: Readonly<Record<string, unknown>>;
   /** A Markdown page's headings in document order, with their ids; `[]` for a `.whip` page. */
@@ -164,8 +192,41 @@ export function pageInfo(
     url: site === null ? null : siteUrl(site, path),
     locale: locale?.locale ?? null,
     ...localesOf(locale, route),
+    ...graphOf(route?.og ?? exports.frontmatter.og),
     frontmatter: exports.frontmatter,
     headings: exports.headings,
+  };
+}
+
+/** An Open Graph type: `website`, `article`, `profile`, `video.movie` and the like. */
+const GRAPH_TYPE = /^[a-z]+(?:\.[a-z_]+)?$/;
+
+/** An ISO 8601 date and time from a `Date` or a string that parses as one; `null` otherwise. */
+function isoTime(value: unknown): string | null {
+  const time = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
+  return time === null || Number.isNaN(time.getTime()) ? null : time.toISOString();
+}
+
+const strings = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : [value]).filter((item): item is string => typeof item === "string" && item !== "");
+
+/**
+ * The Open Graph type and article details of a page's `og` value (decision 0924). Only `type: "article"` has
+ * details; anything that is not a known shape is ignored, as other loads with a meaning are.
+ */
+function graphOf(og: unknown): Pick<PageInfo, "type" | "article"> {
+  if (typeof og !== "object" || og === null || Array.isArray(og)) return { type: "website", article: null };
+  const type: unknown = Reflect.get(og, "type");
+  const graphType = typeof type === "string" && GRAPH_TYPE.test(type) ? type : "website";
+  if (graphType !== "article") return { type: graphType, article: null };
+  return {
+    type: graphType,
+    article: {
+      publishedTime: isoTime(Reflect.get(og, "publishedTime")),
+      modifiedTime: isoTime(Reflect.get(og, "modifiedTime")),
+      authors: strings(Reflect.get(og, "author")),
+      tags: strings(Reflect.get(og, "tags")),
+    },
   };
 }
 
