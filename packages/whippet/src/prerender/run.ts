@@ -46,7 +46,10 @@ export interface PrerenderPlan {
  * ```
  */
 export interface PrerenderResult {
+  /** The pages written, as paths. */
   readonly written: readonly string[];
+  /** Listed paths with a file extension, such as `/feed.xml`, written as that file (decision 0911). */
+  readonly files?: readonly string[];
   readonly errors: readonly string[];
   readonly warnings: readonly string[];
 }
@@ -84,8 +87,30 @@ export function linkTarget(href: string, from: string): string | null {
   }
   if (url.origin !== ORIGIN) return null;
   const path = url.pathname.length > 1 && url.pathname.endsWith("/") ? url.pathname.slice(0, -1) : url.pathname;
-  const last = path.slice(path.lastIndexOf("/") + 1);
-  return /\.[A-Za-z0-9]+$/.test(last) ? null : path;
+  return isFilePath(path) ? null : path;
+}
+
+/** Whether the last segment of `path` has a file extension, as `/feed.xml` does and `/docs/intro` does not. */
+function isFilePath(path: string): boolean {
+  return /\.[A-Za-z0-9]+$/.test(path.slice(path.lastIndexOf("/") + 1));
+}
+
+/**
+ * Writes the `200` answer of a listed path with a file extension, such as a feed or a JSON index from a server
+ * route, as the file of that name (decision 0911). Returns a problem, or `null` when it was written.
+ */
+async function writeRouteFile(
+  path: string,
+  segments: readonly string[],
+  response: Response,
+  outDir: string,
+): Promise<string | null> {
+  if (response.status !== 200) return `${path}: answered ${String(response.status)}; not prerendered.`;
+  const file = join(outDir, ...segments);
+  if (existsSync(file)) return `${path}: ${file} already exists in public/; remove it or leave the path out.`;
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, new Uint8Array(await response.arrayBuffer()));
+  return null;
 }
 
 /** The `href` of every `<a>` in `html`. */
@@ -116,6 +141,7 @@ export async function prerender(
   outDir: string,
 ): Promise<PrerenderResult> {
   const written: string[] = [];
+  const files: string[] = [];
   const errors: string[] = [];
   const warnings: string[] = [];
   const queue: { readonly path: string; readonly required: boolean; readonly from: string | null }[] = plan.paths.map(
@@ -133,6 +159,15 @@ export async function prerender(
     // Prerendered pages are written whole, never streamed (decision 0741).
     const response = await handle(new Request(`${ORIGIN}${path}`, { headers: { "x-whippet-prerender": "1" } }));
     const type = response.headers.get("content-type") ?? "";
+    // A listed file, such as `/feed.xml`, is written as it is, whatever its type (decision 0911). Crawled links to
+    // files are never followed, so only `routes` reach this.
+    if (required && isFilePath(path)) {
+      // `segments` ends with the `index.html` a page would get; the file is the path itself.
+      const problem = await writeRouteFile(path, segments.slice(0, -1), response, outDir);
+      if (problem === null) files.push(path);
+      else errors.push(problem);
+      continue;
+    }
     if (response.status !== 200 || !type.startsWith("text/html")) {
       const link = from === null ? "" : ` (linked from ${from})`;
       problems.push(
@@ -157,7 +192,7 @@ export async function prerender(
       queue.push({ path: target, required: false, from: path });
     }
   }
-  return { written, errors, warnings };
+  return { written, files, errors, warnings };
 }
 
 function optionsOf(value: boolean | PrerenderOptions | undefined): PrerenderOptions {
