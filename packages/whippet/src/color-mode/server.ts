@@ -65,12 +65,12 @@ export const COLOR_MODE_SCRIPT =
   'a=="class"?(c.remove(W,D),c.add(x)):h[S](a,x);' +
   "h.style.colorScheme=x;h[S](P,p);return x}" +
   "function y(p){p=h[G](P);d.querySelectorAll(Q).forEach(function(b,t){t=b[G](N);" +
-  'b[S]("aria-pressed",t?t==p:m(p)==D)})}' +
+  'b[S]("aria-pressed",M.test(t)?t==p:m(p)==D)})}' +
   'u(p);d[L]("DOMContentLoaded",y);d[L]("whippet:navigated",y);d[L](E,y);' +
   'd[L]("click",function(e,b,t){if(b=(e=e.target).closest&&e.closest(Q)){' +
   "M.test(t=b[G](N))||(t=m(h[G](P))==D?W:D);" +
   "try{l.setItem(k,t)}catch(e){}" +
-  "d.dispatchEvent(new CustomEvent(E,{detail:{preference:t,value:u(t)}}))}})})()";
+  "u(t);d.dispatchEvent(new CustomEvent(E))}})})()";
 
 const KEY = /^[\w.:-]{1,64}$/;
 

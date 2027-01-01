@@ -144,7 +144,7 @@ runs before paint already knows how to switch.
 **Proposal:** a `data-color-toggle` attribute on a plain button, handled by the 600-byte color mode script, for pages
 that need nothing else in the browser.
 
-**Done ([0925](0925-color-toggle-without-runtime.md)):** as proposed; the script is now 1,022 bytes (620 gzipped)
+**Done ([0925](0925-color-toggle-without-runtime.md)):** as proposed; the script is now 1,000 bytes (606 gzipped)
 and keeps `aria-pressed` right. The magazine's toggle is a plain button: a page without the search island went from
 about 15.5 kB to 4.1 kB gzipped (home page, static build), and from 45 kB to 12 kB uncompressed in Chromium.
 

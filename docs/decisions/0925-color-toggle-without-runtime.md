@@ -15,7 +15,9 @@ The color mode script that runs before paint already knows how to read, apply an
   script runs (before the body exists, so it needs no waiting): a click inside an element with `data-color-toggle`
   switches between light and dark, or chooses the mode the attribute names (`"light"`, `"dark"`, `"system"`, for a
   three-button switcher). It saves the choice under the same key, applies it the same way, and dispatches the same
-  `whippet:color-mode` event `setColorMode` sends, so a `colorMode` store on the page follows.
+  `whippet:color-mode` event `setColorMode` sends (without its `detail`, which the store never read: it reads
+  `<html>`), so a `colorMode` store on the page follows. A template writes a bare `data-color-toggle` as `="true"`,
+  so only the three mode names count as named.
 - **`aria-pressed` is kept right**: pressed in dark mode for a bare toggle, pressed while its mode is the preference
   for a named one; set once the document is parsed (`DOMContentLoaded`), on every `whippet:color-mode` event (its
   own click, or the runtime's `setColorMode`), and on `whippet:navigated`, after smooth navigation swapped a page in.
@@ -25,7 +27,7 @@ The color mode script that runs before paint already knows how to read, apply an
   `data-persist` (conventions), needs no template syntax, and adds nothing to pages without `colorMode`. A
   separate helper script (as toasts and shortcuts have, 0594) would be a second request on every page; the head
   script is already there and cached.
-- **Size.** The script grew from 616 to 1,022 bytes (336 to 620 gzipped), still one small cached request and under
+- **Size.** The script grew from 616 to 1,000 bytes (336 to 606 gzipped), still one small cached request and under
   1 kB, which a unit test now holds it to. It dropped its fallbacks for missing settings (the tag always carries
   them) to stay there.
 - **CSP.** Still a same-origin file with no inline code and no `eval`; `script-src 'self'` allows it.

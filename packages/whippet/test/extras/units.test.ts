@@ -443,7 +443,8 @@ function fakePage(saved: string | null, systemDark: boolean) {
     "data-w-color-attribute": "class",
     "data-w-color-default": "system",
   });
-  const toggle = { ...attributes({ "data-color-toggle": "" }), closest: () => toggle };
+  // A template writes a bare attribute as `data-color-toggle="true"`; anything but a mode name is a plain toggle.
+  const toggle = { ...attributes({ "data-color-toggle": "true" }), closest: () => toggle };
   const system = { ...attributes({ "data-color-toggle": "system" }), closest: () => system };
   const listeners = new Map<string, (event: unknown) => void>();
   const events: unknown[] = [];
@@ -500,9 +501,7 @@ describe("color mode script (decision 0925)", () => {
     expect(page.storage.get("mode")).toBe("light");
     expect(page.toggle.values.get("aria-pressed")).toBe("false");
     expect(page.system.values.get("aria-pressed")).toBe("false");
-    expect(page.events).toEqual([
-      { type: "whippet:color-mode", init: { detail: { preference: "light", value: "light" } } },
-    ]);
+    expect(page.events).toEqual([{ type: "whippet:color-mode", init: undefined }]);
     page.click(page.system);
     expect(page.storage.get("mode")).toBe("system");
     expect([...page.classes]).toEqual(["dark"]);
