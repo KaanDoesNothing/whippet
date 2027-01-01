@@ -32,3 +32,11 @@ through the package's `exports` as before.
 
 - **Drop the wildcard.** Every TypeScript importer of a component would then need `whippet types` first.
 - **Resolve a missing file to nothing in the host.** TypeScript then still applies the wildcard; tried and refused.
+
+## What it found at once
+
+The docs build runs the checker over the samples. Four imported templates that were not where they said
+(`./views/Hello.whip`, `./views/Greeting.whip` and `../tooling/Greeting.whip` twice); they moved to the paths the
+snippets show. One of them, the `render(Greeting, { nmae: "Ada" })` snippet of the check page, was meant to show an
+error that `tsc` reports, and never had: the wildcard took the import. It now carries `@ts-expect-error`, so the
+build fails if the error ever goes away.

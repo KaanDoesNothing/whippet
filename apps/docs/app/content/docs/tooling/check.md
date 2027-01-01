@@ -28,7 +28,7 @@ It exits with status 1 when it finds an error, so it can run in CI.
 
 This component takes a required `name`:
 
-::Sample(name="tooling/Greeting")
+::Sample(name="tooling/views/Greeting")
 
 This call misspells it:
 
