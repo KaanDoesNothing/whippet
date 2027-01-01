@@ -205,6 +205,8 @@ describe("generated projects check, build and serve", () => {
         const about = await get(origin, "/about");
         expect(about.status).toBe(200);
         expect(about.body).toContain("<title>About · blog</title>");
+        // @whippetHead writes the description; the layout must not write it again.
+        expect(about.body.match(/<meta name="description"/g)).toHaveLength(1);
         expect(about.body).toContain('<meta name="description" content="What this site is and how it is built.">');
         const home = await get(origin, "/");
         expect(home.body).toContain("<h1>Welcome to blog</h1>");
