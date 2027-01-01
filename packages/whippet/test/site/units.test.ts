@@ -285,6 +285,12 @@ describe("prerender helpers", () => {
     expect(await prerenderedFiles(out)(new Request("http://localhost/a?x"))).toBeNull();
     expect(await prerenderedFiles(out)(new Request("http://localhost/nope"))).toBeNull();
     expect(await prerenderedFiles(out)(new Request("http://localhost/%2e%2e/x"))).toBeNull();
+    // After a refused form post the page renders, so it can show the messages (decision 0913).
+    for (const cookie of ["whippet-form=sealed", "theme=dark; __Secure-whippet-form=sealed"]) {
+      expect(await prerenderedFiles(out)(new Request("http://localhost/a", { headers: { cookie } }))).toBeNull();
+    }
+    const other = await prerenderedFiles(out)(new Request("http://localhost/a", { headers: { cookie: "theme=dark" } }));
+    expect(other?.status).toBe(200);
   });
 
   test("a listed path with a file extension is written as that file, whatever its type (decision 0911)", async () => {

@@ -27,7 +27,33 @@ const MAX_VALUE = 3600;
 const AAD = new TextEncoder().encode("whippet-lang/form");
 const IV_BYTES = 12;
 
-const cookieName = (production: boolean) => (production ? "__Secure-whippet-form" : "whippet-form");
+/**
+ * The names of the cookie that carries a refused post's values and messages back to its form, in production and
+ * in development.
+ *
+ * @example
+ * ```ts
+ * FORM_COOKIES.production; // "__Secure-whippet-form"
+ * ```
+ */
+export const FORM_COOKIES = { production: "__Secure-whippet-form", development: "whippet-form" } as const;
+
+const cookieName = (production: boolean) => (production ? FORM_COOKIES.production : FORM_COOKIES.development);
+
+/**
+ * Whether `request` carries a refused post's values for its page. Such a request must reach the page, which shows
+ * the messages, rather than a prerendered copy that shows none (decision 0913).
+ *
+ * @example
+ * ```ts
+ * hasFormCookie(new Request("https://example.com/contact", { headers: { cookie: "whippet-form=abc" } })); // true
+ * ```
+ */
+export function hasFormCookie(request: Request): boolean {
+  return (
+    cookieValue(request, FORM_COOKIES.production) !== null || cookieValue(request, FORM_COOKIES.development) !== null
+  );
+}
 
 /**
  * A URL path as a cookie's `Path`. `URL` leaves `;` in a path as it is, and in a `Set-Cookie` header it would end
