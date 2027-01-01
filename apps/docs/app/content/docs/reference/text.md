@@ -15,7 +15,7 @@ imports:
 ## Ways to write text
 
 - After the element name on the same line: `h1 Hello`.
-- On a text line starting with a pipe: `| Hello`. Adjacent text lines are joined by one space.
+- On a text line starting with a pipe: `| Hello`. Adjacent text lines are joined by one space. A text line next to an element line gets no space: `| Write to` followed by `a(href={url}) us` renders `Write to<a …>`. Write `| Write to{" "}`, or start the text line after an element with a second space (`|  and more`), where a space belongs.
 - In a text block: an element name ending with a dot, such as `p.`, followed by indented lines.
 
 Literal HTML written in template text passes through unchanged. Values never do.

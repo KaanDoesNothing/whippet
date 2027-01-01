@@ -43,5 +43,6 @@ Only hashes a page handed out are rendered; any other name under `/_whippet/og/`
 ## Limits
 
 - SVG has no automatic line wrapping: keep texts short, or split them into several `text` elements.
+- Text uses only the glyphs of the listed fonts, with no fallback: a character they lack, such as `é` with the ASCII-only Inter subset of `examples/site`, is drawn as a box, silently. List a font that covers every language of the site (`examples/magazine` uses a Latin-1 subset of DejaVu Sans for French).
 - Rendering one image takes a few tens of milliseconds. With the default memory storage, the PNGs are kept until the server restarts.
 - `whippet build --compile` does not embed the WebAssembly renderer yet: prerender the pages that have images.
