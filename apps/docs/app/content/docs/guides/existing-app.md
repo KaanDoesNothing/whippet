@@ -8,6 +8,13 @@ imports:
 
 Whippet is an Elysia plugin first. An app that already has its own `server.ts`, routes and plugins adds pages, layouts and sessions with one `.use()`, and keeps everything else. `examples/dropin` in the repository is such an app: it mounts the pages of `examples/site`, and one test suite checks that both answer every request the same way.
 
+In your app's folder:
+
+1. Add the package. It is not on npm yet, so point at a checkout of the repository: `bun add ../whippet/packages/whippet` (see [getting started](/getting-started) for the clone).
+2. Add `bunfig.toml` and `preload.ts` from [below](#let-bun-import-whip-files), so Bun can import `.whip` files.
+3. Put a page in `app/pages/index.whip`, for example `h1 Hello`, and create the `public` folder, even if it stays empty for now.
+4. Change `server.ts` as below, with `sign-out.ts` next to it, and set `WHIPPET_SECRET` to at least 32 random bytes.
+
 ::Snippet(file="framework/existing-app.ts")
 
 ## How it works

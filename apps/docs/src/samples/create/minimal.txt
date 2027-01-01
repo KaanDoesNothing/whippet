@@ -6,6 +6,7 @@ my-app/
   .env               WHIPPET_SECRET, random, ignored by git
   .env.example
   .gitignore
+  .gitattributes     keeps LF line endings, so Git for Windows does not warn
   package.json       dev, build, start and check scripts
   tsconfig.json
   README.md
