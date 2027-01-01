@@ -4,6 +4,8 @@
  * records (decision 0761).
  */
 import { setLogTap, type LogLevel } from "../log/logger";
+import { secretKeys } from "../log/redact";
+import { setApiLogSink } from "./otel-logs";
 import { batchExporter, type BatchExporter, type BatchExporterOptions } from "./exporter";
 import { encodeLogs, exportedLog, type ExportedLog } from "./logs";
 import { collectMetrics, setMetricsEnabled } from "./metrics";
@@ -155,6 +157,14 @@ export function startTelemetry(
         logExporter.add(exportedLog(record, activeSpan()?.context));
       },
     });
+    // Records emitted through `@opentelemetry/api` (decision 0858); only reached while the bridge is registered.
+    setApiLogSink({
+      level: options.logLevel ?? "info",
+      isSecret: secretKeys(options.redact ?? []),
+      write: (item) => {
+        logExporter.add(item);
+      },
+    });
   }
   const toConsole = config?.exporter === "console";
   setPipeline({
@@ -222,7 +232,10 @@ export function startTelemetry(
       // Everything up to the first `await` runs before a setup started right after this one (a reloaded plugin).
       setPipeline(null);
       setMetricsEnabled(false);
-      if (logs !== null) setLogTap(null);
+      if (logs !== null) {
+        setLogTap(null);
+        setApiLogSink(null);
+      }
       restoreFetch();
       if (otelApi !== null) bridgeReleased = otelApi.then((unregister) => unregister?.());
       await Promise.all([bridgeReleased, spans?.shutdown(), metrics?.shutdown(), logs?.shutdown()]);

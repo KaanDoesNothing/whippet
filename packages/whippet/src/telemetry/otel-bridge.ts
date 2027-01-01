@@ -8,6 +8,7 @@
  * context holding an API span makes that span Whippet's current one.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
+import { formatBaggage, parseBaggage, type BaggageMember } from "./baggage";
 import { formatTraceparent, parseTraceparent, parseTracestate, type SpanContext } from "./context";
 import {
   activeSpan,
@@ -22,7 +23,7 @@ import {
 } from "./tracer";
 import type {
   OtelApi,
-  OtelAttributes,
+  OtelBaggage,
   OtelContext,
   OtelContextManager,
   OtelException,
@@ -54,6 +55,29 @@ export interface OtelBridge {
   readonly provider: OtelTracerProvider;
   readonly contextManager: OtelContextManager;
   readonly propagator: OtelPropagator;
+  /** Whippet's span context of the span in `context` (the active one by default), for log records. */
+  spanContextOf(context?: OtelContext): SpanContext | undefined;
+  /** Starts a request's flow with the baggage of its `baggage` header, or none (decision 0857). */
+  enterRequest(headers: Pick<Headers, "get">): void;
+  /** Sets `baggage` on outgoing headers from the active context, unless the caller set it. */
+  injectBaggage(headers: Headers): void;
+  /** Runs `fn` and puts the flow's API context back after, as `isolated` of the tracer does for its span. */
+  isolated<T>(fn: () => T): T;
+}
+
+/**
+ * The entries of the API's baggage as Whippet's.
+ *
+ * @example
+ * ```ts
+ * membersOf(propagation.getActiveBaggage()); // [{ key: "tenant", value: "acme" }]
+ * ```
+ */
+export function membersOf(baggage: OtelBaggage | undefined): BaggageMember[] {
+  return (baggage?.getAllEntries() ?? []).map(([key, entry]) => {
+    const metadata = entry.metadata?.toString() ?? "";
+    return metadata === "" ? { key, value: entry.value } : { key, value: entry.value, metadata };
+  });
 }
 
 /**
@@ -94,7 +118,7 @@ function valueOf(value: unknown): AttributeValue | undefined {
  * attributesOf({ a: 1, b: undefined, c: ["x", null] }); // { a: 1, c: ["x"] }
  * ```
  */
-export function attributesOf(attributes: OtelAttributes | undefined): Attributes {
+export function attributesOf(attributes: Readonly<Record<string, unknown>> | undefined): Attributes {
   const out: Attributes = {};
   for (const [key, value] of Object.entries(attributes ?? {})) {
     const checked = valueOf(value);
@@ -363,15 +387,38 @@ export function createBridge(api: OtelApi): OtelBridge {
     },
   };
 
+  /** The API's baggage of Whippet's entries (`Object.fromEntries`, so a `__proto__` key stays an entry). */
+  const apiBaggage = (members: readonly BaggageMember[]): OtelBaggage =>
+    api.propagation.createBaggage(
+      Object.fromEntries(
+        members.map((member) => [
+          member.key,
+          member.metadata === undefined
+            ? { value: member.value }
+            : { value: member.value, metadata: api.baggageEntryMetadataFromString(member.metadata) },
+        ]),
+      ),
+    );
+
+  /** `context` with the baggage of a header value; unchanged when it has no valid entry. */
+  function withBaggage(context: OtelContext, header: string | undefined | null): OtelContext {
+    const members = parseBaggage(header);
+    return members.length === 0 ? context : api.propagation.setBaggage(context, apiBaggage(members));
+  }
+
+  // The W3C trace context and baggage propagators in one, as the SDK's default composite propagator.
   const propagator: OtelPropagator = {
     inject(context, carrier, setter) {
       if (context.getValue(SUPPRESS_KEY) === true) return;
+      const baggage = formatBaggage(membersOf(api.propagation.getBaggage(context)));
+      if (baggage !== null) setter.set(carrier, "baggage", baggage);
       const span = whippetOf(context.getValue(SPAN_KEY));
       if (span === undefined) return;
       setter.set(carrier, "traceparent", formatTraceparent(span.context));
       if (span.context.traceState !== null) setter.set(carrier, "tracestate", span.context.traceState);
     },
-    extract(context, carrier, getter) {
+    extract(given, carrier, getter) {
+      const context = withBaggage(given, headerOf(getter.get(carrier, "baggage")));
       const parent = parseTraceparent(headerOf(getter.get(carrier, "traceparent")));
       if (parent === null) return context;
       const state = parseTracestate(headerOf(getter.get(carrier, "tracestate")));
@@ -384,10 +431,38 @@ export function createBridge(api: OtelApi): OtelBridge {
       };
       return context.setValue(SPAN_KEY, api.trace.wrapSpanContext(remote));
     },
-    fields: () => ["traceparent", "tracestate"],
+    fields: () => ["traceparent", "tracestate", "baggage"],
   };
 
-  return { provider, contextManager, propagator };
+  return {
+    provider,
+    contextManager,
+    propagator,
+    spanContextOf(context) {
+      return whippetOf((context ?? contextManager.active()).getValue(SPAN_KEY))?.context;
+    },
+    enterRequest(headers) {
+      // Always entered, also without baggage: a flow reused from an earlier request must not keep its baggage.
+      const context = withBaggage(api.ROOT_CONTEXT, headers.get("baggage"));
+      contexts.enterWith(context === api.ROOT_CONTEXT ? undefined : context);
+    },
+    injectBaggage(headers) {
+      if (headers.has("baggage")) return;
+      const context = contextManager.active();
+      if (context.getValue(SUPPRESS_KEY) === true) return;
+      const baggage = formatBaggage(membersOf(api.propagation.getBaggage(context)));
+      if (baggage !== null) headers.set("baggage", baggage);
+    },
+    isolated(fn) {
+      // Bun's `run` does not undo an `enterWith` made inside it (see `isolated` in tracer.ts).
+      const saved = contexts.getStore();
+      try {
+        return fn();
+      } finally {
+        contexts.enterWith(saved);
+      }
+    },
+  };
 }
 
 /** A Whippet span that records nothing and carries `context`, standing in for a span Whippet did not make. */

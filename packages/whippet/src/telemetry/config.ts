@@ -57,7 +57,8 @@ export interface TelemetryOptions {
   readonly logs?: boolean;
   /**
    * Records spans made with `@opentelemetry/api` (libraries, instrumentations, the app's own) in Whippet's traces,
-   * as children of the current request's span. Needs `@opentelemetry/api` installed. Default off (decision 0830).
+   * as children of the current request's span; its metrics and logs with Whippet's own; and propagates W3C baggage.
+   * Needs `@opentelemetry/api` installed. Default off (decisions 0830, 0855, 0857 and 0858).
    */
   readonly otelApi?: boolean;
 }
