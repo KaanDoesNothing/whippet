@@ -32,7 +32,8 @@ curl -X DELETE localhost:3000/api/posts/7
 - **Create** `POST /api/posts` takes a JSON object with writable fields only, validated by the model's schema, adds what `assign(ctx)` returns (such as the author), and answers `201` with the row and a `Location` header.
 - **Update** `PATCH /api/posts/:id` takes some writable fields. Defaults are not applied, so a field you leave out keeps its value.
 - **Delete** `DELETE /api/posts/:id` answers `204`.
-- Each request checks the policy action of the same name: `posts.list`, `posts.show`, `posts.create`, `posts.update`, `posts.delete`. Show, update and delete pass the row; a row the user may not `show` is answered `404`, as if it did not exist. A list leaves out rows the user may not `show`.
+- Each request checks the policy action of the same name: `posts.list`, `posts.show`, `posts.create`, `posts.update`, `posts.delete`. Show and delete pass the row; a row the user may not `show` is answered `404`, as if it did not exist. A list leaves out rows the user may not `show`.
+- Create passes the row it would insert: the body with what `assign` adds. Update passes the row, then the row as it would be after the change, and both must pass, so a client cannot move a row where it may not write, such as into another team's project.
 - Sessions and [API tokens](/guides/api-tokens) both work. A token also needs the scope, such as `posts.list`, listed in `apiTokens.scopes`.
 - A file in `app/api` at the same path, such as `app/api/posts/[id].ts`, replaces that path's generated endpoints. The DevTools Routes tab lists blueprint paths as `(blueprint posts)`.
 - To keep the list on screen current, pair the API with a [live query](/guides/live-queries).

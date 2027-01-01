@@ -167,10 +167,13 @@ async function show(plan: BlueprintPlan, { ctx, request, params }: BlueprintInpu
 }
 
 async function create(plan: BlueprintPlan, { ctx, request, body }: BlueprintInput): Promise<Response> {
-  if (!allowed(ctx, plan, "create")) return refused(ctx);
+  // A guest learns nothing about the body; a user's rule then sees the row it would create (decision 0872).
+  if (currentUser(ctx) === null) return refused(ctx);
   const read = readBody(plan, plan.create, request, body, true);
   if (!read.ok) return read.response;
-  const row = await plan.table.insert({ ...read.value, ...plan.assign(ctx) });
+  const values = { ...read.value, ...plan.assign(ctx) };
+  if (!allowed(ctx, plan, "create", values)) return refused(ctx);
+  const row = await plan.table.insert(values);
   const id = String(row[plan.model.primaryKey]);
   return json(201, pick(row, plan.fields), { location: `${plan.path}/${encodeURIComponent(id)}` });
 }
@@ -183,6 +186,9 @@ async function update(plan: BlueprintPlan, { ctx, request, params, body }: Bluep
   if (!allowed(ctx, plan, "update", row)) return refused(ctx);
   const read = readBody(plan, plan.update, request, body, false);
   if (!read.ok) return read.response;
+  // The row as it would be after the change must pass too, so a patch cannot move it where the user may not
+  // write, such as another team's project (decision 0872).
+  if (!allowed(ctx, plan, "update", { ...row, ...read.value })) return refused(ctx);
   const updated = await plan.table.update(row[plan.model.primaryKey], read.value);
   return updated === null ? notFoundResponse() : json(200, pick(updated, plan.fields));
 }
