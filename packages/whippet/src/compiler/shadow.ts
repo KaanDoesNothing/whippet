@@ -7,7 +7,8 @@
  * `t` when the file has `@server` or `@route`; the caller resolves those imports and `.whip` imports.
  */
 import type { File } from "./ast";
-import { bindableProps, REST_KEY, rendersRest } from "./props";
+import { bindableProps, REST_KEY, renderedSlots, rendersRest } from "./props";
+import { slotsType } from "./shadow/declaration";
 import { createEmitter, emit, emitSource, type MappingRole, type ShadowMapping } from "./shadow/emitter";
 import { mapShadowOffset, mapShadowRange, type MappedRange } from "./shadow/map";
 import { emitNodes, localComponents, usesMotion } from "./shadow/markup";
@@ -65,7 +66,10 @@ declare function $$content(value: $$Content | null | undefined): void;
 type $$IsPart<C, P> = C extends { readonly parts?: () => infer M } ? (unknown extends M ? unknown : "@rest" extends keyof M ? unknown : P extends M[keyof M] ? unknown : never) : unknown;
 declare function $$part<C, P>(parent: C, part: P & $$IsPart<C, P>): void;
 declare function $$props<P>(component: $$Component<P>, props: NoInfer<P>): void;
-declare function $$local<P>(render: (props: P) => Promise<void>): $$Component<P>;
+declare function $$local<P, S extends string = never>(render: (props: P) => Promise<void>, slots: readonly S[]): $$Component<P> & { readonly $$slots?: (name: S) => void };
+type $$SlotOf<C> = C extends { readonly $$slots?: (name: infer S) => void } ? S : string;
+type $$Collects<P, C> = P extends { readonly parts?: () => infer M } ? (unknown extends M ? false : C extends M[keyof M] ? true : false) : false;
+declare function $$slot<C, P = unknown>(component: C, name: $$Collects<P, C> extends true ? string : $$SlotOf<C>, parent?: P): void;
 declare function $$never(value: never): void;
 declare function $$awaited<T>(value: T): T extends $$Deferred<infer U> ? U : Awaited<T>;
 declare function $$caught(): unknown;
@@ -178,13 +182,20 @@ export function shadow(file: File, source: string, options: ShadowOptions): Shad
   }
   // A live component is marked, so a live component that renders it fails `$$notLive` (WHIP5004).
   const component = parts === undefined ? "$$Component<$$Props>" : "$$Component<$$Props, $$Parts>";
-  const type = e.live ? `${component} & { readonly live: object }` : component;
+  // The slot names it renders, so a caller's `@slot` is checked against them (WHIP3003, decision 0851).
+  const slotted = `${component} & ${slotsType(file.body)}`;
+  const type = e.live ? `${slotted} & { readonly live: object }` : slotted;
   emit(e, `;\ndeclare const $$default: ${type};\nexport default $$default;\n`);
 
   for (const node of localComponents(file.body)) {
     emitLocalHead(e, node);
     emitNodes(e, node.children);
-    emit(e, "});\n");
+    emit(
+      e,
+      `}, [${renderedSlots(node.children)
+        .map((name) => JSON.stringify(name))
+        .join(", ")}]);\n`,
+    );
   }
 
   emitRoute(e, file);

@@ -132,7 +132,7 @@ describe("declaration", () => {
         "declare const $$default: $$Component<{",
         "  readonly user: User;",
         "  readonly title?: string;",
-        "}>;",
+        "}> & { readonly $$slots?: (name: never) => void };",
         "export default $$default;",
         "",
       ].join("\n"),
@@ -140,7 +140,9 @@ describe("declaration", () => {
   });
 
   test("a component without props takes none", () => {
-    expect(of("p Hi")).toContain("declare const $$default: $$Component<Record<string, never>>;");
+    expect(of("p Hi")).toContain(
+      "declare const $$default: $$Component<Record<string, never>> & { readonly $$slots?: (name: never) => void };",
+    );
   });
 
   test("imports keep a semicolon they already have", () => {

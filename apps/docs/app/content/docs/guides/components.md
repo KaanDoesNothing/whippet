@@ -24,7 +24,7 @@ It renders:
 ### Default content and slots
 
 - `@children` writes the lines indented below the call.
-- `@slot name` inside the call gives named content, and `@render name` writes it in the component. A slot the component does not render is [WHIP3003](/errors/whip3003).
+- `@slot name` inside the call gives named content, and `@render name` writes it in the component. `whippet check` and the editor report a slot the component does not render as [WHIP3003](/errors/whip3003), with the closest name it does.
 - Content is rendered by the caller's file, so it sees the caller's variables, and its styles are the caller's.
 - A slot that was not given renders nothing.
 
