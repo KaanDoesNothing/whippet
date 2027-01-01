@@ -7,6 +7,9 @@
  * with a line break before its closing token, so a trailing `//` comment cannot swallow it.
  *
  * Since live components (decision 0171) it also hands out the syntax tree of a piece, for scope analysis.
+ *
+ * The import stays static: the package is ES-only, and Node before 22.12 (the VS Code server) cannot `require` it.
+ * `whippet build` makes it lazy in the server bundle instead (`lazyParserPlugin`, decision 0880).
  */
 import { parseSync, visitorKeys } from "oxc-parser";
 import type { Program } from "oxc-parser";

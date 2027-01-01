@@ -60,7 +60,8 @@ shouldAddHelpers: false, supportsResponseStreaming: true }`. Vercel's docs only 
   the files (`socket.ts` routes), from a scan of the app's sources for disk factories (`diskUploads`,
   `defineDatabase`, `sqliteSessionStore`, `sqliteBackend`, `fsDriver`, `sqliteDriver`, except `:memory:`
   databases), and from the bundle (runtime imports of `oxc-parser`, `typescript`, `prettier`, which the function
-  cannot load without `node_modules`).
+  cannot load without `node_modules`). That last check was a text search that only warned; [0880](0880-server-bundle-starts-without-node-modules.md)
+  replaced it with a build failure that names the package and its import chain.
 
 - **`.vercel/` is generated.** It holds placeholder copies of the templates, so `whippet check`, the auto-import
   scan and the project file lists skip it like `dist/` and `.whippet/`; `.gitignore` and ESLint ignore it too.

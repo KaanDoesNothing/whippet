@@ -177,7 +177,6 @@ describe("checks", () => {
     config: {},
     files: [],
     sources: new Map(),
-    bundle: "",
     ...over,
   });
   const texts = (over: Partial<ProjectFacts>): string[] =>
@@ -245,15 +244,9 @@ describe("checks", () => {
     ]);
   });
 
-  test("uploads without storage, and packages imported at runtime", () => {
+  test("uploads without storage", () => {
     expect(texts({ config: { uploads: {} } }).join("\n")).toContain("data/uploads");
     expect(texts({ config: { uploads: { storage: {} } } }).join("\n")).not.toContain("data/uploads");
-    expect(texts({ bundle: 'const m = await import("oxc-parser");' }).join("\n")).toContain(
-      "imports oxc-parser at runtime",
-    );
-    expect(texts({ bundle: 'import x from"/abs/node_modules/oxc-parser/index.js"' }).join("\n")).toContain(
-      "imports oxc-parser",
-    );
   });
 
   test("facts are read from the project", () => {
@@ -263,11 +256,10 @@ describe("checks", () => {
       "app/pages/index.whip": "p Hi",
       "app/node_modules/x/index.js": "ignored",
     });
-    const read = projectFacts(root, { jobs: true }, join(root, "missing.js"));
+    const read = projectFacts(root, { jobs: true });
     expect(read.files.toSorted()).toEqual(["app/api/socket.ts", "app/pages/index.whip"]);
     expect([...read.sources.keys()].toSorted()).toEqual(["app/api/socket.ts", "whippet.config.ts"]);
-    expect(read.bundle).toBe("");
-    expect(projectFacts(root, null, join(root, "whippet.config.ts")).config).toEqual({});
+    expect(projectFacts(root, null).config).toEqual({});
   });
 });
 
@@ -575,6 +567,21 @@ process.exit(0);
     expect(errors[1]).toContain("scheduledTasks");
     expect(existsSync(join(root, ".vercel"))).toBe(false);
     expect(existsSync(join(other, ".vercel"))).toBe(false);
+  }, 60_000);
+
+  test("a package the function would import at startup fails the build, naming it and its import chain", async () => {
+    // prettier is left out of the bundle, and a function has no node_modules to find it in (decision 0880).
+    const root = project({
+      ...SITE,
+      "app/tasks/pretty.ts": 'import { format } from "prettier";\nexport default { run: () => format("a", {}) };\n',
+    });
+    const errors: string[] = [];
+    const error = (text: string) => void errors.push(text);
+    expect(await runVercelBuild({ root, framework: FAKE_FRAMEWORK, log: () => undefined, error })).toBe(1);
+    expect(errors[0]).toContain("imports packages a Vercel function cannot load");
+    expect(errors[1]).toBe("  prettier, imported by .whippet/build/server.ts -> app/tasks/pretty.ts");
+    expect(errors.at(-1)).toBe("whippet build: failed; .vercel/output/ was not changed.");
+    expect(existsSync(join(root, ".vercel"))).toBe(false);
   }, 60_000);
 
   test("a failure while writing the output reports it and exits with 1", async () => {

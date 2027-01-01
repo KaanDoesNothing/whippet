@@ -31,6 +31,8 @@ declare module "*.md" {
   export default component;
   export const frontmatter: Readonly<Record<string, unknown>>;
   export const headings: readonly { readonly depth: number; readonly text: string; readonly id: string }[];
+  /** Words of prose, not counting code blocks (decision 0880). */
+  export const words: number;
 }
 
 /**

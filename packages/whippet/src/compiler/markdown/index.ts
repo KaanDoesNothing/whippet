@@ -71,7 +71,7 @@ export interface MarkdownResult {
 
 /**
  * Compiles one `.md` file to a component module whose default export renders the page and whose named
- * exports are `frontmatter` and `headings`.
+ * exports are `frontmatter`, `headings` and `words`.
  *
  * @example
  * ```ts
@@ -119,6 +119,7 @@ export function compileMarkdown(source: string, options: MarkdownOptions): Markd
     imports,
     frontmatter,
     headings: rendered.headings,
+    words: result.words,
     parts: rendered.parts,
   });
   return { code, ...result };

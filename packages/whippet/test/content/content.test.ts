@@ -3,8 +3,11 @@
  * and loading from disk.
  */
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { t } from "elysia";
+import { recordBuiltModules } from "../../src/built-modules";
 import { compileMarkdown } from "../../src/compiler/markdown";
 import {
   collection,
@@ -222,6 +225,42 @@ describe("loadCollection", () => {
   test("a name must stay inside the content directory", async () => {
     await expect(loadCollection(FIXTURES, "../fixtures")).rejects.toThrow(TypeError);
     await expect(loadCollection(FIXTURES, join(FIXTURES, "blog"))).rejects.toThrow(TypeError);
+  });
+
+  test("in a built app, entries come from the bundled modules without compiling (decision 0880)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "whippet-built-content-"));
+    try {
+      // Neither file compiles: a built server must not try, since it may have no compiler parser to load.
+      const broken = await Bun.file(join(FIXTURES, "broken", "bad.md")).text();
+      await Bun.write(join(dir, "posts", "a.md"), broken);
+      await Bun.write(join(dir, "posts", "b.md"), broken);
+      recordBuiltModules(
+        new Map([
+          [
+            join(dir, "posts", "a.md"),
+            { frontmatter: { title: "A" }, headings: [{ depth: 1, text: "A", id: "a" }], words: 450 },
+          ],
+          // A module without the metadata exports (an older build) is compiled as in development.
+          [join(dir, "posts", "b.md"), { frontmatter: { title: "B" } }],
+        ]),
+      );
+      const error: unknown = await loadCollection(dir, "posts").catch((caught: unknown) => caught);
+      expect(error instanceof CollectionError ? error.issues.map((issue) => issue.file) : error).toEqual([
+        "posts/b.md",
+      ]);
+      const [entry] = await loadCollection(dir, "posts", { pattern: "a.md" });
+      expect(entry?.data).toEqual({ title: "A" });
+      expect(entry?.headings).toEqual([{ depth: 1, text: "A", id: "a" }]);
+      expect(entry?.readingTime).toBe(3);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a compiled page exports its word count", () => {
+    const { code, words } = compileMarkdown("# Hi\n\nOne two three.\n", { filename: "hi.md", id: "hi" });
+    expect(words).toBe(4);
+    expect(code).toContain("export const words: number = 4;");
   });
 
   test("load() imports the file through the Bun plugin's .md loader", async () => {

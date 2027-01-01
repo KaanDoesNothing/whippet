@@ -90,6 +90,8 @@ The build prints a warning for each feature that cannot run in a function, and s
 | Live updates (`realtime`) | Streams end at the maximum duration; a memory broker reaches one instance. | `realtime: { broker: "redis" }` |
 | `scheduledTasks` | Run by Vercel Cron Jobs, not timers. | Set `CRON_SECRET` |
 
+The function holds the whole build but no `node_modules`. A package the server bundle would import as it starts, such as a library the build leaves out of the bundle (`typescript`, `prettier`) imported by a server route, would stop it before it answers anything, so the build fails instead, naming the package and the chain of imports that reaches it. Import such a package with `await import(...)` where it is used, or leave it out of the server. Content collections need nothing of the kind: their Markdown is compiled by the build, and the function reads it from the bundle.
+
 ### Health checks
 
 With `health: true` in the config, `GET /_whippet/health` answers `200` with `{ "status": "ok", "buildId": "…", "uptime": 12.5 }` and `Cache-Control: no-store`. It runs before sessions, middleware and routing, so it sets no cookie and stays cheap. `buildId` is the same on every instance started from one build, which tells you which build an instance runs. It is off by default because it shows the build id and uptime to anyone. The path follows the config's `path`.
@@ -157,6 +159,7 @@ The build takes these flags and config keys:
 - No Docker image is built: the generated `Dockerfile` is parsed and checked (pinned images, only `dist/` in the final stage, non-root user, no secret in a layer), and the final stage's command and health check are run locally on a build copied to an empty folder.
 - Graceful shutdown is tested in process, with a slow request that finishes and a stuck one that is closed after the timeout. Signals sent to a real container are not tested.
 - The Vercel output of `examples/site` is imported the way Vercel's launcher imports it, on Windows and in Linux containers with Bun 1.4 and 1.3 and a read-only disk: pages, a form post, health checks, a refused cron request and a streamed page answer. Its `config.json` passes the route checks of Vercel's `@vercel/routing-utils`.
+- The function of each `create-whippet` template (minimal, content, app) is copied to a folder without `node_modules` and imported there with `bun --no-install`: its pages answer, including the content template's blog pages and a page with a query string.
 
 ### Gaps
 
