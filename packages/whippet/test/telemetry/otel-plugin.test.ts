@@ -13,7 +13,8 @@ import type { Context } from "../../src/index";
 import { telemetryConfig } from "../../src/telemetry/config";
 import { registeredGlobals } from "../../src/telemetry/otel-register";
 import { flushTelemetry, startTelemetry, stopTelemetry } from "../../src/telemetry/runtime";
-import { resetMetrics } from "../../src/telemetry/metrics";
+import { collectMetrics, resetMetrics } from "../../src/telemetry/metrics";
+import { prometheusText } from "../../src/telemetry/prometheus";
 
 const root = mkdtempSync(join(import.meta.dir, ".project-"));
 const emptyContext = (): Context => Object.create(null) as Context;
@@ -40,11 +41,27 @@ const bodies: unknown[] = [];
 const collector = Bun.serve({
   port: 0,
   async fetch(request) {
+    // What a downstream service received as baggage (decision 0857).
+    if (new URL(request.url).pathname === "/echo") return new Response(request.headers.get("baggage") ?? "none");
     if (new URL(request.url).pathname === "/v1/traces") bodies.push(await request.json());
     else await request.arrayBuffer();
     return Response.json({});
   },
 });
+
+// A library's meter, taken when the request runs (the API has no proxy meter provider), and the request's baggage
+// read and passed on by `fetch` (decisions 0855 and 0857).
+file(
+  "app/api/metered.ts",
+  `import { metrics, propagation } from "@opentelemetry/api";
+export const GET = async () => {
+  metrics.getMeter("shop-lib", "2.0.0").createCounter("carts.priced", { unit: "{cart}" }).add(1, { "app.plan": "pro" });
+  const tenant = propagation.getActiveBaggage()?.getEntry("tenant")?.value ?? "none";
+  const downstream = await fetch(${JSON.stringify(`${collector.url.origin}/echo`)});
+  return tenant + " " + (await downstream.text());
+};
+`,
+);
 
 // The tracer is taken when the module loads, before the bridge registers: the API's proxy tracer must follow.
 file(
@@ -133,6 +150,20 @@ describe("telemetry.otelApi", () => {
     expect(at?.spanId).toBe(server?.spanId ?? "");
   });
 
+  test("a server route's API metrics reach Prometheus, and the request's baggage goes on to fetch", async () => {
+    const response = await app.handle(
+      new Request("http://localhost/api/metered", { headers: { baggage: "tenant=acme%20corp,user.id=42" } }),
+    );
+    expect(await response.json()).toBe("acme corp tenant=acme%20corp,user.id=42");
+    const text = prometheusText([{ labels: {}, metrics: await collectMetrics() }]);
+    expect(text).toContain(
+      'carts_priced_total{app_plan="pro",otel_scope_name="shop-lib",otel_scope_version="2.0.0"} 1',
+    );
+    // Baggage is never copied into span attributes.
+    const spans = (await exported()).flatMap((scope) => scope.spans);
+    expect(JSON.stringify(spans)).not.toContain("acme");
+  });
+
   test("with the option off, @opentelemetry/api is never imported", async () => {
     const runtime = join(import.meta.dir, "../../src/telemetry/runtime.ts").replaceAll("\\", "/");
     const config = join(import.meta.dir, "../../src/telemetry/config.ts").replaceAll("\\", "/");
@@ -146,7 +177,7 @@ describe("telemetry.otelApi", () => {
       await withSpan("work", {}, () => undefined);
       await flushTelemetry();
       const loaded = Object.keys(require.cache).filter((key) => key.includes("@opentelemetry")).length;
-      const registered = globalThis[Symbol.for("opentelemetry.js.api.1")] !== undefined;
+      const registered = globalThis[Symbol.for("opentelemetry.js.api.1")]?.metrics !== undefined;
       await stopTelemetry();
       console.log(JSON.stringify({ loaded, registered }));
     `;
@@ -173,7 +204,7 @@ describe("telemetry.otelApi", () => {
     startTelemetry(config, options);
     await flushTelemetry();
     expect(warnings).toEqual([]);
-    expect(registeredGlobals()).toEqual(["trace", "context", "propagation"]);
+    expect(registeredGlobals()).toEqual(["trace", "context", "propagation", "metrics", "logs"]);
     const span = kept.startSpan("after restart");
     expect(span.isRecording()).toBe(true);
     span.end();

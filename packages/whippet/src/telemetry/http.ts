@@ -6,6 +6,7 @@
  * same duration metric (decision 0762).
  */
 import { requestId } from "../log/index";
+import { baggageIn } from "./baggage";
 import { extractContext, traceIdOf } from "./context";
 import { DURATION_BUCKETS, histogram, metricsGeneration, metricsOn, upDownCounter } from "./metrics";
 import { knownMethod } from "./outgoing";
@@ -71,6 +72,7 @@ export function requestStarted(request: Request): void {
   const span = serverSpan(request, method, method, start);
   // Also when the span is undefined: clears a span an earlier request left on this flow.
   enterSpan(span);
+  baggageIn(request.headers);
   const counted = metricsOn();
   const generation = metricsGeneration();
   const record: Open = { span, start, method, counted, generation, status: null };

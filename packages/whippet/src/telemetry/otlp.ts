@@ -125,19 +125,24 @@ export function encodeSpans(spans: readonly FinishedSpan[], resource: Attributes
 }
 
 /**
- * Spans grouped by instrumentation scope, Whippet's own first: a library tracing through `@opentelemetry/api` keeps
- * its name and version (decision 0831).
+ * Spans, metrics or log records grouped by instrumentation scope, Whippet's own first: a library recording through
+ * `@opentelemetry/api` keeps its name and version (decisions 0831 and 0855).
+ *
+ * @example
+ * ```ts
+ * byScope(spans).map(([scope, scoped]) => ({ scope, spans: scoped }));
+ * ```
  */
-function byScope(spans: readonly FinishedSpan[]): [SpanScope, FinishedSpan[]][] {
-  const groups = new Map<string, [SpanScope, FinishedSpan[]]>([["", [SCOPE, []]]]);
-  for (const span of spans) {
-    const key = span.scope === undefined ? "" : `${span.scope.name}\n${span.scope.version ?? ""}`;
+export function byScope<T extends { readonly scope?: SpanScope | undefined }>(items: readonly T[]): [SpanScope, T[]][] {
+  const groups = new Map<string, [SpanScope, T[]]>([["", [SCOPE, []]]]);
+  for (const item of items) {
+    const key = item.scope === undefined ? "" : `${item.scope.name}\n${item.scope.version ?? ""}`;
     let group = groups.get(key);
     if (group === undefined) {
-      group = [span.scope ?? SCOPE, []];
+      group = [item.scope ?? SCOPE, []];
       groups.set(key, group);
     }
-    group[1].push(span);
+    group[1].push(item);
   }
   return [...groups.values()].filter(([, scoped]) => scoped.length > 0);
 }
@@ -210,7 +215,10 @@ export function encodeMetrics(metrics: readonly MetricSnapshot[], resource: Attr
     resourceMetrics: [
       {
         resource: resourceOf(resource),
-        scopeMetrics: [{ scope: SCOPE, metrics: metrics.map((metric) => metricOf(metric, time)) }],
+        scopeMetrics: byScope(metrics).map(([scope, scoped]) => ({
+          scope,
+          metrics: scoped.map((metric) => metricOf(metric, time)),
+        })),
       },
     ],
   };

@@ -78,17 +78,17 @@ describe("the option", () => {
 });
 
 describe("registration", () => {
-  test("registers all three globals", () => {
+  test("registers all five globals", () => {
     expect(warnings).toEqual([]);
-    expect(registeredGlobals()).toEqual(["trace", "context", "propagation"]);
-    expect(propagation.fields()).toEqual(["traceparent", "tracestate"]);
+    expect(registeredGlobals()).toEqual(["trace", "context", "propagation", "metrics", "logs"]);
+    expect(propagation.fields()).toEqual(["traceparent", "tracestate", "baggage"]);
   });
 
   test("an SDK registered first: a warning, nothing taken over", async () => {
     // The bridge is registered now, which is what an SDK's registration looks like to a second one.
     const second = await registerOtelApi({ warn: (message) => void warnings.push(message) });
     expect(second).toBeNull();
-    expect(warnings[0]).toContain("already registered the global trace, context, propagation");
+    expect(warnings[0]).toContain("already registered the global trace, context, propagation, metrics, logs");
     expect(warnings[0]).toStartWith("whippet: telemetry.otelApi:");
   });
 
@@ -479,9 +479,9 @@ describe("helpers", () => {
   });
 
   test("attributesOf drops what OTLP cannot carry", () => {
-    expect(
-      attributesOf({ a: 1, b: undefined, c: [null, undefined], d: [true, null], e: [1, 2], f: { x: 1 } as never }),
-    ).toEqual({ a: 1, c: [], d: [true], e: [1, 2] });
+    expect(attributesOf({ a: 1, b: undefined, c: [null, undefined], d: [true, null], e: [1, 2], f: { x: 1 } })).toEqual(
+      { a: 1, c: [], d: [true], e: [1, 2] },
+    );
     expect(attributesOf(undefined)).toEqual({});
   });
 });

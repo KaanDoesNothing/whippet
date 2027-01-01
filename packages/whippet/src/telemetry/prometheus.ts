@@ -23,12 +23,56 @@ export interface MetricGroup {
   readonly metrics: readonly MetricSnapshot[];
 }
 
+// The unit table of the OpenTelemetry Prometheus compatibility specification; `PER_UNITS` for the part after `/`.
 const UNITS: Readonly<Record<string, string>> = {
+  d: "days",
+  h: "hours",
+  min: "minutes",
   s: "seconds",
   ms: "milliseconds",
+  us: "microseconds",
+  ns: "nanoseconds",
   By: "bytes",
+  KiBy: "kibibytes",
+  MiBy: "mebibytes",
+  GiBy: "gibibytes",
+  TiBy: "tibibytes",
+  KBy: "kilobytes",
+  MBy: "megabytes",
+  GBy: "gigabytes",
+  TBy: "terabytes",
+  m: "meters",
+  V: "volts",
+  A: "amperes",
+  J: "joules",
+  W: "watts",
+  g: "grams",
+  Cel: "celsius",
+  Hz: "hertz",
   "%": "percent",
 };
+const PER_UNITS: Readonly<Record<string, string>> = {
+  s: "second",
+  m: "minute",
+  min: "minute",
+  h: "hour",
+  d: "day",
+  w: "week",
+  mo: "month",
+  y: "year",
+};
+
+const sanitize = (text: string): string => text.replace(/[^a-zA-Z0-9_:]/g, "_").replace(/_+/g, "_");
+
+/** The suffix of a UCUM unit: annotations in braces dropped, known units spelt out, `a/b` as `a_per_b`. */
+function unitSuffix(unit: string, kind: MetricSnapshot["kind"]): string {
+  const plain = unit.replace(/\{[^}]*\}/g, "").trim();
+  if (plain === "1") return kind === "gauge" ? "ratio" : "";
+  const slash = plain.indexOf("/");
+  const [main, per] = slash < 0 ? [plain, ""] : [plain.slice(0, slash), plain.slice(slash + 1)];
+  const parts = [UNITS[main] ?? main, per === "" ? "" : `per_${PER_UNITS[per] ?? UNITS[per] ?? per}`];
+  return sanitize(parts.filter((part) => part !== "").join("_")).replace(/^_|_$/g, "");
+}
 
 /**
  * The Prometheus name of an OpenTelemetry metric.
@@ -37,13 +81,14 @@ const UNITS: Readonly<Record<string, string>> = {
  * ```ts
  * metricName("http.server.request.duration", "s", "histogram"); // "http_server_request_duration_seconds"
  * metricName("whippet.jobs.processed", "{job}", "counter"); // "whippet_jobs_processed_total"
+ * metricName("net.throughput", "By/s", "gauge"); // "net_throughput_bytes_per_second"
  * ```
  */
 export function metricName(name: string, unit: string, kind: MetricSnapshot["kind"]): string {
-  let out = name.replace(/[^a-zA-Z0-9_:]/g, "_").replace(/_+/g, "_");
+  let out = sanitize(name);
   if (/^[0-9]/.test(out)) out = `_${out}`;
-  const suffix = UNITS[unit];
-  if (suffix !== undefined && !out.endsWith(`_${suffix}`)) out = `${out}_${suffix}`;
+  const suffix = unitSuffix(unit, kind);
+  if (suffix !== "" && !out.endsWith(`_${suffix}`)) out = `${out}_${suffix}`;
   if (kind === "counter" && !out.endsWith("_total")) out = `${out}_total`;
   return out;
 }
@@ -87,10 +132,20 @@ function labels(pairs: readonly (readonly [string, string])[]): string {
   return `{${pairs.map(([name, value]) => `${name}="${escapeLabel(value)}"`).join(",")}}`;
 }
 
+const scopeLabels = (name: string, version: string | undefined): [string, string][] =>
+  version === undefined
+    ? [["otel_scope_name", name]]
+    : [
+        ["otel_scope_name", name],
+        ["otel_scope_version", version],
+      ];
+
 function pointLines(name: string, metric: MetricSnapshot, point: MetricPoint, extra: MetricGroup["labels"]): string[] {
   const pairs: [string, string][] = [
     ...Object.entries(extra),
     ...Object.entries(point.attributes).map(([key, value]): [string, string] => [labelName(key), labelValue(value)]),
+    // A library's metric keeps its scope, so two libraries' metrics of one name stay separate series (0856).
+    ...(metric.scope === undefined ? [] : scopeLabels(metric.scope.name, metric.scope.version)),
   ];
   if (!("buckets" in point)) return [`${name}${labels(pairs)} ${formatValue(point.value)}`];
   const bounds = metric.bounds ?? [];
