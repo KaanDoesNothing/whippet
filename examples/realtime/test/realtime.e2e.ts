@@ -5,9 +5,11 @@
  * token and a cross-site WebSocket are refused. Runs under a strict Content Security Policy.
  *
  * Run with `bun test ./examples/realtime/test/realtime.e2e.ts` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
+import { launchBrowser } from "../../../packages/whippet/test/e2e-browser.ts";
 import { startRealtime, type RealtimeServer } from "./server";
 
 setDefaultTimeout(30_000);
@@ -22,7 +24,7 @@ let contexts: BrowserContext[];
 let violations: string[];
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   server = await startRealtime();
 });
 

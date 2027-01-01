@@ -4,11 +4,13 @@
  * over the size limit and a burst of requests are refused. Served the way `whippet dev` builds it (`createApp`).
  *
  * Run with `bun run e2e` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { afterAll, beforeAll, beforeEach, afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
+import { launchBrowser, recordViolations } from "../../../packages/whippet/test/e2e-browser.ts";
 import { createApp } from "whippet-lang/app";
 import { loadConfig } from "whippet-lang/config";
 
@@ -27,7 +29,7 @@ let violations: string[];
 beforeAll(async () => {
   const app = await createApp(await loadConfig(root), { root, dev: true });
   server = Bun.serve({ port: 0, fetch: (request) => app.handle(request) });
-  browser = await chromium.launch();
+  browser = await launchBrowser();
 });
 
 afterAll(async () => {
@@ -37,11 +39,9 @@ afterAll(async () => {
 
 beforeEach(async () => {
   context = await browser.newContext();
-  page = await context.newPage();
   violations = [];
-  page.on("console", (message) => {
-    if (message.text().includes("Content Security Policy")) violations.push(message.text());
-  });
+  await recordViolations(context, (text) => violations.push(text));
+  page = await context.newPage();
   await page.goto(server.url.href);
 });
 

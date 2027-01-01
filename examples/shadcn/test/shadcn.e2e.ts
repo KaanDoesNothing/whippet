@@ -5,10 +5,17 @@
  * at 360 px, and no Content-Security-Policy report (scripts are `'self'` only).
  *
  * Run with `bun test examples/shadcn/test/shadcn.e2e.ts` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
+import {
+  launchBrowser,
+  pressFromKeyboard,
+  pressMod,
+  recordViolations,
+} from "../../../packages/whippet/test/e2e-browser.ts";
 import { startDashboard, type DashboardServer } from "./server";
 
 setDefaultTimeout(30_000);
@@ -26,7 +33,7 @@ let page: Page;
 let reports: string[];
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   server = await startDashboard();
 });
 
@@ -47,13 +54,14 @@ async function open(path: string, options: OpenOptions = {}): Promise<void> {
     reducedMotion: "reduce",
     viewport: { width: options.width ?? 1280, height: 900 },
   });
+  await recordViolations(context, (text) => reports.push(text));
   page = await context.newPage();
   page.setDefaultTimeout(5000);
   reports = [];
   page.on("pageerror", (error) => reports.push(`error: ${error.message}`));
   page.on("console", (message) => {
     const text = message.text();
-    if (message.type() === "error" || text.includes("Content Security Policy")) reports.push(text);
+    if (message.type() === "error") reports.push(text);
   });
   await page.goto(server.url + path);
   await page.waitForLoadState("networkidle");
@@ -126,13 +134,13 @@ describe("dark mode and the command menu", () => {
   test("Ctrl+K opens the command menu; Enter on a theme command switches it; focus returns", async () => {
     await open("");
     await page.focus("#theme-toggle");
-    await page.keyboard.press("Control+k");
+    await pressMod(page, "k");
     await poll(() => visible("#command-dialog")).toBe(true);
     await page.keyboard.type("dark");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await poll(dark).toBe(true);
-    await page.keyboard.press("Control+k");
+    await pressMod(page, "k");
     await poll(() => visible("#command-dialog")).toBe(true);
     await page.keyboard.press("Escape");
     await poll(() => visible("#command-dialog")).toBe(false);
@@ -215,8 +223,8 @@ describe("forms", () => {
     await page.fill("#name", "A");
     await page.fill("#email", "not an email");
     await page.click("#profile [type=submit]");
-    await page.waitForLoadState("networkidle");
-    expect(await page.textContent("#name-message")).toBe("Use at least 2 characters.");
+    // Waits for the answer itself: the network can look idle before the submit's request starts (decision 0845).
+    await poll(() => page.textContent("#name-message")).toBe("Use at least 2 characters.");
     expect(await page.textContent("#terms-message")).toBe("Accept the terms to continue.");
     expect(await page.textContent("#email-message")).not.toBe("");
     expect(await attr("#name", "aria-invalid")).toBe("true");
@@ -452,7 +460,7 @@ describe("more components (decisions 0674 to 0678)", () => {
 
   test("navigation, collapsible, carousel, resizable and sidebar respond to the keyboard", async () => {
     await open("more");
-    await page.click("#site-nav-0-trigger");
+    await pressFromKeyboard(page.locator("#site-nav-0-trigger"));
     await poll(() => visible("#site-nav-0-panel")).toBe(true);
     await page.keyboard.press("Escape");
     await poll(() => visible("#site-nav-0-panel")).toBe(false);
@@ -467,7 +475,7 @@ describe("more components (decisions 0674 to 0678)", () => {
     await page.keyboard.press("ArrowRight");
     await poll(() => attr("[data-slot=resizable-handle]", "aria-valuenow")).toBe("55");
     expect(await visible("[data-slot=sidebar]")).toBe(true);
-    await page.keyboard.press("Control+b");
+    await pressMod(page, "b");
     await poll(() => visible("[data-slot=sidebar]")).toBe(false);
   });
 

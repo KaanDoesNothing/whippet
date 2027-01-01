@@ -135,7 +135,17 @@ function add(html: string, runnable: (script: HTMLScriptElement) => HTMLScriptEl
   const parsed = new DOMParser().parseFromString(html, "text/html");
   // A template, script or link at the start of a document is parsed into its head; the rest goes into its body.
   for (const element of [...parsed.head.children, ...parsed.body.children]) {
-    document.body.append(element instanceof HTMLScriptElement ? runnable(element) : document.importNode(element, true));
+    if (element instanceof HTMLScriptElement) {
+      document.body.append(runnable(element));
+      continue;
+    }
+    const imported = document.importNode(element, true);
+    // A script inside a chunk's content runs when the content is placed (decision 0801). Parsed by DOMParser and
+    // copied, Firefox never runs it (Chromium did); a fresh element runs once, in every browser (decision 0845).
+    if (imported instanceof HTMLTemplateElement) {
+      for (const script of imported.content.querySelectorAll("script")) script.replaceWith(runnable(script));
+    }
+    document.body.append(imported);
   }
   placeStreamed(document);
 }

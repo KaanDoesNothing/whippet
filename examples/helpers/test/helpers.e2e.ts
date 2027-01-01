@@ -5,10 +5,12 @@
  * times update, and emoji are named for screen readers (axe).
  *
  * Run with `bun test ./examples/helpers/test/helpers.e2e.ts` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
+import { launchBrowser, windowsWebKit } from "../../../packages/whippet/test/e2e-browser.ts";
 import { startHelpersExample, type HelpersServer } from "./server";
 
 setDefaultTimeout(30_000);
@@ -25,7 +27,7 @@ let page: Page;
 let violations: string[];
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   server = await startHelpersExample();
 });
 
@@ -41,7 +43,7 @@ afterEach(async () => {
 
 /** Opens a page of the example in a fresh context that records CSP violations. */
 async function open(path = "", options: { withoutShare?: boolean; clock?: boolean } = {}): Promise<void> {
-  context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
+  context = await browser.newContext();
   page = await context.newPage();
   violations = [];
   await page.exposeFunction("reportViolation", (text: string) => {
@@ -63,6 +65,23 @@ async function open(path = "", options: { withoutShare?: boolean; clock?: boolea
 }
 
 const toasts = () => page.locator("[data-w-toasts]");
+
+/**
+ * What the clipboard holds, pasted with the keyboard into a field as a person would. `navigator.clipboard.readText()`
+ * needs a permission only Chromium lets a test grant (decision 0845), and pasting checks the real clipboard too.
+ */
+async function pasted(): Promise<string> {
+  await page.evaluate(() => {
+    const field = document.createElement("textarea");
+    field.id = "pasted";
+    document.body.append(field);
+    field.focus();
+  });
+  await page.keyboard.press("ControlOrMeta+V");
+  const text = await page.locator("#pasted").inputValue();
+  await page.evaluate(() => document.getElementById("pasted")?.remove());
+  return text;
+}
 
 describe("toasts", () => {
   test("a toast from browser code is announced in the polite status region and closes with Escape", async () => {
@@ -119,14 +138,15 @@ describe("clipboard and share", () => {
     await open();
     await page.click("#copy");
     await poll(() => toasts().textContent()).toContain("Copied");
-    await expect(page.evaluate(() => navigator.clipboard.readText())).resolves.toBe("https://example.com/invite");
+    // Playwright's WebKit on Windows keeps its own clipboard, which no paste reaches (decision 0845).
+    if (!windowsWebKit()) await expect(pasted()).resolves.toBe("https://example.com/invite");
   });
 
   test("share() without the Web Share API copies the link", async () => {
     await open("", { withoutShare: true });
     await page.click("#share");
     await poll(() => toasts().textContent()).toContain("Link copied");
-    await expect(page.evaluate(() => navigator.clipboard.readText())).resolves.toBe("https://example.com/helpers");
+    if (!windowsWebKit()) await expect(pasted()).resolves.toBe("https://example.com/helpers");
   });
 });
 

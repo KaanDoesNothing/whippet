@@ -8,7 +8,8 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
+import { launchBrowser, pressFromKeyboard } from "../../../packages/whippet/test/e2e-browser.ts";
 import { startTodo, type TodoServer } from "./server";
 
 setDefaultTimeout(30_000);
@@ -23,7 +24,7 @@ let page: Page;
 let problems: string[];
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   server = await startTodo();
 });
 
@@ -90,7 +91,7 @@ describe("the islands page", () => {
     await open();
     await page.locator("#add-Bread").click();
     await page.locator("#toggle-details").click();
-    await page.locator("#clear").click();
+    await pressFromKeyboard(page.locator("#clear"));
     await poll(() => page.locator("#confirm").evaluate((dialog) => dialog.matches(":modal"))).toBe(true);
     await poll(focusedId).toBe("confirm-yes");
     for (let i = 0; i < 3; i += 1) {
@@ -104,7 +105,7 @@ describe("the islands page", () => {
     await poll(() => page.locator("#confirm").isVisible()).toBe(false);
     await poll(focusedId).toBe("clear");
     expect(await badge()).toBe("Cart: 1 items");
-    await page.locator("#clear").click();
+    await pressFromKeyboard(page.locator("#clear"));
     await poll(focusedId).toBe("confirm-yes");
     await page.keyboard.press("Enter");
     await poll(badge).toBe("Cart: 0 items");

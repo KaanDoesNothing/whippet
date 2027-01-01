@@ -2,8 +2,10 @@ body {
   margin: 0;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
-  color: var(--ui-fg);
-  background: var(--ui-bg);
+  /* The system colours on a page without components, where the kit's tokens are not loaded: an explicit background,
+     which axe in Firefox needs to measure contrast in the dark theme (decision 0845). */
+  color: var(--ui-fg, CanvasText);
+  background: var(--ui-bg, Canvas);
 }
 header,
 main,
@@ -14,4 +16,14 @@ footer {
 }
 a {
   color: var(--ui-accent);
+}
+/* The page's own plain buttons, in the kit's colours. WebKit's default dark button is white text on light grey,
+   which fails contrast (decision 0845). */
+main button:not([class]) {
+  font: inherit;
+  color: var(--ui-fg, ButtonText);
+  background: var(--ui-surface, ButtonFace);
+  border: 1px solid var(--ui-border, ButtonBorder);
+  border-radius: var(--ui-radius, 0.25rem);
+  padding: 0.25rem 0.75rem;
 }

@@ -4,10 +4,12 @@
  * without an inline script, and without JavaScript the layout stays whole with the pending message showing.
  *
  * Run with `bun test ./examples/site/test/streaming.e2e.ts` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
-import { chromium, type Browser } from "playwright";
+import { type Browser } from "playwright";
+import { launchBrowser } from "../../../packages/whippet/test/e2e-browser.ts";
 import { createApp } from "whippet-lang/app";
 import { loadConfig } from "whippet-lang/config";
 import extendApp from "../app/server";
@@ -41,7 +43,7 @@ beforeAll(async () => {
   const app = extendApp(await createApp(strict, { root, dev: true }));
   server = Bun.serve({ port: 0, fetch: (request) => app.handle(request) });
   base = `http://127.0.0.1:${String(server.port)}`;
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   // One request first, so compiling the templates is not part of what is measured.
   await (await fetch(`${base}/status`)).text();
 });

@@ -7,10 +7,17 @@
  * added on the way to the browser because the brief's `server.ts` stays as written; a violation fails the test.
  *
  * Run with `bun run e2e` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
+import {
+  launchBrowser,
+  pressFromKeyboard,
+  recordViolations,
+  windowsWebKit,
+} from "../../../packages/whippet/test/e2e-browser.ts";
 import { db, findUser, getSettings, listUsers, saveUser, type Role, type SortKey } from "../db";
 import { ADMIN_EMAIL, ADMIN_PASSWORD, startAdmin, type AdminServer } from "./server";
 
@@ -44,12 +51,18 @@ async function enforcePolicy(context: BrowserContext): Promise<void> {
       return;
     }
     const response = await route.fetch({ maxRedirects: 0 });
+    // Playwright's WebKit cannot fulfil with a redirect (decision 0845). A redirect has no page for the policy to
+    // cover, so it is sent again unchanged; the browser then follows it through this route.
+    if (response.status() >= 300 && response.status() < 400) {
+      await route.continue();
+      return;
+    }
     await route.fulfill({ response, headers: { ...response.headers(), "content-security-policy": POLICY } });
   });
 }
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   server = await startAdmin();
 });
 
@@ -96,10 +109,8 @@ async function visit(
     const token = await server.sessionFor(email);
     await context.addCookies([{ name: "session", value: token, url: server.url, httpOnly: true, sameSite: "Lax" }]);
   }
+  await recordViolations(context, (text) => violations.push(text));
   const page = await context.newPage();
-  page.on("console", (message) => {
-    if (message.text().includes("Content Security Policy")) violations.push(message.text());
-  });
   await page.goto(url(path));
   return page;
 }
@@ -185,7 +196,8 @@ describe("sign-in works without JavaScript; wrong details show one generic error
       expect(response.status()).toBe(401);
     }
     const alerts = page.getByRole("alert");
-    expect(await alerts.count()).toBe(1);
+    // The answer may still be becoming the page when its response arrives (WebKit, decision 0845).
+    await poll(() => alerts.count()).toBe(1);
     expect(await alerts.textContent()).toBe("Wrong email or password.");
     expect(await page.context().cookies()).toEqual([]);
   });
@@ -200,7 +212,9 @@ describe("staff cannot open Users or Settings, and cannot call their actions dir
     for (const path of ["/admin/users", "/admin/settings"]) {
       const response = await page.goto(url(path));
       expect(pathOf(page)).toBe("/admin");
-      expect(response?.request().redirectedFrom()?.response()).toBeDefined();
+      // A redirect from the server, not a page that sent the browser on. (The redirect's own `response()` was
+      // checked before, but that is an unawaited promise: always defined, and in Firefox it never settles.)
+      expect(response?.request().redirectedFrom()?.url()).toBe(url(path));
       expect(await page.getByRole("heading", { level: 1 }).textContent()).toBe("Overview");
     }
     // Orders is theirs.
@@ -479,7 +493,7 @@ describe("the dialog traps focus, closes with Escape and returns focus to its op
   test("add: Cancel closes it and focus returns to Add user", async () => {
     const page = await visit(ADMIN_EMAIL, "/admin/users");
     const opener = page.getByRole("button", { name: "Add user" });
-    await opener.click();
+    await pressFromKeyboard(opener);
     await poll(() => page.getByRole("dialog", { name: "Add user" }).isVisible()).toBe(true);
     await page.getByRole("button", { name: "Cancel" }).click();
     await poll(() => page.locator("dialog").count()).toBe(0);
@@ -748,8 +762,20 @@ describe("every page works at 360 pixels wide, with a keyboard, and in dark mode
 
   /** Tabs through the whole page and returns which marked controls got focus. */
   async function tabThrough(page: Page, count: number): Promise<Set<string>> {
+    // Tabbing starts at the top of the page. Blurring is not enough: Firefox starts after the element that had
+    // focus, and from the last control Tab leaves the page for the browser itself (decision 0845).
     await page.evaluate(() => {
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      const start = document.createElement("span");
+      start.tabIndex = -1;
+      document.body.prepend(start);
+      start.focus();
+      start.addEventListener(
+        "blur",
+        () => {
+          start.remove();
+        },
+        { once: true },
+      );
     });
     const reached = new Set<string>();
     for (let i = 0; i < count * 2 + 5; i++) {
@@ -759,7 +785,26 @@ describe("every page works at 360 pixels wide, with a keyboard, and in dark mode
       );
       if (mark !== null) reached.add(mark);
     }
+    // Where the last Tab lands differs by browser. On the skip link, which shows over the menu button while
+    // focused, it would fail the axe check that follows (decision 0845), so the page is left without focus.
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
     return reached;
+  }
+
+  /**
+   * The marked controls Tab missed. Playwright's WebKit on Windows never moves to a link by keyboard, with Tab or
+   * Option+Tab, so links are left out there only; WebKit on Linux, which CI runs, reaches them (decision 0845).
+   */
+  async function missed(page: Page, marks: string[], reached: Set<string>): Promise<string[]> {
+    const left = marks.filter((mark) => !reached.has(mark));
+    if (!windowsWebKit()) return left;
+    const links = await page.evaluate(
+      (list) => list.filter((mark) => document.querySelector(`[data-reach="${mark}"]`)?.localName === "a"),
+      left,
+    );
+    return left.filter((mark) => !links.includes(mark));
   }
 
   for (const scheme of ["light", "dark"] as const) {
@@ -780,7 +825,7 @@ describe("every page works at 360 pixels wide, with a keyboard, and in dark mode
         const marks = await controls(page);
         expect(marks.length).toBeGreaterThan(0);
         const reached = await tabThrough(page, marks.length);
-        expect(marks.filter((mark) => !reached.has(mark))).toEqual([]);
+        expect(await missed(page, marks, reached)).toEqual([]);
 
         if (path !== "/login") {
           // The menu opens from the keyboard and its links are reachable and fit.
@@ -794,7 +839,7 @@ describe("every page works at 360 pixels wide, with a keyboard, and in dark mode
           expect(await overflow()).toBeLessThanOrEqual(0);
           const withMenu = await controls(page);
           const reachedWithMenu = await tabThrough(page, withMenu.length);
-          expect(withMenu.filter((mark) => !reachedWithMenu.has(mark))).toEqual([]);
+          expect(await missed(page, withMenu, reachedWithMenu)).toEqual([]);
           expect(await axeProblems(page)).toEqual([]);
         }
       });

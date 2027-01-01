@@ -4,12 +4,14 @@
  * and upload progress.
  *
  * Run with `bun test ./examples/site/test/forms.e2e.ts` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
+import { launchBrowser } from "../../../packages/whippet/test/e2e-browser.ts";
 import { createApp } from "whippet-lang/app";
 import { loadConfig } from "whippet-lang/config";
 import extendApp from "../app/server";
@@ -29,7 +31,7 @@ beforeAll(async () => {
   const app = extendApp(await createApp(await loadConfig(root), { root, dev: true }));
   server = Bun.serve({ port: 0, fetch: (request) => app.handle(request) });
   base = `http://127.0.0.1:${String(server.port)}`;
-  browser = await chromium.launch();
+  browser = await launchBrowser();
 });
 afterAll(async () => {
   await browser.close();

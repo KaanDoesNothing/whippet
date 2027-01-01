@@ -3,11 +3,13 @@
  * Vite's dev server, and editing a template reloads the page with the new markup.
  *
  * Run with `bun test ./examples/vite-app/test/vite-app.e2e.ts` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium, type Browser } from "playwright";
+import { type Browser } from "playwright";
+import { launchBrowser } from "../../../packages/whippet/test/e2e-browser.ts";
 import { start, type Started } from "../server";
 
 setDefaultTimeout(30_000);
@@ -19,7 +21,7 @@ let original = "";
 
 beforeAll(async () => {
   original = await readFile(home, "utf8");
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   server = await start({ production: false, port: 0 });
 });
 

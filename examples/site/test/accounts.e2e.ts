@@ -4,11 +4,13 @@
  * and sign out everywhere. The ready pages pass axe.
  *
  * Run with `bun test ./examples/site/test/accounts.e2e.ts` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
+import { launchBrowser } from "../../../packages/whippet/test/e2e-browser.ts";
 import { accountsSettled } from "whippet-lang/accounts";
 import { createApp } from "whippet-lang/app";
 import { loadConfig } from "whippet-lang/config";
@@ -28,7 +30,7 @@ beforeAll(async () => {
   const app = extendApp(await createApp(await loadConfig(root), { root, dev: true }));
   server = Bun.serve({ port: 0, fetch: (request) => app.handle(request) });
   base = `http://127.0.0.1:${String(server.port)}`;
-  browser = await chromium.launch();
+  browser = await launchBrowser();
 });
 afterAll(async () => {
   await browser.close();

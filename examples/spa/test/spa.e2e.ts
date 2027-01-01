@@ -10,9 +10,11 @@
  *   never calls the API from the browser.
  *
  * Run with `bun test ./examples/spa/test/spa.e2e.ts` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
+import { launchBrowser } from "../../../packages/whippet/test/e2e-browser.ts";
 import { startBlogApi, type BlogApi } from "../api/server";
 import { buildExample, removeBuild, serveStatic, type StaticHost } from "./server";
 
@@ -34,7 +36,7 @@ let violations: string[];
 let failed: string[];
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   api = startBlogApi(0);
   // Built one after the other: both write the example's dist/.
   spaDir = await buildExample(api, ["--static", "--spa"]);

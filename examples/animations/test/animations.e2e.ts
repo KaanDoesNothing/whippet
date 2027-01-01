@@ -8,10 +8,12 @@
  * Every `element.animate` call is recorded by an init script, so the tests see what played without timing races.
  *
  * Run with `bun run e2e` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
+import { launchBrowser, pressFromKeyboard } from "../../../packages/whippet/test/e2e-browser.ts";
 import { startAnimationsExample, type AnimationsServer } from "./server";
 
 setDefaultTimeout(30_000);
@@ -37,7 +39,7 @@ let page: Page;
 let violations: string[];
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   server = await startAnimationsExample();
 });
 
@@ -261,7 +263,7 @@ describe("live updates", () => {
 describe("dialogs", () => {
   test("a modal scales in with its backdrop, and out again on Escape before it closes", async () => {
     await open();
-    await page.locator("#edit").click();
+    await pressFromKeyboard(page.locator("#edit"));
     await poll(() => page.locator("#editor").evaluate((dialog) => dialog.matches(":modal"))).toBe(true);
     const enter = await playedFor("editor");
     expect(enter.map((entry) => entry.pseudo)).toEqual([null, "::backdrop"]);
@@ -282,7 +284,7 @@ describe("dialogs", () => {
 
   test("Close plays the same leave, and reopening reverses it", async () => {
     await open();
-    await page.locator("#edit").click();
+    await pressFromKeyboard(page.locator("#edit"));
     await settled();
     await page.locator("#close").click();
     await page.locator("#editor").evaluate(() => undefined);
@@ -295,7 +297,7 @@ describe("dialogs", () => {
 
   test("a dialog the server removes scales out on top, then focus returns", async () => {
     await open();
-    await page.locator("#ask").click();
+    await pressFromKeyboard(page.locator("#ask"));
     await poll(() => page.locator("#confirm").evaluate((dialog) => dialog.matches(":modal"))).toBe(true);
     await poll(async () => (await playedFor("confirm")).length).toBe(2);
     await settled();

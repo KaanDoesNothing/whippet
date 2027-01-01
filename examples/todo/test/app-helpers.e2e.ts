@@ -5,9 +5,11 @@
  * offline that are sent in order when the connection returns. Runs under the example's Content Security Policy.
  *
  * Run with `bun test ./examples/todo/test/app-helpers.e2e.ts` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
+import { launchBrowser } from "../../../packages/whippet/test/e2e-browser.ts";
 import { refuseChanges, resetHelpersData } from "../app/helpers-data";
 import { startTodo, type TodoServer } from "./server";
 
@@ -24,7 +26,7 @@ let page: Page;
 let violations: string[];
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   server = await startTodo();
 });
 
@@ -70,6 +72,12 @@ async function slowActions(ms: number): Promise<void> {
   });
 }
 
+/**
+ * Opens the page again as a new visit. Firefox refills form fields itself on a reload, which would hide what the
+ * server or the draft did (decision 0845).
+ */
+const revisit = () => page.goto(page.url());
+
 describe("the helpers script", () => {
   test("is not loaded by a live page that uses no helper", async () => {
     await page.goto(server.url);
@@ -101,7 +109,7 @@ describe("optimistic updates", () => {
     await page.locator("#check-2").check();
     expect(await page.locator("#check-2").isChecked()).toBe(true);
     await page.unroute("**/_whippet");
-    await page.reload();
+    await revisit();
     expect(await page.locator("#check-2").isChecked()).toBe(true);
   });
 });
@@ -178,7 +186,7 @@ describe("autosaved drafts", () => {
     const saved = await page.evaluate(() => localStorage.getItem("whippet:draft:contact") ?? "");
     expect(saved).toContain("Hello there");
     expect(saved).not.toContain("secret");
-    await page.reload();
+    await revisit();
     await poll(() => page.locator("#message").inputValue()).toBe("Hello there");
     expect(await page.locator("#name").inputValue()).toBe("Ada");
     expect(await page.locator("#password").inputValue()).toBe("");
@@ -187,7 +195,7 @@ describe("autosaved drafts", () => {
     await page.locator("#send").click();
     await poll(() => page.locator("#sent").count()).toBe(1);
     expect(await page.evaluate(() => localStorage.getItem("whippet:draft:contact"))).toBeNull();
-    await page.reload();
+    await revisit();
     expect(await page.locator("#message").inputValue()).toBe("");
   });
 

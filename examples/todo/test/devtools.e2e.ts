@@ -4,11 +4,13 @@
  * component's decoded snapshot and the action log, and passes axe.
  *
  * Run with `bun test ./examples/todo/test/devtools.e2e.ts` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
-import { chromium, type Browser } from "playwright";
+import { type Browser } from "playwright";
+import { launchBrowser } from "../../../packages/whippet/test/e2e-browser.ts";
 import { startDev, type DevServer } from "../../../packages/whippet/src/cli/dev";
 
 setDefaultTimeout(60_000);
@@ -22,7 +24,7 @@ let dev: DevServer;
 beforeAll(async () => {
   Bun.env.WHIPPET_SECRET ??= "test-only-secret-of-at-least-32-bytes";
   dev = await startDev({ root: join(import.meta.dir, ".."), port: 0, hostname: "127.0.0.1", log: () => undefined });
-  browser = await chromium.launch();
+  browser = await launchBrowser();
 });
 
 afterAll(async () => {

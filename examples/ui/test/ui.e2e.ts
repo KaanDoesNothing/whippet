@@ -4,10 +4,17 @@
  * 360 px, reduced motion, and no Content-Security-Policy report (scripts are `'self'` only).
  *
  * Run with `bun test examples/ui/test/ui.e2e.ts` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
+import {
+  launchBrowser,
+  pressFromKeyboard,
+  pressMod,
+  recordViolations,
+} from "../../../packages/whippet/test/e2e-browser.ts";
 import { startGallery, type GalleryServer } from "./server";
 
 setDefaultTimeout(30_000);
@@ -25,7 +32,7 @@ let page: Page;
 let reports: string[];
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   server = await startGallery();
 });
 
@@ -47,6 +54,7 @@ async function open(path: string, options: OpenOptions = {}): Promise<void> {
     reducedMotion: options.reducedMotion ?? "reduce",
     viewport: { width: options.width ?? 1024, height: 768 },
   });
+  await recordViolations(context, (text) => reports.push(text));
   page = await context.newPage();
   // A step that cannot happen fails in five seconds, before the test's own timeout closes the browser.
   page.setDefaultTimeout(5000);
@@ -54,7 +62,7 @@ async function open(path: string, options: OpenOptions = {}): Promise<void> {
   page.on("pageerror", (error) => reports.push(`error: ${error.message}`));
   page.on("console", (message) => {
     const text = message.text();
-    if (message.type() === "error" || text.includes("Content Security Policy")) reports.push(text);
+    if (message.type() === "error") reports.push(text);
   });
   await page.goto(server.url + path);
   // The client bundle is a module script: wait until it connected the roots.
@@ -245,7 +253,7 @@ describe("Tooltip and Popover", () => {
 
   test("the popover opens from its button and Escape returns focus", async () => {
     await open("tooltip");
-    await page.click("#filters-button");
+    await pressFromKeyboard(page.locator("#filters-button"));
     await poll(() => visible("#filters")).toBe(true);
     await page.keyboard.press("Tab");
     expect(await focusedId()).toBe("only-open");
@@ -258,14 +266,14 @@ describe("Tooltip and Popover", () => {
 describe("Dialog and Drawer", () => {
   test("the dialog is modal, closes with Escape and its button, and focus returns", async () => {
     await open("dialog");
-    await page.click("text=Rename");
+    await pressFromKeyboard(page.locator("text=Rename").first());
     await poll(() => page.evaluate(() => document.querySelector<HTMLDialogElement>("#rename")?.open)).toBe(true);
     expect(await page.evaluate(() => document.querySelector("#rename:modal") !== null)).toBe(true);
     expect(await page.evaluate(() => document.querySelector("#rename")?.contains(document.activeElement))).toBe(true);
     await page.keyboard.press("Escape");
     await poll(() => visible("#rename")).toBe(false);
     expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Rename");
-    await page.click("#open-from-elsewhere");
+    await pressFromKeyboard(page.locator("#open-from-elsewhere"));
     await poll(() => visible("#rename")).toBe(true);
     await page.click("#rename [aria-label=Close]");
     await poll(() => visible("#rename")).toBe(false);
@@ -325,7 +333,7 @@ describe("CommandPalette", () => {
   test("Ctrl+K opens it, typing filters, arrows move, Enter runs, focus returns", async () => {
     await open("palette");
     await page.focus("h1");
-    await page.keyboard.press("Control+k");
+    await pressMod(page, "k");
     await poll(() => visible(".ui-palette-dialog")).toBe(true);
     expect(await page.evaluate(() => document.activeElement?.getAttribute("role"))).toBe("combobox");
     await page.keyboard.type("new");
@@ -339,14 +347,14 @@ describe("CommandPalette", () => {
 
   test("Escape closes it and a page item navigates", async () => {
     await open("palette");
-    await page.click(".ui-palette-button");
+    await pressFromKeyboard(page.locator(".ui-palette-button"));
     await poll(() => visible(".ui-palette-dialog")).toBe(true);
     await page.keyboard.press("Escape");
     await poll(() => visible(".ui-palette-dialog")).toBe(false);
     // The close event set the state back, so the button says the dialog is closed.
     await poll(() => attr(".ui-palette-button", "aria-expanded")).toBe("false");
     expect(await page.evaluate(() => document.activeElement?.className)).toContain("ui-palette-button");
-    await page.keyboard.press("Control+k");
+    await pressMod(page, "k");
     await poll(() => page.evaluate(() => document.activeElement?.getAttribute("role"))).toBe("combobox");
     await page.keyboard.type("tabs");
     await page.keyboard.press("Enter");
@@ -355,7 +363,7 @@ describe("CommandPalette", () => {
 
   test("opened again before the browser fires its close event, it stays open", async () => {
     await open("palette");
-    await page.keyboard.press("Control+k");
+    await pressMod(page, "k");
     await poll(() => visible(".ui-palette-dialog")).toBe(true);
     // The browser fires `close` in a task of its own: reopening in the same task makes that event arrive while the
     // dialog is open again, as a fast Ctrl+K right after choosing a command can. It must not close the dialog.
@@ -366,7 +374,10 @@ describe("CommandPalette", () => {
         dialog.addEventListener("close", () => setTimeout(resolve), { once: true });
       });
       dialog.close();
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true }));
+      // `mod` is Cmd where the browser says it runs on an Apple platform, as Playwright's WebKit does.
+      const apple = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
+      const init = { key: "k", ctrlKey: !apple, metaKey: apple, bubbles: true, cancelable: true };
+      window.dispatchEvent(new KeyboardEvent("keydown", init));
       await fired;
       return dialog.open;
     });
