@@ -5,6 +5,7 @@
  */
 import ts from "typescript";
 import { positionAt } from "../compiler/codegen/positions";
+import type { File } from "../compiler/ast";
 import type { Diagnostic, DiagnosticCode, Span } from "../compiler/diagnostics";
 import { closest } from "../compiler/parse/suggest";
 import { mapShadowRange, type MappedRange, type ShadowMapping } from "../compiler/shadow";
@@ -17,6 +18,8 @@ const MISSING_PROPERTY = new Set([2741, 2739, 2740]);
 const NOT_ASSIGNABLE_ARGUMENT = 2345;
 const NOT_ASSIGNABLE = 2322;
 const NO_PROPERTY = 2339;
+const CANNOT_FIND_NAME = 2304;
+const ASSIGN_TO_FUNCTION = 2630;
 // What is left after the cases of a `@match` over a wide type such as `string`: that needs no case per value.
 const WIDE_TYPES = new Set(["string", "number", "bigint", "symbol", "object", "unknown", "any", "{}"]);
 
@@ -103,6 +106,51 @@ function describeSlot(text: string, component: string, name: string): Described 
   };
 }
 
+/** The names a template declares in its sections: props, loads, state, fetches, stores and actions. */
+function declaredNames(tree: File): string[] {
+  const names = [
+    ...(tree.props?.props ?? []),
+    ...(tree.route?.loads ?? []),
+    ...(tree.client?.states ?? []),
+    ...(tree.client?.fetches ?? []),
+    ...(tree.client?.stores ?? []),
+  ].map((declaration) => declaration.name);
+  for (const declaration of tree.server?.declarations ?? []) {
+    if ("name" in declaration) names.push(declaration.name);
+  }
+  return names;
+}
+
+/**
+ * "Cannot find name" (TS2304) in a template: TypeScript suggests only names of the generated scope, so a
+ * misspelled prop or a `state` written without its `@client` or `@server` section gets a Whippet suggestion.
+ */
+function describeUnknownName(diagnostic: ts.Diagnostic, text: string, tree: File): Described | null {
+  if (diagnostic.code === ASSIGN_TO_FUNCTION) {
+    // `open`, `close`, `name` and `status` are also globals of the browser, so a handler such as
+    // `on:click={open = !open}` without its `@client` state finds `window.open` instead of "cannot find name".
+    const global = /^Cannot assign to '([^']+)' because it is a function/.exec(text)?.[1];
+    if (global === undefined || declaredNames(tree).includes(global)) return null;
+    return {
+      code: "WHIP5001",
+      message: `${text} (TS${String(diagnostic.code)})`,
+      suggestion:
+        `This template does not declare \`${global}\`, so this is the browser's global \`${global}\`. ` +
+        `Declare it as \`state ${global} = ...\` under \`@client\`.`,
+    };
+  }
+  if (diagnostic.code !== CANNOT_FIND_NAME) return null;
+  const name = /^Cannot find name '([^']+)'/.exec(text)?.[1];
+  if (name === undefined) return null;
+  const near = closest(name, declaredNames(tree));
+  const suggestion =
+    near === null
+      ? `Declare \`${name}\` before using it: in \`@props\`, as \`load ${name} = ...\` under \`@route\`, ` +
+        `as \`state ${name} = ...\` under \`@client\` or \`@server\`, or with \`@import\`.`
+      : `Did you mean "${near}"?`;
+  return { code: "WHIP5001", message: `${text} (TS${String(diagnostic.code)})`, suggestion };
+}
+
 function describeMatch(diagnostic: ts.Diagnostic, text: string): Described | null | "skip" {
   // With every case handled, `shape` in `$never(shape.kind)` is `never` itself and has no properties.
   if (diagnostic.code === NO_PROPERTY && text.endsWith("on type 'never'.")) return "skip";
@@ -176,6 +224,7 @@ export function mapShadowDiagnostic(diagnostic: ts.Diagnostic, file: ShadowFile)
     if (match === "skip") return null;
     described = match;
   }
+  if (role === undefined || role.kind === "code") described ??= describeUnknownName(diagnostic, text, file.tree);
   described ??= { code: "WHIP5001", message: `${text} (TS${String(diagnostic.code)})` };
   return {
     ...described,

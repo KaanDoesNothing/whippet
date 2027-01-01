@@ -4,7 +4,8 @@
  * `@server` and `@client` names.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { typeProblems, TYPE_CHECK_TIMEOUT } from "./helpers";
+import { check } from "../../src/check/index";
+import { project, typeProblems, TYPE_CHECK_TIMEOUT } from "./helpers";
 
 setDefaultTimeout(TYPE_CHECK_TIMEOUT);
 
@@ -36,6 +37,28 @@ describe("props", () => {
 
   test("an unknown name is reported where it is used", () => {
     expect(typeProblems("p Hello {nmae}")).toEqual(["WHIP5001 1:10 Cannot find name 'nmae'. (TS2304)"]);
+  });
+
+  test("an unknown name suggests a declared one, or where to declare it (first hour, decision 0875)", () => {
+    const dir = project({
+      "Typo.whip": "@props\n  name: string\n\np Hello {nmae}",
+      "Missing.whip": "h1 Count {count}",
+      // `open` without `@client` is window.open, so TypeScript reports an assignment to a function.
+      "Global.whip": "button(on:click={open = !open}) Menu",
+    });
+    const result = check({ cwd: dir, paths: [] });
+    const suggestions = new Map(
+      result.files.map((file) => [file.path.split("/").at(-1) ?? "", file.diagnostics.map((d) => d.suggestion)]),
+    );
+    expect(suggestions.get("Typo.whip")).toEqual(['Did you mean "name"?']);
+    expect(suggestions.get("Missing.whip")).toEqual([
+      "Declare `count` before using it: in `@props`, as `load count = ...` under `@route`, as `state count = ...` " +
+        "under `@client` or `@server`, or with `@import`.",
+    ]);
+    expect(suggestions.get("Global.whip")).toEqual([
+      "This template does not declare `open`, so this is the browser's global `open`. " +
+        "Declare it as `state open = ...` under `@client`.",
+    ]);
   });
 
   test("imports are in scope", () => {

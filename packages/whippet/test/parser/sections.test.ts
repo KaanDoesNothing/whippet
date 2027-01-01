@@ -24,6 +24,14 @@ describe("@import", () => {
     expect(errors("@import { x,\np")).toEqual(["WHIP1004 1:9"]);
     expect(errors('@import "a"\n  p')).toEqual(["WHIP1003 2:1"]);
   });
+
+  test("indented section lines under an import point to the missing @server line (decision 0875)", () => {
+    const help = (source: string) => parse(source, "t.whip").diagnostics.map((d) => d.suggestion);
+    expect(help('@import { a } from "./a"\n\n  state draft = ""\n  load todos = a()\n\np')).toEqual([
+      "`state` lines belong to a section: put `@server` (or `@client`) on its own line above them.",
+    ]);
+    expect(help('@import "a"\n  p')).toEqual(["Remove the indentation."]);
+  });
 });
 
 describe("@props", () => {
