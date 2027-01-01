@@ -4,7 +4,9 @@
 import type { Database } from "bun:sqlite";
 import { resolve } from "node:path";
 import { DEFAULT_DATABASE } from "../jobs/config";
+import type { PostgresDatabase } from "../session/postgres";
 import { configureNotifications } from "./notify";
+import { postgresNotifications } from "./postgres";
 import { memoryNotifications, sqliteNotifications, type NotificationStore } from "./store";
 
 /**
@@ -18,10 +20,11 @@ import { memoryNotifications, sqliteNotifications, type NotificationStore } from
  */
 export interface NotificationsOptions {
   /**
-   * `"memory"`, a SQLite file relative to the root, or the app's database (`defineDatabase`, anything with a
-   * `sqlite` handle). Default: `"data/whippet.sqlite"` in production, `"memory"` otherwise.
+   * `"memory"`, a SQLite file relative to the root, the app's SQLite database (`defineDatabase`, anything with a
+   * `sqlite` handle), or the app's Postgres data object (`defineData({ url: "postgres://..." })`, decision 0900).
+   * Default: `"data/whippet.sqlite"` in production, `"memory"` otherwise.
    */
-  readonly database?: string | { readonly sqlite: Database };
+  readonly database?: string | { readonly sqlite: Database } | PostgresDatabase;
 }
 
 /**
@@ -32,9 +35,7 @@ function lazyNotifications(make: () => NotificationStore): NotificationStore {
   let made: NotificationStore | null = null;
   const store = (): NotificationStore => (made ??= make());
   return {
-    add: (item) => {
-      store().add(item);
-    },
+    add: (item) => store().add(item),
     list: (userId, query) => store().list(userId, query),
     countUnread: (userId) => store().countUnread(userId),
     markRead: (userId, ids, now) => store().markRead(userId, ids, now),
@@ -64,9 +65,17 @@ export function setupNotifications(
     const path = database === ":memory:" ? database : resolve(context.root, database);
     store = lazyNotifications(() => sqliteNotifications(path));
   } else if (typeof database === "object" && "sqlite" in database) store = sqliteNotifications(database.sqlite);
-  else {
+  else if (typeof database === "object" && "dialect" in database && database.dialect === "postgres") {
+    store = postgresNotifications(database);
+  } else if (typeof database === "object" && "dialect" in database) {
     throw new TypeError(
-      'whippet: notifications.database: must be "memory", a SQLite file path, or the app\'s database. Fix the value.',
+      "whippet: notifications.database: a SQLite defineData object has no handle to share. Pass the defineDatabase(...) " +
+        "it was made with, or a SQLite file path.",
+    );
+  } else {
+    throw new TypeError(
+      'whippet: notifications.database: must be "memory", a SQLite file path, the app\'s SQLite database, or a ' +
+        'defineData({ url: "postgres://..." }) object. Fix the value.',
     );
   }
   configureNotifications(store);

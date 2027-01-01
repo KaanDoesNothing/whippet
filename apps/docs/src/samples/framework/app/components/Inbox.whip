@@ -5,11 +5,11 @@
   guard requireSession(ctx)
   // `notify` publishes here, so open pages render again when a notification arrives.
   listen `notifications:${String(requireSession(ctx).userId)}`
-  load items = listNotifications(requireSession(ctx).userId, { limit: 20 })
-  load unread = countUnread(requireSession(ctx).userId)
+  load items = await listNotifications(requireSession(ctx).userId, { limit: 20 })
+  load unread = await countUnread(requireSession(ctx).userId)
 
   action read(id: t.String({ maxLength: 64 }))
-    markAsRead(requireSession(ctx).userId, [id])
+    await markAsRead(requireSession(ctx).userId, [id])
 
 section(aria-labelledby="inbox-title")
   h2#inbox-title Notifications ({unread} unread)

@@ -146,7 +146,7 @@ export function configureNotifications(store: NotificationStore): void {
  *
  * @example
  * ```ts
- * notificationStore().countUnread("42");
+ * await notificationStore().countUnread("42");
  * ```
  */
 export function notificationStore(): NotificationStore {
@@ -206,7 +206,7 @@ export function defineNotification<Data = undefined, User extends Notifiable = N
         createdAt: jobsNow(),
         readAt: null,
       };
-      notificationStore().add(stored);
+      await notificationStore().add(stored);
     }
     if (definition.via.includes("mail") && definition.toMail !== undefined) {
       const message = definition.toMail(user, data);
@@ -277,10 +277,13 @@ const idOf = (user: Notifiable | string | number): string =>
  *
  * @example
  * ```ts
- * const unread = listNotifications(ctx.session.data.userId, { unread: true, limit: 20 });
+ * const unread = await listNotifications(ctx.session.data.userId, { unread: true, limit: 20 });
  * ```
  */
-export function listNotifications(user: Notifiable | string | number, query: InboxQuery = {}): StoredNotification[] {
+export async function listNotifications(
+  user: Notifiable | string | number,
+  query: InboxQuery = {},
+): Promise<StoredNotification[]> {
   return notificationStore().list(idOf(user), query);
 }
 
@@ -289,10 +292,10 @@ export function listNotifications(user: Notifiable | string | number, query: Inb
  *
  * @example
  * ```ts
- * const badge = countUnread(user);
+ * const badge = await countUnread(user);
  * ```
  */
-export function countUnread(user: Notifiable | string | number): number {
+export async function countUnread(user: Notifiable | string | number): Promise<number> {
   return notificationStore().countUnread(idOf(user));
 }
 
@@ -302,11 +305,11 @@ export function countUnread(user: Notifiable | string | number): number {
  *
  * @example
  * ```ts
- * markAsRead(user, [id]);
- * markAsRead(user); // all
+ * await markAsRead(user, [id]);
+ * await markAsRead(user); // all
  * ```
  */
-export function markAsRead(user: Notifiable | string | number, ids?: readonly string[]): number {
+export async function markAsRead(user: Notifiable | string | number, ids?: readonly string[]): Promise<number> {
   return notificationStore().markRead(idOf(user), ids ?? null, jobsNow());
 }
 
@@ -315,9 +318,12 @@ export function markAsRead(user: Notifiable | string | number, ids?: readonly st
  *
  * @example
  * ```ts
- * deleteNotifications(user, [id]);
+ * await deleteNotifications(user, [id]);
  * ```
  */
-export function deleteNotifications(user: Notifiable | string | number, ids?: readonly string[]): number {
+export async function deleteNotifications(
+  user: Notifiable | string | number,
+  ids?: readonly string[],
+): Promise<number> {
   return notificationStore().remove(idOf(user), ids ?? null);
 }

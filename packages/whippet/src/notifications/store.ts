@@ -46,7 +46,8 @@ export interface InboxQuery {
 }
 
 /**
- * A notification store.
+ * A notification store. The memory and SQLite stores answer at once; the Postgres store (decision 0900) answers
+ * promises, so callers always await.
  *
  * @example
  * ```ts
@@ -54,17 +55,18 @@ export interface InboxQuery {
  * ```
  */
 export interface NotificationStore {
-  add(item: StoredNotification): void;
-  list(userId: string, query: InboxQuery): StoredNotification[];
-  countUnread(userId: string): number;
+  add(item: StoredNotification): void | Promise<void>;
+  list(userId: string, query: InboxQuery): StoredNotification[] | Promise<StoredNotification[]>;
+  countUnread(userId: string): number | Promise<number>;
   /** Marks the given ids (or all) read; answers how many changed. */
-  markRead(userId: string, ids: readonly string[] | null, now: number): number;
+  markRead(userId: string, ids: readonly string[] | null, now: number): number | Promise<number>;
   /** Deletes the given ids (or all); answers how many. */
-  remove(userId: string, ids: readonly string[] | null): number;
+  remove(userId: string, ids: readonly string[] | null): number | Promise<number>;
   close(): void;
 }
 
-const limitOf = (query: InboxQuery): number => Math.max(1, Math.min(500, Math.trunc(query.limit ?? 50)));
+/** The `limit` of a query, 1 to 500 (default 50). Internal. */
+export const limitOf = (query: InboxQuery): number => Math.max(1, Math.min(500, Math.trunc(query.limit ?? 50)));
 
 /**
  * Notifications in memory.

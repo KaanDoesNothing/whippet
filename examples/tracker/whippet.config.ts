@@ -31,8 +31,8 @@ export default defineConfig({
   i18n: { locales: ["en", "de"], defaultLocale: "en", detect: true },
   // Jobs: in memory under `whippet dev`, SQLite in production, Redis across machines.
   jobs: redis === undefined ? true : { backend: "redis", url: redis },
-  // The inbox in the header: a table in the app's SQLite file.
-  notifications: { database },
+  // The inbox in the header: a table next to the accounts, in the SQLite file or Postgres (decision 0900).
+  notifications: { database: db.dialect === "postgres" ? db : database },
   // Live updates reach every worker through Redis when REDIS_URL is set; one process otherwise.
   ...(redis === undefined ? {} : { realtime: { broker: "redis" as const } }),
   uploads: {

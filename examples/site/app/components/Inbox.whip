@@ -8,14 +8,14 @@
 @server
   guard requireSession(ctx)
   listen `notifications:${String(requireSession(ctx).userId)}`
-  load items = listNotifications(requireSession(ctx).userId, { limit: 10 })
-  load unread = countUnread(requireSession(ctx).userId)
+  load items = await listNotifications(requireSession(ctx).userId, { limit: 10 })
+  load unread = await countUnread(requireSession(ctx).userId)
 
   action sendHello()
     await notify({ id: requireSession(ctx).userId }, hello, { at: new Date().toISOString().slice(11, 19) })
 
   action readAll()
-    markAsRead(requireSession(ctx).userId)
+    await markAsRead(requireSession(ctx).userId)
 
 section#inbox(aria-labelledby="inbox-title")
   h2#inbox-title Notifications

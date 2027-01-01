@@ -30,5 +30,6 @@
 ## Not done
 
 - Notifications still take a SQLite database (`notifications.database`); 0870's proposal to accept a Postgres data
-  object there is left open. The tracker keeps its SQLite file for them.
+  object there is left open. The tracker keeps its SQLite file for them. **Done** in
+  [0900](0900-postgres-notifications.md).
 - No `cleanup` schedule: as with SQLite, expired sessions are swept at most once a minute on writes.

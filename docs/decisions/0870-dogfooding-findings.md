@@ -60,7 +60,8 @@ SQLite notifications table. An app on several machines cannot share them.
 **Proposal:** `postgresAccountStore(db)` and `postgresSessionStore(db)` taking a `defineData` Postgres object, and
 `notifications.database` accepting the same.
 
-**Done** for accounts and sessions in [0896](0896-postgres-account-and-session-stores.md); notifications stay open.
+**Done** for accounts and sessions in [0896](0896-postgres-account-and-session-stores.md), and for notifications in
+[0900](0900-postgres-notifications.md); the tracker keeps its inbox in Postgres too.
 
 ### 3. `@route` has no guard, so a check is a load nobody reads (medium)
 

@@ -37,7 +37,7 @@ A user is anything with an `id`, and an `email` for the mail channel. With `queu
 | `markAsRead(user, ids?)`           | Marks the given ids, or all, read; answers how many    |
 | `deleteNotifications(user, ids?)`  | Deletes the given ids, or all; answers how many        |
 
-Each takes a user or a user id. A stored notification has `id`, `userId`, `type`, `data`, `createdAt` and `readAt` (`null` while unread). The example site has an inbox on `/users/me`.
+Each takes a user or a user id and answers a promise: `await` it, in a `load` or an action, so an action's change is stored before the component renders again. A stored notification has `id`, `userId`, `type`, `data`, `createdAt` and `readAt` (`null` while unread). The example site has an inbox on `/users/me`.
 
 ## Options
 
@@ -59,7 +59,7 @@ Each takes a user or a user id. A stored notification has `id`, `userId`, `type`
 
 ::Snippet(file="framework/config-notifications.ts")
 
-`database` is `"memory"`, a SQLite file relative to the project, or the app's database from `defineDatabase` (anything with a `sqlite` handle). The default is `"data/whippet.sqlite"` in production and `"memory"` otherwise.
+`database` is `"memory"`, a SQLite file relative to the project, the app's SQLite database from `defineDatabase` (anything with a `sqlite` handle), or the app's Postgres data object from `defineData({ url: "postgres://..." })`. The default is `"data/whippet.sqlite"` in production and `"memory"` otherwise. In Postgres the table has `bigint` times and `jsonb` data and uses the data object's pool, always on the primary, so every process and machine shares one inbox.
 
 ## Security
 
@@ -70,6 +70,6 @@ Each takes a user or a user id. A stored notification has `id`, `userId`, `type`
 ## Limits
 
 - `notify` tells people, through their channels. To react to something that happened use [`emit`](/guides/events), to run work later use [`enqueue`](/guides/queues-and-jobs), and to refresh open pages use [`publish`](/guides/real-time).
-- The table is created with `CREATE TABLE IF NOT EXISTS whippet_notifications`; it is not part of your migrations yet.
+- The table is created with `CREATE TABLE IF NOT EXISTS whippet_notifications`; it is not part of your migrations yet. In Postgres, leave `notificationsModel` out of your models: a migration made from it has `INTEGER` times, too small for milliseconds, and the store refuses such a table with the `ALTER TABLE` that fixes it.
 - There is no web push to a phone or a closed browser: push reaches pages that are open.
 - Without `queued`, a mail server that is down makes `notify` reject; queue the notification, or the email (`email: { queue: true }`), to retry instead.
