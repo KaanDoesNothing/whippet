@@ -197,11 +197,29 @@ function classPart(value: unknown): string {
  * ```
  */
 export function classAttr(staticHtml: string, parts: readonly unknown[]): string {
+  // Every part is split at white space, so joining the parts with a line break keeps the same class names in the
+  // same order: the joined text decides the answer, and the answer is remembered by it. `class={buttonVariants()}`
+  // gives the same 300 characters on every render, and splitting them into a set was a tenth of a request in the
+  // tracker's issue list (decision 0890).
+  let text = staticHtml;
+  for (const part of parts) text = text === "" ? classPart(part) : `${text}\n${classPart(part)}`;
+  const known = classAttrs.get(text);
+  if (known !== undefined) return known;
   const names = new Set<string>();
-  addClassNames(names, staticHtml);
-  for (const part of parts) addClassNames(names, classPart(part));
-  return names.size === 0 ? "" : ` class="${[...names].join(" ")}"`;
+  addClassNames(names, text);
+  const html = names.size === 0 ? "" : ` class="${[...names].join(" ")}"`;
+  // Class values can come from data, so the map is bounded: when it is full, its oldest entry goes.
+  if (classAttrs.size >= CLASS_ATTR_LIMIT) {
+    const oldest = classAttrs.keys().next();
+    if (oldest.done !== true) classAttrs.delete(oldest.value);
+  }
+  classAttrs.set(text, html);
+  return html;
 }
+
+/** The `class` attributes written so far, by the joined text of their parts. */
+const classAttrs = new Map<string, string>();
+const CLASS_ATTR_LIMIT = 2048;
 
 const SPACE = /\s/;
 

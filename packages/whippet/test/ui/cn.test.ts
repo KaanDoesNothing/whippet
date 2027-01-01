@@ -183,3 +183,38 @@ describe("variants", () => {
     expect(button(props)).toContain("w-full");
   });
 });
+
+describe("remembered answers (decision 0890)", () => {
+  test("cn gives the same answer from memory, also after more lists than it keeps", () => {
+    const lists = ["px-4 py-2 px-2", "bg-primary hover:bg-primary/90 bg-destructive", "text-sm text-lg", "p-4 px-2"];
+    const first = lists.map((list) => cn(list));
+    expect(first).toEqual(["py-2 px-2", "hover:bg-primary/90 bg-destructive", "text-lg", "p-4 px-2"]);
+    // More distinct lists than the 1,024 kept, with bases it has not seen, so both memories drop their oldest.
+    for (let i = 0; i < 3000; i += 1) expect(cn(`p-${String(i)} p-1 w-${String(i)}`)).toBe(`p-1 w-${String(i)}`);
+    expect(lists.map((list) => cn(list))).toEqual(first);
+    // The same tokens given in other shapes are the same list.
+    expect(cn(["px-4", ["py-2"]], { "px-2": true })).toBe("py-2 px-2");
+    expect(cn("  px-4\tpy-2\npx-2 ")).toBe("py-2 px-2");
+  });
+
+  test("variants remembers selections with text classes and computes the others each time", () => {
+    const badge = variants("inline-flex px-2", {
+      variants: { tone: { plain: "", loud: "font-bold px-3" } },
+      compoundVariants: [{ tone: "loud", class: "uppercase" }],
+    });
+    // A name only a compound variant tests is part of what is remembered.
+    const config = { compoundVariants: [{ extra: "yes", class: "uppercase" }] };
+    const loose = variants("a", config as Parameters<typeof variants>[1]);
+    const pick = (value: string) => JSON.parse(JSON.stringify({ extra: value })) as Parameters<typeof loose>[0];
+    expect(loose(pick("yes"))).toBe("a uppercase");
+    expect(loose(pick("no"))).toBe("a");
+    expect(loose(pick("yes"))).toBe("a uppercase");
+    expect(badge({ tone: "loud" })).toBe("inline-flex font-bold px-3 uppercase");
+    expect(badge({ tone: "loud", class: "px-1" })).toBe("inline-flex font-bold uppercase px-1");
+    expect(badge({ tone: "loud", class: "px-5" })).toBe("inline-flex font-bold uppercase px-5");
+    expect(badge({ tone: "plain", class: ["px-6", { "px-7": true }] })).toBe("inline-flex px-7");
+    expect(badge({ tone: "plain", class: ["px-6"] })).toBe("inline-flex px-6");
+    for (let i = 0; i < 600; i += 1) expect(badge({ class: `w-${String(i)}` })).toBe(`inline-flex px-2 w-${String(i)}`);
+    expect(badge({ tone: "loud", class: "px-1" })).toBe("inline-flex font-bold uppercase px-1");
+  });
+});

@@ -69,6 +69,48 @@ describe("escape", () => {
 });
 
 describe("classAttr", () => {
+  /** What a template passes for a class part. */
+  type Part = string | number | boolean | null | undefined;
+
+  /** `classAttr` as it stood before it remembered its answers (decision 0890). */
+  function slowClassAttr(staticHtml: string, parts: readonly Part[]): string {
+    const names = new Set<string>();
+    const add = (text: string): void => {
+      for (const name of text.split(/\s+/)) if (name !== "") names.add(name);
+    };
+    add(staticHtml);
+    for (const part of parts) {
+      if (part === null || part === undefined || typeof part === "boolean") continue;
+      add(escape(String(part).trim()));
+    }
+    return names.size === 0 ? "" : ` class="${[...names].join(" ")}"`;
+  }
+
+  test("a remembered answer is the answer, also where line breaks fall and after the oldest were dropped", () => {
+    const next = random(890);
+    const words = ["a", "b", "card", "px-2", "a&b", '"q"', "\n", " ", "\t", "é", " "];
+    const pick = (): string => words[Math.floor(next() * words.length)] ?? "";
+    const cases: [string, Part[]][] = [
+      ["", ["a\nb"]],
+      ["", ["a", "b"]],
+      ["a", ["\nb"]],
+      ["a\n", ["b"]],
+      ["", ["", "a"]],
+      ["", [null, "a", false, 0]],
+    ];
+    // Enough different lists to fill the map of 2,048 twice, so early ones are asked again after being dropped.
+    for (let i = 0; i < 5000; i += 1) {
+      const parts: Part[] = [];
+      for (let p = Math.floor(next() * 3); p >= 0; p -= 1) parts.push(`${pick()}${pick()}${String(i % 2500)}`);
+      cases.push([next() < 0.5 ? "" : pick(), parts]);
+    }
+    for (let round = 0; round < 2; round += 1) {
+      for (const [staticHtml, parts] of cases) {
+        expect(classAttr(staticHtml, parts)).toBe(slowClassAttr(staticHtml, parts));
+      }
+    }
+  });
+
   test("splits, trims and deduplicates as before", () => {
     expect(classAttr("card  big", ["big", " x\ty ", null, false, "card"])).toBe(' class="card big x y"');
     expect(classAttr("", [""])).toBe("");
