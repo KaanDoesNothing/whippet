@@ -453,7 +453,10 @@ function fakePage(saved: string | null, systemDark: boolean) {
     documentElement: html,
     querySelectorAll: (selector: string) => (selector === "[data-color-toggle]" ? [toggle, system] : []),
     addEventListener: (type: string, listener: (event: unknown) => void) => void listeners.set(type, listener),
-    dispatchEvent: (event: unknown) => void events.push(event),
+    dispatchEvent: (event: { readonly type: string }) => {
+      events.push(event);
+      listeners.get(event.type)?.(event);
+    },
   };
   const localStorage = {
     getItem: (key: string) => storage.get(key) ?? null,
@@ -506,6 +509,17 @@ describe("color mode script (decision 0925)", () => {
     // A click elsewhere does nothing.
     page.click({ closest: () => null });
     expect(page.events).toHaveLength(2);
+  });
+
+  test("the store's changes and smooth navigation update the toggles too", () => {
+    const page = fakePage("light", false);
+    // What setColorMode does in the runtime: apply the mode, then send the event.
+    page.html.setAttribute("data-w-color-preference", "dark");
+    page.listeners.get("whippet:color-mode")?.({});
+    expect(page.toggle.values.get("aria-pressed")).toBe("true");
+    page.toggle.setAttribute("aria-pressed", "false");
+    page.listeners.get("whippet:navigated")?.({});
+    expect(page.toggle.values.get("aria-pressed")).toBe("true");
   });
 
   test("stays under a kilobyte, since it blocks the first paint", () => {

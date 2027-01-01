@@ -17,14 +17,15 @@ The color mode script that runs before paint already knows how to read, apply an
   three-button switcher). It saves the choice under the same key, applies it the same way, and dispatches the same
   `whippet:color-mode` event `setColorMode` sends, so a `colorMode` store on the page follows.
 - **`aria-pressed` is kept right**: pressed in dark mode for a bare toggle, pressed while its mode is the preference
-  for a named one; set after each change and once the document is parsed (`DOMContentLoaded`). The runtime's
-  `setColorMode` and the navigation's `reapplyColorMode` update the same elements, so a page with both stays
-  consistent and a page swapped in by smooth navigation gets the right state.
+  for a named one; set once the document is parsed (`DOMContentLoaded`), on every `whippet:color-mode` event (its
+  own click, or the runtime's `setColorMode`), and on `whippet:navigated`, after smooth navigation swapped a page in.
+  The browser runtime and the navigation script get no new code: a first version synced the buttons in the
+  runtime's color mode module, which pushed the navigation chunk 13% over its size baseline.
 - **An attribute, not a component or a helper script.** It is a plain author-facing data attribute, like
   `data-persist` (conventions), needs no template syntax, and adds nothing to pages without `colorMode`. A
   separate helper script (as toasts and shortcuts have, 0594) would be a second request on every page; the head
   script is already there and cached.
-- **Size.** The script grew from 616 to 1,001 bytes (336 to 625 gzipped), still one small cached request and under
+- **Size.** The script grew from 616 to 1,022 bytes (336 to 620 gzipped), still one small cached request and under
   1 kB, which a unit test now holds it to. It dropped its fallbacks for missing settings (the tag always carries
   them) to stay there.
 - **CSP.** Still a same-origin file with no inline code and no `eval`; `script-src 'self'` allows it.

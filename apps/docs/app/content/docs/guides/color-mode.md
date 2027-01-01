@@ -29,7 +29,7 @@ The same script handles clicks on any element with `data-color-toggle`:
 
 - `data-color-toggle` alone switches between light and dark; `data-color-toggle="light"`, `"dark"` or `"system"` chooses that mode, for a switcher with three buttons.
 - The choice is saved like the store's, and the store of any `@client` component on the page hears of it.
-- Every such element gets `aria-pressed`: a bare toggle is pressed in dark mode, a named one while its mode is the visitor's preference. The script sets it when the document is parsed and after each change, and the store keeps it right too, so write `aria-pressed="false"` in the markup for the moment before.
+- Every such element gets `aria-pressed`: a bare toggle is pressed in dark mode, a named one while its mode is the visitor's preference. The script sets it when the document is parsed, after each change (the store's too) and after smooth navigation, so write `aria-pressed="false"` in the markup for the moment before.
 
 The page itself is the same for every visitor, so it can be prerendered and cached. Smooth navigation keeps the mode when it swaps pages.
 

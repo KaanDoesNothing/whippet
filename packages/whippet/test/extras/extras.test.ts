@@ -77,7 +77,7 @@ describe("color mode", () => {
     expect(script.status).toBe(200);
     expect(script.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     expect(script.headers.get("content-type")).toBe("text/javascript; charset=utf-8");
-    expect(text(script.body)).toContain("prefers-color-scheme: dark");
+    expect(text(script.body)).toContain("prefers-color-scheme:dark");
     expect((await call(site, "/_whippet/color-mode.0000000000000000.js")).status).toBe(404);
   });
 

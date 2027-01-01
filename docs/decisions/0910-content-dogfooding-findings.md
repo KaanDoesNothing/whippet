@@ -1,6 +1,7 @@
 # 0910: What building the magazine found
 
-**Status:** open for the user's decisions, 2027-01-01. The plan of [0026](0026-dogfooding-a-content-site.md):
+**Status:** findings 1 to 4 and 6 to 9 done (records 0920 to 0926, each with a "Done" note below); finding 5, a
+syntax proposal, stays open for the user, 2027-01-01. The plan of [0026](0026-dogfooding-a-content-site.md):
 `examples/magazine`, an invented bilingual magazine (English and French) built from the docs site and the public API
 only, reading Whippet's source only when the docs did not say how, reported like the tracker's
 [0870](0870-dogfooding-findings.md). This record lists the bugs fixed (each with its own record and test), the small
@@ -143,7 +144,7 @@ runs before paint already knows how to switch.
 **Proposal:** a `data-color-toggle` attribute on a plain button, handled by the 600-byte color mode script, for pages
 that need nothing else in the browser.
 
-**Done ([0925](0925-color-toggle-without-runtime.md)):** as proposed; the script is now 1,001 bytes (625 gzipped)
+**Done ([0925](0925-color-toggle-without-runtime.md)):** as proposed; the script is now 1,022 bytes (620 gzipped)
 and keeps `aria-pressed` right. The magazine's toggle is a plain button: a page without the search island went from
 about 15.5 kB to 4.1 kB gzipped (home page, static build), and from 45 kB to 12 kB uncompressed in Chromium.
 
