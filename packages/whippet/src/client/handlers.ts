@@ -174,6 +174,53 @@ function eventNames(root: Element): { onRoot: Set<string>; onWindow: Set<string>
   return { onRoot, onWindow };
 }
 
+/** Per dialog, how many of the browser's `close` events are still to come for closes handed on early. */
+const early = new WeakMap<Element, number>();
+/** Sees dialogs close, from the first `listen()` on. */
+let closes: MutationObserver | undefined;
+
+/**
+ * A dialog closes at once, but the browser fires its `close` in a later task and may run a key pressed meanwhile
+ * first: Enter right after Escape set `open = true` while `on:close={open = false}` had not run, and the late event
+ * then closed the state of the reopened dialog (decision 0867). So the runtime fires `close` on a dialog with
+ * handlers as soon as it sees it closed (in the microtask after, or before any handler runs), and drops the
+ * browser's own when it comes. Counting one too many only drops a duplicate.
+ */
+function deliverCloses(records: MutationRecord[]): void {
+  const closed = new Set<HTMLDialogElement>();
+  for (const { target, oldValue } of records) {
+    if (!(target instanceof HTMLDialogElement) || oldValue === null || !target.hasAttribute("data-w-on")) continue;
+    early.set(target, (early.get(target) ?? 0) + 1);
+    closed.add(target);
+  }
+  // Closed and opened again meanwhile: nothing to hand on, and the browser's events are stale (decision 0681).
+  for (const dialog of closed) if (!dialog.open) dialog.dispatchEvent(new Event("close"));
+}
+
+function watchCloses(): MutationObserver {
+  const observer = new MutationObserver(deliverCloses);
+  observer.observe(document.documentElement, { attributeFilter: ["open"], attributeOldValue: true, subtree: true });
+  // Before every other listener: the page has seen this close already.
+  window.addEventListener(
+    "close",
+    (event) => {
+      const dialog = event.target;
+      const left = dialog instanceof Element ? early.get(dialog) : undefined;
+      if (!event.isTrusted || !(dialog instanceof Element) || left === undefined) return;
+      if (left > 1) early.set(dialog, left - 1);
+      else early.delete(dialog);
+      event.stopImmediatePropagation();
+    },
+    true,
+  );
+  return observer;
+}
+
+/** Hands on the closes not handed on yet, so no handler reads state from before one (decision 0867). */
+function flushCloses(): void {
+  if (closes !== undefined) deliverCloses(closes.takeRecords());
+}
+
 /**
  * Starts handling the `data-w-on` attributes that belong to `root`. Call `refresh` after every morph: it adds
  * listeners for event names the new HTML introduced. Call `stop` when the root left the page: listeners on the
@@ -191,12 +238,14 @@ function eventNames(root: Element): { onRoot: Set<string>; onWindow: Set<string>
 export function listen(root: Element, invoke: Invoke): { refresh: () => void; stop: () => void } {
   const onRoot = new Set<string>();
   const onWindow = new Set<string>();
+  closes ??= watchCloses();
 
   // Bubbling events are handled as they bubble, so `.stop` on an inner element stops its outer ones (and the
   // roots around this one, whose listeners come later). Events that do not bubble (focus, blur, mouseenter) are
   // caught on their way down and run the target's own handlers only.
   // Two listeners, because at the target itself (a root with its own handlers) both phases fire.
   const handle = (event: Event) => {
+    flushCloses();
     // The browser fires a dialog's `close` in a task of its own. When the dialog opened again before that task
     // ran, the event is stale: `on:close={open = false}` would close it again (decision 0681).
     if (event.type === "close" && event.target instanceof HTMLDialogElement && event.target.open) return;
@@ -215,6 +264,7 @@ export function listen(root: Element, invoke: Invoke): { refresh: () => void; st
   };
 
   const handleWindow = (event: Event) => {
+    flushCloses();
     for (const element of ownHandlers(root)) {
       // A listed shortcut (`data-shortcut`) of single keys waits while the visitor types (decision 0516).
       const shortcut = element.hasAttribute("data-shortcut") && isTyping(event.target);

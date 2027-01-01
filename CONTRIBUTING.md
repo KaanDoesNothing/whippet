@@ -22,6 +22,14 @@ bunx playwright install chromium   # once, for the docs accessibility check
 bun run check                       # must pass with no warnings
 ```
 
+`bun run check` runs the browser tests (`bun run e2e`) in Chromium. CI also runs them in Firefox and WebKit
+(Safari's engine). To run them in another browser locally, install it once and set `WHIPPET_E2E_BROWSER`:
+
+```bash
+bunx playwright install firefox webkit
+WHIPPET_E2E_BROWSER=firefox bun run e2e   # or webkit; chromium is the default
+```
+
 - Strict TypeScript: no `any`, no `@ts-ignore`, and every `as` assertion has a comment giving the reason.
 - Small single-purpose modules and plain functions. Comments explain why, not what. Public exports have TSDoc
   with an example.

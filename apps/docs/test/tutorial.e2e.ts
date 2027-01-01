@@ -6,6 +6,7 @@
  * Content Security Policy (no `unsafe-eval`, no inline scripts or styles; decision 0363); a violation fails the test.
  *
  * Run with `bun run e2e` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
@@ -13,7 +14,8 @@ import { cpSync, mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type Browser } from "playwright";
+import { type Browser } from "playwright";
+import { launchBrowser, recordViolations } from "../../../packages/whippet/test/e2e-browser.ts";
 import { main } from "../../../packages/create-whippet/src/cli";
 
 setDefaultTimeout(180_000);
@@ -69,7 +71,7 @@ beforeAll(async () => {
   await bun("install", "--prefer-offline", "--no-progress");
   // Steps 2 to 5 end with these files in app/.
   cpSync(join(TUTORIAL, "app"), join(root, "app"), { recursive: true });
-  browser = await chromium.launch();
+  browser = await launchBrowser();
 });
 
 afterAll(async () => {
@@ -114,11 +116,9 @@ describe("the tutorial, from an empty folder", () => {
       const response = await route.fetch({ maxRedirects: 0 });
       await route.fulfill({ response, headers: { ...response.headers(), "content-security-policy": POLICY } });
     });
-    const page = await context.newPage();
     const violations: string[] = [];
-    page.on("console", (message) => {
-      if (message.text().includes("Content Security Policy")) violations.push(message.text());
-    });
+    await recordViolations(context, (text) => violations.push(text));
+    const page = await context.newPage();
     const response = await page.goto(origin);
     expect(response?.headers()["content-security-policy"]).toBe(POLICY);
     // A marker on the window survives only if the page never reloads.

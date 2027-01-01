@@ -45,3 +45,25 @@ jobs:
       - run: bunx playwright install --with-deps chromium
       # One command runs format, lint, types, tests with coverage, build, benchmark check and docs.
       - run: bun run check
+
+  # The browser suites in Firefox and Safari's engine (WebKit) too (decision 0845). The check job above runs them in
+  # Chromium; this job builds what they need and runs only `bun run e2e`, one browser per runner, so the total time
+  # stays close to the check job's.
+  e2e-browsers:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    env:
+      WHIPPET_E2E_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps ${{ matrix.browser }}
+      # The docs one-click suite serves the built site, which `bun run check` builds before its e2e step.
+      - run: bun run docs:build
+      - run: bun run e2e

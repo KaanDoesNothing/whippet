@@ -5,10 +5,12 @@
  * Security Policy (no `unsafe-eval`, no inline scripts or styles).
  *
  * Run with `bun run e2e` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
+import { launchBrowser, windowsWebKit } from "../../../packages/whippet/test/e2e-browser.ts";
 import { startNavigationExample, type NavigationServer } from "./server";
 
 setDefaultTimeout(30_000);
@@ -26,7 +28,7 @@ let page: Page;
 let violations: string[];
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   server = await startNavigationExample();
 });
 
@@ -123,9 +125,16 @@ describe("links", () => {
 
     await page.goto(server.url);
     await markWindow();
+    const before = violations.length;
     await page.locator("#post button").click();
     await page.waitForLoadState();
     await poll(() => marked().catch(() => false)).toBe(false);
+    // The example answers the POST with plain text, which WebKit shows in a `<pre style>` of its own that the
+    // policy refuses. That is the browser's viewer, not the app (decision 0845).
+    violations = [
+      ...violations.slice(0, before),
+      ...violations.slice(before).filter((text) => text !== "style-src-attr inline"),
+    ];
   });
 
   test("a hash link on the same page only scrolls", async () => {
@@ -133,7 +142,9 @@ describe("links", () => {
     await page.locator("#hash-link").click();
     await poll(() => page.url()).toBe(`${server.url}#bottom`);
     expect(await page.evaluate(() => scrollY)).toBeGreaterThan(1000);
-    expect(server.requests.length).toBe(before);
+    // No page was fetched. The runtime may still be loading its own lazy chunks, later in some browsers than in
+    // others (decision 0845).
+    expect(server.requests.slice(before).filter((request) => !request.path.startsWith("/_whippet/"))).toEqual([]);
     expect(await marked()).toBe(true);
   });
 
@@ -182,7 +193,8 @@ describe("persisted elements and live components", () => {
 });
 
 describe("components that leave the page", () => {
-  test("stop when a navigation removes them: no more effects or window listeners", async () => {
+  // Leaving this page mid-request crashes Playwright's WebKit on Windows, not WebKit on Linux (decision 0845).
+  test.skipIf(windowsWebKit())("stop when a navigation removes them: no more effects or window listeners", async () => {
     await page.goto(`${server.url}pings`);
     await markWindow();
     const ping = () =>
@@ -314,53 +326,61 @@ describe("streamed pages (decision 0775)", () => {
     await poll(() => page.locator("#likes").textContent()).toBe("1");
   });
 
-  test("a navigation while late content arrives applies none of it to the next page", async () => {
-    await page.locator("#report-link").click();
-    await poll(heading).toBe("Report");
-    await page.locator("#about-link").click();
-    await poll(heading).toBe("About");
-    await page.waitForTimeout(1000);
-    expect(await page.locator("#figures, #extra-failed, #figures-pending").count()).toBe(0);
-    expect(await chunksLeft()).toBe(0);
-    expect(await heading()).toBe("About");
+  // Leaving this page mid-request crashes Playwright's WebKit on Windows, not WebKit on Linux (decision 0845).
+  test.skipIf(windowsWebKit())(
+    "a navigation while late content arrives applies none of it to the next page",
+    async () => {
+      await page.locator("#report-link").click();
+      await poll(heading).toBe("Report");
+      await page.locator("#about-link").click();
+      await poll(heading).toBe("About");
+      await page.waitForTimeout(1000);
+      expect(await page.locator("#figures, #extra-failed, #figures-pending").count()).toBe(0);
+      expect(await chunksLeft()).toBe(0);
+      expect(await heading()).toBe("About");
 
-    // Two streamed pages with the same block ids: only the second one's content lands.
-    await page.locator("#report-link").click();
-    await poll(heading).toBe("Report");
-    await page.locator("#report-fast").click();
-    await poll(() => page.url()).toBe(`${server.url}report?delay=100`);
-    await poll(figures).toEqual(["Visitors: 1,204", "Sign-ups: 37", "Took 100 ms"]);
-    await page.waitForTimeout(1000);
-    expect(await figures()).toEqual(["Visitors: 1,204", "Sign-ups: 37", "Took 100 ms"]);
-    expect(await page.locator("#figures").count()).toBe(1);
-    expect(await marked()).toBe(true);
-  });
+      // Two streamed pages with the same block ids: only the second one's content lands.
+      await page.locator("#report-link").click();
+      await poll(heading).toBe("Report");
+      await page.locator("#report-fast").click();
+      await poll(() => page.url()).toBe(`${server.url}report?delay=100`);
+      await poll(figures).toEqual(["Visitors: 1,204", "Sign-ups: 37", "Took 100 ms"]);
+      await page.waitForTimeout(1000);
+      expect(await figures()).toEqual(["Visitors: 1,204", "Sign-ups: 37", "Took 100 ms"]);
+      expect(await page.locator("#figures").count()).toBe(1);
+      expect(await marked()).toBe(true);
+    },
+  );
 
-  test("back and forward: a whole page comes from the cache, one left early is fetched again", async () => {
-    await page.locator("#report-link").click();
-    await poll(figures).toHaveLength(3);
-    await page.locator("#about-link").click();
-    await poll(heading).toBe("About");
-    const fetched = requestsFor("/report").length;
-    await page.goBack();
-    await poll(heading).toBe("Report");
-    expect(await figures()).toHaveLength(3);
-    expect(requestsFor("/report").length).toBe(fetched);
-    await page.goForward();
-    await poll(heading).toBe("About");
+  // Leaving this page mid-request crashes Playwright's WebKit on Windows, not WebKit on Linux (decision 0845).
+  test.skipIf(windowsWebKit())(
+    "back and forward: a whole page comes from the cache, one left early is fetched again",
+    async () => {
+      await page.locator("#report-link").click();
+      await poll(figures).toHaveLength(3);
+      await page.locator("#about-link").click();
+      await poll(heading).toBe("About");
+      const fetched = requestsFor("/report").length;
+      await page.goBack();
+      await poll(heading).toBe("Report");
+      expect(await figures()).toHaveLength(3);
+      expect(requestsFor("/report").length).toBe(fetched);
+      await page.goForward();
+      await poll(heading).toBe("About");
 
-    // Left before its figures arrived: the copy would keep the pending message, so the way back asks again.
-    await page.locator("#report-link").click();
-    await poll(heading).toBe("Report");
-    await page.locator("#home-link").click();
-    await poll(heading).toBe("Home");
-    const before = requestsFor("/report").length;
-    await page.goBack();
-    await poll(heading).toBe("Report");
-    await poll(figures).toHaveLength(3);
-    expect(requestsFor("/report").length).toBe(before + 1);
-    expect(await marked()).toBe(true);
-  });
+      // Left before its figures arrived: the copy would keep the pending message, so the way back asks again.
+      await page.locator("#report-link").click();
+      await poll(heading).toBe("Report");
+      await page.locator("#home-link").click();
+      await poll(heading).toBe("Home");
+      const before = requestsFor("/report").length;
+      await page.goBack();
+      await poll(heading).toBe("Report");
+      await poll(figures).toHaveLength(3);
+      expect(requestsFor("/report").length).toBe(before + 1);
+      expect(await marked()).toBe(true);
+    },
+  );
 
   test("navigated streamed pages pass axe", async () => {
     await page.locator("#report-link").click();

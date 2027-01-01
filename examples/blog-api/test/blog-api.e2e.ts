@@ -4,9 +4,11 @@
  * reload. A draft, which the policy hides, does not appear.
  *
  * Run with `bun test ./examples/blog-api/test/blog-api.e2e.ts` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
+import { launchBrowser } from "../../../packages/whippet/test/e2e-browser.ts";
 import { startBlog, type BlogServer } from "./server";
 
 setDefaultTimeout(30_000);
@@ -20,7 +22,7 @@ let contexts: BrowserContext[];
 let users = 0;
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   server = await startBlog();
 });
 

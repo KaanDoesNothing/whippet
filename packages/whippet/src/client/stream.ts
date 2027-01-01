@@ -13,7 +13,9 @@
  *
  * On a full load the browser scrolls to a `#hash` target in late content itself when the page finishes parsing,
  * even after the visitor scrolled. A target that arrives after the visitor scrolled, typed, touched or clicked
- * keeps its id only from the `load` event on, so the browser leaves them where they are (decision 0800).
+ * keeps its id only from the `load` event on, so the browser leaves them where they are (decision 0800). Safari gives
+ * up on a target the parser had not reached by the end of parsing; after `load`, a target that is not `:target` is
+ * gone to as the others do, unless the visitor took over or the page is no longer untouched (decision 0845).
  *
  * @example
  * ```ts
@@ -23,8 +25,9 @@
 export function placeStreamed(doc: Document): void {
   let target = "";
   let tookOver = false;
-  // Only on a full load: smooth navigation places a late target itself (`navigate/late.ts`).
-  if (doc.readyState === "loading" && location.hash.length > 1) {
+  // Only on a full load: smooth navigation places a late target itself (`navigate/late.ts`). An `async` script may
+  // run after parsing, before `load` (Safari often does).
+  if (doc.readyState !== "complete" && location.hash.length > 1) {
     target = location.hash.slice(1);
     try {
       target = decodeURIComponent(target);
@@ -40,6 +43,22 @@ export function placeStreamed(doc: Document): void {
         { capture: true, passive: true, once: true },
       );
     }
+    addEventListener(
+      "load",
+      () => {
+        // A task after `load`, when Chromium and Firefox have gone to the target: only Safari has not. It may run
+        // this script after parsing, too late to see the visitor scroll or type, so a page that is no longer at the
+        // top with nothing focused stays where it is. Going to the same URL again is a same-document navigation to
+        // the fragment, so `:target` matches, as it should.
+        setTimeout(() => {
+          const untouched = !tookOver && scrollX === 0 && scrollY === 0 && doc.activeElement === doc.body;
+          if (untouched && doc.getElementById(target) !== null && doc.querySelector(":target") === null) {
+            location.replace(location.href);
+          }
+        });
+      },
+      { once: true },
+    );
   }
   const markers = (id: string): [Comment, Comment] | null => {
     const walker = doc.createTreeWalker(doc.documentElement, 128);
@@ -90,7 +109,10 @@ export function placeStreamed(doc: Document): void {
       addEventListener(
         "load",
         () => {
-          late.id = target;
+          // A task after `load`: Firefox tries the `#hash` once more right after the load event, and would jump.
+          setTimeout(() => {
+            late.id = target;
+          });
         },
         { once: true },
       );

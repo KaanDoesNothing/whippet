@@ -8,7 +8,8 @@
  * Run with `bun run e2e`. Not a `*.test.ts` file, so the unit run stays browser-free (decision 0045).
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
+import { launchBrowser, pressFromKeyboard } from "../../../packages/whippet/test/e2e-browser.ts";
 import { startClientFixture, type ClientFixture } from "./client-fixture";
 
 const poll = <T>(fn: () => T) => expect.poll(fn, { timeout: 5000 });
@@ -23,7 +24,7 @@ let page: Page;
 let problems: string[];
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   fixture = startClientFixture();
 });
 
@@ -85,8 +86,9 @@ describe("under a strict Content Security Policy", () => {
     );
     expect(refused).toStartWith("script-src");
     expect(await page.evaluate(() => "ran" in window)).toBe(false);
-    // The violation from the probe above is expected; nothing else may have been refused.
-    problems = problems.filter((text) => !text.includes("inline script"));
+    // The violation from the probe above is expected; nothing else may have been refused. Chromium says "inline
+    // script"; WebKit reports it as a page error naming 'unsafe-inline' (decision 0845).
+    problems = problems.filter((text) => !text.includes("inline script") && !text.includes("'unsafe-inline'"));
   });
 
   test("a live root takes no box: display: contents comes from the runtime's stylesheet", async () => {
@@ -164,7 +166,7 @@ describe("shared stores", () => {
 describe("modal dialogs", () => {
   test("open as a modal with focus inside, close on Escape, and give focus back", async () => {
     await open();
-    await page.locator("#open-dialog").click();
+    await pressFromKeyboard(page.locator("#open-dialog"));
     await poll(() => page.locator("#dialog").evaluate((dialog) => dialog.matches(":modal"))).toBe(true);
     await poll(() => page.evaluate(() => document.activeElement?.id)).toBe("dialog-input");
     // Focus stays in the dialog: the rest of the page is inert, and Tab wraps around inside (decision 0323).
@@ -176,10 +178,57 @@ describe("modal dialogs", () => {
     await poll(() => page.locator("#dialog").evaluate((dialog: HTMLDialogElement) => dialog.open)).toBe(false);
     await poll(() => page.evaluate(() => document.activeElement?.id)).toBe("open-dialog");
     // `on:close` put the state back, so the dialog opens again.
-    await page.locator("#open-dialog").click();
+    await pressFromKeyboard(page.locator("#open-dialog"));
     await poll(() => page.locator("#dialog").evaluate((dialog: HTMLDialogElement) => dialog.open)).toBe(true);
     await page.locator("#dialog-close").click();
     await poll(() => page.evaluate(() => document.activeElement?.id)).toBe("open-dialog");
+  });
+
+  // The browser fires `close` in a later task, and may run a key pressed right after first. A reopen in between
+  // must still open the dialog, and the late event must not close it again (decision 0867).
+  const isOpen = () => page.locator("#dialog").evaluate((dialog: HTMLDialogElement) => dialog.open);
+  async function staysOpen(): Promise<void> {
+    await poll(isOpen).toBe(true);
+    await page.waitForTimeout(150);
+    expect(await isOpen()).toBe(true);
+    // The state follows: the close button still closes it, and focus goes back.
+    await page.locator("#dialog-close").click();
+    await poll(isOpen).toBe(false);
+    await poll(() => page.evaluate(() => document.activeElement?.id)).toBe("open-dialog");
+  }
+
+  test("Enter right after Escape opens the dialog again", async () => {
+    await open();
+    await pressFromKeyboard(page.locator("#open-dialog"));
+    await poll(() => page.evaluate(() => document.activeElement?.id)).toBe("dialog-input");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Enter");
+    await staysOpen();
+  });
+
+  test('Enter right after a `method="dialog"` form closed it opens the dialog again', async () => {
+    await open();
+    await pressFromKeyboard(page.locator("#open-dialog"));
+    await poll(isOpen).toBe(true);
+    await pressFromKeyboard(page.locator("#dialog-ok"));
+    await page.keyboard.press("Enter");
+    await staysOpen();
+  });
+
+  test("a reopen in the same task as a close, by a form or from code, opens the dialog again", async () => {
+    await open();
+    for (const close of ["form", "code"]) {
+      await pressFromKeyboard(page.locator("#open-dialog"));
+      await poll(isOpen).toBe(true);
+      await page.evaluate((how) => {
+        const dialog = document.getElementById("dialog");
+        if (!(dialog instanceof HTMLDialogElement)) return;
+        if (how === "form") document.getElementById("dialog-ok")?.click();
+        else dialog.close();
+        document.getElementById("open-dialog")?.click();
+      }, close);
+      await staysOpen();
+    }
   });
 
   test("a dialog a live action inserts opens, and focus returns to its opener when it is removed", async () => {

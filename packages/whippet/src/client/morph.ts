@@ -59,7 +59,18 @@ function place(parent: Element, node: Node, before: Node | null): void {
       // Some nodes cannot move atomically (across documents, some browsers' edge cases): move them plainly.
     }
   }
+  // A plain move drops focus (Safari has no `moveBefore`): a focused field in a moved row gets it back, with its
+  // selection (decision 0845).
+  const active = document.activeElement;
+  const focused = active instanceof HTMLElement && node.contains(active) ? active : null;
+  const field = focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement ? focused : null;
+  const start = field?.selectionStart ?? null;
+  const end = field?.selectionEnd ?? null;
+  const direction = field?.selectionDirection ?? undefined;
   parent.insertBefore(node, before);
+  if (focused === null || document.activeElement === focused) return;
+  focused.focus({ preventScroll: true });
+  if (field !== null && start !== null && end !== null) field.setSelectionRange(start, end, direction);
 }
 
 function patchAttributes(from: Element, to: Element): void {

@@ -2,11 +2,13 @@
  * The browser runtime against hand-written markup (decision 0170), in Chromium: bindings, the request queue,
  * morphing that keeps focus and typing, failures, 409, redirects, dispatched events, modifiers and pending state.
  *
- * Run with `bun run e2e` (Chromium once: `bunx playwright install chromium`). Not a `*.test.ts` file, so the unit
- * run stays browser-free (decision 0045).
+ * Run with `bun run e2e` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845). Not a `*.test.ts` file,
+ * so the unit run stays browser-free (decision 0045).
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chromium, type Browser, type Page } from "playwright";
+import { type Browser, type Page } from "playwright";
+import { launchBrowser } from "../../../packages/whippet/test/e2e-browser.ts";
 import { startFixture, type Fixture } from "./fixture";
 
 /** Retries `fn` until the matcher passes; five seconds, because a cold Chromium can be slow on CI. */
@@ -19,7 +21,7 @@ let fixture: Fixture;
 let page: Page;
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   fixture = startFixture();
 });
 

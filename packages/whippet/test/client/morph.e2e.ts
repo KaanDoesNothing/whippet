@@ -7,7 +7,8 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
-import { chromium, type Browser, type Page } from "playwright";
+import { type Browser, type Page } from "playwright";
+import { launchBrowser } from "../e2e-browser.ts";
 
 setDefaultTimeout(20_000);
 
@@ -24,7 +25,7 @@ beforeAll(async () => {
   const output = result.outputs[0];
   if (!result.success || output === undefined) throw new Error("could not bundle the morph");
   bundle = await output.text();
-  browser = await chromium.launch();
+  browser = await launchBrowser();
 });
 
 afterAll(async () => {
@@ -275,6 +276,32 @@ describe("what the visitor is doing", () => {
       };
     });
     expect(result).toEqual({ focused: true, first: "two" });
+  });
+
+  test("…and its selection in a browser without moveBefore (decision 0845)", async () => {
+    await page.evaluate(() => {
+      // Safari's DOM: rows move with insertBefore, which drops focus.
+      Reflect.deleteProperty(Element.prototype, "moveBefore");
+      document.getElementById("root")!.innerHTML =
+        '<div data-w-key="1"><input aria-label="one"></div><div data-w-key="2"><input aria-label="two"></div>';
+    });
+    await page.getByLabel("two").fill("typed");
+    const result = await page.evaluate(() => {
+      const root = document.getElementById("root")!;
+      const input = document.activeElement as HTMLInputElement; // The field just filled has focus.
+      input.setSelectionRange(1, 3, "backward");
+      window.whippetMorph!.morphTo(
+        root,
+        '<div data-w-key="2"><input aria-label="two"></div><div data-w-key="1"><input aria-label="one"></div>',
+      );
+      return {
+        moveBefore: "moveBefore" in root,
+        focused: document.activeElement === input,
+        selection: [input.selectionStart, input.selectionEnd, input.selectionDirection],
+        first: root.querySelector("input")!.getAttribute("aria-label"),
+      };
+    });
+    expect(result).toEqual({ moveBefore: false, focused: true, selection: [1, 3, "backward"], first: "two" });
   });
 
   test("a scrolled element that stays keeps its scroll position", async () => {

@@ -9,7 +9,11 @@ import { join } from "node:path";
 
 setDefaultTimeout(120_000);
 
-test("the testing guide's browser sample passes", async () => {
+// The sample launches Chromium, as readers copy it; the Firefox and WebKit runs install only their own browser, and
+// the Chromium run already checks the sample (decision 0845).
+const otherBrowser = (Bun.env.WHIPPET_E2E_BROWSER ?? "chromium") !== "chromium";
+
+test.skipIf(otherBrowser)("the testing guide's browser sample passes", async () => {
   const run = Bun.spawn([process.execPath, "test", "./test/counter.e2e.ts"], {
     cwd: join(import.meta.dir, "../src/samples/testing"),
     stdout: "pipe",

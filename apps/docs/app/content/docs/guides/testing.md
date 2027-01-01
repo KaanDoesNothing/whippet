@@ -54,6 +54,9 @@ Name browser tests `*.e2e.ts`. `bun test` does not pick them up by itself, so th
 - Find elements by role and label, as a person would. Tests then also catch a missing label.
 - After an action, poll for the result: the answer arrives asynchronously.
 - Check accessibility with `@axe-core/playwright` in the same test.
+- To test Firefox and Safari's engine as well, import `firefox` or `webkit` from `playwright` in place of
+  `chromium` (install them once with `bunx playwright install firefox webkit`). Whippet's own browser tests run in
+  all three.
 
 ## Options
 

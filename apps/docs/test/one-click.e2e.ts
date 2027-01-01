@@ -8,10 +8,12 @@
  * `style` attributes.
  *
  * Run with `bun run e2e` (Chromium once: `bunx playwright install chromium`).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
  */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
-import { chromium, type Browser, type BrowserContext } from "playwright";
+import { type Browser, type BrowserContext } from "playwright";
+import { launchBrowser, recordViolations } from "../../../packages/whippet/test/e2e-browser.ts";
 import { serveStatic } from "../lib/serve";
 
 setDefaultTimeout(60_000);
@@ -36,7 +38,7 @@ async function enforcePolicy(context: BrowserContext): Promise<void> {
 
 beforeAll(async () => {
   server = serveStatic(join(import.meta.dir, "../dist/public"), 0);
-  browser = await chromium.launch();
+  browser = await launchBrowser();
 });
 
 afterAll(async () => {
@@ -47,14 +49,12 @@ afterAll(async () => {
 test("the walkthrough steps forward and back, and says where each step happens", async () => {
   const context = await browser.newContext();
   await enforcePolicy(context);
+  const violations: string[] = [];
+  await recordViolations(context, (text) => violations.push(text));
   const page = await context.newPage();
   const failed: string[] = [];
-  const violations: string[] = [];
   page.on("response", (response) => {
     if (response.status() >= 400) failed.push(response.url());
-  });
-  page.on("console", (message) => {
-    if (message.text().includes("Content Security Policy")) violations.push(message.text());
   });
   const response = await page.goto(new URL("/concepts/one-click", server.url).href);
   expect(response?.headers()["content-security-policy"]).toBe(POLICY);
