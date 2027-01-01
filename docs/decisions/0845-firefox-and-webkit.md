@@ -53,15 +53,17 @@ The morph and the stream script grow by a few hundred bytes before compression; 
 | WebKit           | `navigation`: a hash link "made requests" (Windows only)                                                                        | The runtime's lazy chunks can still be loading then                                                                                                                                                                                                                          | The check is that no page was fetched                                                                                                                               |
 | WebKit           | `helpers`: a shortcut key right after closing the search dialog did nothing (Linux, now and then)                               | Focus can stay in the closed dialog's field for a moment, so the key counted as typing                                                                                                                                                                                       | It waits until focus has left the dialog                                                                                                                            |
 
-### Known, not fixed: a reopen between Escape and `close`
+### A reopen between Escape and `close` (fixed since, in [0867](0867-dialog-close-handed-on-at-once.md))
 
 Opening the `client` test's dialogs from the keyboard showed a race that clicks had hidden. Escape closes a modal
 at once, but the browser fires `close` in a task of its own, and Chromium runs a key pressed right after Escape
 first. Enter on the opener then sets `dialog = true` while the state is still `true` (the `on:close={dialog =
 false}` handler has not run), so nothing changes; the late `close` then sets it to `false` and the dialog stays
 closed. [0681](0681-stale-dialog-close-events.md) covers the reverse (a `close` that arrives while the dialog is open again is
-ignored). No person presses Enter within the few milliseconds involved, so the test waits for `close` before
-reopening, and the runtime is unchanged.
+ignored). This record first judged that no person presses Enter within the few milliseconds involved, made the
+test wait for `close` before reopening and left the runtime unchanged. CI then hit the same race in the islands
+test, and a fast keyboard user can too: [0867](0867-dialog-close-handed-on-at-once.md) fixes it in the runtime, and
+the test no longer waits.
 
 ### Artefacts of Playwright's WebKit on Windows, skipped there only
 

@@ -174,19 +174,7 @@ describe("modal dialogs", () => {
       await page.keyboard.press(key);
       expect(await page.evaluate(() => !!document.activeElement?.closest("dialog"))).toBe(true);
     }
-    // The browser fires `close` in a task of its own, which Chromium runs after a key pressed right after Escape:
-    // the reopen below waits for it, as a person always would (decision 0845).
-    await page.evaluate(() => {
-      const dialog = document.getElementById("dialog");
-      const closed = new Promise((resolve) => dialog?.addEventListener("close", resolve, { once: true }));
-      Reflect.set(
-        window,
-        "dialogClosed",
-        closed.then(() => true),
-      );
-    });
     await page.keyboard.press("Escape");
-    await page.evaluate(() => Reflect.get(window, "dialogClosed") as Promise<boolean>); // Set just above.
     await poll(() => page.locator("#dialog").evaluate((dialog: HTMLDialogElement) => dialog.open)).toBe(false);
     await poll(() => page.evaluate(() => document.activeElement?.id)).toBe("open-dialog");
     // `on:close` put the state back, so the dialog opens again.
@@ -194,6 +182,53 @@ describe("modal dialogs", () => {
     await poll(() => page.locator("#dialog").evaluate((dialog: HTMLDialogElement) => dialog.open)).toBe(true);
     await page.locator("#dialog-close").click();
     await poll(() => page.evaluate(() => document.activeElement?.id)).toBe("open-dialog");
+  });
+
+  // The browser fires `close` in a later task, and may run a key pressed right after first. A reopen in between
+  // must still open the dialog, and the late event must not close it again (decision 0867).
+  const isOpen = () => page.locator("#dialog").evaluate((dialog: HTMLDialogElement) => dialog.open);
+  async function staysOpen(): Promise<void> {
+    await poll(isOpen).toBe(true);
+    await page.waitForTimeout(150);
+    expect(await isOpen()).toBe(true);
+    // The state follows: the close button still closes it, and focus goes back.
+    await page.locator("#dialog-close").click();
+    await poll(isOpen).toBe(false);
+    await poll(() => page.evaluate(() => document.activeElement?.id)).toBe("open-dialog");
+  }
+
+  test("Enter right after Escape opens the dialog again", async () => {
+    await open();
+    await pressFromKeyboard(page.locator("#open-dialog"));
+    await poll(() => page.evaluate(() => document.activeElement?.id)).toBe("dialog-input");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Enter");
+    await staysOpen();
+  });
+
+  test('Enter right after a `method="dialog"` form closed it opens the dialog again', async () => {
+    await open();
+    await pressFromKeyboard(page.locator("#open-dialog"));
+    await poll(isOpen).toBe(true);
+    await pressFromKeyboard(page.locator("#dialog-ok"));
+    await page.keyboard.press("Enter");
+    await staysOpen();
+  });
+
+  test("a reopen in the same task as a close, by a form or from code, opens the dialog again", async () => {
+    await open();
+    for (const close of ["form", "code"]) {
+      await pressFromKeyboard(page.locator("#open-dialog"));
+      await poll(isOpen).toBe(true);
+      await page.evaluate((how) => {
+        const dialog = document.getElementById("dialog");
+        if (!(dialog instanceof HTMLDialogElement)) return;
+        if (how === "form") document.getElementById("dialog-ok")?.click();
+        else dialog.close();
+        document.getElementById("open-dialog")?.click();
+      }, close);
+      await staysOpen();
+    }
   });
 
   test("a dialog a live action inserts opens, and focus returns to its opener when it is removed", async () => {

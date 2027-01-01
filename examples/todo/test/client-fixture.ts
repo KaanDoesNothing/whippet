@@ -107,7 +107,8 @@ function renderIsland(live: string, snapshot: string): string {
     `<button id="open-dialog" ${on("click", 10)}>Open dialog</button>` +
     `<dialog id="dialog" data-w-modal data-w-show="11" hidden ${on("close", 12)} aria-labelledby="dialog-title">` +
     `<h2 id="dialog-title">Dialog</h2><label for="dialog-input">Field</label><input id="dialog-input">` +
-    `<button id="dialog-close" ${on("click", 12)}>Close</button></dialog>` +
+    `<button id="dialog-close" ${on("click", 12)}>Close</button>` +
+    `<form method="dialog"><button id="dialog-ok">OK</button></form></dialog>` +
     `<div data-whippet="${snapshot}" data-whippet-component="fixture-live">${live}</div></div>`
   );
 }
