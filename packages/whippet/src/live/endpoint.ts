@@ -77,6 +77,44 @@ export async function handleAction(
   config: LiveConfig,
   crossSite: (request: Request) => Response | undefined,
 ): Promise<Response> {
+  // Every error answers in the endpoint's JSON, the hooks' (`rateLimit`, `identity`) included (decision 0850).
+  try {
+    return await answer(request, ctx, config, crossSite);
+  } catch (error) {
+    return actionFailure(config, error, ctx);
+  }
+}
+
+/**
+ * The action endpoint's answer to an error raised while handling an action request: a redirect instruction,
+ * `Forbidden` as a 403, `notFound()` as a 404, and anything else a 500 with the error's message in development, or
+ * a generic message and the id of the log record in production. The plugin's error hook answers with it too, for
+ * errors raised before the endpoint runs (the app's context, the session, its own hooks), so the browser runtime
+ * always reads JSON (decision 0850).
+ *
+ * @example
+ * ```ts
+ * app.onError(({ error, request }) => (isAction(request) ? actionFailure(config, error) : undefined));
+ * ```
+ */
+export function actionFailure(config: LiveConfig, error: unknown, ctx?: ResolvedContext): Response {
+  if (isRedirect(error)) return json({ redirect: error.location });
+  if (isForbidden(error)) return refuse(config, 403, error.message, error);
+  if (isNotFound(error)) return refuse(config, 404, "Not found.", error);
+  // The visitor left while the action ran and it stopped through `ctx.signal`: no error to log (decision 0825).
+  if (isCancellation(error) && ctx !== undefined && isCancelled(ctx)) return cancelledResponse();
+  if (!config.production) return json({ error: error instanceof Error ? error.message : String(error) }, 500);
+  const id = crypto.randomUUID();
+  config.log(error, id);
+  return json({ error: GENERIC[500], id }, 500);
+}
+
+async function answer(
+  request: Request,
+  ctx: ResolvedContext,
+  config: LiveConfig,
+  crossSite: (request: Request) => Response | undefined,
+): Promise<Response> {
   if (crossSite(request) !== undefined) return refuse(config, 403, "Cross-site request refused.");
   const body = await readBody(request, config.maxBody);
   if (!body.ok) {
@@ -132,46 +170,34 @@ export async function handleAction(
 
   const state = bound.state;
   const run = createRun(snapshot.p, state, ctx);
-  try {
-    let listen: string | null = null;
-    // A span per action or refresh when telemetry is on (decision 0728).
-    const spanName = refresh ? "live refresh" : "live action";
-    const spanAttributes = { "whippet.component": entry.name, ...(refresh ? {} : { "whippet.action": String(name) }) };
-    // A refresh the push stream asked for links to the span that published (decision 0764); the id is only looked up.
-    const event = refresh && tracingOn() && typeof message.event === "string" ? message.event.slice(0, 64) : null;
-    const published = event === null ? null : publishedBy(event);
-    const html = await traced(
-      spanName,
-      spanAttributes,
-      () =>
-        inLiveScope(entry, async () => {
-          await entry.live.guard(run.env);
-          listen = await listenToken(config, ctx, entry, run.env);
-          if (action !== undefined) {
-            const result = await action.run(run.env, args);
-            if (isRedirect(result)) throw result;
-            run.recordResult(result);
-          }
-          run.setLoads(await entry.live.load(run.env));
-          return entry.live.render(run.env);
-        }),
-      undefined,
-      published === null ? [] : [published],
-    );
-    checkState(entry, state);
-    const next = await issueSnapshot(config, ctx, { c: entry.id, i: snapshot.i, p: snapshot.p, s: state });
-    // `listen` renews the root's token with the snapshot, so an active page never outlives it (decision 0422).
-    const renewed = entry.live.topics === undefined ? {} : { listen };
-    return json({ html, snapshot: next, events: run.events, errors: run.errors, ...renewed });
-  } catch (error) {
-    if (isRedirect(error)) return json({ redirect: error.location });
-    if (isForbidden(error)) return refuse(config, 403, error.message, error);
-    if (isNotFound(error)) return refuse(config, 404, "Not found.", error);
-    // The visitor left while the action ran and it stopped through `ctx.signal`: no error to log (decision 0825).
-    if (isCancellation(error) && isCancelled(ctx)) return cancelledResponse();
-    if (!config.production) return json({ error: error instanceof Error ? error.message : String(error) }, 500);
-    const id = crypto.randomUUID();
-    config.log(error, id);
-    return json({ error: GENERIC[500], id }, 500);
-  }
+  let listen: string | null = null;
+  // A span per action or refresh when telemetry is on (decision 0728).
+  const spanName = refresh ? "live refresh" : "live action";
+  const spanAttributes = { "whippet.component": entry.name, ...(refresh ? {} : { "whippet.action": String(name) }) };
+  // A refresh the push stream asked for links to the span that published (decision 0764); the id is only looked up.
+  const event = refresh && tracingOn() && typeof message.event === "string" ? message.event.slice(0, 64) : null;
+  const published = event === null ? null : publishedBy(event);
+  const html = await traced(
+    spanName,
+    spanAttributes,
+    () =>
+      inLiveScope(entry, async () => {
+        await entry.live.guard(run.env);
+        listen = await listenToken(config, ctx, entry, run.env);
+        if (action !== undefined) {
+          const result = await action.run(run.env, args);
+          if (isRedirect(result)) throw result;
+          run.recordResult(result);
+        }
+        run.setLoads(await entry.live.load(run.env));
+        return entry.live.render(run.env);
+      }),
+    undefined,
+    published === null ? [] : [published],
+  );
+  checkState(entry, state);
+  const next = await issueSnapshot(config, ctx, { c: entry.id, i: snapshot.i, p: snapshot.p, s: state });
+  // `listen` renews the root's token with the snapshot, so an active page never outlives it (decision 0422).
+  const renewed = entry.live.topics === undefined ? {} : { listen };
+  return json({ html, snapshot: next, events: run.events, errors: run.errors, ...renewed });
 }

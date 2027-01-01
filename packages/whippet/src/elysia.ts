@@ -19,7 +19,7 @@ import { compressResponse } from "./server/compress";
 import { isForbidden } from "./server/forbidden";
 import { checkSecret, hmacKeys } from "./server/keys";
 import { liveConfig, attachLive, type LiveOptions } from "./live/config";
-import { handleAction } from "./live/endpoint";
+import { actionFailure, handleAction } from "./live/endpoint";
 import { formPostGuard } from "./forms/body";
 import { configureForms, type UploadsOptions } from "./forms/config";
 import { handleUpload } from "./forms/live-upload";
@@ -874,7 +874,12 @@ export function whippet(options: WhippetOptions) {
       ({ request, server }) => metrics(request, server?.requestIP(request)?.address ?? null) ?? undefined,
     );
   }
-  if (crossSite) plugin.onRequest(({ request }) => early(request, crossSite(request), "refused"));
+  // An action request is checked by the endpoint itself, which answers in the JSON the browser runtime reads (0850).
+  const isAction = (request: Request): boolean =>
+    request.method === "POST" && new URL(request.url).pathname === actionPath;
+  if (crossSite) {
+    plugin.onRequest(({ request }) => (isAction(request) ? undefined : early(request, crossSite(request), "refused")));
+  }
   // A form post states its length and stays under `uploads.maxRequestSize`, before Elysia reads it (decision 0453).
   plugin.onRequest(({ request }) => early(request, formPostGuard(request, forms.maxRequestSize), "refused"));
   // A build's prerendered pages (decision 0165), here rather than before the plugin so they carry the security
@@ -971,9 +976,19 @@ export function whippet(options: WhippetOptions) {
       if (telemetry !== null && answer instanceof Response) noteStatus(request, answer.status);
       return answer;
       async function answerError(): Promise<Response | undefined> {
-        if (isRedirect(error)) return redirectResponse(error);
         // An abort because the client left is no server error: nothing is logged and nobody reads the answer (0825).
         if (isCancellation(error) && isCancelled(contexts.get(request))) return cancelledResponse();
+        // An action request answers in the endpoint's JSON, whatever failed before it ran: the app's context, the
+        // session, a hook of the app's own (decision 0850). A thrown `status(...)` is still the app's own answer.
+        const actionError =
+          isRedirect(error) || isForbidden(error) || isNotFound(error) || isServerFault(errorCode(error, code));
+        if (isAction(request) && actionError) {
+          const answer = actionFailure(live, error, contexts.get(request));
+          // Elysia has set the status from a thrown value's own `status` (a redirect's 303) and would apply it.
+          set.status = answer.status;
+          return answer;
+        }
+        if (isRedirect(error)) return redirectResponse(error);
         // Everything under /api answers in JSON once the app has server routes (decision 0213).
         if ((apiTable !== null || blueprints.length > 0) && isApiPath(new URL(request.url).pathname)) {
           return apiError(error, code, { production, log });

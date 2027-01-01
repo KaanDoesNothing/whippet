@@ -6,6 +6,7 @@
 import ts from "typescript";
 import { positionAt } from "../compiler/codegen/positions";
 import type { Diagnostic, DiagnosticCode, Span } from "../compiler/diagnostics";
+import { closest } from "../compiler/parse/suggest";
 import { mapShadowRange, type MappedRange, type ShadowMapping } from "../compiler/shadow";
 import type { ShadowFile } from "./host";
 
@@ -78,6 +79,30 @@ function describeProps(diagnostic: ts.Diagnostic, text: string, component: strin
   };
 }
 
+/**
+ * WHIP3003 (decision 0851). The slot names come from the type TypeScript names: `'"actions" | "footer"'`, or
+ * `'never'` for a component that renders no slot.
+ */
+function describeSlot(text: string, component: string, name: string): Described {
+  const type = /parameter of type '(.*)'\.?$/m.exec(text)?.[1] ?? "";
+  const slots = [...type.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((match) => match[1] ?? "");
+  const message = `${component} has no slot named "${name}".`;
+  if (slots.length === 0) {
+    return {
+      code: "WHIP3003",
+      message: `${message} It renders no named slot.`,
+      suggestion: `Add \`@render ${name}\` to ${component}, or pass the content as its default content.`,
+    };
+  }
+  const near = closest(name, slots);
+  return {
+    code: "WHIP3003",
+    message: `${message} It renders ${quotedList(slots)}.`,
+    suggestion:
+      near === null ? `Use one of its slots, or add \`@render ${name}\` to ${component}.` : `Did you mean "${near}"?`,
+  };
+}
+
 function describeMatch(diagnostic: ts.Diagnostic, text: string): Described | null | "skip" {
   // With every case handled, `shape` in `$never(shape.kind)` is `never` itself and has no properties.
   if (diagnostic.code === NO_PROPERTY && text.endsWith("on type 'never'.")) return "skip";
@@ -117,6 +142,7 @@ export function mapShadowDiagnostic(diagnostic: ts.Diagnostic, file: ShadowFile)
   const name = file.source.slice(range.start, range.end);
   let described: Described | null = null;
   if (role?.kind === "props") described = describeProps(diagnostic, text, role.component, name);
+  if (role?.kind === "slot") described = describeSlot(text, role.component, role.name);
   if (role?.kind === "live") {
     described = {
       code: "WHIP5004",

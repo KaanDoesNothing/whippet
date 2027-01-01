@@ -97,7 +97,7 @@ describe("a misspelled prop", () => {
         "declare const $$default: $$Component<{",
         "  readonly revenue: string;",
         "  readonly orders: number;",
-        "}>;",
+        "}> & { readonly $$slots?: (name: never) => void };",
         "export default $$default;",
         "",
       ].join("\n"),
