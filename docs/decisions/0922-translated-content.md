@@ -35,7 +35,8 @@ search engines to a 404, and a prerendered build, which tries every listed path 
   variants, else every locale. A load name with a meaning, like `title` and `description` (0214), so no syntax.
   `page.alternates` and the `hreflang` links keep only those languages, `x-default` only when the default language
   is one of them. The page is a 404 in the others, thrown after its loads, so a page can look its entry up in any
-  language and pass `entry.locales`.
+  language and pass `entry.locales`. The ESLint rule `whippet/no-unused-state` does not report a page's `locales`
+  load, as it does not report `title`.
 - **The build skips such a 404.** A 404 for a language a page lacks carries `x-whippet-missing-locale: 1` when the
   request is the prerender pass's (never for visitors); the pass counts it as skipped, not as an error, and prints
   `skipped N pages missing in their language`. Any other 404 of a listed path still fails the build. The sitemap of a

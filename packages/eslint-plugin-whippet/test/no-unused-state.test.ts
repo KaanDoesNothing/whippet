@@ -32,6 +32,8 @@ whipTester().run("no-unused-state (router-read loads)", rules["no-unused-state"]
       code: '@route\n  load description = "D"\n  load image = "/a.png"\n\np Hello\n',
       filename: "app/pages/index.whip",
     },
+    // Decision 0922: `locales` says which languages the page exists in.
+    { code: '@route\n  load locales = ["en"]\n\np Hello\n', filename: "app/pages/index.whip" },
   ],
   invalid: [
     {

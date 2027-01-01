@@ -17,7 +17,7 @@ Search engines and link previews read a page's title, description, canonical add
 - `load description` becomes `page.description`; in Markdown, the frontmatter `description`.
 - `load image`, or the frontmatter `image`, is the preview image for link previews.
 
-ESLint does not report these loads as unused in pages, because the router reads them.
+ESLint does not report these loads as unused in pages, because the router reads them; nor a `locales` load ([translated content](/guides/internationalization#translated-content)).
 
 ### The layout writes the head
 

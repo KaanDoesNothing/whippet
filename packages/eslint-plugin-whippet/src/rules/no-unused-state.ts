@@ -14,10 +14,10 @@ function isInside(node: { range?: [number, number] | undefined }, container: EsN
 }
 
 /**
- * Loads the router reads from a page for its layouts and head tags (decisions 0161, 0214 and 0467), so a page need not
+ * Loads the router reads from a page for its layouts and head tags (decisions 0161, 0214, 0467 and 0922), so a page need not
  * use them itself.
  */
-const ROUTER_READ_LOADS: ReadonlySet<string> = new Set(["title", "description", "image", "og"]);
+const ROUTER_READ_LOADS: ReadonlySet<string> = new Set(["title", "description", "image", "og", "locales"]);
 
 const isPageFile = (filename: string): boolean => /(^|[\\/])pages[\\/]/.test(filename);
 
