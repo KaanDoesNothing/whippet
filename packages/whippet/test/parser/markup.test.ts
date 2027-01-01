@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import type { AttributeNode, Element, MarkupNode } from "../../src/compiler/ast";
-import { errors, first, parseOk, sliceOf, templateText } from "./helpers";
+import {
+  describe as describeDiagnostic,
+  diagnosticsOf,
+  errors,
+  first,
+  parseOk,
+  sliceOf,
+  templateText,
+} from "./helpers";
 
 function attributes(source: string): AttributeNode[] {
   return [...first(source, "Element").attributes];
@@ -204,6 +212,23 @@ describe("element errors", () => {
     expect(errors("p#a#b")).toEqual(["WHIP2003 1:4"]);
     expect(errors("Card.big")).toEqual(["WHIP2003 1:5"]);
     expect(errors("Card#x")).toEqual(["WHIP2003 1:5"]);
+  });
+
+  test("a list left open names its `(`, not the next element (decision 0901)", () => {
+    const [diagnostic, ...rest] = diagnosticsOf('section\n  p(class="a" {name}\n  div(onclick="x") hi\n  span(a=b)');
+    expect(diagnostic).toMatchObject({
+      code: "WHIP2004",
+      message:
+        "The `(` of line 2 is still open, so line 3 was read as more attributes: Separate attributes with a space.",
+      span: { start: { line: 2, column: 4 }, end: { line: 2, column: 5 } },
+      suggestion: "Close the list with `)` where its attributes end on line 2.",
+    });
+    // The errors that only follow from it are dropped; the next element's own errors are kept.
+    expect(rest.map(describeDiagnostic)).toEqual(["WHIP2004 4:8"]);
+    // A deeper continuation line is a deliberate multi-line list: its error stays where it is.
+    expect(errors('p(class="a"\n  title="b"c="d")')).toEqual(["WHIP2004 2:12"]);
+    // On the `(`'s own line nothing changes.
+    expect(errors('a(x="1"y="2")')).toEqual(["WHIP2004 1:8"]);
   });
 
   test("attribute problems", () => {

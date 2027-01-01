@@ -91,8 +91,12 @@ export const errorDocs: readonly ErrorDoc[] = [
     summary: "An attribute is written in a form the compiler does not understand.",
     reason: [
       'Attribute values are either a quoted string, such as href="/x", or an expression in braces, such as href={url}. A bare word after = is neither.',
+      "An attribute list may continue over several lines, so a ( left open reads the next element as more attributes. When the problem is on a later line indented no deeper than the (, the message says which ( is still open, and points at it.",
     ],
-    fix: ["Quote the value, or wrap the expression in braces."],
+    fix: [
+      "Quote the value, or wrap the expression in braces.",
+      "When the message names a ( that is still open, close the list with ) where its attributes end.",
+    ],
     unchecked: null,
   },
   {

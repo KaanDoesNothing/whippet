@@ -6,7 +6,8 @@
 import type { AttributeNode, Code, Template } from "../ast";
 import { matchBracket, type BracketMatch } from "./scan";
 import { codeAt, reportUnclosed } from "./code";
-import { lineEndAt, readIdentifier, report, span, trimRange, type Context } from "./context";
+import { lineIndexAt } from "../lexer";
+import { lineAt, lineEndAt, readIdentifier, report, span, trimRange, type Context } from "./context";
 import { readTemplate } from "./template";
 
 /** Parsed attributes and the offset just past the closing parenthesis. */
@@ -46,6 +47,7 @@ export function parseAttributes(ctx: Context, open: number): AttributeList {
     return { attributes: [], end: lineEndAt(ctx, open) };
   }
   const attributes: AttributeNode[] = [];
+  const reportedBefore = ctx.diagnostics.length;
   let i = open + 1;
   for (;;) {
     while (i < close && /\s/.test(source[i] ?? "")) i++;
@@ -74,7 +76,42 @@ export function parseAttributes(ctx: Context, open: number): AttributeList {
       i = stop;
     }
   }
+  blameOpenList(ctx, open, reportedBefore);
   return { attributes, end };
+}
+
+/**
+ * A list may span lines, so a `(` left open by mistake swallows the next element (`p(class="a" {name}` then
+ * `div(...)`), and the first error lands on that element instead (decision 0901). When a WHIP2004 of this list is on
+ * a later line indented no deeper than the `(`'s own line, it names that `(` and points at it; the errors after it
+ * in the same list only follow from it and are dropped. A deeper line is a deliberate continuation: its errors stay.
+ */
+function blameOpenList(ctx: Context, open: number, from: number): void {
+  const openIndex = lineIndexAt(ctx.lines, open);
+  const openLine = lineAt(ctx, openIndex);
+  const openPosition = span(ctx, open, open + 1);
+  let blamed = false;
+  for (let k = from; k < ctx.diagnostics.length; k++) {
+    const diagnostic = ctx.diagnostics[k];
+    if (diagnostic?.code !== "WHIP2004") continue;
+    const index = lineIndexAt(ctx.lines, diagnostic.span.start.offset);
+    if (index === openIndex || lineAt(ctx, index).indentWidth > openLine.indentWidth) continue;
+    if (blamed) {
+      ctx.diagnostics.splice(k, 1);
+      k--;
+      continue;
+    }
+    blamed = true;
+    ctx.diagnostics[k] = {
+      code: "WHIP2004",
+      severity: diagnostic.severity,
+      message:
+        `The \`(\` of line ${String(openPosition.start.line)} is still open, so line ${String(diagnostic.span.start.line)} ` +
+        `was read as more attributes: ${diagnostic.message}`,
+      span: openPosition,
+      suggestion: `Close the list with \`)\` where its attributes end on line ${String(openPosition.start.line)}.`,
+    };
+  }
 }
 
 function skipSpacesTo(source: string, from: number, limit: number): number {

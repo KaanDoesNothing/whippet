@@ -60,7 +60,8 @@ Windows-side: the shell syntax of the secret, Git's line endings, and `0.0.0.0` 
 2. **Medium: an unclosed attribute list points at the next line.** `p(class="a" {name}` followed by
    `div(onclick=...)` reports WHIP2004 "Separate attributes with a space" at the `(` of `div(`, because a list may
    span lines. Proposal: when WHIP2004 is reported on a later line than the list's `(`, say that the `(` of line N
-   is still open. Only the wording changes.
+   is still open. Only the wording changes. **Fixed by [0901](0901-open-attribute-list-named.md):** the message
+   names the `(` and the code frame points at it, when the later line is indented no deeper than the `(`'s line.
 3. **Medium: `state open = false` at the top level, without `@client`, is silently an element.** It renders
    `<state>open = false</state>`, and only uses of `open` elsewhere are reported. Proposal: a warning (a new
    WHIP3xxx code with a docs page) for a top-level element named `state`, `load` or `action` followed by `=` or
