@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { currentUser, definePolicy, memoryAccountStore, type AccountUser } from "../../src/accounts/index";
-import { defineBlueprints, defineModel, type BlueprintOptions } from "../../src/data/index";
+import { defineBlueprints, defineModel, sql, type BlueprintOptions } from "../../src/data/index";
 import { whippet, type WhippetOptions } from "../../src/elysia";
 import { testData } from "../../src/test/data";
 import type { Column } from "../../src/data/columns";
@@ -379,6 +379,19 @@ describe("scope", () => {
     expect(theirs.total).toBe(0);
     expect((await call(app, two, "GET", `/api/posts/${String(post.id)}`)).status).toBe(404);
     expect((await call(app, one, "GET", `/api/posts/${String(post.id)}`)).status).toBe(200);
+  });
+
+  test("a scope may be a sql fragment, such as one that matches nothing", async () => {
+    const { app } = makeApp(
+      {},
+      { ...POSTS, scope: (ctx) => (currentUser(ctx)?.name === "Four" ? sql`1 = 0` : undefined) },
+    );
+    const four = await signUp(app, "Four");
+    const five = await signUp(app, "Five");
+    const post = await read(await call(app, five, "POST", "/api/posts", { title: "Open", status: "published" }));
+    expect((await read(await call(app, four, "GET", "/api/posts"))).total).toBe(0);
+    expect((await call(app, four, "GET", `/api/posts/${String(post.id)}`)).status).toBe(404);
+    expect((await read(await call(app, five, "GET", "/api/posts"))).total).toBe(1);
   });
 
   test("a scope that throws Unauthorized or fails is answered in JSON", async () => {

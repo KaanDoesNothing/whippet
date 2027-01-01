@@ -52,7 +52,7 @@ curl -X DELETE localhost:3000/api/posts/7
 | `writable`   | declared columns, not the key                        | none (needed for create and update) | `["title", "body"]`                             |
 | `perPage`    | 1 to 1000                                            | `20`                                | `50`                                            |
 | `maxPerPage` | 1 to 1000                                            | `100`                               | `200`                                           |
-| `scope`      | `(ctx) => where`                                     | none                                | `(ctx) => ({ authorId: currentUser(ctx)?.id })` |
+| `scope`      | `(ctx) => where` or a `sql` fragment                 | none                                | `(ctx) => ({ authorId: currentUser(ctx)?.id })` |
 | `assign`     | `(ctx) => values`                                    | none                                | `(ctx) => ({ authorId: currentUser(ctx)!.id })` |
 
 Every error is JSON, `{ "status", "error" }`, and no answer is cached (`cache-control: private, no-store`):

@@ -7,6 +7,7 @@ import type { Column } from "../data/columns";
 import type { Data, ModelMap } from "../data/data";
 import type { AnyModel, InsertOf, RowOf } from "../data/model";
 import type { Page, Where } from "../data/query";
+import type { Fragment } from "../data/sql";
 import type { ResolvedContext } from "../session/types";
 
 /**
@@ -65,7 +66,7 @@ export interface BlueprintOptions<Mo extends AnyModel = AnyModel> {
   /** The largest `?perPage`; a larger one is a 400. Default 100, at most 1000. */
   readonly maxPerPage?: number;
   /** Conditions every list, show, update and delete adds, such as the user's own rows. */
-  readonly scope?: (ctx: ResolvedContext) => Where<RowOf<Mo>> | undefined;
+  readonly scope?: (ctx: ResolvedContext) => Where<RowOf<Mo>> | Fragment | undefined;
   /** Values the server sets on `create`, over the body's, such as the author. */
   readonly assign?: (ctx: ResolvedContext) => Partial<InsertOf<Mo>>;
 }
@@ -92,7 +93,7 @@ export type LooseRow = Record<string, unknown>;
 
 /** The calls of a query the handlers use, without the model's types. */
 export interface LooseQuery {
-  where(conditions: Readonly<Record<string, unknown>>): LooseQuery;
+  where(conditions: Readonly<Record<string, unknown>> | Fragment): LooseQuery;
   orderBy(column: string, direction: "asc" | "desc"): LooseQuery;
   first(): Promise<LooseRow | null>;
   paginate(page: number, perPage: number): Promise<Page<LooseRow>>;
@@ -100,7 +101,7 @@ export interface LooseQuery {
 
 /** The calls of a table the handlers use, without the model's types. */
 export interface LooseTable {
-  where(conditions: Readonly<Record<string, unknown>>): LooseQuery;
+  where(conditions: Readonly<Record<string, unknown>> | Fragment): LooseQuery;
   insert(values: Readonly<Record<string, unknown>>): Promise<LooseRow>;
   update(id: unknown, patch: Readonly<Record<string, unknown>>): Promise<LooseRow | null>;
   delete(id: unknown): Promise<boolean>;
@@ -132,7 +133,7 @@ export interface BlueprintPlan {
   readonly writable: ReadonlySet<string>;
   readonly perPage: number;
   readonly maxPerPage: number;
-  readonly scope: (ctx: ResolvedContext) => Readonly<Record<string, unknown>> | undefined;
+  readonly scope: (ctx: ResolvedContext) => Readonly<Record<string, unknown>> | Fragment | undefined;
   readonly assign: (ctx: ResolvedContext) => Readonly<Record<string, unknown>>;
   readonly create: BodyCheck;
   readonly update: BodyCheck;
