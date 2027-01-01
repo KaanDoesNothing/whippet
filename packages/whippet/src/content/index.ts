@@ -20,3 +20,5 @@ export type { TocItem, TocOptions } from "./toc";
 export { configureContent, content, contentDir } from "./registry";
 export type { CollectionData, ContentCollections, ContentSetup } from "./registry";
 export type { CollectionConfig, ContentConfig } from "./config";
+export { renderMarkdown } from "./markdown";
+export type { RenderMarkdownOptions } from "./markdown";

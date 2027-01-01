@@ -1,0 +1,9 @@
+@import { renderMarkdown } from "whippet-lang/content"
+
+// A comment a visitor wrote, as Markdown.
+@props
+  body: string
+
+div.comment
+  // Safe for @html: renderMarkdown shows raw HTML as text and replaces unsafe URLs.
+  @html renderMarkdown(body)

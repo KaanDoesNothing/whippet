@@ -74,6 +74,20 @@ The Markdown is rendered when the template compiles. Each value is filled in whe
 - Raw HTML inside a `@markdown` block is always shown as text. The template around it can write any element.
 - Heading ids come from the heading's fixed text, so `## Welcome, {name}` is `welcome` for every visitor.
 
+### Markdown from visitors
+
+Comments, issue descriptions and other Markdown that visitors write arrive at request time. `renderMarkdown(text)` from `whippet-lang/content` renders them with the same renderer, and its result is safe to write with `@html`:
+
+::Snippet(file="framework/app/components/CommentBody.whip")
+
+- Raw HTML, inline or as a block, is always shown as text; `allowHtml` does not apply.
+- Link and image URLs pass the same allow list as template attributes: `javascript:` becomes a link that goes nowhere.
+- Heading ids start with `user-content-`, so a heading cannot take the id of an element of your page. `idPrefix` changes it.
+- Links get `rel="nofollow ugc noopener"`; `rel` changes it, and `""` leaves it out.
+- `::Name` lines are plain text: components are for Markdown your team writes.
+
+Never render such text with `Bun.markdown.html`: it passes raw HTML and `javascript:` links through.
+
 ## Options
 
 The frontmatter of a `.md` page:
