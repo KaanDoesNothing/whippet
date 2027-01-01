@@ -1,6 +1,6 @@
 /**
  * A database defined in a project resolves its file and migrations against the project the framework loads, not
- * the working directory (decision 0876): `bun test` run from a monorepo's root used to find no migrations and
+ * the working directory (decision 0886): `bun test` run from a monorepo's root used to find no migrations and
  * create the file elsewhere.
  */
 import { afterAll, expect, test } from "bun:test";

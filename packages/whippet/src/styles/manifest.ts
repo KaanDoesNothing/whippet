@@ -23,7 +23,7 @@ export interface StyleManifest {
   readonly pages: Readonly<Record<string, readonly string[]>>;
   /**
    * The stylesheets every page shares, such as Tailwind's: what a page outside `app/pages` links, such as the
-   * accounts pages (decision 0878). Missing in manifests of older builds.
+   * accounts pages (decision 0888). Missing in manifests of older builds.
    */
   readonly shared?: readonly string[];
 }

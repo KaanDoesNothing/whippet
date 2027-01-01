@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderMarkdown } from "../../src/content";
 
-// Markdown written by visitors (decision 0871): the same renderer as .md files, never with raw HTML.
+// Markdown written by visitors (decision 0881): the same renderer as .md files, never with raw HTML.
 describe("renderMarkdown", () => {
   test("renders GitHub-flavoured Markdown", () => {
     const html = renderMarkdown("**bold** ~~old~~\n\n- [x] done\n\n| a |\n|---|\n| 1 |");

@@ -27,7 +27,7 @@ describe("$event", () => {
     ]);
   });
 
-  test("currentTarget is the element the handler is written on (decision 0874)", () => {
+  test("currentTarget is the element the handler is written on (decision 0884)", () => {
     expect(
       typeProblems(
         '@client\n  state v = ""\n  state n = 0\n\n' +

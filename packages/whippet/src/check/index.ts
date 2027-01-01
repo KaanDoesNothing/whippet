@@ -48,7 +48,7 @@ function sorted(diagnostics: readonly Diagnostic[]): Diagnostic[] {
 // `*.md` wildcards of whip-modules.d.ts, which TypeScript applies whenever resolution fails, and pass silently.
 const RELATIVE_COMPONENT = /^\.{1,2}\/.*\.(?:whip|md)$/;
 
-/** TS2307 for a relative `.whip` or `.md` import whose file is missing (decision 0875). */
+/** TS2307 for a relative `.whip` or `.md` import whose file is missing (decision 0885). */
 function missingImport(containingFile: string, specifier: string, span: Diagnostic["span"]): Diagnostic[] {
   if (!RELATIVE_COMPONENT.test(specifier) || ts.sys.fileExists(resolve(dirname(containingFile), specifier))) return [];
   const message = `Cannot find module '${specifier}' or its corresponding type declarations. (TS2307)`;

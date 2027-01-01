@@ -167,7 +167,7 @@ describe("createPageStyles", () => {
   });
 
   test("a built app links the shared sheet for a page the build did not see, and never compiles Tailwind", async () => {
-    // An accounts page of a Tailwind app (decision 0878): dist/ has no Tailwind input, so compiling failed with 500.
+    // An accounts page of a Tailwind app (decision 0888): dist/ has no Tailwind input, so compiling failed with 500.
     const dist = mkdtempSync(join(tmpdir(), "whippet-styles-shared-"));
     roots.push(dist);
     mkdirSync(join(dist, "_whippet/styles"), { recursive: true });

@@ -102,7 +102,7 @@ export interface AppDatabase {
  * ```
  */
 export function defineDatabase(options: DatabaseOptions): AppDatabase {
-  // Without `root`, the project the framework is loading, else the working directory (decision 0876).
+  // Without `root`, the project the framework is loading, else the working directory (decision 0886).
   const root = options.root ?? projectRoot() ?? process.cwd();
   const at = (path: string) => (isAbsolute(path) ? path : resolve(root, path));
   const database = options.path === ":memory:" ? ":memory:" : at(options.path);

@@ -92,7 +92,7 @@ export async function loadConfig(root: string): Promise<WhippetConfig> {
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- needed once an app augments Context.
   if (name === undefined) return { secret: Bun.env.WHIPPET_SECRET ?? "" } as WhippetConfig;
   const path = resolve(root, name);
-  // Databases defined in the project resolve their paths against it, wherever the process runs (decision 0876).
+  // Databases defined in the project resolve their paths against it, wherever the process runs (decision 0886).
   const module: unknown = await importInProject(root, () => import(pathToFileURL(path).href));
   const config: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
   if (typeof config !== "object" || config === null || !("secret" in config)) {

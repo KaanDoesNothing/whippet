@@ -237,7 +237,7 @@ describe("the server section", () => {
     ]);
   });
 
-  test("an import named like a built-in is hidden by it, so it is WHIP2008 (decision 0873)", () => {
+  test("an import named like a built-in is hidden by it, so it is WHIP2008 (decision 0883)", () => {
     const source = (imports: string) => `${imports}\n\n@server\n  state n = 1\n\np {n}\n`;
     const found = compile(
       source('@import { t, locale } from "whippet-lang/i18n"\n@import { fail as f, ctx } from "./x"'),

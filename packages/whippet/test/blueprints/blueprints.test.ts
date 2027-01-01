@@ -34,7 +34,7 @@ const tags = defineModel("tags", {
   indexes: [{ columns: ["name"], unique: true }],
 });
 definePolicy("tags", { create: () => true });
-// Cards may be written on the open board only: the rules need the values, not just the user (decision 0872).
+// Cards may be written on the open board only: the rules need the values, not just the user (decision 0882).
 const cards = defineModel("cards", { columns: { id: t.Integer(), board: t.String(), title: t.String() } });
 const onOpenBoard = (_: AccountUser, card: { board?: unknown }) => card.board === "open";
 definePolicy("cards", { show: () => true, create: onOpenBoard, update: onOpenBoard });

@@ -167,7 +167,7 @@ async function show(plan: BlueprintPlan, { ctx, request, params }: BlueprintInpu
 }
 
 async function create(plan: BlueprintPlan, { ctx, request, body }: BlueprintInput): Promise<Response> {
-  // A guest learns nothing about the body; a user's rule then sees the row it would create (decision 0872).
+  // A guest learns nothing about the body; a user's rule then sees the row it would create (decision 0882).
   if (currentUser(ctx) === null) return refused(ctx);
   const read = readBody(plan, plan.create, request, body, true);
   if (!read.ok) return read.response;
@@ -187,7 +187,7 @@ async function update(plan: BlueprintPlan, { ctx, request, params, body }: Bluep
   const read = readBody(plan, plan.update, request, body, false);
   if (!read.ok) return read.response;
   // The row as it would be after the change must pass too, so a patch cannot move it where the user may not
-  // write, such as another team's project (decision 0872).
+  // write, such as another team's project (decision 0882).
   if (!allowed(ctx, plan, "update", { ...row, ...read.value })) return refused(ctx);
   const updated = await plan.table.update(row[plan.model.primaryKey], read.value);
   return updated === null ? notFoundResponse() : json(200, pick(updated, plan.fields));

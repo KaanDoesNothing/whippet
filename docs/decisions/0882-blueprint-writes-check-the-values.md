@@ -1,4 +1,4 @@
-# 0872: Blueprint create and update rules see the values
+# 0882: Blueprint create and update rules see the values
 
 **Status:** accepted, 2027-01-01. Found by the tracker dogfood app ([0025](0025-dogfooding.md) item 1, findings in
 [0870](0870-dogfooding-findings.md)). Changes the "list and create pass no subject" point of

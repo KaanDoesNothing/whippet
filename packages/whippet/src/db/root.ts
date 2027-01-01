@@ -1,5 +1,5 @@
 /**
- * The folder of the project whose files are loading (decision 0876). `loadConfig` and the `whippet db` and
+ * The folder of the project whose files are loading (decision 0886). `loadConfig` and the `whippet db` and
  * `whippet console` commands import the app's files inside {@link importInProject}, so a database defined there
  * without `root` finds its file and migrations even when the process runs elsewhere, as `bun test` in a monorepo
  * does. The name holds only while those imports run, so one project never leaks into another loaded later in the

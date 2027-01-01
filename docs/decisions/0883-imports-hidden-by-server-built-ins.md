@@ -1,4 +1,4 @@
-# 0873: An import hidden by a @server built-in is an error
+# 0883: An import hidden by a @server built-in is an error
 
 **Status:** accepted, 2027-01-01. Found by the tracker dogfood app ([0025](0025-dogfooding.md) item 1, findings in
 [0870](0870-dogfooding-findings.md)). Extends the name checks of [0171](0171-live-compiler.md). No syntax

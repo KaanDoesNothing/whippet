@@ -23,7 +23,7 @@ export interface LiveInput {
   readonly names: FileNames;
   /**
    * The paths the template binds, from the file before the browser plan turned bindings on elements with browser
-   * handlers into attributes (decision 0877).
+   * handlers into attributes (decision 0887).
    */
   readonly bound: readonly string[];
   /** `const { a, b = (1) } = …;` without the right-hand side, or `null` without props. */

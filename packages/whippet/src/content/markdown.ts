@@ -1,6 +1,6 @@
 /**
  * Markdown that visitors write, such as comments, rendered at request time with the renderer `.md` files use
- * (decision 0871). Raw HTML is always shown as text, link and image URLs pass the template attribute allow list,
+ * (decision 0881). Raw HTML is always shown as text, link and image URLs pass the template attribute allow list,
  * headings get prefixed ids so they cannot replace the page's own, and links are marked as user content.
  */
 import { lex } from "../compiler/lexer";

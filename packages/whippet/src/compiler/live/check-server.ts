@@ -164,7 +164,7 @@ function checkNames(c: LiveCheck, file: File): void {
   };
   // A built-in wins over an import of the same name in the whole component, template included, so the import
   // would be dead code that type-checks strangely: `t("key")` from whippet-lang/i18n calls the schema builder
-  // (decision 0873). Elysia's `t` is the built-in itself.
+  // (decision 0883). Elysia's `t` is the built-in itself.
   for (const node of file.imports) {
     for (const name of importNames(node.statement.code)) {
       if (!builtins.has(name) || (name === "t" && node.source === "elysia")) continue;

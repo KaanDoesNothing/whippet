@@ -1,5 +1,5 @@
 /**
- * A relative `.whip` or `.md` import of a file that does not exist is TS2307 (decision 0875): TypeScript would
+ * A relative `.whip` or `.md` import of a file that does not exist is TS2307 (decision 0885): TypeScript would
  * otherwise fall back to the `*.whip` wildcard module and accept it.
  */
 import { expect, setDefaultTimeout, test } from "bun:test";

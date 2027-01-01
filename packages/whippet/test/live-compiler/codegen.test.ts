@@ -143,7 +143,7 @@ input(type="checkbox" bind:checked={open})
     expect(boundPaths(parse(source, "T.whip").file)).not.toContain("form.id");
   });
 
-  test("a binding on an element with a browser handler is listed too (decision 0877)", () => {
+  test("a binding on an element with a browser handler is listed too (decision 0887)", () => {
     const source = `@server
   state q: t.String() = ""
   action search()

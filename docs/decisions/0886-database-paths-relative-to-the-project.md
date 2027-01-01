@@ -1,4 +1,4 @@
-# 0876: Database paths are relative to the project, not the working directory
+# 0886: Database paths are relative to the project, not the working directory
 
 **Status:** accepted, 2027-01-01. Found by the tracker dogfood app ([0025](0025-dogfooding.md) item 1, findings in
 [0870](0870-dogfooding-findings.md)). Changes the default `root` of `defineDatabase` and `defineData`

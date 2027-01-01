@@ -1,4 +1,4 @@
-# 0871: renderMarkdown for Markdown that visitors write
+# 0881: renderMarkdown for Markdown that visitors write
 
 **Status:** accepted, 2027-01-01. Found by the tracker dogfood app ([0025](0025-dogfooding.md) item 1, findings in
 [0870](0870-dogfooding-findings.md)). Builds on the compile-time renderer of [0143](0143-markdown-rendering-and-security.md) and

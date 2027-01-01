@@ -1,4 +1,4 @@
-# 0877: A binding next to a browser handler is accepted by the endpoint
+# 0887: A binding next to a browser handler is accepted by the endpoint
 
 **Status:** accepted, 2027-01-01. Found by the tracker dogfood app ([0025](0025-dogfooding.md) item 1, findings in
 [0870](0870-dogfooding-findings.md)). A bug fix of the bound-paths list of [0320](0320-bindings-only-bound-paths.md). No syntax change,

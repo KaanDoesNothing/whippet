@@ -295,7 +295,7 @@ function hostOf(url: string): string {
 }
 
 function source(options: DataOptions<ModelMap>): Source {
-  // Like defineDatabase: the project the framework is loading, else the working directory (decision 0876).
+  // Like defineDatabase: the project the framework is loading, else the working directory (decision 0886).
   const root = options.root ?? projectRoot() ?? process.cwd();
   const url = options.url;
   if (options.database !== undefined && url !== undefined) {

@@ -1,4 +1,4 @@
-# 0878: A built app links the shared stylesheet for pages the build did not see
+# 0888: A built app links the shared stylesheet for pages the build did not see
 
 **Status:** accepted, 2027-01-01. Found by the tracker dogfood app ([0025](0025-dogfooding.md) item 1, findings in
 [0870](0870-dogfooding-findings.md)). Extends the extracted stylesheets of [0152](0152-styles-in-the-page-head.md) and

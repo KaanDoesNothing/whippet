@@ -1,4 +1,4 @@
-# 0875: `whippet check` reports a missing component import
+# 0885: `whippet check` reports a missing component import
 
 **Status:** accepted, 2027-01-01. Found by the tracker dogfood app ([0025](0025-dogfooding.md) item 1, findings in
 [0870](0870-dogfooding-findings.md)). Concerns the checker of [0053](0053-whippet-check-program.md) and the `*.whip`

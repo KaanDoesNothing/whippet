@@ -443,7 +443,7 @@ function emitNode(e: Emitter, node: MarkupNode): void {
         emitExpression(e, node.tag);
         emit(e, ");\n");
       }
-      // With a fixed tag, `$event.currentTarget` is that element (decision 0874).
+      // With a fixed tag, `$event.currentTarget` is that element (decision 0884).
       for (const attribute of node.attributes)
         emitElementAttribute(e, attribute, node.tag === undefined ? node.name : undefined);
       // Like the compiled module, element content shares the enclosing scope.

@@ -1,4 +1,4 @@
-# 0874: `$event.currentTarget` has the type of its element
+# 0884: `$event.currentTarget` has the type of its element
 
 **Status:** accepted, 2027-01-01. Found by the tracker dogfood app ([0025](0025-dogfooding.md) item 1, findings in
 [0870](0870-dogfooding-findings.md)). Extends the `$event` typing of [0262](0262-client-shadow-typing.md). Type
