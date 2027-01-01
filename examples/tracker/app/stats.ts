@@ -15,12 +15,16 @@ export interface QuickStats {
   readonly assigned: number;
 }
 
-export async function quickStats(teamIds: readonly number[], userId: string, signal: AbortSignal): Promise<QuickStats> {
-  if (teamIds.length === 0) return { open: 0, assigned: 0 };
+export async function quickStats(
+  projectIds: readonly number[],
+  userId: string,
+  signal: AbortSignal,
+): Promise<QuickStats> {
+  if (projectIds.length === 0) return { open: 0, assigned: 0 };
   const data = db.withSignal(signal);
   const [open, assigned] = await Promise.all([
-    data.issues.where({ teamId: [...teamIds], status: "open" }).count(),
-    data.issues.where({ teamId: [...teamIds], status: "open", assigneeId: userId }).count(),
+    data.issues.where({ projectId: [...projectIds], status: "open" }).count(),
+    data.issues.where({ projectId: [...projectIds], status: "open", assigneeId: userId }).count(),
   ]);
   return { open, assigned };
 }
@@ -31,13 +35,13 @@ export interface CountRow {
 }
 
 /** Open issues per project, most first. */
-export async function openByProject(teamIds: readonly number[], signal: AbortSignal): Promise<CountRow[]> {
+export async function openByProject(projectIds: readonly number[], signal: AbortSignal): Promise<CountRow[]> {
   await sleep(delay(), undefined, { signal });
-  if (teamIds.length === 0) return [];
+  if (projectIds.length === 0) return [];
   const rows = await db.withSignal(signal).sql<{ label: string; count: number | string }>`
     SELECT p."key" || ' · ' || p."name" AS label, COUNT(i."id") AS count
     FROM "projects" p JOIN "issues" i ON i."projectId" = p."id" AND i."status" = 'open'
-    WHERE p."teamId" IN ${[...teamIds]}
+    WHERE p."id" IN ${[...projectIds]}
     GROUP BY p."id", p."key", p."name"
     ORDER BY count DESC, label`;
   return rows.map((row) => ({ label: row.label, count: Number(row.count) }));
@@ -45,19 +49,19 @@ export async function openByProject(teamIds: readonly number[], signal: AbortSig
 
 /** Open issues per priority, and issues closed in the last seven days. */
 export async function priorities(
-  teamIds: readonly number[],
+  projectIds: readonly number[],
   signal: AbortSignal,
 ): Promise<{ rows: CountRow[]; closedWeek: number }> {
   await sleep(delay() * 1.5, undefined, { signal });
-  if (teamIds.length === 0) return { rows: [], closedWeek: 0 };
+  if (projectIds.length === 0) return { rows: [], closedWeek: 0 };
   const data = db.withSignal(signal);
   const rows = await data.sql<{ label: string; count: number | string }>`
     SELECT "priority" AS label, COUNT(*) AS count FROM "issues"
-    WHERE "teamId" IN ${[...teamIds]} AND "status" = 'open' GROUP BY "priority"`;
+    WHERE "projectId" IN ${[...projectIds]} AND "status" = 'open' GROUP BY "priority"`;
   const order = ["high", "medium", "low"];
   const weekAgo = new Date(Date.now() - 7 * 86_400_000);
   const closedWeek = await data.issues
-    .where({ teamId: [...teamIds], status: "closed" })
+    .where({ projectId: [...projectIds], status: "closed" })
     .where(sql`"closedAt" >= ${weekAgo}`)
     .count();
   return {
@@ -69,16 +73,16 @@ export async function priorities(
 }
 
 /** Who commented most in the last 30 days. */
-export async function activePeople(teamIds: readonly number[], signal: AbortSignal): Promise<CountRow[]> {
+export async function activePeople(projectIds: readonly number[], signal: AbortSignal): Promise<CountRow[]> {
   await sleep(delay() * 2, undefined, { signal });
-  if (teamIds.length === 0) return [];
+  if (projectIds.length === 0) return [];
   const since = new Date(Date.now() - 30 * 86_400_000);
   const rows = await db.withSignal(signal).sql<{ label: string; count: number | string }>`
     SELECT pe."name" AS label, COUNT(c."id") AS count
     FROM "comments" c
     JOIN "issues" i ON i."id" = c."issueId"
     JOIN "people" pe ON pe."id" = c."authorId"
-    WHERE i."teamId" IN ${[...teamIds]} AND c."createdAt" >= ${since}
+    WHERE i."projectId" IN ${[...projectIds]} AND c."createdAt" >= ${since}
     GROUP BY pe."id", pe."name"
     ORDER BY count DESC, label
     LIMIT 5`;

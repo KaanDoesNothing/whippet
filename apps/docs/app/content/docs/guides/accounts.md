@@ -41,6 +41,14 @@ Every form posts to its page's path and answers with a redirect. A refused post 
 
 Session data holds `userId` and a version number. When the user signs out everywhere or changes their password, the version goes up and every other session ends on its next request, with cookie sessions too.
 
+### Stores
+
+`sqliteAccountStore(db)` keeps users and tokens in a SQLite file; `postgresAccountStore(db)` in Postgres, through the app's `defineData({ url: "postgres://..." })` object, so every machine shares them. Both create the tables `whippet_users` and `whippet_tokens` on first use (they belong to the framework, so there is no migration file), with a unique index on the address. With sessions in the same database, signing out everywhere ends every session on every machine at once:
+
+::Snippet(file="framework/config-postgres-accounts.ts")
+
+Any object with the methods of `AccountStore` is a store too; each may return a promise.
+
 ### Replacing a page
 
 A page of your app at the same path wins: `app/pages/auth/sign-in.whip`, or `app/pages/login.whip` after `routes: { signIn: "/login" }`. Its form posts to the same path. `accountsPage(ctx)` gives it the routes, providers and settings the built-in page uses, and `accountForms.signIn.submitted()` its messages.
@@ -59,7 +67,7 @@ Emails go out after the response, so a test waits for them with `accountsSettled
 
 | Option | Type | Default | Example |
 | --- | --- | --- | --- |
-| `store` | `AccountStore` | in memory; required in production | `sqliteAccountStore(db)` |
+| `store` | `AccountStore` | in memory; required in production | `sqliteAccountStore(db)`, `postgresAccountStore(db)` |
 | `routes` | path or `false` per route | under `/auth` | `{ signIn: "/login", signUp: false }` |
 | `redirects` | `afterSignIn`, `afterSignUp`, `afterSignOut` | `"/"` | `{ afterSignIn: "/dashboard" }` |
 | `verifyEmail` | `"optional"`, `"required"`, `false` | `"optional"` | `"required"` |

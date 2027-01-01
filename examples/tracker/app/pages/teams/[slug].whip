@@ -1,5 +1,4 @@
-@import { can, requireUser } from "whippet-lang/accounts"
-@import { allowed } from "../../access"
+@import { authorize, can, requireUser } from "whippet-lang/accounts"
 @import { localePath, t } from "whippet-lang/i18n"
 @import NewProject from "../../components/NewProject.whip"
 @import TeamMembers from "../../components/TeamMembers.whip"
@@ -9,7 +8,7 @@
 @route
   params: t.Object({ slug: t.String({ pattern: "^[a-z0-9-]{2,40}$" }) })
   load me = requireUser(ctx)
-  load team = allowed(ctx, "teams.view", (await teamBySlug(params.slug)) ?? notFound())
+  load team = authorize(ctx, "teams.view", (await teamBySlug(params.slug)) ?? notFound())
   load projects = await projectsOf(team.id)
   load title = team.name
 

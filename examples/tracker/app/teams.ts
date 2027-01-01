@@ -1,20 +1,9 @@
 /**
- * Teams and their members. The members table is the source of truth; after every change the account's
- * `data.teams` is written again from it, so the synchronous rules in app/policies.ts see the current roles on the
- * next request.
+ * Teams and their members. The members table is the only record of who holds which role: the policies load it on
+ * every request (app/policies.ts), so a change here counts from the next request on, with nothing to keep in step.
  */
-import { accountStore } from "./accounts";
 import db from "./db";
 import type { Member, Person, Role, Team } from "./models";
-
-/** Writes the account's `data.teams` from its memberships. */
-export async function syncRoles(userId: string): Promise<void> {
-  const user = await accountStore.findUserById(userId);
-  if (user === null) return;
-  const rows = await db.members.where({ userId }).all();
-  const teams = Object.fromEntries(rows.map((row) => [String(row.teamId), row.role]));
-  await accountStore.updateUser(userId, { data: { ...user.data, teams } });
-}
 
 /** Thrown for a change the rules of teams forbid; its message is shown to the user. */
 export class TeamError extends Error {}
@@ -28,7 +17,6 @@ export async function createTeam(ownerId: string, name: string, slug: string): P
     await tx.members.insert({ teamId: created.id, userId: ownerId, role: "owner" });
     return created;
   });
-  await syncRoles(ownerId);
   return team;
 }
 
@@ -61,7 +49,6 @@ export async function addMember(teamId: number, email: string, role: Role): Prom
   if (person === null) throw new TeamError("Nobody has an account with that email yet.");
   if (await db.members.where({ teamId, userId: person.id }).exists()) throw new TeamError("Already a member.");
   await db.members.insert({ teamId, userId: person.id, role });
-  await syncRoles(person.id);
 }
 
 async function ownersLeft(teamId: number, without: string): Promise<number> {
@@ -72,12 +59,10 @@ async function ownersLeft(teamId: number, without: string): Promise<number> {
 export async function setRole(teamId: number, userId: string, role: Role): Promise<void> {
   if (role !== "owner" && (await ownersLeft(teamId, userId)) === 0) throw new TeamError("A team needs an owner.");
   await db.members.where({ teamId, userId }).update({ role });
-  await syncRoles(userId);
 }
 
 /** Removes a member; a team always keeps an owner. */
 export async function removeMember(teamId: number, userId: string): Promise<void> {
   if ((await ownersLeft(teamId, userId)) === 0) throw new TeamError("A team needs an owner.");
   await db.members.where({ teamId, userId }).delete();
-  await syncRoles(userId);
 }

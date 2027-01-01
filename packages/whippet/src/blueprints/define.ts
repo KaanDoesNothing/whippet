@@ -8,6 +8,7 @@ import type { Data, ModelMap } from "../data/data";
 import type { AnyModel, InsertOf, RowOf } from "../data/model";
 import type { Page, Where } from "../data/query";
 import type { Fragment } from "../data/sql";
+import type { MaybePromise } from "../accounts/types";
 import type { ResolvedContext } from "../session/types";
 
 /**
@@ -65,10 +66,13 @@ export interface BlueprintOptions<Mo extends AnyModel = AnyModel> {
   readonly perPage?: number;
   /** The largest `?perPage`; a larger one is a 400. Default 100, at most 1000. */
   readonly maxPerPage?: number;
-  /** Conditions every list, show, update and delete adds, such as the user's own rows. */
-  readonly scope?: (ctx: ResolvedContext) => Where<RowOf<Mo>> | Fragment | undefined;
-  /** Values the server sets on `create`, over the body's, such as the author. */
-  readonly assign?: (ctx: ResolvedContext) => Partial<InsertOf<Mo>>;
+  /**
+   * Conditions every list, show, update and delete adds, such as the user's own rows. May be async; a policy's
+   * loaded data is there with `policyData(ctx, policy)`.
+   */
+  readonly scope?: (ctx: ResolvedContext) => MaybePromise<Where<RowOf<Mo>> | Fragment | undefined>;
+  /** Values the server sets on `create`, over the body's, such as the author. May be async. */
+  readonly assign?: (ctx: ResolvedContext) => MaybePromise<Partial<InsertOf<Mo>>>;
 }
 
 /**
@@ -133,8 +137,8 @@ export interface BlueprintPlan {
   readonly writable: ReadonlySet<string>;
   readonly perPage: number;
   readonly maxPerPage: number;
-  readonly scope: (ctx: ResolvedContext) => Readonly<Record<string, unknown>> | Fragment | undefined;
-  readonly assign: (ctx: ResolvedContext) => Readonly<Record<string, unknown>>;
+  readonly scope: (ctx: ResolvedContext) => MaybePromise<Readonly<Record<string, unknown>> | Fragment | undefined>;
+  readonly assign: (ctx: ResolvedContext) => MaybePromise<Readonly<Record<string, unknown>>>;
   readonly create: BodyCheck;
   readonly update: BodyCheck;
 }

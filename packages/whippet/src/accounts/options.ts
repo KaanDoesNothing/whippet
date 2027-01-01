@@ -64,7 +64,10 @@ type Duration = number | DurationString;
  * ```
  */
 export interface AccountsOptions {
-  /** Where users and tokens live. Default: in memory, which is refused in production. */
+  /**
+   * Where users and tokens live: `sqliteAccountStore(db)`, `postgresAccountStore(db)` or your own. Default: in
+   * memory, which is refused in production.
+   */
   readonly store?: AccountStore;
   /** Move or turn off routes; the defaults live under `/auth`. */
   readonly routes?: Partial<Readonly<Record<AccountsRoute, string | false>>>;
@@ -175,7 +178,7 @@ export function resolveAccounts(option: true | AccountsOptions, env: { readonly 
     fail(
       "store",
       "is missing in production, where a memory store would lose every account on restart",
-      "Pass sqliteAccountStore(db) or your own store",
+      "Pass sqliteAccountStore(db), postgresAccountStore(db) or your own store",
     );
   }
   // A copy that may hold `null` for routes turned off.

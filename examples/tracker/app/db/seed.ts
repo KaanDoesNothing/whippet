@@ -6,7 +6,6 @@ import { defineSeeder } from "whippet-lang/data";
 import { hashPassword } from "whippet-lang/auth";
 import { accountStore } from "../accounts";
 import type { Data } from "../db";
-import { syncRoles } from "../teams";
 import { commentFactory, issueFactory, labelFactory, projectFactory, teamFactory } from "./factories";
 
 export const DEMO_PASSWORD = "correct horse battery";
@@ -37,7 +36,6 @@ export default defineSeeder<Data>(async (db) => {
   await db.members.insertMany(
     PEOPLE.map((person, index) => ({ teamId: team.id, userId: ids[index] ?? "", role: person.role })),
   );
-  for (const id of ids) await syncRoles(id);
 
   const web = await projectFactory.create(db, { teamId: team.id, key: "WEB", name: "Website" });
   await projectFactory.create(db, { teamId: team.id, key: "API", name: "Public API" });
@@ -47,7 +45,6 @@ export default defineSeeder<Data>(async (db) => {
   for (let n = 0; n < 40; n += 1) {
     filed.push(
       await issueFactory.create(db, {
-        teamId: team.id,
         projectId: web.id,
         number: n + 1,
         authorId: ids[n % ids.length] ?? "",

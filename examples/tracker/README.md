@@ -10,8 +10,8 @@ What it uses:
 - **Accounts** (`app/accounts.ts`): sign-up with required email confirmation, sign-in, password reset and settings,
   from the built-in pages at `/signup`, `/login` and `/auth/...`. Emails stay in the dev mailer (DevTools, Emails).
 - **Teams and roles** (`app/teams.ts`, `app/policies.ts`): owners manage members and projects, members work on issues,
-  viewers read and comment. Every action, page and API request checks a policy; roles are mirrored into the account's
-  `data.teams` because rules are synchronous.
+  viewers read and comment. Every action, page and API request checks a policy; the policies load the roles from the
+  members table once per request (`load`), so the rules stay synchronous and templates call `can()`.
 - **Projects and issues** (`app/issues.ts`): numbered issues (`WEB-12`), labels, assignees, priorities, Markdown
   descriptions and comments rendered with `renderMarkdown`, files on comments (`app/uploads.ts`, served by
   `app/api/files/[id].ts`), search, filters and pages.
@@ -51,7 +51,8 @@ bun run start                    # whippet start --workers 2
 - With `REDIS_URL` set, live updates reach every worker and machine through Redis (`realtime.broker`), and jobs use a
   Redis queue; without it, jobs use SQLite and live updates stay in one process.
 - With a `postgres://` `DATABASE_URL`, the models' tables live in Postgres (migrations in `app/db/postgres`).
-  Accounts, sessions and notifications stay in the SQLite file: Whippet has no Postgres account store yet.
+  So do the accounts and sessions (`postgresAccountStore`, `postgresSessionStore`); notifications stay in the
+  SQLite file.
 - `WHIPPET_EMAIL_TRANSPORT` (such as `smtp://...`) and `SITE_URL` are needed to send real email.
 
 ## Tests

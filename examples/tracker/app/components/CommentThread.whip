@@ -14,11 +14,11 @@
   issueId: number
 
 @server
-  guard authorize(ctx, "issues.comment", (await issueById(issueId)) ?? { teamId: 0, number: 0, authorId: "" })
+  guard authorize(ctx, "issues.comment", (await issueById(issueId)) ?? { projectId: 0, number: 0, authorId: "" })
   listen `issue:${issueId}`
   state draft: t.String({ maxLength: 10000 }) = ""
   state file: t.String({ maxLength: 2048 }) = ""
-  load issue = (await issueById(issueId)) ?? { teamId: 0 }
+  load issue = (await issueById(issueId)) ?? { projectId: 0 }
   load comments = await listComments(issueId)
 
   action send()
@@ -47,7 +47,7 @@ section(class="grid gap-4" aria-labelledby="comments-title")
         div(class="flex items-center gap-2 border-b bg-muted/40 px-4 py-2 text-sm")
           strong {comment.author?.name ?? "?"}
           time(class="text-muted-foreground" datetime={comment.createdAt.toISOString()}) {comment.createdAt.toISOString().slice(0, 16).replace("T", " ")}
-          @if can("comments.delete", { ...comment, teamId: issue.teamId })
+          @if can("comments.delete", { ...comment, projectId: issue.projectId })
             button(
               type="button"
               class={buttonVariants({ variant: "ghost", size: "sm", class: "ml-auto" })}

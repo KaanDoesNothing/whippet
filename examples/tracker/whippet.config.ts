@@ -1,12 +1,12 @@
 import { defineConfig } from "whippet-lang/config";
-import { currentUser } from "whippet-lang/accounts";
+import { policyData } from "whippet-lang/accounts";
 import { defineBlueprints, sql } from "whippet-lang/data";
-import { sqliteSessionStore } from "whippet-lang/session";
-import { accounts, rolesOf } from "./app/accounts";
+import { postgresSessionStore, sqliteSessionStore } from "whippet-lang/session";
+import { accounts } from "./app/accounts";
 import db, { database } from "./app/db";
 import { SITE_URL } from "./app/site";
 import { uploads } from "./app/uploads";
-import "./app/policies";
+import { issuesPolicy } from "./app/policies";
 
 const redis = Bun.env.REDIS_URL;
 
@@ -18,8 +18,12 @@ export default defineConfig({
   tailwind: { input: "app/tailwind.css" },
   colorMode: true,
   toasts: true,
-  // Sessions in the SQLite file: signing out ends a session at once, on every worker.
-  session: { store: sqliteSessionStore(database.sqlite), maxAge: "8h", rolling: true },
+  // Sessions next to the accounts, in the SQLite file or Postgres: signing out ends a session at once, everywhere.
+  session: {
+    store: db.dialect === "postgres" ? postgresSessionStore(db) : sqliteSessionStore(database.sqlite),
+    maxAge: "8h",
+    rolling: true,
+  },
   site: { url: SITE_URL, robots: { rules: [{ userAgent: "*", disallow: ["/"] }] } },
   // Messages stay in the outbox (DevTools, Emails) until WHIPPET_EMAIL_TRANSPORT is set.
   email: { from: "Tracker <tracker@example.com>", transport: Bun.env.WHIPPET_EMAIL_TRANSPORT ?? "test" },
@@ -62,23 +66,12 @@ export default defineConfig({
         actions: ["list", "show", "update"],
         filters: ["projectId", "status", "priority", "assigneeId"],
         sort: ["createdAt", "updatedAt", "number"],
-        fields: [
-          "teamId",
-          "projectId",
-          "number",
-          "title",
-          "body",
-          "status",
-          "priority",
-          "assigneeId",
-          "createdAt",
-          "updatedAt",
-        ],
+        fields: ["projectId", "number", "title", "body", "status", "priority", "assigneeId", "createdAt", "updatedAt"],
         writable: ["title", "body", "status", "priority"],
-        // Only the teams of the user, in SQL, so pages stay full.
+        // Only the projects of the user's teams, in SQL, so pages stay full: what the issues policy loaded.
         scope: (ctx) => {
-          const teams = Object.keys(rolesOf(currentUser(ctx))).map(Number);
-          return teams.length === 0 ? sql`1 = 0` : { teamId: teams };
+          const projects = [...(policyData(ctx, issuesPolicy)?.projectTeams.keys() ?? [])];
+          return projects.length === 0 ? sql`1 = 0` : { projectId: projects };
         },
       },
     },

@@ -1,6 +1,6 @@
 ---
 title: whippet-lang/session
-description: sqliteSessionStore, memorySessionStore, custom session stores and the session types.
+description: sqliteSessionStore, postgresSessionStore, memorySessionStore, custom session stores and the session types.
 imports:
   Snippet: ../../../components/Snippet.whip
 ---
@@ -16,6 +16,17 @@ Keeps sessions in a `bun:sqlite` database, so they survive restarts and can be e
 - Creates its table when missing: `id` (the SHA-256 hash of the cookie's token, so the database never holds a usable token), `data` (JSON) and `expires_at` (milliseconds), with an index on `expires_at`.
 - `options.table` names the table: letters, digits and `_`, default `whippet_sessions`.
 - Expired rows are never returned, and are deleted at most once a minute when a session is written. `store.cleanup()` deletes them now.
+
+## postgresSessionStore(db, options?)
+
+Keeps sessions in Postgres, through the app's `defineData({ url: "postgres://..." })` object, so every process and machine on that database shares them. It behaves as `sqliteSessionStore` does:
+
+::Snippet(file="framework/config-postgres-accounts.ts")
+
+- Creates its table on first use, with the same columns (`data` is `jsonb`, `expires_at` a `bigint`). Processes that start together take an advisory lock, so only one creates it.
+- `options.table` names the table: letters, digits and `_`, at most 50, default `whippet_sessions`.
+- Expired rows are never returned, and are deleted at most once a minute when a session is written. `await store.cleanup()` deletes them now.
+- A SQLite data object is refused with a `TypeError`: use `sqliteSessionStore(db.sqlite)` there.
 
 ## memorySessionStore()
 
@@ -38,6 +49,9 @@ Any object with these three methods is a store; each may return a promise:
 | --- | --- |
 | `SessionOptions` | The `session` option: `store`, `maxAge`, `rolling`, `cookieName` |
 | `SessionStore` | A store: `get`, `set`, `delete` |
+| `PostgresDatabase` | What the Postgres stores take: a `defineData` object with `dialect`, `sql` and `transaction` |
+| `PostgresSessionStoreOptions` | `{ table? }` of `postgresSessionStore` |
+| `SqlTag` | The type of `db.sql`: a tagged template whose values are bound |
 | `StoredSession` | What a store keeps: `{ data: Session; expiresAt: number }` |
 | `SessionHandle` | The session of a request: `data`, `id`, `loginPath`, `set`, `clear`, `regenerate` |
 | `DurationString` | From `whippet-lang/config`: a whole number and a unit, `"30s"`, `"15m"`, `"8h"`, `"7d"`, `"2w"`. Every duration option takes it. |

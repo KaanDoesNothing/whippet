@@ -149,7 +149,6 @@ export async function createIssue(project: Project, authorId: string, input: New
   const issue = await db.transaction(async (tx) => {
     const last = await tx.issues.where({ projectId: project.id }).orderBy("number", "desc").first();
     const created = await tx.issues.insert({
-      teamId: project.teamId,
       projectId: project.id,
       number: (last?.number ?? 0) + 1,
       title: input.title,

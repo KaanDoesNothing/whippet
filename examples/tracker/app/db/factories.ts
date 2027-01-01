@@ -24,7 +24,6 @@ export const labelFactory = defineFactory(labels, (fake, index) => ({
 }));
 
 export const issueFactory = defineFactory(issues, (fake, index) => ({
-  teamId: 1,
   projectId: 1,
   number: index + 1,
   title: fake.sentence(5).replace(/\.$/, ""),

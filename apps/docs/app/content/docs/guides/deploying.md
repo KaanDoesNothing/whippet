@@ -148,7 +148,7 @@ The build takes these flags and config keys:
 - **Keep the secret stable and shared.** Every instance needs the same secret, and it must survive restarts, or visitors are signed out. Rotate it with `secret: [newKey, oldKey]`; see [configuration](/guides/configuration).
 - **Keep the Host header behind a proxy.** The cross-site check compares a request's `Origin` with its `Host` when the browser sends no `Sec-Fetch-Site`. A proxy that rewrites `Host` makes those requests fail; keep the header, or list the public origin in `crossSite.allowOrigins`.
 - **Key rate limits on something real.** Behind a proxy, every request comes from the proxy's address. Give `rateLimit` a `key` that reads the client address your proxy forwards, or the account name. Its counts are kept in memory per process, or in shared storage when you mount SQLite, Redis or Postgres; see [Scaling](/guides/scaling).
-- **Put server-side sessions somewhere that lasts.** `sqliteSessionStore` needs its database file on a disk that survives deploys, and one database shared by every instance. `memorySessionStore` loses every session on restart.
+- **Put server-side sessions somewhere that lasts.** `sqliteSessionStore` needs its database file on a disk that survives deploys, and one database shared by every instance; across machines, `postgresSessionStore` and `postgresAccountStore` share one Postgres database. `memorySessionStore` loses every session on restart.
 - **Run the checks in CI.** `whippet check` type-checks templates; `whippet build` only compiles them.
 
 ## Limits

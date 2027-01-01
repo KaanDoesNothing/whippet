@@ -160,12 +160,6 @@
           "default": null,
           "check": null
         },
-        "teamId": {
-          "type": "INTEGER",
-          "nullable": false,
-          "default": null,
-          "check": null
-        },
         "projectId": {
           "type": "INTEGER",
           "nullable": false,
@@ -261,13 +255,6 @@
           "unique": false
         },
         {
-          "name": "issues_teamId_index",
-          "columns": [
-            "teamId"
-          ],
-          "unique": false
-        },
-        {
           "name": "issues_authorId_index",
           "columns": [
             "authorId"
@@ -276,13 +263,6 @@
         }
       ],
       "foreignKeys": [
-        {
-          "name": "issues_teamId_fkey",
-          "column": "teamId",
-          "table": "teams",
-          "references": "id",
-          "onDelete": "cascade"
-        },
         {
           "name": "issues_projectId_fkey",
           "column": "projectId",

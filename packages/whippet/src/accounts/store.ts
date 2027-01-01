@@ -36,7 +36,15 @@ export function normalizeEmail(email: string): string {
 
 const tokenKey = (kind: TokenKind, hash: string) => `${kind}:${hash}`;
 
-function newUser(input: NewUser, id: string): AccountUser {
+/**
+ * A new account as every store writes it: normalised address, first auth version, created now.
+ *
+ * @example
+ * ```ts
+ * const user = newUser({ email: "Ada@example.com", name: "Ada", passwordHash: null }, crypto.randomUUID());
+ * ```
+ */
+export function newUser(input: NewUser, id: string): AccountUser {
   return {
     id,
     email: normalizeEmail(input.email),
@@ -195,7 +203,15 @@ CREATE TABLE IF NOT EXISTS whippet_tokens (
 CREATE INDEX IF NOT EXISTS whippet_tokens_user ON whippet_tokens (user_id, kind);
 `;
 
-const isKind = (kind: string): kind is TokenKind =>
+/**
+ * Whether a stored kind is one this version knows; rows of unknown kinds are skipped.
+ *
+ * @example
+ * ```ts
+ * isKind("api"); // true
+ * ```
+ */
+export const isKind = (kind: string): kind is TokenKind =>
   ["reset", "verify", "email-change", "remember", "api", "magic", "code", "identity"].includes(kind);
 
 function userOf(row: UserRow | null): AccountUser | null {

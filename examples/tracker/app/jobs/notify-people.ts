@@ -25,7 +25,7 @@ export default defineJob({
     const issue = await db.primary.issues.where({ id: issueId }).with("project").first();
     if (issue === null || issue.project === null) return { sent: 0 };
     const actor = await db.primary.people.find(actorId);
-    const team = await db.primary.members.where({ teamId: issue.teamId }).with("person").all();
+    const team = await db.primary.members.where({ teamId: issue.project.teamId }).with("person").all();
     const reference = `${issue.project.key}-${String(issue.number)}`;
     const path = `/issues/${reference}`;
     const base = { actor: actor?.name ?? "Someone", reference, title: issue.title, path, link: siteUrl(path) };

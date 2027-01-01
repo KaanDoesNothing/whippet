@@ -96,7 +96,7 @@ async function findRow(plan: BlueprintPlan, ctx: ResolvedContext, raw: string | 
   const id = coerce(plan.key, raw ?? "");
   if (!id.ok) return null;
   const query = plan.table.where({ [plan.model.primaryKey]: id.value });
-  const scope = plan.scope(ctx);
+  const scope = await plan.scope(ctx);
   return (scope === undefined ? query : query.where(scope)).first();
 }
 
@@ -147,7 +147,7 @@ async function list(plan: BlueprintPlan, { ctx, request }: BlueprintInput): Prom
   const { where, order, page, perPage, fields } = read.query;
   // The scope is its own `where`, so a filter on the same column narrows it and never replaces it.
   let query = plan.table.where(where);
-  const scope = plan.scope(ctx);
+  const scope = await plan.scope(ctx);
   if (scope !== undefined) query = query.where(scope);
   for (const [column, direction] of order) query = query.orderBy(column, direction);
   const result = await query.paginate(page, perPage);
@@ -171,7 +171,7 @@ async function create(plan: BlueprintPlan, { ctx, request, body }: BlueprintInpu
   if (currentUser(ctx) === null) return refused(ctx);
   const read = readBody(plan, plan.create, request, body, true);
   if (!read.ok) return read.response;
-  const values = { ...read.value, ...plan.assign(ctx) };
+  const values = { ...read.value, ...(await plan.assign(ctx)) };
   if (!allowed(ctx, plan, "create", values)) return refused(ctx);
   const row = await plan.table.insert(values);
   const id = String(row[plan.model.primaryKey]);

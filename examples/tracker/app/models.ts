@@ -75,8 +75,6 @@ export type Priority = (typeof PRIORITIES)[number];
 export const issues = defineModel("issues", {
   columns: {
     id: t.Integer(),
-    // The project's team, copied here: authorization rules are synchronous and see only the row (app/policies.ts).
-    teamId: t.Integer(),
     projectId: t.Integer(),
     number: t.Integer({ minimum: 1 }),
     title: t.String({ minLength: 1, maxLength: 200 }),
@@ -94,7 +92,6 @@ export const issues = defineModel("issues", {
     { columns: ["assigneeId"] },
   ],
   relations: {
-    team: belongsTo("teams", "teamId", { onDelete: "cascade" }),
     project: belongsTo("projects", "projectId", { onDelete: "cascade" }),
     author: belongsTo("people", "authorId", { onDelete: "cascade" }),
     assignee: belongsTo("people", "assigneeId", { onDelete: "set null" }),
