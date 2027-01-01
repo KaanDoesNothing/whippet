@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { recordBuiltModules } from "../built-modules";
 import { offerPrerendered, prerenderedFiles } from "../prerender/serve";
 import { buildApp, defaultFramework, type Framework } from "./framework";
+import { inContainer, listeningMessage } from "./container";
 import { extractEmbedded } from "./embedded";
 import { startupMessage } from "./startup-error";
 import { prerenderBuilt, prerenderMode } from "./prerender";
@@ -119,23 +120,6 @@ export function listenOptions(env: Readonly<Record<string, string | undefined>>)
 }
 
 /**
- * The address to print for a server: one listening on every interface (`0.0.0.0`, `::`) is shown as `localhost`,
- * which a browser can open; some refuse `http://0.0.0.0:3000/`, Chrome on Windows among them.
- *
- * @example
- * ```ts
- * displayUrl(new URL("http://0.0.0.0:3000/")); // "http://localhost:3000/"
- * ```
- */
-export function displayUrl(url: URL | undefined): string {
-  if (url === undefined) return "?";
-  if (url.hostname !== "0.0.0.0" && url.hostname !== "[::]") return url.href;
-  const shown = new URL(url.href);
-  shown.hostname = "localhost";
-  return shown.href;
-}
-
-/**
  * Ends a server that could not start. As the process's entry (`bun dist/server.js`, the executable), a port in
  * use or a failed startup check is one line, since Bun would print the minified bundle lines above the error;
  * otherwise the error goes to the caller, where `whippet start` explains it the same way.
@@ -217,6 +201,6 @@ export async function serveBuilt<Config>(bundle: BuiltApp, framework?: Framework
   if (supervised) serveAsWorker(app, timeout);
   else if (built.main === true) stopOnSignal(app, timeout);
   const worker = supervised ? ` (worker ${Bun.env.WHIPPET_WORKER_ID ?? "?"})` : "";
-  console.log(`whippet start: listening on ${displayUrl(app.server?.url)}${worker}`);
+  console.log(`whippet start: ${listeningMessage(app.server?.url, inContainer())}${worker}`);
   return app;
 }
