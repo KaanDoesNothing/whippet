@@ -23,7 +23,8 @@ export default defineConfig({
   // A generated 1200 × 630 preview image for every page that loads `og`.
   og: { template: "app/og/Cover.whip", fonts: ["app/og/dejavu-sans-bold.ttf"] },
   // `whippet build` writes every page as a file; `whippet start` serves them without rendering.
-  prerender: { routes: prerenderPaths, exclude: ["/oops", "/newsletter/*", "/fr/newsletter/*"] },
+  // Patterns apply in every language, as the sitemap's do (decision 0926).
+  prerender: { routes: prerenderPaths, exclude: ["/oops", "/newsletter/*"] },
   // Messages stay in the outbox (DevTools, Emails) until WHIPPET_EMAIL_TRANSPORT is set.
   email: {
     from: "The Fernwick Review <desk@magazine.example.com>",

@@ -249,6 +249,25 @@ describe("whippet build --static", () => {
     expect(errors).toContain("app/pages/counter.whip: a live component");
   });
 
+  test("writes a 404.html per language, each rendered as that language's home page (decision 0926)", async () => {
+    const { root, code, log, errors } = await build({
+      ...CONTENT,
+      "whippet.config.ts": `export default { secret: "${"s".repeat(32)}", i18n: { locales: ["en", "fr"], defaultLocale: "en" }, prerender: { routes: ["/notes/first"], exclude: ["/about"] } };\n`,
+      "app/pages/_layout.whip": CONTENT["app/pages/_layout.whip"]
+        .replace('html(lang="en")', "html(lang={page.locale})")
+        .replace("  page: { path: string }", "  page: { path: string; locale: string | null }"),
+    });
+    expect(errors).toBe("");
+    expect(code).toBe(0);
+    expect(log).toContain("wrote 404.html, fr/404.html");
+    const file = (path: string): string => readFileSync(join(root, "dist", "public", ...path.split("/")), "utf8");
+    expect(file("404.html")).toContain('<html lang="en">');
+    expect(file("fr/404.html")).toContain('<html lang="fr">');
+    expect(file("fr/404.html")).toContain('<a class="here" href="/fr">Here</a>');
+    // prerender.exclude applies in every language.
+    expect(existsSync(join(root, "dist", "public", "fr", "about"))).toBe(false);
+  }, 60_000);
+
   test("refuses a page with parameters that nothing prerendered", async () => {
     const { root, code, errors } = await build({
       ...CONTENT,

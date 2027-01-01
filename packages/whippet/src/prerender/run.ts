@@ -248,11 +248,18 @@ export async function planPrerender(config: unknown, root: string, mode: Prerend
   // With i18n, every path in every locale (decision 0296); under `prefix`, `/` itself is a redirect, not a page.
   const i18n = i18nOf(config);
   if (i18n === null) return { paths, crawl: mode === "all" && options.crawl !== false, exclude };
+  // A pattern without a locale prefix applies in every locale, as in `site.sitemap.exclude` (decision 0926):
+  // `/newsletter/*` leaves out `/fr/newsletter/*` too, while `/fr/*` leaves out only the French pages.
+  const everywhere = [...exclude];
+  for (const pattern of exclude) {
+    if (splitLocale(pattern, i18n).prefixed) continue;
+    for (const [, at] of localizedRoutes(pattern, i18n)) if (!everywhere.includes(at)) everywhere.push(at);
+  }
   const localized: string[] = [];
   for (const path of paths) {
     for (const [, at] of localizedRoutes(splitLocale(path, i18n).path, i18n)) {
-      if (!localized.includes(at) && !isExcluded(at, exclude)) localized.push(at);
+      if (!localized.includes(at) && !isExcluded(at, everywhere)) localized.push(at);
     }
   }
-  return { paths: localized, crawl: mode === "all" && options.crawl !== false, exclude };
+  return { paths: localized, crawl: mode === "all" && options.crawl !== false, exclude: everywhere };
 }

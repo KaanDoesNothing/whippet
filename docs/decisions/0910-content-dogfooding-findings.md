@@ -163,6 +163,11 @@ about 15.5 kB to 4.1 kB gzipped (home page, static build), and from 45 kB to 12 
 - Image `sizes` must be worked out by hand from the layout; a comment next to each call was the only way to keep
   them in step with the CSS grid.
 
+**Done ([0926](0926-content-papercuts.md)):** `prerender.exclude` patterns apply in every language, `--static`
+writes a `404.html` per language prefix, `createTestApp` gives a config with an empty secret the test secret, and
+the guides document `pattern` and the Safari `Secure` cookie. The magazine lists one exclude pattern and no longer
+sets the secret before loading its config. Image `sizes` stays as it is.
+
 ## Numbers
 
 Page weight of the full edition as Chromium downloads it from `whippet start` (HTML, CSS and JS, uncompressed):

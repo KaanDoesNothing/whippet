@@ -367,6 +367,21 @@ describe("prerender helpers", () => {
     expect(plan.paths).toEqual(["/about", "/fr/about"]);
   });
 
+  test("exclude patterns apply in every locale unless they name one (decision 0926)", async () => {
+    const root = inside({
+      "app/pages/index.whip": "p Home",
+      "app/pages/newsletter/confirm.whip": "p Confirm",
+      "app/pages/drafts.whip": "p Drafts",
+    });
+    const config = {
+      i18n: { locales: ["en", "fr"], defaultLocale: "en" },
+      prerender: { exclude: ["/newsletter/*", "/fr/drafts"] },
+    };
+    const plan = await planPrerender(config, root, "all");
+    expect(plan.paths).toEqual(["/", "/fr", "/drafts"]);
+    expect(plan.exclude).toEqual(["/newsletter/*", "/fr/drafts", "/fr/newsletter/*"]);
+  });
+
   test("prerenderBuilt reports through the console and returns the exit code", async () => {
     const root = project({ "app/pages/index.whip": "p Home" });
     const app = { handle: () => Promise.resolve(new Response("x", { status: 500 })) };

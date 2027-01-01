@@ -103,7 +103,7 @@ import type { OgOptions } from "./og/serve";
 import { i18nOf, type I18nOptions } from "./i18n/config";
 import { answerLocalizedPage, localeOfPath, rootResponse } from "./i18n/pages";
 import { createI18n, refererLocale, type I18n } from "./i18n/request";
-import { checkNoLocaleDirectory, localizedRoutes, splitLocale } from "./i18n/routing";
+import { checkNoLocaleDirectory, localizedRoutes, localizePath, splitLocale } from "./i18n/routing";
 import { createEngine, type EngineOptions } from "./engine";
 import type { AutoImportsOptions } from "./auto-imports/config";
 import { recordRoutes, tracing } from "./devtools/trace";
@@ -548,7 +548,10 @@ async function notFoundResponse(
     try {
       // The static build's 404.html is served at every missing address, so it must not link to the made-up path
       // it was rendered for (a language switcher built from `page.path` would): it renders as the home page's.
-      const shown = path === PROBE ? "/" : path;
+      // Each language's `404.html` renders as that language's home page (decision 0926).
+      const probed = (localized?.path ?? path) === PROBE;
+      const home = localized === null || i18n === null ? "/" : localizePath("/", localized.locale.locale, i18n.config);
+      const shown = probed ? home : path;
       const page = {
         params: {},
         query: queryOf(request),

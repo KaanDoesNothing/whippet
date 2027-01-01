@@ -4,8 +4,8 @@
  * app for a path no page has and writes its not-found page there.
  */
 import { existsSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 /** Set by `whippet build --static` for the prerender pass, which then also writes `404.html`. */
 export const STATIC_ENV = "WHIPPET_STATIC";
@@ -14,23 +14,33 @@ export const STATIC_ENV = "WHIPPET_STATIC";
 export const PROBE = "/__whippet.not-found";
 
 /**
- * Requests a path no page answers and writes the response to `<outDir>/404.html` when it is a `404` HTML page.
- * Returns whether it wrote one: not when a catch-all page answers every path, or `404.html` already exists.
+ * Requests a path no page answers and writes the response to `<outDir>/404.html` when it is a `404` HTML page, and
+ * the same under each language prefix in `prefixes` (decision 0926): `/fr` gives `fr/404.html`, in French, for hosts
+ * that answer a missing path with the nearest `404.html` up its folders. Returns the files it wrote, relative to
+ * `outDir`: none when a catch-all page answers every path; a file that already exists is kept.
  *
  * @example
  * ```ts
- * await writeNotFoundPage((request) => app.handle(request), "/repo/site/dist/public"); // true
+ * await writeNotFoundPage((request) => app.handle(request), "/repo/site/dist/public", ["/fr"]);
+ * // ["404.html", "fr/404.html"]
  * ```
  */
 export async function writeNotFoundPage(
   handle: (request: Request) => Promise<Response>,
   outDir: string,
-): Promise<boolean> {
-  const file = join(outDir, "404.html");
-  if (existsSync(file)) return false;
-  const response = await handle(new Request(`http://localhost${PROBE}`));
-  const type = response.headers.get("content-type") ?? "";
-  if (response.status !== 404 || !type.startsWith("text/html")) return false;
-  await writeFile(file, await response.text());
-  return true;
+  prefixes: readonly string[] = [],
+): Promise<string[]> {
+  const written: string[] = [];
+  for (const prefix of ["", ...prefixes]) {
+    const name = `${prefix.slice(1)}${prefix === "" ? "" : "/"}404.html`;
+    const file = join(outDir, ...name.split("/"));
+    if (existsSync(file)) continue;
+    const response = await handle(new Request(`http://localhost${prefix}${PROBE}`));
+    const type = response.headers.get("content-type") ?? "";
+    if (response.status !== 404 || !type.startsWith("text/html")) continue;
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, await response.text());
+    written.push(name);
+  }
+  return written;
 }

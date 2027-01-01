@@ -11,10 +11,9 @@ import { prerenderPaths } from "../app/paths";
 import { photo, photoNames } from "../app/photos";
 
 const root = join(import.meta.dir, "..");
-// The config reads the secret when it is first imported, and a later createTestApp in the same run reuses that
-// import, so set it before loading the config here.
-Bun.env.WHIPPET_SECRET ??= "test-only-secret-of-at-least-32-bytes";
 
+// No secret is set first: createTestApp in pages.test.ts, later in the same run, gives the config imported here a
+// test secret itself (decision 0926).
 beforeAll(async () => {
   await loadConfig(root);
 });

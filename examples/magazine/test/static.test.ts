@@ -104,6 +104,17 @@ describe("the static edition", () => {
     expect(readFileSync(join(publicDir, "fr", "about", "index.html"), "utf8")).toContain("À propos de la Revue");
   });
 
+  test("a 404 page per language, and exclude patterns in every language (decision 0926)", () => {
+    const french = readFileSync(join(publicDir, "fr", "404.html"), "utf8");
+    expect(french).toContain('<html lang="fr">');
+    expect(french).toContain("Page introuvable");
+    expect(readFileSync(join(publicDir, "404.html"), "utf8")).toContain('<html lang="en">');
+    expect(lastStaticLog).toContain("wrote 404.html, fr/404.html");
+    // "/newsletter/*" leaves out the French confirmation page too.
+    expect(fileOf("/newsletter/confirm")).toBeNull();
+    expect(fileOf("/fr/newsletter/confirm")).toBeNull();
+  });
+
   test("every preview image's text is in the preview font: no glyph warning (decision 0923)", () => {
     expect(lastStaticLog).toContain("generated files");
     expect(lastStaticLog).not.toContain("no font in og.fonts has");

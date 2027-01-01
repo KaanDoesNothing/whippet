@@ -55,6 +55,8 @@ Each entry has `slug` (the path without `.md`, or the frontmatter's `slug`), `da
 
 ::Sample(name="framework/app/pages/blog/[slug]")
 
+A collection's `pattern` is a glob of the files it reads, relative to its folder (to each language folder with `i18n: true`): `"**/*.md"` by default, every Markdown file below it; `"*.md"` only the top level; `"2026/*.md"` one folder; `"{guides,tutorials}/**/*.md"` two of them. Files the pattern leaves out are not entries, and their slugs can be reused.
+
 A file whose frontmatter does not match the schema stops the request with an error that lists every problem in every file, so a typo cannot hide. Entries are read once per server process. A script or a unit test that reads a collection without starting the app calls `loadConfig(root)` from `whippet-lang/config` first, so the config's schemas apply there too. `content(name, options)` takes the same options as the config for one call, and types the entries by that schema.
 
 To type `content("blog")` from the config's schema, declare it once:

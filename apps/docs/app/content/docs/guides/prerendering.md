@@ -49,7 +49,7 @@ A failed build leaves the previous `dist/` as it was.
 - `prerender: true` in `whippet.config.ts` does it in every build, and `prerender: { routes, exclude, crawl }` does it with options. `prerender: false` turns it off unless the flag is given.
 - Without either, a build still writes the `.md` pages whose frontmatter says `prerender: true`, and only those.
 
-Paths in `prerender.exclude` are never written; a final `*` matches the rest of the path, as in `"/admin/*"`.
+Paths in `prerender.exclude` are never written; a final `*` matches the rest of the path, as in `"/admin/*"`. With `i18n`, a pattern without a language prefix applies in every language, as in `site.sitemap.exclude`: `"/newsletter/*"` leaves out `/fr/newsletter/*` too, and `"/fr/*"` only the French pages.
 
 | Option | Type | Default | Example |
 | --- | --- | --- | --- |

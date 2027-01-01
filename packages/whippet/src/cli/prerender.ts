@@ -5,6 +5,8 @@
  */
 import type { AnyElysia } from "elysia";
 import { join } from "node:path";
+import { i18nOf } from "../i18n/config";
+import { localePrefix } from "../i18n/routing";
 import { STATIC_ENV, writeNotFoundPage } from "../prerender/not-found";
 import { writeHeadersFile } from "../prerender/headers-file";
 import { spaRoutes, writeSpaFallback } from "../prerender/spa";
@@ -71,9 +73,17 @@ export async function prerenderBuilt<Config>(
   const files = result.files ?? [];
   if (files.length > 0) console.log(`wrote ${String(files.length)} route file${files.length === 1 ? "" : "s"}`);
   if (result.errors.length > 0) return 1;
-  // A static site needs its not-found page as a file (decision 0302).
-  if (Bun.env[STATIC_ENV] === "1" && (await writeNotFoundPage((request) => app.handle(request), join(root, "public"))))
-    console.log("wrote 404.html");
+  // A static site needs its not-found page as a file (decision 0302), one per language prefix too (decision 0926).
+  if (Bun.env[STATIC_ENV] === "1") {
+    const i18n = i18nOf(config);
+    const prefixes = (i18n?.locales ?? []).map((locale) => (i18n === null ? "" : localePrefix(locale, i18n)));
+    const pages = await writeNotFoundPage(
+      (request) => app.handle(request),
+      join(root, "public"),
+      prefixes.filter((prefix) => prefix !== ""),
+    );
+    if (pages.length > 0) console.log(`wrote ${pages.join(", ")}`);
+  }
   // A static host sends no security headers of its own; Netlify and Cloudflare Pages read them from `_headers`
   // (decision 0785).
   if (Bun.env[STATIC_ENV] === "1" && (await writeHeadersFile((request) => app.handle(request), join(root, "public"))))
