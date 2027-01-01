@@ -16,8 +16,6 @@ html(lang="en")
     meta(charset="utf-8")
     meta(name="viewport" content="width=device-width, initial-scale=1")
     title {page.title === null ? "%APP_NAME%" : page.title + " · %APP_NAME%"}
-    @if typeof page.frontmatter.description === "string"
-      meta(name="description" content={page.frontmatter.description})
     @whippetHead
   body
     header

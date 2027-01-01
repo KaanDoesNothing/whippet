@@ -5,7 +5,10 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { configureContent } from "./content/registry";
 import { importInProject } from "./db/root";
+import { checkSiteUrl } from "./router/site";
+import { configureSite } from "./router/site-url";
 import type { WhippetOptions } from "./elysia";
 import type { ModuleConfig, ModuleEntry } from "./modules/index";
 
@@ -101,5 +104,17 @@ export async function loadConfig(root: string): Promise<WhippetConfig> {
   // Layers and modules (decisions 0430 and 0433), loaded on demand: they import this file's CONFIG_FILES.
   const { resolveProject } = await import("./modules/project");
   // The file's own type check (defineConfig) gives it the WhippetConfig shape; `whippet()` validates the values.
-  return resolveProject(config as WhippetConfig, root);
+  const resolved = await resolveProject(config as WhippetConfig, root);
+  // Collections read the config's schemas, as they do inside the app, in scripts and unit tests that only load the
+  // config; before, `content("blog")` there skipped validation while its type promised decoded data (decision 0912).
+  configureContent({
+    root: resolved.root === undefined ? root : resolve(root, resolved.root),
+    content: resolved.content ?? {},
+    markdown: resolved.markdown ?? {},
+  });
+  // And `siteUrl()` answers with `site.url` there, rather than a localhost link (decision 0912).
+  if (resolved.site !== undefined) {
+    configureSite({ url: checkSiteUrl(resolved.site.url), production: resolved.production ?? false });
+  }
+  return resolved;
 }

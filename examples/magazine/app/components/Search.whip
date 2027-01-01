@@ -1,0 +1,43 @@
+@import type { SearchEntry } from "../feeds"
+
+// Searches the stories in the browser, over the index of /search.json (one file per language, built from the
+// collection). The browser cannot call `t()`, so the page hands over every text it needs, already translated.
+@props
+  index: string
+  label: string
+  placeholder: string
+  results: { zero: string; one: string; other: string }
+
+@client
+  state query = ""
+  fetch entries: SearchEntry[] = index, { server: false, default: [] }
+
+@style
+  .search input {
+    font: inherit;
+    width: 100%;
+    max-width: 32rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: 0.375rem;
+    background: var(--card);
+    color: var(--ink);
+  }
+  .hits { list-style: none; padding: 0; }
+  .hits li { margin: 1rem 0; }
+  .hits p { margin: 0.25rem 0 0; }
+
+div.search
+  label(for="search-query") {label}
+  input#search-query(type="search" bind:value={query} placeholder={placeholder} autocomplete="off")
+  // There is no derived client value (a `@let` of client state is WHIP3015), so the matches are computed once
+  // by looping over a one-item list. `text` is already lower case without accents; the query is folded the same way.
+  div(aria-live="polite")
+    @for hits in [query.trim().length < 2 ? null : (entries.data ?? []).filter((entry) => entry.text.includes(query.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")))] key 0
+      @if hits !== null
+        p.meta {(hits.length === 0 ? results.zero : hits.length === 1 ? results.one : results.other).replace("#", String(hits.length))}
+        ul.hits
+          @for entry in hits key entry.url
+            li
+              a(href={entry.url}) {entry.title}
+              p {entry.description}

@@ -1,0 +1,16 @@
+@import type { Article, Page } from "../magazine"
+@import ArticleCard from "./ArticleCard.whip"
+@import Pager from "./Pager.whip"
+
+// A page of stories with its pager. The first photo of the first page is the largest thing on first view, so it
+// loads at once; the others load as the reader scrolls.
+@props
+  page: Page<Article>
+  first: string
+  prefix: string
+
+ul.cards
+  @for article, index in page.items key article.slug
+    li
+      ArticleCard(article={article} priority={page.number === 1 && index === 0})
+Pager(number={page.number} count={page.count} first={first} prefix={prefix})

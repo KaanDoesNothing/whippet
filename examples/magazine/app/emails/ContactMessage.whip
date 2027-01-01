@@ -1,0 +1,17 @@
+@import { t } from "whippet-lang/i18n"
+
+// A visitor's message for the editors. The message is shown as text: every value is escaped.
+@props
+  name: string
+  email: string
+  message: string
+
+@style
+  .card { background: #ffffff; color: #1d1b19; padding: 24px; font-family: Georgia, serif; }
+  .from { color: #5b564f; font-size: 14px; }
+  .message { white-space: pre-wrap; }
+
+title {t("email.contactSubject", { name })}
+div.card
+  p.from {name} <{email}>
+  p.message {message}

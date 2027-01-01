@@ -1,0 +1,112 @@
+{
+  "site": {
+    "name": "La Revue de Fernwick",
+    "tagline": "Des histoires lentes d'une ville inventée : artisanat, côte, jardins et ceux qui font tenir les choses.",
+    "notice": "Un magazine inventé, construit pour tester Whippet, une expérience menée pour voir ce que l'IA sait faire."
+  },
+  "nav": {
+    "label": "Principal",
+    "home": "À la une",
+    "authors": "Auteurs",
+    "about": "À propos",
+    "search": "Recherche",
+    "contact": "Contact",
+    "newsletter": "Lettre",
+    "languages": "Langue",
+    "skip": "Aller au contenu"
+  },
+  "theme": { "dark": "Mode sombre" },
+  "home": {
+    "title": "Dernières histoires",
+    "description": "Les histoires les plus récentes de la Revue de Fernwick.",
+    "pageTitle": "Dernières histoires, page {page}",
+    "tags": "Sujets"
+  },
+  "pager": {
+    "label": "Pages",
+    "previous": "Histoires plus récentes",
+    "next": "Histoires plus anciennes",
+    "position": "Page {page} sur {count}"
+  },
+  "article": {
+    "by": "Par {name}",
+    "minutes": "{minutes, plural, one {# minute de lecture} other {# minutes de lecture}}",
+    "tags": "Sujets",
+    "related": "À lire aussi",
+    "published": "Publié le"
+  },
+  "tag": {
+    "title": "Histoires : {tag}",
+    "description": "Toutes les histoires de la Revue de Fernwick sur le sujet : {tag}.",
+    "count": "{count, plural, one {# histoire} other {# histoires}}"
+  },
+  "tags": {
+    "nature": "nature",
+    "walking": "marche",
+    "travel": "voyage",
+    "coast": "la côte",
+    "food": "cuisine",
+    "gardens": "jardins",
+    "craft": "artisanat",
+    "history": "histoire",
+    "city": "la ville",
+    "science": "sciences"
+  },
+  "authors": {
+    "title": "Auteurs",
+    "description": "Celles et ceux qui écrivent la Revue de Fernwick.",
+    "stories": "Histoires de {name}"
+  },
+  "search": {
+    "title": "Recherche",
+    "description": "Chercher dans toutes les histoires de la Revue de Fernwick.",
+    "label": "Chercher une histoire",
+    "placeholder": "Four, marée, pommes…",
+    "results": "{count, plural, =0 {Aucune histoire ne correspond.} one {# histoire correspond.} other {# histoires correspondent.}}",
+    "noScript": "La recherche a besoin de JavaScript. Chaque histoire est listée à la une et sous ses sujets."
+  },
+  "contact": {
+    "title": "Contact",
+    "description": "Écrire à la rédaction de la Revue de Fernwick.",
+    "intro": "Idées d'histoires, corrections ou un mot gentil : la rédaction lit tout.",
+    "name": "Votre nom",
+    "email": "E-mail",
+    "message": "Message",
+    "send": "Envoyer le message",
+    "sent": "Merci. Votre message est en route vers la rédaction.",
+    "tooShort": "Écrivez au moins 10 caractères.",
+    "static": "Cette édition du site n'a pas de serveur : écrivez à la rédaction par e-mail :"
+  },
+  "newsletter": {
+    "title": "Lettre d'information",
+    "description": "Un e-mail par mois avec les nouvelles histoires.",
+    "intro": "Un e-mail par mois avec les nouvelles histoires. Nous envoyons d'abord un lien, pour que personne d'autre que vous ne puisse vous inscrire.",
+    "email": "E-mail",
+    "subscribe": "S'abonner",
+    "checkInbox": "Presque fini : nous avons envoyé un lien à votre adresse. Ouvrez-le pour confirmer.",
+    "confirmed": "Vous êtes abonné·e. Le prochain numéro vous parviendra au début du mois.",
+    "invalid": "Ce lien n'est plus valable. Inscrivez-vous à nouveau pour en recevoir un autre.",
+    "confirmTitle": "Confirmer votre abonnement",
+    "static": "Les inscriptions demandent l'édition complète du site, qui a un serveur. Cette édition statique ne peut pas les prendre."
+  },
+  "form": { "required": "Ce champ est obligatoire.", "email": "Saisissez une adresse e-mail." },
+  "feeds": { "rss": "Flux RSS", "atom": "Flux Atom" },
+  "notFound": {
+    "title": "Page introuvable",
+    "body": "Il n'y a pas d'histoire à cette adresse. Elle a peut-être changé de place, ou n'a jamais existé.",
+    "home": "Retour aux dernières histoires"
+  },
+  "error": {
+    "title": "Un problème est survenu",
+    "body": "La page n'a pas pu être affichée. Réessayez dans un instant.",
+    "id": "Erreur {status}, référence"
+  },
+  "footer": { "feeds": "Flux", "rights": "Toutes les histoires, personnes et lieux sont inventés." },
+  "email": {
+    "confirmSubject": "Confirmez votre abonnement à la Revue de Fernwick",
+    "confirmBody": "Quelqu'un, vous sans doute, a demandé à recevoir la lettre de la Revue de Fernwick à cette adresse.",
+    "confirmButton": "Confirmer mon abonnement",
+    "confirmIgnore": "Si ce n'était pas vous, ignorez cet e-mail et rien ne se passera.",
+    "contactSubject": "Un message de {name}"
+  }
+}

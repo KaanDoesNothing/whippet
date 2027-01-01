@@ -1,0 +1,16 @@
+@import { localePath, t, translate } from "whippet-lang/i18n"
+@import Search from "../components/Search.whip"
+
+@route
+  load title = translate("search.title")
+  load description = translate("search.description")
+
+h1 {title}
+Search(
+  index={localePath("/search.json")}
+  label={t("search.label")}
+  placeholder={t("search.placeholder")}
+  results={{ zero: t("search.results", { count: 0 }), one: t("search.results", { count: 1 }).replace("1", "#"), other: t("search.results", { count: 2 }).replace("2", "#") }}
+)
+noscript
+  p.notice {t("search.noScript")}

@@ -124,6 +124,8 @@ describe("config.json", () => {
     expect(config).toEqual({
       version: 3,
       routes: [
+        // A refused form post's page renders in the function, not from its prerendered file (decision 0913).
+        { src: "^/(.*)$", has: [{ type: "cookie", key: "__Secure-whippet-form" }], dest: "/__whippet" },
         { handle: "filesystem" },
         { src: "^/(.*)$", dest: "/__whippet" },
         { handle: "hit" },
@@ -140,7 +142,7 @@ describe("config.json", () => {
       framework: { slug: "whippet", version: "1.2.3" },
     });
     const bare = vercelConfig({ routeRules: undefined, locales: [], securityHeaders: {}, pages: [], crons: [] });
-    expect(bare.routes).toHaveLength(4);
+    expect(bare.routes).toHaveLength(5);
     expect(bare.framework).toEqual({ slug: "whippet" });
   });
 

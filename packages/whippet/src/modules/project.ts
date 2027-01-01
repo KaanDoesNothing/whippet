@@ -375,6 +375,24 @@ export function projectOf(config: unknown): ResolvedProject | null {
 }
 
 /**
+ * `config` with `overrides` merged over it, still carrying the project `loadConfig` resolved for `config`: its
+ * modules' plugins and hooks. A plain spread would drop them, since the project is found by the config object
+ * (decision 0914).
+ *
+ * @example
+ * ```ts
+ * const config = withOverrides(await loadConfig(root), { navigation: false });
+ * ```
+ */
+export function withOverrides<Config extends object>(config: Config, overrides: Partial<Config> | undefined): Config {
+  if (overrides === undefined) return config;
+  const merged = { ...config, ...overrides };
+  const project = projects.get(config);
+  if (project !== undefined) projects.set(merged, project);
+  return merged;
+}
+
+/**
  * The last project resolved for a folder in this process, or `null`. Build steps that only know the folder use it.
  *
  * @example

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.dist-build/
+.whippet/
+.vercel/
+# Holds WHIPPET_SECRET. Never commit it.
+.env
+.env.*
+!.env.example
+# The newsletter list and the job queue of `whippet start`.
+data/

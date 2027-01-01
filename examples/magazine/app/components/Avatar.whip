@@ -1,0 +1,18 @@
+// An author's initials in a circle: a generated placeholder instead of a portrait, drawn as inline SVG so it
+// costs no request and has its size from the start.
+@props
+  name: string
+  size: number = 56
+
+@let initials = name.split(" ").map((part) => part.charAt(0)).join("").slice(0, 2)
+
+svg.avatar(
+  xmlns="http://www.w3.org/2000/svg"
+  width={size}
+  height={size}
+  viewBox="0 0 56 56"
+  role="img"
+  aria-label={name}
+)
+  circle(cx="28" cy="28" r="28" fill="var(--accent-soft)")
+  text(x="28" y="35" text-anchor="middle" font-size="20" font-family="system-ui, sans-serif" fill="var(--accent)") {initials}

@@ -285,6 +285,38 @@ describe("prerender helpers", () => {
     expect(await prerenderedFiles(out)(new Request("http://localhost/a?x"))).toBeNull();
     expect(await prerenderedFiles(out)(new Request("http://localhost/nope"))).toBeNull();
     expect(await prerenderedFiles(out)(new Request("http://localhost/%2e%2e/x"))).toBeNull();
+    // After a refused form post the page renders, so it can show the messages (decision 0913).
+    for (const cookie of ["whippet-form=sealed", "theme=dark; __Secure-whippet-form=sealed"]) {
+      expect(await prerenderedFiles(out)(new Request("http://localhost/a", { headers: { cookie } }))).toBeNull();
+    }
+    const other = await prerenderedFiles(out)(new Request("http://localhost/a", { headers: { cookie: "theme=dark" } }));
+    expect(other?.status).toBe(200);
+  });
+
+  test("a listed path with a file extension is written as that file, whatever its type (decision 0911)", async () => {
+    const out = project({ "robots.txt": "mine" });
+    const answers: Record<string, () => Response> = {
+      "/feed.xml": () => new Response("<rss/>", { headers: { "content-type": "application/rss+xml" } }),
+      "/fr/search.json": () => Response.json([1, 2]),
+      "/robots.txt": () => new Response("User-agent: *"),
+      "/missing.json": () => new Response("", { status: 404 }),
+      "/": () =>
+        new Response('<a href="/linked.xml">feed</a>', { headers: { "content-type": "text/html; charset=utf-8" } }),
+    };
+    const handle = (request: Request): Promise<Response> =>
+      Promise.resolve(answers[new URL(request.url).pathname]?.() ?? new Response("", { status: 404 }));
+    const paths = ["/", "/feed.xml", "/fr/search.json", "/robots.txt", "/missing.json"];
+    const result = await prerender(handle, { paths, crawl: true, exclude: [] }, out);
+    expect(result.written).toEqual(["/"]);
+    expect(result.files).toEqual(["/feed.xml", "/fr/search.json"]);
+    expect(await Bun.file(join(out, "feed.xml")).text()).toBe("<rss/>");
+    expect(await Bun.file(join(out, "fr", "search.json")).json()).toEqual([1, 2]);
+    // A file from public/ is never overwritten; a listed file that does not answer 200 fails; a linked one is
+    // not followed.
+    expect(await Bun.file(join(out, "robots.txt")).text()).toBe("mine");
+    expect(result.errors.join("\n")).toContain("/robots.txt:");
+    expect(result.errors.join("\n")).toContain("/missing.json: answered 404");
+    expect(result.warnings).toEqual([]);
   });
 
   test("the plan lists pages without parameters, the config's routes and .md flags", async () => {

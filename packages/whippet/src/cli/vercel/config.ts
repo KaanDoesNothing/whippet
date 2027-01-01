@@ -10,6 +10,7 @@
 import { compilePattern, bySpecificity, type Pattern } from "../../rules/match";
 import { compileRouteRules } from "../../rules/config";
 import type { VercelCron } from "./crons";
+import { FORM_COOKIES } from "../../forms/flash";
 
 /** The function's name in `functions/`; the catch-all route sends every miss to it. */
 export const FUNCTION_NAME = "__whippet";
@@ -45,6 +46,8 @@ export type VercelRoute =
       readonly dest?: string;
       readonly headers?: Readonly<Record<string, string>>;
       readonly continue?: boolean;
+      /** Conditions on the request, such as a cookie it must carry. */
+      readonly has?: readonly { readonly type: "cookie"; readonly key: string }[];
     };
 
 /**
@@ -178,7 +181,15 @@ export function vercelConfig(input: VercelConfigInput): VercelOutputConfig {
   ];
   return {
     version: 3,
-    routes: [{ handle: "filesystem" }, { src: "^/(.*)$", dest: `/${FUNCTION_NAME}` }, { handle: "hit" }, ...hit],
+    routes: [
+      // After a refused form post, the page renders in the function to show the messages, instead of its
+      // prerendered file, which shows none (decision 0913). The cookie is limited to the form's path.
+      { src: "^/(.*)$", has: [{ type: "cookie", key: FORM_COOKIES.production }], dest: `/${FUNCTION_NAME}` },
+      { handle: "filesystem" },
+      { src: "^/(.*)$", dest: `/${FUNCTION_NAME}` },
+      { handle: "hit" },
+      ...hit,
+    ],
     overrides: pageOverrides(input.pages),
     crons: input.crons,
     framework: input.version === undefined ? { slug: "whippet" } : { slug: "whippet", version: input.version },

@@ -61,8 +61,37 @@ export function querySummary(text: string): {
       : operation === "UPDATE"
         ? /^update\s+(?:or\s+\w+\s+)?([`"[]?[\w.]+)/i
         : /\b(?:from|table|into)\s+(?:if\s+(?:not\s+)?exists\s+)?([`"[]?[\w.]+)/i;
-  const collection = pattern.exec(clean)?.[1]?.replace(/^[`"[]/, "") ?? null;
+  const collection = pattern.exec(outsideCalls(clean))?.[1]?.replace(/^[`"[]/, "") ?? null;
   return { operation, collection, summary: collection === null ? operation : `${operation} ${collection}` };
+}
+
+/**
+ * The statement with the insides of function calls blanked, so the `FROM` of `EXTRACT(EPOCH FROM now())` or
+ * `TRIM(BOTH ' ' FROM name)` is not read as a table; a parenthesised `SELECT` (a subquery) is kept, since its table
+ * is the one the statement reads.
+ */
+function outsideCalls(text: string): string {
+  let out = "";
+  let blanking = 0;
+  const kept: boolean[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i] ?? "";
+    if (char === "(") {
+      const subquery = blanking === 0 && /^\s*select\b/i.test(text.slice(i + 1, i + 16));
+      kept.push(subquery);
+      if (!subquery) blanking += 1;
+      out += blanking > 0 && !subquery ? " " : char;
+      continue;
+    }
+    if (char === ")") {
+      const wasKept = kept.pop() ?? true;
+      if (!wasKept) blanking -= 1;
+      out += blanking > 0 || !wasKept ? " " : char;
+      continue;
+    }
+    out += blanking > 0 ? " " : char;
+  }
+  return out;
 }
 
 const dbDuration = () =>

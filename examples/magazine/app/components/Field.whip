@@ -1,0 +1,28 @@
+// One labelled field with its message. The message element always exists, so `aria-describedby` never points
+// at nothing; `aria-invalid` marks only a field with a message.
+@props
+  name: string
+  label: string
+  type: string = "text"
+  autocomplete: string = "off"
+  multiline: boolean = false
+  value: string | readonly string[] | undefined = undefined
+  error: string | undefined = undefined
+
+@let id = `field-${name}`
+@let text = typeof value === "string" ? value : ""
+
+label(for={id}) {label}
+@if multiline
+  textarea(id={id} name={name} rows="6" aria-invalid={error ? "true" : null} aria-describedby="{id}-error") {text}
+@else
+  input(
+    id={id}
+    name={name}
+    type={type}
+    autocomplete={autocomplete}
+    value={text}
+    aria-invalid={error ? "true" : null}
+    aria-describedby="{id}-error"
+  )
+p.error(id="{id}-error") {error ?? ""}

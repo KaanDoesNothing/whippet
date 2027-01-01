@@ -61,6 +61,8 @@ export async function prerenderBuilt<Config>(
   for (const warning of result.warnings) console.error(`warning: ${warning}`);
   for (const error of result.errors) console.error(`error: ${error}`);
   console.log(`prerendered ${String(result.written.length)} pages`);
+  const files = result.files ?? [];
+  if (files.length > 0) console.log(`wrote ${String(files.length)} route file${files.length === 1 ? "" : "s"}`);
   if (result.errors.length > 0) return 1;
   // A static site needs its not-found page as a file (decision 0302).
   if (Bun.env[STATIC_ENV] === "1" && (await writeNotFoundPage((request) => app.handle(request), join(root, "public"))))

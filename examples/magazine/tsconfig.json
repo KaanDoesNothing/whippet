@@ -1,0 +1,7 @@
+{
+  // Its own TypeScript project, like a real app: its content collections and catalog types stay out of the
+  // root project.
+  "extends": "../../tsconfig.json",
+  "include": ["."],
+  "exclude": ["node_modules", ".whippet", "dist", ".vercel", "data"]
+}

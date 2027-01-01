@@ -1,0 +1,18 @@
+@import { locale, localePath, translate } from "whippet-lang/i18n"
+@import Avatar from "../../components/Avatar.whip"
+@import { authors } from "../../magazine"
+
+@route
+  load people = await authors(locale())
+  load title = translate("authors.title")
+  load description = translate("authors.description")
+
+h1 {title}
+ul.cards
+  @for person in people key person.slug
+    li.card
+      div.body
+        Avatar(name={person.entry.data.name})
+        h2
+          a(href={localePath(`/authors/${person.slug}`)}) {person.entry.data.name}
+        p.meta {person.entry.data.role}

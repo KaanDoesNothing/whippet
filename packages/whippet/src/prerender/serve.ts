@@ -6,6 +6,7 @@
 import { realpathSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { hasFormCookie } from "../forms/flash";
 import { safeSegments } from "../router/static";
 import { fileResponse, type FileOptions } from "../server/cache";
 
@@ -46,6 +47,8 @@ export function prerenderedFiles(
     if (request.method !== "GET" && request.method !== "HEAD") return null;
     const url = new URL(request.url);
     if (url.search !== "") return null;
+    // After a refused form post the page must render, to show the messages and the values (decision 0913).
+    if (hasFormCookie(request)) return null;
     const segments = prerenderedPath(url.pathname);
     if (segments === null) return null;
     const file = join(root, ...segments);

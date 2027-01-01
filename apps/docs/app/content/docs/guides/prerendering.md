@@ -27,6 +27,10 @@ Prerendering writes pages as HTML files when the project builds. A content site 
 
 Each page goes to `dist/public/<path>/index.html`, next to the copy of your `public/` folder, so `dist/public` is the whole site for a static host. A file that already exists there is never overwritten: the build fails and names it.
 
+### Feeds and other files
+
+A listed path with a file extension, such as `/feed.xml` or `/search.json`, is written as that file, whatever it answers: an RSS feed or a JSON index from an Elysia route in `app/server.ts`, or from a server route. It must answer `200`. `whippet start` and static hosts then serve it from `dist/public` like a file of `public/`, with the type its extension gives. Files are not pages: they stay out of the sitemap, and the crawl never follows links to them. `examples/magazine` writes its feeds and its search index this way.
+
 The build runs the new server bundle in a separate process and requests every page from it, exactly as a browser without cookies would. A page answers in one of three ways:
 
 - `200` with HTML: the page is written.

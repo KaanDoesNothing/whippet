@@ -1,0 +1,9 @@
+@import { localePath, t, translate } from "whippet-lang/i18n"
+
+@route
+  load title = translate("notFound.title")
+
+h1 {title}
+p {t("notFound.body")}
+p
+  a(href={localePath("/")}) {t("notFound.home")}

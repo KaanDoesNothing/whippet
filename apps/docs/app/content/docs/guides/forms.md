@@ -69,3 +69,4 @@ Checks only your code can make, such as "this email already has an account", go 
 - Fields are flat: one schema property per field name. Nested objects are not read from form posts.
 - The values cookie keeps about 3 KB; longer values (a long message) are dropped first, and the messages always stay.
 - `form.submitted()` works in a page's `@route` and in the first render of the components on it; in a live action it is empty.
+- A form page may be [prerendered](/guides/prerendering): after a refused post, `whippet start` and Vercel render the page instead of serving its file, so the messages show. A static host cannot, and has no server routes to post to.

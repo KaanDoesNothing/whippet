@@ -1,0 +1,15 @@
+@import { localePath, t } from "whippet-lang/i18n"
+
+// Answers 500 when a page fails. The message is generic in production; the id matches the server log.
+@props
+  status: number
+  message: string
+  id: string
+
+h1 {t("error.title")}
+p {t("error.body")}
+p.meta
+  | {t("error.id", { status })}
+  code {id}
+p
+  a(href={localePath("/")}) {t("notFound.home")}

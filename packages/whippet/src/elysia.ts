@@ -75,6 +75,7 @@ import type { ContentConfig } from "./content/config";
 import { configureContent } from "./content/registry";
 import type { PrerenderOptions } from "./prerender/options";
 import { claimPrerendered } from "./prerender/serve";
+import { PROBE } from "./prerender/not-found";
 import type { MarkdownConfig } from "./settings";
 import { isApiPath, scanApi } from "./router/api-scan";
 import { handleApi, jsonError, METHODS, routeMaxBody } from "./router/api-route";
@@ -544,7 +545,17 @@ async function notFoundResponse(
   const entry = table === null ? null : notFoundPage(table, localized?.path ?? path);
   if (entry !== null) {
     try {
-      const page = { params: {}, query: queryOf(request), context, styles, path, locale: localized?.locale ?? null };
+      // The static build's 404.html is served at every missing address, so it must not link to the made-up path
+      // it was rendered for (a language switcher built from `page.path` would): it renders as the home page's.
+      const shown = path === PROBE ? "/" : path;
+      const page = {
+        params: {},
+        query: queryOf(request),
+        context,
+        styles,
+        path: shown,
+        locale: localized?.locale ?? null,
+      };
       const render = () => renderEntry(entry, page);
       const html = await (i18n === null || localized === null ? render() : i18n.run(localized.locale.locale, render));
       return htmlResponse(html, 404);

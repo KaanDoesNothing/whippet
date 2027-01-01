@@ -1,0 +1,112 @@
+{
+  "site": {
+    "name": "The Fernwick Review",
+    "tagline": "Slow stories from an invented town: craft, coast, gardens and the people who keep things going.",
+    "notice": "An invented magazine, built to test Whippet, an experiment made to see what AI can do."
+  },
+  "nav": {
+    "label": "Main",
+    "home": "Latest",
+    "authors": "Authors",
+    "about": "About",
+    "search": "Search",
+    "contact": "Contact",
+    "newsletter": "Newsletter",
+    "languages": "Language",
+    "skip": "Skip to content"
+  },
+  "theme": { "dark": "Dark mode" },
+  "home": {
+    "title": "Latest stories",
+    "description": "The newest stories from the Fernwick Review.",
+    "pageTitle": "Latest stories, page {page}",
+    "tags": "Topics"
+  },
+  "pager": {
+    "label": "Pages",
+    "previous": "Newer stories",
+    "next": "Older stories",
+    "position": "Page {page} of {count}"
+  },
+  "article": {
+    "by": "By {name}",
+    "minutes": "{minutes, plural, one {# minute read} other {# minutes read}}",
+    "tags": "Topics",
+    "related": "Related stories",
+    "published": "Published"
+  },
+  "tag": {
+    "title": "Stories about {tag}",
+    "description": "Every story of the Fernwick Review about {tag}.",
+    "count": "{count, plural, one {# story} other {# stories}}"
+  },
+  "tags": {
+    "nature": "nature",
+    "walking": "walking",
+    "travel": "travel",
+    "coast": "the coast",
+    "food": "food",
+    "gardens": "gardens",
+    "craft": "craft",
+    "history": "history",
+    "city": "the city",
+    "science": "science"
+  },
+  "authors": {
+    "title": "Authors",
+    "description": "The people who write the Fernwick Review.",
+    "stories": "Stories by {name}"
+  },
+  "search": {
+    "title": "Search",
+    "description": "Search every story of the Fernwick Review.",
+    "label": "Search stories",
+    "placeholder": "Kiln, tide, apples…",
+    "results": "{count, plural, =0 {No stories match.} one {# story matches.} other {# stories match.}}",
+    "noScript": "Search needs JavaScript. Every story is listed on the home page and under its topics."
+  },
+  "contact": {
+    "title": "Contact",
+    "description": "Write to the editors of the Fernwick Review.",
+    "intro": "Story ideas, corrections or a kind word: the editors read everything.",
+    "name": "Your name",
+    "email": "Email",
+    "message": "Message",
+    "send": "Send message",
+    "sent": "Thank you. Your message is on its way to the editors.",
+    "tooShort": "Write at least 10 characters.",
+    "static": "This edition of the site has no server, so write to the editors by email:"
+  },
+  "newsletter": {
+    "title": "Newsletter",
+    "description": "One email a month with the new stories.",
+    "intro": "One email a month with the new stories. We send a link first, so nobody can sign you up but you.",
+    "email": "Email",
+    "subscribe": "Subscribe",
+    "checkInbox": "Almost done: we sent a link to your address. Open it to confirm.",
+    "confirmed": "You are subscribed. The next issue will reach you at the start of the month.",
+    "invalid": "This link is not valid any more. Sign up again to get a new one.",
+    "confirmTitle": "Confirm your subscription",
+    "static": "Sign-ups need the full edition of the site, which has a server. This static edition cannot take them."
+  },
+  "form": { "required": "This field is required.", "email": "Enter an email address." },
+  "feeds": { "rss": "RSS feed", "atom": "Atom feed" },
+  "notFound": {
+    "title": "Page not found",
+    "body": "There is no story at this address. It may have moved, or never existed.",
+    "home": "Back to the latest stories"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "body": "The page could not be shown. Try again in a moment.",
+    "id": "Error {status}, reference"
+  },
+  "footer": { "feeds": "Feeds", "rights": "All stories, people and places are invented." },
+  "email": {
+    "confirmSubject": "Confirm your subscription to the Fernwick Review",
+    "confirmBody": "Someone, hopefully you, asked to receive the Fernwick Review's newsletter at this address.",
+    "confirmButton": "Confirm my subscription",
+    "confirmIgnore": "If it was not you, ignore this email and nothing happens.",
+    "contactSubject": "A message from {name}"
+  }
+}

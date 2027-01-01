@@ -1,0 +1,281 @@
+/* The magazine's whole design: system fonts (no font files to download), one column, light and dark. */
+:root {
+  color-scheme: light;
+  --ink: #1d1b19;
+  --muted: #5b564f;
+  --paper: #fbf8f3;
+  --card: #ffffff;
+  --rule: #d9d2c7;
+  --accent: #8a3b12;
+  --accent-soft: #f3e3d6;
+  --measure: 42rem;
+}
+
+/* Without JavaScript, or before the visitor chooses, the system decides. */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+    --ink: #ece7df;
+    --muted: #b5ada2;
+    --paper: #171513;
+    --card: #211e1b;
+    --rule: #3d3832;
+    --accent: #f0a877;
+    --accent-soft: #3a2a1f;
+  }
+}
+
+:root.dark {
+  color-scheme: dark;
+  --ink: #ece7df;
+  --muted: #b5ada2;
+  --paper: #171513;
+  --card: #211e1b;
+  --rule: #3d3832;
+  --accent: #f0a877;
+  --accent-soft: #3a2a1f;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    1.0625rem/1.65 Charter,
+    "Bitstream Charter",
+    "Sitka Text",
+    Cambria,
+    Georgia,
+    serif;
+}
+
+a {
+  color: var(--accent);
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+h1,
+h2,
+h3 {
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  line-height: 1.2;
+}
+
+.wrap {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+.skip {
+  position: absolute;
+  left: -999px;
+}
+
+.skip:focus {
+  left: 1rem;
+  top: 1rem;
+  background: var(--card);
+  padding: 0.5rem;
+  z-index: 1;
+}
+
+.masthead {
+  border-bottom: 1px solid var(--rule);
+  padding: 1rem 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+
+.masthead .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  align-items: center;
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.25rem;
+  color: var(--ink);
+  text-decoration: none;
+  margin-right: auto;
+}
+
+.masthead nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.tools {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+main {
+  padding-top: 2rem;
+  padding-bottom: 3rem;
+  min-height: 60vh;
+}
+
+.colophon {
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 0.9rem;
+  padding: 1.5rem 0;
+}
+
+.prose {
+  max-width: var(--measure);
+}
+
+.prose blockquote {
+  margin: 1.5rem 0;
+  padding-left: 1rem;
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+}
+
+.meta {
+  color: var(--muted);
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  font-size: 0.9rem;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+}
+
+.tag-list a {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  text-decoration: none;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  font-size: 0.875rem;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 1.5rem;
+  list-style: none;
+  padding: 0;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.card .body {
+  padding: 1rem;
+}
+
+.card h2,
+.card h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.2rem;
+}
+
+.card a {
+  color: var(--ink);
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 2rem;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+
+form.stack {
+  display: grid;
+  gap: 0.375rem;
+  max-width: 32rem;
+}
+
+form.stack input,
+form.stack textarea {
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.375rem;
+  background: var(--card);
+  color: var(--ink);
+}
+
+form.stack button {
+  justify-self: start;
+  margin-top: 0.75rem;
+  font: inherit;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: var(--accent);
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.error {
+  color: #b3261e;
+  margin: 0 0 0.5rem;
+  min-height: 1lh;
+  font-size: 0.9rem;
+}
+
+:root.dark .error {
+  color: #ffb4ab;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .error {
+    color: #ffb4ab;
+  }
+}
+
+.notice {
+  padding: 0.75rem 1rem;
+  border-radius: 0.375rem;
+  background: var(--accent-soft);
+}

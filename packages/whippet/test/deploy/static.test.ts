@@ -16,7 +16,10 @@ afterEach(() => {
 
 const CONTENT = {
   "whippet.config.ts": `export default { secret: "${"s".repeat(32)}", prerender: { routes: ["/notes/first"] } };\n`,
-  "app/pages/_layout.whip": `@style global
+  "app/pages/_layout.whip": `@props
+  page: { path: string }
+
+@style global
   body { margin: 0 auto; max-width: 40rem; font-family: system-ui, sans-serif; color: #1f2328; }
 
 @doctype
@@ -25,6 +28,7 @@ html(lang="en")
     title Notes
     @whippetHead
   body
+    a.here(href={page.path}) Here
     @children
 `,
   "app/pages/index.whip": 'h1 Home\na(href="/about") About\n',
@@ -94,6 +98,9 @@ describe("whippet build --static", () => {
     expect(file("about/index.html")).toContain("<h1>About</h1>");
     expect(file("notes/first/index.html")).toContain("<h1>Note first</h1>");
     expect(file("404.html")).toContain("<h1>Nothing here</h1>");
+    // Served at every missing address, it renders as the home page's, not for the path the build asked for.
+    expect(file("404.html")).toContain('<a class="here" href="/">Here</a>');
+    expect(file("404.html")).not.toContain("__whippet");
     // The security headers whippet start would send, for hosts that read `_headers` (decision 0785).
     expect(log).toContain("wrote _headers");
     expect(file("_headers")).toContain(

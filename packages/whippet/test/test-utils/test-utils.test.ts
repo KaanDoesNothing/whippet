@@ -65,6 +65,15 @@ describe("renderComponent", () => {
 });
 
 describe("createTestApp", () => {
+  test("applies the modules' plugins and app/server.ts, with or without overrides (decision 0914)", async () => {
+    const extended = join(import.meta.dir, "extended");
+    for (const config of [undefined, { navigation: false }]) {
+      const app = await createTestApp({ root: extended, ...(config === undefined ? {} : { config }) });
+      expect(await (await app.fetch("/from-module")).text()).toBe("module");
+      expect(await (await app.fetch("/from-server-file")).text()).toBe("server file");
+    }
+  });
+
   test("answers requests in memory and keeps the visitor's cookies", async () => {
     const app = await createTestApp({ root });
     const plain = await app.handle(new Request("http://localhost/"));

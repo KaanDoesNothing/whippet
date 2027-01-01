@@ -1,0 +1,20 @@
+@import { locale, localePath, t, translate } from "whippet-lang/i18n"
+@import ArticleList from "../components/ArticleList.whip"
+@import { articles, paginate, tagCounts } from "../magazine"
+
+@route
+  load list = await articles(locale())
+  load page = paginate(list, 1) ?? notFound()
+  load title = translate("home.title")
+  load description = translate("site.tagline")
+  load og = { kicker: translate("site.name") }
+
+h1 {title}
+p.meta {t("site.tagline")}
+ArticleList(page={page} first="/" prefix="")
+section(aria-labelledby="topics")
+  h2#topics {t("home.tags")}
+  ul.tag-list
+    @for item in tagCounts(list) key item.tag
+      li
+        a(href={localePath(`/tags/${item.tag}`)}) {t(`tags.${item.tag}`)} ({item.count})

@@ -1,0 +1,20 @@
+@import { locale, t, translate } from "whippet-lang/i18n"
+@import ArticleCard from "../../components/ArticleCard.whip"
+@import { TAGS } from "../../content"
+@import { articles } from "../../magazine"
+
+@route
+  // An unknown tag fails the schema, which answers 404.
+  params: t.Object({ tag: t.UnionEnum(TAGS) })
+  load tagged = (await articles(locale())).filter((found) => found.entry.data.tags.includes(params.tag))
+  load found = tagged.length > 0 ? tagged : notFound()
+  load name = translate(`tags.${params.tag}`)
+  load title = translate("tag.title", { tag: name })
+  load description = translate("tag.description", { tag: name })
+
+h1 {title}
+p.meta {t("tag.count", { count: found.length })}
+ul.cards
+  @for article in found key article.slug
+    li
+      ArticleCard(article={article})

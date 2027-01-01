@@ -1,0 +1,45 @@
+@import { locale, localePath, t } from "whippet-lang/i18n"
+@import { image } from "whippet-lang/image"
+@import ArticleCard from "../../components/ArticleCard.whip"
+@import { formatDate } from "../../dates"
+@import { articles, findAuthor, related } from "../../magazine"
+@import { photo } from "../../photos"
+
+@route
+  params: t.Object({ slug: t.String({ pattern: "^[a-z0-9-]+$" }) })
+  load list = await articles(locale())
+  load article = list.find((found) => found.slug === params.slug) ?? notFound()
+  load author = await findAuthor(locale(), article.entry.data.author)
+  load title = article.entry.data.title
+  load description = article.entry.data.description
+  load og = { kicker: author?.entry.data.name ?? "" }
+  load Body = await article.entry.load()
+  load more = related(article, list)
+
+article
+  header.prose
+    h1 {title}
+    p {description}
+    p.meta
+      @if author
+        a(href={localePath(`/authors/${author.slug}`)}) {t("article.by", { name: author.entry.data.name })}
+        |  ·{" "}
+      time(datetime={article.entry.data.date.toISOString().slice(0, 10)}) {formatDate(article.entry.data.date)}
+      |  · {t("article.minutes", { minutes: article.entry.readingTime })}
+  img.hero(
+    {...image(photo(article.entry.data.image), { alt: article.entry.data.imageAlt, sizes: "(min-width: 64rem) 62rem, 100vw", priority: true })}
+  )
+  div.prose
+    Body
+    h2 {t("article.tags")}
+    ul.tag-list
+      @for tag in article.entry.data.tags key tag
+        li
+          a(href={localePath(`/tags/${tag}`)} rel="tag") {t(`tags.${tag}`)}
+@if more.length > 0
+  section(aria-labelledby="related")
+    h2#related {t("article.related")}
+    ul.cards
+      @for other in more key other.slug
+        li
+          ArticleCard(article={other})

@@ -1,0 +1,7 @@
+// Fails on purpose, to show error.whip. Left out of the sitemap and of prerendering.
+@route
+  load boom = ((): string => {
+    throw new Error("The printing press jammed (on purpose).")
+  })()
+
+p {boom}
