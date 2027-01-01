@@ -91,7 +91,7 @@ and [0008](docs/decisions/0008-continuous-milestones.md) (how the milestones are
 
 ## Try it
 
-You need [Bun](https://bun.sh) 1.5 or later. Nothing is on npm, so work from a checkout:
+You need [Bun](https://bun.sh) 1.5.0 or later. Nothing is on npm, so work from a checkout:
 
 ```bash
 git clone https://github.com/KaanDoesNothing/whippet.git

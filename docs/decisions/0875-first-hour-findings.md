@@ -70,6 +70,7 @@ Windows-side: the shell syntax of the secret, Git's line endings, and `0.0.0.0` 
    checkout by default (it can only fail otherwise). Left as is: the flag's meaning would change with publishing.
 5. **Low: Bun version.** The brief, getting started and the tutorial say Bun 1.4.5 or later; the README says 1.5,
    and only 1.5.0 is tested. Proposal: test 1.4.5 once in CI or say 1.5 everywhere, with a note in the brief.
+   **Fixed by [0905](0905-bun-version-stated-once.md):** 1.5.0 everywhere, the version CI pins.
 6. **Low: `whippet start` prints `localhost:3000` inside a container**, whose port is mapped elsewhere. Harmless, but
    the Docker section could say which port to open.
 

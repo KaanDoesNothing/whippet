@@ -12,7 +12,7 @@ In ten minutes you build a todo list. You add tasks, tick them off and remove th
 ::Callout(title="Every step is checked" tone="note")
   The code on this page is compiled and type-checked each time the site is built. A test then creates a new project with `create-whippet`, copies the final files into it, and adds, ticks and removes tasks in a real browser. If a step stops working, the docs build fails.
 
-You need [Bun](https://bun.sh) 1.4.5 or later, and git. Whippet is an experiment and is not on npm yet, so you run the starter from a checkout of the repository.
+You need [Bun](https://bun.sh) 1.5.0 or later, and git. Whippet is an experiment and is not on npm yet, so you run the starter from a checkout of the repository.
 
 ## 1. Create the project
 

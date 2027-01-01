@@ -37,7 +37,7 @@ Build **Whippet**, an indentation-based template language with live, server-driv
 
 | Area | Choice |
 |---|---|
-| Runtime | Bun 1.4.5 or later |
+| Runtime | Bun 1.5.0 or later (the brief said 1.4.5; only 1.5.0 is tested, decision 0905) |
 | HTTP | Elysia 1.4 |
 | Validation | Elysia's `t` schemas, at runtime and for types |
 | Parsing embedded TypeScript | `oxc-parser`, behind one small internal module |
