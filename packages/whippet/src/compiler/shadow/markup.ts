@@ -49,7 +49,7 @@ function emitStatement(e: Emitter, code: Code): void {
   emit(e, ";\n");
 }
 
-function emitElementAttribute(e: Emitter, attribute: AttributeNode): void {
+function emitElementAttribute(e: Emitter, attribute: AttributeNode, tag?: string): void {
   switch (attribute.kind) {
     case "Attribute":
       if (attribute.value === null) return;
@@ -71,7 +71,11 @@ function emitElementAttribute(e: Emitter, attribute: AttributeNode): void {
       emit(e, attribute.modifiers.includes("window") ? "$$onWindow(" : "$$on(");
       emit(e, `${JSON.stringify(attribute.event)}, async ($event) => {\n`);
       emitCode(e, attribute.handler);
-      emit(e, "\n});\n");
+      // The element the handler is written on, so `$event.currentTarget.value` of a select type-checks.
+      emit(
+        e,
+        tag === undefined || attribute.modifiers.includes("window") ? "\n});\n" : `\n}, ${JSON.stringify(tag)});\n`,
+      );
       return;
     case "Binding":
       // A bound value must be one the browser can show: text or a number, or a boolean.
@@ -439,7 +443,9 @@ function emitNode(e: Emitter, node: MarkupNode): void {
         emitExpression(e, node.tag);
         emit(e, ");\n");
       }
-      for (const attribute of node.attributes) emitElementAttribute(e, attribute);
+      // With a fixed tag, `$event.currentTarget` is that element (decision 0874).
+      for (const attribute of node.attributes)
+        emitElementAttribute(e, attribute, node.tag === undefined ? node.name : undefined);
       // Like the compiled module, element content shares the enclosing scope.
       emitNodes(e, node.children);
       return;

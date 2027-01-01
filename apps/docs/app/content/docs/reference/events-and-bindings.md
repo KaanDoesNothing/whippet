@@ -13,7 +13,7 @@ imports:
 `on:event.modifier.modifier={statements}` runs the statements in the browser when the element fires `event`.
 
 - Several statements are separated by `;`.
-- `$event` is the DOM event. `$event.currentTarget` is the element the handler is written on (with `.window` too) while the handler runs, and `$event.target` the element the event started on.
+- `$event` is the DOM event. `$event.currentTarget` is the element the handler is written on (with `.window` too) while the handler runs, and `$event.target` the element the event started on. `whippet check` types `currentTarget` as that element, so `on:change={pick($event.currentTarget.value)}` on a `select` needs no cast.
 - A handler may assign client state and store fields, and call the component's actions. Calling an action sends a request; its arguments are evaluated in the browser.
 - It cannot call imported functions ([WHIP3010](/errors/whip3010)) or assign server state ([WHIP3009](/errors/whip3009)). Change server state in an action.
 
