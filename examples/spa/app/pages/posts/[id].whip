@@ -9,7 +9,7 @@
 @else if post.error
   h1 Not found
   p#status.error(role="alert") {post.error.message}
-@else
+@else if post.data
   article
     h1 {post.data.title}
     p {post.data.body}
