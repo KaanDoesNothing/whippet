@@ -91,6 +91,7 @@ import { layeredFiles } from "./router/static";
 import { headTags, type HeadOptions } from "./server/head-tags";
 import { checkResolved } from "./modules/unresolved";
 import { checkSiteUrl, type SiteOptions } from "./router/site";
+import { configureSite } from "./router/site-url";
 import { sitemapHandler } from "./router/sitemap";
 import { robotsResponse } from "./router/robots";
 import { createExtras } from "./extras";
@@ -659,6 +660,8 @@ export function whippet(options: WhippetOptions) {
     });
   }
   const site = options.site === undefined ? null : checkSiteUrl(options.site.url);
+  // Absolute links from jobs, tasks and listeners, which have no request (decision 0902).
+  configureSite({ url: site, production });
   const i18n = options.i18n === undefined ? null : createI18n(options.i18n, root);
   // Emails rendered outside a request in a given locale use the app's catalogs (decision 0595).
   if (i18n !== null) setAppI18n(i18n);

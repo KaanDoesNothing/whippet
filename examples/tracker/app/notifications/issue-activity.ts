@@ -22,7 +22,10 @@ export interface Activity {
   readonly link: string;
 }
 
-export default defineNotification<Activity, Recipient>({
+/** What the inbox keeps of an activity: the email's link is left out, the path is enough on the site. */
+export type InboxEntry = Omit<Activity, "link">;
+
+export default defineNotification<Activity, Recipient, InboxEntry>({
   name: "issue.activity",
   via: ["mail", "database", "push"],
   toMail: (person, data) =>

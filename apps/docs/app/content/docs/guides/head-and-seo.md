@@ -76,6 +76,10 @@ A page can also get a generated preview image from a template: see [Open Graph i
 
 `sitemap.exclude` leaves paths out, with a final `*` matching the rest of the path; `sitemap: false` turns the sitemap off.
 
+### Links outside a request
+
+Jobs, tasks and listeners have no request, so they cannot ask it for the site's address. `siteUrl(path)` from `whippet-lang/app` builds an absolute link from `site.url`, keeping its base path: with `site: { url: "https://example.com" }`, `siteUrl("/issues/42")` is `"https://example.com/issues/42"`. Use it for links in emails sent from a [job](/guides/queues-and-jobs). Without `site.url` it answers a `http://localhost` link (the port from `PORT`, else 3000) in development and tests, and throws in production, naming the missing option.
+
 ## Security
 
 - Every value is escaped.

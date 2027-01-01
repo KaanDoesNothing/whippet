@@ -58,7 +58,7 @@ Accounts and a protected page: the ready-made sign-up, sign-in, password reset a
 
 ::Snippet(file="create/app.txt")
 
-Read [accounts](/guides/accounts) and [models](/guides/models) next.
+Read [accounts](/guides/accounts), [models](/guides/models) and [testing](/guides/testing) next.
 
 ## What every project has
 

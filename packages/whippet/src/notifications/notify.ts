@@ -14,6 +14,9 @@ import type { Component } from "../server/component";
 import type { DurationString } from "../session/duration";
 import { memoryNotifications, type InboxQuery, type NotificationStore, type StoredNotification } from "./store";
 
+/** Carries the type of what `toDatabase` answers; never set at run time (decision 0903). */
+declare const stored: unique symbol;
+
 /**
  * Who receives notifications: anything with an `id`, and an `email` for the mail channel.
  *
@@ -91,7 +94,7 @@ export interface PushMessage {
  * const definition: NotificationDefinition<{ amount: number }> = { name: "invoice.paid", via: ["database"], toDatabase: (_, data) => data };
  * ```
  */
-export interface NotificationDefinition<Data = undefined, User extends Notifiable = Notifiable> {
+export interface NotificationDefinition<Data = undefined, User extends Notifiable = Notifiable, Stored = unknown> {
   /** Unique name, stored as the notification's `type`, such as `invoice.paid`. */
   readonly name: string;
   readonly via: readonly Channel[];
@@ -101,8 +104,8 @@ export interface NotificationDefinition<Data = undefined, User extends Notifiabl
   readonly backoff?: Backoff;
   readonly timeout?: number | DurationString;
   readonly toMail?: (user: User, data: Data) => MailMessage;
-  /** JSON kept for the inbox. Default `data`. */
-  readonly toDatabase?: (user: User, data: Data) => unknown;
+  /** JSON kept for the inbox. Default `data`. Its type is what a typed inbox lists (`{ type: notification }`). */
+  readonly toDatabase?: (user: User, data: Data) => Stored;
   readonly toPush?: (user: User, data: Data) => PushMessage;
 }
 
@@ -114,8 +117,10 @@ export interface NotificationDefinition<Data = undefined, User extends Notifiabl
  * const paid: Notification<{ amount: number }> = defineNotification({ name: "invoice.paid", via: ["database"] });
  * ```
  */
-export interface Notification<Data = undefined, User extends Notifiable = Notifiable> {
+export interface Notification<Data = undefined, User extends Notifiable = Notifiable, Stored = unknown> {
   readonly name: string;
+  /** Type only: what `toDatabase` answers, so `listNotifications(user, { type })` is typed. */
+  readonly [stored]?: Stored;
   readonly via: readonly Channel[];
   readonly queued: boolean;
   /** Delivers to one user now, over every channel. */
@@ -146,7 +151,7 @@ export function configureNotifications(store: NotificationStore): void {
  *
  * @example
  * ```ts
- * notificationStore().countUnread("42");
+ * await notificationStore().countUnread("42");
  * ```
  */
 export function notificationStore(): NotificationStore {
@@ -179,9 +184,9 @@ const NAME = /^[A-Za-z0-9][\w:.-]{0,99}$/;
  * });
  * ```
  */
-export function defineNotification<Data = undefined, User extends Notifiable = Notifiable>(
-  definition: NotificationDefinition<Data, User>,
-): Notification<Data, User> {
+export function defineNotification<Data = undefined, User extends Notifiable = Notifiable, Stored = unknown>(
+  definition: NotificationDefinition<Data, User, Stored>,
+): Notification<Data, User, Stored> {
   const label = `defineNotification(${JSON.stringify(definition.name)})`;
   if (typeof definition.name !== "string" || !NAME.test(definition.name)) {
     throw new TypeError(`${label}: \`name\` must be letters, digits and ":._-", such as "invoice.paid".`);
@@ -206,7 +211,7 @@ export function defineNotification<Data = undefined, User extends Notifiable = N
         createdAt: jobsNow(),
         readAt: null,
       };
-      notificationStore().add(stored);
+      await notificationStore().add(stored);
     }
     if (definition.via.includes("mail") && definition.toMail !== undefined) {
       const message = definition.toMail(user, data);
@@ -273,15 +278,35 @@ const idOf = (user: Notifiable | string | number): string =>
   typeof user === "object" ? String(user.id) : String(user);
 
 /**
- * A user's notifications, newest first.
+ * Which notifications to list: an {@link InboxQuery}, and `type`, one notification, to list only that kind, with
+ * `data` typed as its `toDatabase` answers (decision 0903).
  *
  * @example
  * ```ts
- * const unread = listNotifications(ctx.session.data.userId, { unread: true, limit: 20 });
+ * const query: InboxFilter<{ text: string }> = { unread: true, type: commentPosted };
  * ```
  */
-export function listNotifications(user: Notifiable | string | number, query: InboxQuery = {}): StoredNotification[] {
-  return notificationStore().list(idOf(user), query);
+export interface InboxFilter<Stored = unknown> extends InboxQuery {
+  readonly type?: Notification<never, never, Stored>;
+}
+
+/**
+ * A user's notifications, newest first. With `type`, only that notification's, with `data` typed.
+ *
+ * @example
+ * ```ts
+ * const unread = await listNotifications(ctx.session.data.userId, { unread: true, limit: 20 });
+ * const comments = await listNotifications(user, { type: commentPosted }); // data: { text: string; link: string }
+ * ```
+ */
+export async function listNotifications<Stored = unknown>(
+  user: Notifiable | string | number,
+  query: InboxFilter<Stored> = {},
+): Promise<StoredNotification<Stored>[]> {
+  const { type, ...rest } = query;
+  const items = await notificationStore().list(idOf(user), type === undefined ? rest : { ...rest, type: type.name });
+  // Rows of one type hold what its toDatabase answered (checked as JSON when stored); other rows are `unknown`.
+  return items as StoredNotification<Stored>[];
 }
 
 /**
@@ -289,10 +314,10 @@ export function listNotifications(user: Notifiable | string | number, query: Inb
  *
  * @example
  * ```ts
- * const badge = countUnread(user);
+ * const badge = await countUnread(user);
  * ```
  */
-export function countUnread(user: Notifiable | string | number): number {
+export async function countUnread(user: Notifiable | string | number): Promise<number> {
   return notificationStore().countUnread(idOf(user));
 }
 
@@ -302,11 +327,11 @@ export function countUnread(user: Notifiable | string | number): number {
  *
  * @example
  * ```ts
- * markAsRead(user, [id]);
- * markAsRead(user); // all
+ * await markAsRead(user, [id]);
+ * await markAsRead(user); // all
  * ```
  */
-export function markAsRead(user: Notifiable | string | number, ids?: readonly string[]): number {
+export async function markAsRead(user: Notifiable | string | number, ids?: readonly string[]): Promise<number> {
   return notificationStore().markRead(idOf(user), ids ?? null, jobsNow());
 }
 
@@ -315,9 +340,12 @@ export function markAsRead(user: Notifiable | string | number, ids?: readonly st
  *
  * @example
  * ```ts
- * deleteNotifications(user, [id]);
+ * await deleteNotifications(user, [id]);
  * ```
  */
-export function deleteNotifications(user: Notifiable | string | number, ids?: readonly string[]): number {
+export async function deleteNotifications(
+  user: Notifiable | string | number,
+  ids?: readonly string[],
+): Promise<number> {
   return notificationStore().remove(idOf(user), ids ?? null);
 }

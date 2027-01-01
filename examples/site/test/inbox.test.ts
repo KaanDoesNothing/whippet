@@ -35,7 +35,7 @@ test("the inbox shows, receives and marks notifications, and pushes each one", a
   expect(sent.status).toBe(200);
   expect(sent.view?.text("#unread")).toBe("1 unread");
   expect(sent.view?.text("li.unread")).toMatch(/^Hello from the server at \d\d:\d\d:\d\d\.$/);
-  const [stored] = listNotifications("inbox-test");
+  const [stored] = await listNotifications("inbox-test");
   expect(pushed).toContainEqual({ topic: "notifications:inbox-test", detail: { type: "inbox.hello", id: stored?.id } });
 
   const read = await callAction(app, sent, "readAll");

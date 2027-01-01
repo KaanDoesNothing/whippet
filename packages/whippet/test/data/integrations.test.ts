@@ -31,13 +31,13 @@ describe("model events in whippet-lang/events", () => {
 });
 
 describe("notificationsModel", () => {
-  test("the store creates its table from the model, and the generator writes the same table", () => {
+  test("the store creates its table from the model, and the generator writes the same table", async () => {
     const sqlite = new Database(":memory:");
     const store = sqliteNotifications(sqlite);
-    store.add({ id: "n1", userId: "7", type: "hello", data: { a: 1 }, createdAt: 1, readAt: null });
-    expect(store.countUnread("7")).toBe(1);
+    await store.add({ id: "n1", userId: "7", type: "hello", data: { a: 1 }, createdAt: 1, readAt: null });
+    expect(await store.countUnread("7")).toBe(1);
     // A second store on the same database finds the table and leaves it alone.
-    expect(sqliteNotifications(sqlite).countUnread("7")).toBe(1);
+    expect(await sqliteNotifications(sqlite).countUnread("7")).toBe(1);
     const sql = createTablesSql([notificationsModel], "sqlite").join("\n");
     expect(sql).toContain('CREATE TABLE "whippet_notifications"');
     expect(sql).toContain(

@@ -3,7 +3,8 @@ import { Elysia } from "elysia";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Framework } from "../../src/cli/framework";
-import { createBuiltApp, displayUrl, listenOptions, registerBuiltModules, serveBuilt } from "../../src/cli/serve-built";
+import { inContainer, listeningMessage, type ContainerProbe } from "../../src/cli/container";
+import { createBuiltApp, listenOptions, registerBuiltModules, serveBuilt } from "../../src/cli/serve-built";
 import { claimPrerendered } from "../../src/prerender/serve";
 import { removeProject, tempProject } from "./helpers";
 
@@ -26,12 +27,40 @@ describe("listenOptions", () => {
   });
 });
 
-describe("displayUrl", () => {
+describe("listeningMessage", () => {
   test("shows every interface as localhost, which a browser opens", () => {
-    expect(displayUrl(new URL("http://0.0.0.0:3000/"))).toBe("http://localhost:3000/");
-    expect(displayUrl(new URL("http://[::]:8080/"))).toBe("http://localhost:8080/");
-    expect(displayUrl(new URL("http://127.0.0.1:3000/"))).toBe("http://127.0.0.1:3000/");
-    expect(displayUrl(undefined)).toBe("?");
+    expect(listeningMessage(new URL("http://0.0.0.0:3000/"), false)).toBe("listening on http://localhost:3000/");
+    expect(listeningMessage(new URL("http://[::]:8080/"), false)).toBe("listening on http://localhost:8080/");
+    expect(listeningMessage(new URL("http://127.0.0.1:3000/"), false)).toBe("listening on http://127.0.0.1:3000/");
+    expect(listeningMessage(undefined, false)).toBe("listening");
+  });
+
+  test("in a container, prints the container's address and how the host reaches it (decision 0906)", () => {
+    expect(listeningMessage(new URL("http://0.0.0.0:3000/"), true)).toBe(
+      "listening on http://0.0.0.0:3000/ inside a container; from the host, open the port mapped to 3000 " +
+        "(docker run -p 8080:3000 serves http://localhost:8080/)",
+    );
+    expect(listeningMessage(new URL("http://127.0.0.1:4000/"), true)).toBe(
+      "listening on http://127.0.0.1:4000/ inside a container, where only the container reaches it; " +
+        "set HOST=0.0.0.0 to serve the host",
+    );
+  });
+});
+
+describe("inContainer", () => {
+  const probe = (files: Record<string, string>, env: Record<string, string> = {}): ContainerProbe => ({
+    exists: (path) => path in files,
+    read: (path) => files[path] ?? "",
+    env,
+  });
+
+  test("finds Docker, Podman, Kubernetes and a container runtime in the cgroup", () => {
+    expect(inContainer(probe({ "/.dockerenv": "" }))).toBe(true);
+    expect(inContainer(probe({ "/run/.containerenv": "" }))).toBe(true);
+    expect(inContainer(probe({}, { KUBERNETES_SERVICE_HOST: "10.0.0.1" }))).toBe(true);
+    expect(inContainer(probe({ "/proc/1/cgroup": "0::/system.slice/docker-abc.scope\n" }))).toBe(true);
+    expect(inContainer(probe({ "/proc/1/cgroup": "0::/init.scope\n" }))).toBe(false);
+    expect(inContainer(probe({}))).toBe(false);
   });
 });
 

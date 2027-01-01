@@ -60,7 +60,8 @@ Windows-side: the shell syntax of the secret, Git's line endings, and `0.0.0.0` 
 2. **Medium: an unclosed attribute list points at the next line.** `p(class="a" {name}` followed by
    `div(onclick=...)` reports WHIP2004 "Separate attributes with a space" at the `(` of `div(`, because a list may
    span lines. Proposal: when WHIP2004 is reported on a later line than the list's `(`, say that the `(` of line N
-   is still open. Only the wording changes.
+   is still open. Only the wording changes. **Fixed by [0901](0901-open-attribute-list-named.md):** the message
+   names the `(` and the code frame points at it, when the later line is indented no deeper than the `(`'s line.
 3. **Medium: `state open = false` at the top level, without `@client`, is silently an element.** It renders
    `<state>open = false</state>`, and only uses of `open` elsewhere are reported. Proposal: a warning (a new
    WHIP3xxx code with a docs page) for a top-level element named `state`, `load` or `action` followed by `=` or
@@ -69,8 +70,10 @@ Windows-side: the shell syntax of the secret, Git's line endings, and `0.0.0.0` 
    checkout by default (it can only fail otherwise). Left as is: the flag's meaning would change with publishing.
 5. **Low: Bun version.** The brief, getting started and the tutorial say Bun 1.4.5 or later; the README says 1.5,
    and only 1.5.0 is tested. Proposal: test 1.4.5 once in CI or say 1.5 everywhere, with a note in the brief.
+   **Fixed by [0905](0905-bun-version-stated-once.md):** 1.5.0 everywhere, the version CI pins.
 6. **Low: `whippet start` prints `localhost:3000` inside a container**, whose port is mapped elsewhere. Harmless, but
-   the Docker section could say which port to open.
+   the Docker section could say which port to open. **Fixed by [0906](0906-start-in-a-container.md):** in a
+   container it prints the container's address and the port to map, and the Docker section says so.
 
 ## Time
 

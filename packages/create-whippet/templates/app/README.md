@@ -7,6 +7,7 @@ production.
 ```bash
 bun run dev      # serve on http://localhost:3000 and reload on change
 bun run check    # type-check every .whip and .ts file
+bun run test     # the tests in test/, with the app in memory
 bun run build    # bundle into dist/
 bun run start    # serve the build
 ```
@@ -21,4 +22,6 @@ bun run start    # serve the build
   `app/db/migrations`. After changing a model, `bunx whippet make:migration` writes the next migration;
   `bunx whippet db status` lists them. Sessions are
   stored there too, through `sqliteSessionStore` in `whippet.config.ts`, so signing out ends a session at once.
+- `test/pages.test.ts` runs the whole app in memory with `whippet-lang/test`. `bunfig.toml` preloads `preload.ts`,
+  which lets `bun test` import `.whip` files, and `test/setup.ts`, which keeps the database in memory.
 - `.env` holds `WHIPPET_SECRET`. It is ignored by git; keep it out of the repository.

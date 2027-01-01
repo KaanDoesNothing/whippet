@@ -10,20 +10,21 @@ import { createTablesSql } from "../data/schema";
 import { notificationsModel } from "./model";
 
 /**
- * One stored notification.
+ * One stored notification. `Data` is what its notification's `toDatabase` answers, when the inbox was listed with
+ * `{ type: notification }` (decision 0903); `unknown` otherwise.
  *
  * @example
  * ```ts
  * const item: StoredNotification = { id: "n1", userId: "42", type: "invoice.paid", data: {}, createdAt: 0, readAt: null };
  * ```
  */
-export interface StoredNotification {
+export interface StoredNotification<Data = unknown> {
   readonly id: string;
   readonly userId: string;
   /** The notification's name. */
   readonly type: string;
   /** What `toDatabase` returned. */
-  readonly data: unknown;
+  readonly data: Data;
   readonly createdAt: number;
   readonly readAt: number | null;
 }
@@ -46,7 +47,20 @@ export interface InboxQuery {
 }
 
 /**
- * A notification store.
+ * What a store lists: an {@link InboxQuery}, and the notification's name when only one kind is listed.
+ *
+ * @example
+ * ```ts
+ * const query: StoreQuery = { unread: true, type: "invoice.paid" };
+ * ```
+ */
+export interface StoreQuery extends InboxQuery {
+  readonly type?: string;
+}
+
+/**
+ * A notification store. The memory and SQLite stores answer at once; the Postgres store (decision 0900) answers
+ * promises, so callers always await.
  *
  * @example
  * ```ts
@@ -54,17 +68,18 @@ export interface InboxQuery {
  * ```
  */
 export interface NotificationStore {
-  add(item: StoredNotification): void;
-  list(userId: string, query: InboxQuery): StoredNotification[];
-  countUnread(userId: string): number;
+  add(item: StoredNotification): void | Promise<void>;
+  list(userId: string, query: StoreQuery): StoredNotification[] | Promise<StoredNotification[]>;
+  countUnread(userId: string): number | Promise<number>;
   /** Marks the given ids (or all) read; answers how many changed. */
-  markRead(userId: string, ids: readonly string[] | null, now: number): number;
+  markRead(userId: string, ids: readonly string[] | null, now: number): number | Promise<number>;
   /** Deletes the given ids (or all); answers how many. */
-  remove(userId: string, ids: readonly string[] | null): number;
+  remove(userId: string, ids: readonly string[] | null): number | Promise<number>;
   close(): void;
 }
 
-const limitOf = (query: InboxQuery): number => Math.max(1, Math.min(500, Math.trunc(query.limit ?? 50)));
+/** The `limit` of a query, 1 to 500 (default 50). Internal. */
+export const limitOf = (query: InboxQuery): number => Math.max(1, Math.min(500, Math.trunc(query.limit ?? 50)));
 
 /**
  * Notifications in memory.
@@ -88,6 +103,7 @@ export function memoryNotifications(): NotificationStore {
           (item) =>
             item.userId === userId &&
             (query.unread !== true || item.readAt === null) &&
+            (query.type === undefined || item.type === query.type) &&
             (query.before === undefined || item.createdAt < query.before),
         )
         .sort((a, b) => b.createdAt - a.createdAt)
@@ -175,6 +191,10 @@ export function sqliteNotifications(path: string | Database): NotificationStore 
       const where = ["user_id = ?"];
       const params: (string | number)[] = [userId];
       if (query.unread === true) where.push("read_at IS NULL");
+      if (query.type !== undefined) {
+        where.push("type = ?");
+        params.push(query.type);
+      }
       if (query.before !== undefined) {
         where.push("created_at < ?");
         params.push(query.before);

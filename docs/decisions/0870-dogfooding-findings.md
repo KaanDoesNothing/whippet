@@ -60,7 +60,8 @@ SQLite notifications table. An app on several machines cannot share them.
 **Proposal:** `postgresAccountStore(db)` and `postgresSessionStore(db)` taking a `defineData` Postgres object, and
 `notifications.database` accepting the same.
 
-**Done** for accounts and sessions in [0896](0896-postgres-account-and-session-stores.md); notifications stay open.
+**Done** for accounts and sessions in [0896](0896-postgres-account-and-session-stores.md), and for notifications in
+[0900](0900-postgres-notifications.md); the tracker keeps its inbox in Postgres too.
 
 ### 3. `@route` has no guard, so a check is a load nobody reads (medium)
 
@@ -107,10 +108,15 @@ tracker reads `SITE_URL` itself (`app/site.ts`).
 
 **Proposal:** `siteUrl(path)` in `whippet-lang/app`, reading the config's `site.url`.
 
+**Done** in [0902](0902-site-url-outside-requests.md); it throws in production without `site.url`, and the
+tracker's `app/site.ts` helper is gone.
+
 ### 8. Notification data is untyped (low)
 
 `listNotifications()` answers `data: unknown`, so the inbox template casts it. **Proposal:** `listNotifications(user,
 { type: issueActivity })` typed by the notification's `toDatabase`.
+
+**Done** in [0903](0903-typed-notification-data.md), as proposed; the tracker's inbox has no cast left.
 
 ### 9. Smaller papercuts (low)
 
@@ -122,7 +128,8 @@ tracker reads `SITE_URL` itself (`app/site.ts`).
 - `whippet make:migration` writes `.snapshot.json` in a shape Prettier rewrites; the create-whippet templates could
   list it in `.prettierignore` or write it as Prettier would.
 - The create-whippet app template has no `bunfig.toml` preload, which `bun test` needs to import `.whip` files (the
-  testing guide says to add one).
+  testing guide says to add one). **Done** in [0904](0904-app-starter-tests.md): the app starter has the preload,
+  an in-memory test setup like the tracker's, two tests and `bun run test`.
 - `whippet start --workers 2` runs one worker on Windows (Bun shares a port only on Linux); it says so. Several
   processes were tested instead as two `bun dist/server.js` on two ports with `REDIS_URL`: an edit served by one
   process reached a page served by the other in about 120 ms.

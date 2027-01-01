@@ -9,4 +9,9 @@ my-app/
     db.ts              app.sqlite through defineDatabase, and the models through defineData (the stores use it too)
     server.ts          handles the notes form with defineServer
     session.ts         what a session holds: userId and name
+  test/
+    pages.test.ts      the whole app in memory with createTestApp: bun run test
+    setup.ts           an in-memory database and a test secret for the tests
+  bunfig.toml          preloads preload.ts (the .whip loader) and test/setup.ts for bun test
+  preload.ts           lets bun test and scripts import .whip files
   whippet.config.ts    accounts (/signup, /login, /logout) and session: { store: sqliteSessionStore(...) }

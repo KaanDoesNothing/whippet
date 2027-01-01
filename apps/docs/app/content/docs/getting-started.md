@@ -20,7 +20,7 @@ There are three ways to start:
 
 ## A template in your own Elysia route
 
-You need Bun 1.4.5 or later. Make a folder for the app next to a checkout of the repository, and add Elysia and the checkout's `whippet-lang` to it:
+You need Bun 1.5.0 or later. Make a folder for the app next to a checkout of the repository, and add Elysia and the checkout's `whippet-lang` to it:
 
 ::Snippet(file="start/install.sh")
 
