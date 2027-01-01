@@ -9,9 +9,12 @@ import { join } from "node:path";
 import { t } from "elysia";
 import { recordBuiltModules } from "../../src/built-modules";
 import { compileMarkdown } from "../../src/compiler/markdown";
+import { loadConfig } from "../../src/config";
 import {
   collection,
   CollectionError,
+  configureContent,
+  content,
   loadCollection,
   readingTime,
   slugFromPath,
@@ -268,5 +271,19 @@ describe("loadCollection", () => {
     const [entry] = await loadCollection(import.meta.dir, "unloaded");
     const page = await entry?.load();
     expect(page?.name).toBe("plain");
+  });
+});
+
+describe("content() after loadConfig", () => {
+  test("a script or unit test that loads the config gets the collections' schemas (decision 0912)", async () => {
+    try {
+      await loadConfig(join(import.meta.dir, "project"));
+      const [note] = await content("notes");
+      // Decoded by the schema, as inside the app: before, this was the raw frontmatter.
+      expect(note?.data).toEqual({ title: "First note", date: new Date("2026-03-04") });
+      expect(Reflect.get(note?.data ?? {}, "date") instanceof Date).toBe(true);
+    } finally {
+      configureContent({ root: process.cwd(), content: {}, markdown: {} });
+    }
   });
 });
