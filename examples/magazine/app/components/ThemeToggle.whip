@@ -1,11 +1,8 @@
-@import { colorMode } from "whippet-lang/client"
 @import { t } from "whippet-lang/i18n"
 
-// Switches between light and dark. The head script set the mode before the page was painted; assigning
-// `preference` switches the page and remembers the choice. Without JavaScript the page follows the system.
-@client
-  store colorMode
-
+// Switches between light and dark. A plain button: the color mode script in the head, which set the mode before
+// the page was painted, switches it on click, remembers the choice and keeps `aria-pressed` right, so no page
+// loads the browser runtime for it (decision 0925). Without JavaScript the page follows the system.
 @style
   .theme-toggle {
     font: inherit;
@@ -19,8 +16,4 @@
   .theme-toggle[aria-pressed="true"] { background: var(--accent-soft); }
   .theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-button.theme-toggle(
-  type="button"
-  aria-pressed={colorMode.value === "dark"}
-  on:click={colorMode.preference = colorMode.value === "dark" ? "light" : "dark"}
-) {t("theme.dark")}
+button.theme-toggle(type="button" data-color-toggle aria-pressed="false") {t("theme.dark")}

@@ -108,6 +108,11 @@ function apply(html: HTMLElement, found: Settings, preference: ColorModePreferen
   }
   html.style.colorScheme = value;
   html.setAttribute(PREFERENCE_ATTRIBUTE, preference);
+  // Plain `data-color-toggle` buttons show the new state too, as the head script keeps them (decision 0925).
+  for (const toggle of document.querySelectorAll("[data-color-toggle]")) {
+    const mode = toggle.getAttribute("data-color-toggle");
+    toggle.setAttribute("aria-pressed", String(isPreference(mode) ? mode === preference : value === "dark"));
+  }
 }
 
 /**

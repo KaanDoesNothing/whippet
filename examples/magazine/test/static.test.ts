@@ -12,6 +12,8 @@ setDefaultTimeout(180_000);
 
 /** HTML + CSS + JS of one page, gzipped, in bytes. See README.md for the numbers. */
 export const PAGE_BUDGET = 24 * 1024;
+/** The same for a page without the search island, which loads no browser runtime (decision 0925). */
+export const PLAIN_PAGE_BUDGET = 8 * 1024;
 
 interface Tag {
   readonly name: string;
@@ -172,6 +174,8 @@ describe("the static edition", () => {
     }
     const heavy = Object.entries(weights).filter(([, total]) => total > PAGE_BUDGET);
     expect(heavy).toEqual([]);
+    const plain = Object.entries(weights).filter(([page]) => !page.includes("search/"));
+    expect(plain.filter(([, total]) => total > PLAIN_PAGE_BUDGET)).toEqual([]);
   });
 
   test("the sitemap lists every page but the 404 and error pages, with absolute addresses", async () => {

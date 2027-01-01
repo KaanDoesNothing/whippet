@@ -26,7 +26,7 @@ What it uses:
 - **Forms without JavaScript**: the contact form sends mail to the editors from a job; the newsletter stores a pending
   address and emails a confirmation link (double opt-in, `app/newsletter.ts`). Emails stay in the dev mailer
   (DevTools, Emails) until `WHIPPET_EMAIL_TRANSPORT` is set.
-- **Dark mode** (`colorMode`, `ThemeToggle.whip`) that follows the system without JavaScript, **404 and 500 pages** in
+- **Dark mode** (`colorMode`, `ThemeToggle.whip`, a plain button) that follows the system without JavaScript, **404 and 500 pages** in
   both languages.
 - **Three builds**: prerendered and served by `whippet start`; `--static`; and the Vercel preset (not deployed).
 
@@ -54,11 +54,12 @@ bun test ./examples/magazine/test/magazine.e2e.ts       # Chromium; WHIPPET_E2E_
 bunx whippet check examples/magazine && bunx tsc --noEmit -p examples/magazine
 ```
 
-- **Page weight**: each page's HTML, CSS and JS, gzipped, under 24 kB in the static build (`static.test.ts`), and
-  under 64 kB uncompressed as the browser downloads it from the built server (`magazine.e2e.ts`). Measured on
-  2027-01-01: 35 to 49 kB uncompressed per page, most of it the browser runtime that the theme toggle and search
-  need.
-- **No render-blocking script** but the 600-byte color mode script, which must run before the first paint.
+- **Page weight**: each page's HTML, CSS and JS, gzipped, under 24 kB in the static build, and under 8 kB for every
+  page but search (`static.test.ts`); under 64 kB uncompressed as the browser downloads it from the built server
+  (`magazine.e2e.ts`). Measured on 2027-01-01: 7 to 13 kB uncompressed per page (3 to 4.5 kB gzipped), 47 kB for
+  search, which loads the browser runtime for its island. The theme toggle is a plain `data-color-toggle` button
+  that the color mode script runs (decision 0925); before, it loaded the runtime on every page (40 to 49 kB).
+- **No render-blocking script** but the 1 kB color mode script, which must run before the first paint.
 - **Images** have a width and a height, and keep their box before they load.
 - **axe** finds nothing on 13 pages in light and dark mode, in both languages.
 - **Without JavaScript** pages, pagination, the language switcher and both forms work; search says it needs

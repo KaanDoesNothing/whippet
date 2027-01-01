@@ -100,6 +100,16 @@ describe("dark mode", () => {
     expect(await page.evaluate(() => String(Reflect.get(window, "firstClass")))).toContain("dark");
     const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(background).toBe("rgb(23, 21, 19)");
+    // The toggle is a plain button that the color mode script runs: no page but search loads the browser runtime,
+    // and the next page's toggle says it is pressed (decision 0925).
+    expect(await page.locator("button[data-color-toggle]").getAttribute("aria-pressed")).toBe("true");
+    const scripts = await page.evaluate(() =>
+      performance.getEntriesByType("resource").map((entry) => new URL(entry.name).pathname),
+    );
+    expect(scripts.filter((path) => /\/_whippet\/(?:runtime|client)\//.test(path))).toEqual([]);
+    // Back to light, remembered too.
+    await page.locator("button[data-color-toggle]").click();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("whippet-color-mode"))).toBe("light");
   });
 });
 
