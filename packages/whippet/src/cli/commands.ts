@@ -117,6 +117,8 @@ export interface DeployArgs {
   readonly mode: "server" | "compile" | "static";
   /** `--spa` with `--static`: every page as a shell, with a `200.html` fallback (decision 0508). */
   readonly spa?: boolean;
+  /** `--without-server` with `--static`: build even with server parts, which the site will not have (0920). */
+  readonly withoutServer?: boolean;
   readonly target?: Bun.Build.CompileTarget;
   /** `--preset vercel`: Vercel's Build Output API in `.vercel/output` (decision 0780). */
   readonly preset?: Preset;
@@ -125,7 +127,7 @@ export interface DeployArgs {
 }
 
 /**
- * Reads `--prerender`, `--compile`, `--target <t>`, `--static`, `--spa` and `--preset <name>` out of the arguments of
+ * Reads `--prerender`, `--compile`, `--target <t>`, `--static`, `--spa`, `--without-server` and `--preset <name>` out of the arguments of
  * `whippet build`.
  * Returns a message for a combination that makes no sense.
  *
@@ -141,6 +143,7 @@ export function parseDeployArgs(args: readonly string[]): DeployArgs | string {
   let compile = false;
   let isStatic = false;
   let spa = false;
+  let withoutServer = false;
   let target: string | undefined;
   let preset: string | undefined;
   for (let i = 0; i < args.length; i += 1) {
@@ -149,6 +152,7 @@ export function parseDeployArgs(args: readonly string[]): DeployArgs | string {
     else if (arg === "--compile") compile = true;
     else if (arg === "--static") isStatic = true;
     else if (arg === "--spa") spa = true;
+    else if (arg === "--without-server") withoutServer = true;
     else if (arg === "--target") {
       target = args[i + 1];
       i += 1;
@@ -162,6 +166,7 @@ export function parseDeployArgs(args: readonly string[]): DeployArgs | string {
   if (isStatic && compile) return "--static and --compile cannot be combined: a static site has no server to compile.";
   if (target !== undefined && !compile) return "--target needs --compile.";
   if (spa && !isStatic) return "--spa needs --static: an SPA build is a static site whose pages are shells.";
+  if (withoutServer && !isStatic) return "--without-server needs --static: only a static site leaves out the server.";
   if (target !== undefined && !isCompileTarget(target)) {
     return `Unknown --target ${target}. Use one of: ${COMPILE_TARGETS.join(", ")}.`;
   }
@@ -171,7 +176,8 @@ export function parseDeployArgs(args: readonly string[]): DeployArgs | string {
     return "--preset cannot be combined with --compile or --static: the preset writes its own output.";
   }
   const mode: DeployArgs["mode"] = isStatic ? "static" : compile ? "compile" : "server";
-  const flags = spa ? { mode, prerender, rest, spa } : { mode, prerender, rest };
+  const base = spa ? { mode, prerender, rest, spa } : { mode, prerender, rest };
+  const flags = withoutServer ? { ...base, withoutServer } : base;
   const withPreset = preset === undefined ? flags : { ...flags, preset };
   return target === undefined ? withPreset : { ...withPreset, target };
 }
@@ -232,7 +238,8 @@ export async function runServeCommand(
     const options = { root: parsed.root, log: io.stdout, error: io.stderr, prerender: deploy.prerender };
     if (deploy.mode === "static") {
       const { runStaticBuild } = await import("./static");
-      return runStaticBuild(deploy.spa === true ? { ...options, spa: true } : options);
+      const spa = deploy.spa === true ? { ...options, spa: true } : options;
+      return runStaticBuild(deploy.withoutServer === true ? { ...spa, withoutServer: true } : spa);
     }
     if (deploy.preset === "vercel") {
       const { runVercelBuild } = await import("./vercel/output");

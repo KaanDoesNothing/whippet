@@ -40,7 +40,7 @@ A Whippet project is deployed as one bundle: `whippet build` compiles every temp
 
 ### A static site
 
-When every page can be prerendered, `whippet build --static` writes only `dist/public`, which any static host can serve: every prerendered page, `404.html` from `404.whip`, the files from `public/`, the sitemap, the stylesheets the pages link, and `_headers` with the security headers `whippet start` would send, for hosts that read it. It refuses, before building, a project with anything that needs a server, and lists each file: `app/server.ts`, server routes in `app/api`, middleware, and live components.
+When every page can be prerendered, `whippet build --static` writes only `dist/public`, which any static host can serve: every prerendered page, `404.html` from `404.whip`, the files from `public/`, the sitemap, the stylesheets the pages link, and `_headers` with the security headers `whippet start` would send, for hosts that read it. It refuses, before building, a project with anything that needs a server, and lists each part: `app/server.ts`, server routes in `app/api`, middleware, what modules add, and live components. `--static --without-server` builds without all of them but live components; see [server parts](/guides/static-and-spa#server-parts).
 
 A page with parameters, such as `blog/[slug].whip`, needs its URLs in `prerender.routes` or links to them from prerendered pages; when none of its URLs was prerendered, the build fails and names the page. Any other URL of that page is a 404 on a static host. Pages render for a signed-out visitor, as with any [prerendering](/guides/prerendering). On failure `dist/` is unchanged.
 

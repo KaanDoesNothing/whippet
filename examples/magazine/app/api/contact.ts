@@ -5,8 +5,8 @@
 import type { ApiContext } from "whippet-lang/app";
 import { localePath } from "whippet-lang/i18n";
 import { enqueue } from "whippet-lang/jobs";
-import { contact } from "../../app/forms";
-import contactMessage from "../../app/jobs/contact-message";
+import { contact } from "../forms";
+import contactMessage from "../jobs/contact-message";
 
 export async function POST({ body, redirect }: ApiContext) {
   const result = await contact.parse(body);

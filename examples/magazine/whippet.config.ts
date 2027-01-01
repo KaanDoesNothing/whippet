@@ -1,6 +1,5 @@
 import { defineConfig } from "whippet-lang/config";
 import { article, author, page } from "./app/content";
-import { staticEdition } from "./app/edition";
 import { prerenderPaths } from "./app/paths";
 
 // The Fernwick Review: an invented bilingual magazine. Whippet is an experiment; see README.md.
@@ -32,8 +31,6 @@ export default defineConfig({
   },
   // Jobs (the emails) in memory under `whippet dev`, in data/whippet.sqlite under `whippet start`.
   jobs: true,
-  // The form posts and the feed routes; the static edition has none (app/edition.ts).
-  modules: staticEdition ? [] : ["./server/module.ts"],
   // The newsletter list survives restarts.
   // Tests keep it in memory, so they never touch the real list.
   storage: {

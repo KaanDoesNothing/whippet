@@ -4,9 +4,9 @@
  * design), each page stays within its weight budget, and the feeds, sitemap, robots.txt and 404 page are there.
  */
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { buildEdition, publicDir } from "./builds";
+import { buildEdition, lastStaticLog, publicDir } from "./builds";
 
 setDefaultTimeout(180_000);
 
@@ -85,7 +85,17 @@ describe("the static edition", () => {
     }
     // Forms need a server: the static edition says so instead of offering a form that cannot be sent.
     expect(pages).toContain("contact/index.html");
+    const contact = readFileSync(join(publicDir, "contact", "index.html"), "utf8");
+    expect(contact).toContain("mailto:desk@magazine.example.com");
+    expect(contact).not.toContain('action="/api/contact"');
     expect(pages.length).toBeGreaterThan(60);
+  });
+
+  test("the build names each server part it left out (decision 0920)", () => {
+    expect(lastStaticLog).toContain("building without the parts that need a server");
+    expect(lastStaticLog).toContain("app/server.ts:");
+    expect(lastStaticLog).toContain("app/api/contact.ts (server route)");
+    expect(lastStaticLog).toContain("app/api/newsletter.ts (server route)");
   });
 
   test("every link, image, stylesheet and script points at a file of the build", async () => {

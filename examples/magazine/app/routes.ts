@@ -3,8 +3,8 @@
  * Elysia routes; `prerender.routes` lists them too, so a prerendered build writes them as files (decision 0911).
  */
 import { Elysia } from "elysia";
-import { atomFeed, rssFeed, searchIndex } from "../app/feeds";
-import { LOCALES, pathIn } from "../app/magazine";
+import { atomFeed, rssFeed, searchIndex } from "./feeds";
+import { LOCALES, pathIn } from "./magazine";
 
 const headers = (type: string) => ({
   "content-type": `${type}; charset=utf-8`,

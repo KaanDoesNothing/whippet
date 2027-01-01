@@ -36,14 +36,14 @@ bun install                    # at the repository root
 cd examples/magazine
 bun run dev                    # http://localhost:3000, WHIPPET_SECRET from .env (see .env.example)
 bun run build && bun run start # every page prerendered, the rest served by the built server
-bun run build:static           # the static edition in dist/public: no forms, the feeds written afterwards
+bun run build:static           # the static edition in dist/public: no forms, every page and feed a file
 bun run build:vercel           # .vercel/output, not deployed
 ```
 
-The form posts and the feed routes live in `server/`, as a module, rather than in `app/api` and `app/server.ts`:
-`whippet build --static` refuses a project with those files, so the static edition
-(`MAGAZINE_STATIC=1`, `app/edition.ts`) leaves the module out, shows an email address instead of the forms, and
-writes the feeds with `scripts/static-files.ts` after the build. See finding 1 of decision 0910.
+The form posts are server routes in `app/api`, and the feed routes are added by `app/server.ts`. The static edition
+is `whippet build --static --without-server` (decision 0920): the build lists the parts it leaves out, still
+writes the feeds and the search index as files because `prerender.routes` lists them, and the contact and
+newsletter pages show an email address instead of a form while `WHIPPET_STATIC` is set (`app/edition.ts`).
 
 ## Checks
 

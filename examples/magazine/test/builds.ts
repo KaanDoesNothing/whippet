@@ -1,7 +1,7 @@
 /**
  * The magazine's two builds for tests: the full edition (`whippet build`, prerendered, served by the built server as
- * `whippet start` runs it) and the static edition (`whippet build --static` plus scripts/static-files.ts, served by
- * a plain file server as a static host would). Both write `dist/`, so a test run uses one at a time.
+ * `whippet start` runs it) and the static edition (`whippet build --static --without-server`, served by a plain file
+ * server as a static host would). Both write `dist/`, so a test run uses one at a time.
  */
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -38,7 +38,7 @@ async function run(command: string[], env: Record<string, string>): Promise<stri
  * ```
  */
 export function buildVercel(): Promise<string> {
-  return run([process.execPath, cli, "build", "--preset", "vercel"], { NODE_ENV: "production", MAGAZINE_STATIC: "" });
+  return run([process.execPath, cli, "build", "--preset", "vercel"], { NODE_ENV: "production" });
 }
 
 /**
@@ -51,14 +51,13 @@ export function buildVercel(): Promise<string> {
  */
 export async function buildEdition(edition: "full" | "static"): Promise<void> {
   // NODE_ENV=test would keep the newsletter list in memory; a build is a production build.
-  const env = { NODE_ENV: "production", MAGAZINE_STATIC: edition === "static" ? "1" : "" };
-  if (edition === "full") {
-    await run([process.execPath, cli, "build"], env);
-    return;
-  }
-  await run([process.execPath, cli, "build", "--static"], env);
-  await run([process.execPath, join(root, "scripts", "static-files.ts")], env);
+  const env = { NODE_ENV: "production" };
+  if (edition === "full") await run([process.execPath, cli, "build"], env);
+  else lastStaticLog = await run([process.execPath, cli, "build", "--static", "--without-server"], env);
 }
+
+/** What the last static build printed: the server parts it left out. */
+export let lastStaticLog = "";
 
 /** A free port on this machine. */
 function freePort(): number {

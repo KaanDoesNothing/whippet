@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "whippet dev",
     "build": "whippet build",
-    "build:static": "whippet build --static",
+    "build:static": "whippet build --static --without-server",
     "build:vercel": "whippet build --preset vercel",
     "start": "whippet start",
     "check": "whippet check"

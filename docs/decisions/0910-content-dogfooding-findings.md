@@ -50,6 +50,12 @@ file ("answers only on a server; the static site will not have it"), and their G
 broken controls. Either way, the check should see module contributions. The user decides whether refusal (0302)
 stays the default.
 
+**Done ([0920](0920-static-without-server.md)):** the report lists every server part, the module-added ones
+included, with what the static site loses; refusing stays the default, and `whippet build --static
+--without-server` builds anyway, writing listed GET paths such as the feeds as files. Live components still fail.
+The magazine's server parts are back in `app/api` and `app/server.ts`, and its module, `MAGAZINE_STATIC` and
+`scripts/static-files.ts` are gone; `app/edition.ts` reads the now documented `WHIPPET_STATIC`.
+
 ### 2. No feeds (medium)
 
 Nothing in the docs mentions RSS or Atom. The magazine writes both by hand (`app/feeds.ts`): XML escaping, RFC 822 and

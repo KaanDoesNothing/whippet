@@ -86,8 +86,8 @@ describe("a layer's pages in the build", () => {
   });
 
   test("a layer's server route stands in the way of a static build", async () => {
-    expect(await staticProblems(site, await bundledFiles(site))).toEqual([
-      ".whippet/layers/0/app/api/ping.ts: a server route answers requests at runtime (GET, POST, ...).",
+    expect((await staticProblems(site, await bundledFiles(site))).server).toEqual([
+      ".whippet/layers/0/app/api/ping.ts (server route): answers only on a server; on a static host a form or fetch that calls it gets the host's 404.",
     ]);
   });
 });
