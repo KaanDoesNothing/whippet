@@ -10,6 +10,7 @@ import { t } from "elysia";
 import { recordBuiltModules } from "../../src/built-modules";
 import { compileMarkdown } from "../../src/compiler/markdown";
 import { loadConfig } from "../../src/config";
+import { configureSite, siteUrl } from "../../src/router/site-url";
 import {
   collection,
   CollectionError,
@@ -282,8 +283,11 @@ describe("content() after loadConfig", () => {
       // Decoded by the schema, as inside the app: before, this was the raw frontmatter.
       expect(note?.data).toEqual({ title: "First note", date: new Date("2026-03-04") });
       expect(Reflect.get(note?.data ?? {}, "date") instanceof Date).toBe(true);
+      // Links for feeds and emails use site.url, not localhost.
+      expect(siteUrl("/notes/first")).toBe("https://notes.example.com/notes/first");
     } finally {
       configureContent({ root: process.cwd(), content: {}, markdown: {} });
+      configureSite(null);
     }
   });
 });

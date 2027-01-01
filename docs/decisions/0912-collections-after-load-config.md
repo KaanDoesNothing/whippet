@@ -12,5 +12,11 @@ function": the date was the frontmatter's string.
 plugin uses. Creating the app records them again, unchanged. Code that never loads the config keeps the old
 behaviour, which is what `content(name, options)` is for.
 
-- Test: `packages/whippet/test/content/content.test.ts` loads a small project and reads a `t.Date()` as a `Date`.
+The same script then built its feed's links with `siteUrl()`, which answered `http://localhost:3000/...` because
+only the plugin recorded `site.url` ([0902](0902-site-url-outside-requests.md) treats a script as development).
+`loadConfig` now records `site.url` too, when the config has one, with the config's `production` (default
+`false`). Without `site.url` nothing changes.
+
+- Test: `packages/whippet/test/content/content.test.ts` loads a small project, reads a `t.Date()` as a `Date` and
+  builds a link from `site.url`.
 - Docs: the Markdown guide says scripts and tests call `loadConfig(root)` before `content()`.

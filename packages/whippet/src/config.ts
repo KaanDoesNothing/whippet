@@ -7,6 +7,8 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { configureContent } from "./content/registry";
 import { importInProject } from "./db/root";
+import { checkSiteUrl } from "./router/site";
+import { configureSite } from "./router/site-url";
 import type { WhippetOptions } from "./elysia";
 import type { ModuleConfig, ModuleEntry } from "./modules/index";
 
@@ -110,5 +112,9 @@ export async function loadConfig(root: string): Promise<WhippetConfig> {
     content: resolved.content ?? {},
     markdown: resolved.markdown ?? {},
   });
+  // And `siteUrl()` answers with `site.url` there, rather than a localhost link (decision 0912).
+  if (resolved.site !== undefined) {
+    configureSite({ url: checkSiteUrl(resolved.site.url), production: resolved.production ?? false });
+  }
   return resolved;
 }

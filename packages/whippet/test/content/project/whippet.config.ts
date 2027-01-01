@@ -3,5 +3,6 @@ import { t } from "elysia";
 
 export default {
   secret: "test-only-secret-of-at-least-32-bytes",
+  site: { url: "https://notes.example.com/" },
   content: { collections: { notes: { schema: t.Object({ title: t.String(), date: t.Date() }) } } },
 };
