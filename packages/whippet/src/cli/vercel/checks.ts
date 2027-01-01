@@ -2,12 +2,12 @@
  * What cannot work, or works differently, in a Vercel function (decision 0780). A function has a read-only disk
  * apart from `/tmp`, keeps memory only while its instance lives, may run as many instances at once, does not accept
  * WebSocket upgrades, and stops when its response ends or its maximum duration is reached. The build still
- * succeeds: an app may use such a feature only in development, and each message says what to use instead.
+ * succeeds: an app may use such a feature only in development, and each message says what to use instead. A package
+ * the function cannot load at startup fails the build instead (`runBuild`, decision 0880).
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { CONFIG_FILES } from "../../config";
-import { EXTERNAL } from "../build";
 
 /**
  * One finding: `warn` for something that fails or loses data on Vercel, `note` for something that works differently.
@@ -27,7 +27,7 @@ export interface VercelFinding {
  *
  * @example
  * ```ts
- * const facts: ProjectFacts = { config: {}, files: [], sources: new Map(), bundle: "" };
+ * const facts: ProjectFacts = { config: {}, files: [], sources: new Map() };
  * ```
  */
 export interface ProjectFacts {
@@ -37,8 +37,6 @@ export interface ProjectFacts {
   readonly files: readonly string[];
   /** The text of the config and of every `.ts` and `.js` file under `app/`, by project-relative path. */
   readonly sources: ReadonlyMap<string, string>;
-  /** The server bundle, to find packages it imports at runtime. */
-  readonly bundle: string;
 }
 
 const field = (value: unknown, key: string): unknown =>
@@ -188,28 +186,12 @@ function diskFindings(config: object, sources: ReadonlyMap<string, string>): Ver
   return findings;
 }
 
-/** Findings about packages the bundle imports at runtime: the function has no node_modules. */
-function externalFindings(bundle: string): VercelFinding[] {
-  const imported = EXTERNAL.filter((name) =>
-    new RegExp(`(?:from|import\\()\\s*["'][^"']*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'/]`).test(bundle),
-  );
-  if (imported.length === 0) return [];
-  return [
-    {
-      level: "warn",
-      text:
-        `The server imports ${imported.join(", ")} at runtime (Markdown compiled on request), and the function has no ` +
-        "node_modules. Compile that content at build time, with prerendering.",
-    },
-  ];
-}
-
 /**
  * Everything the build should tell about running this project on Vercel.
  *
  * @example
  * ```ts
- * vercelFindings({ config: { scheduledTasks: { "@daily": "report" } }, files: [], sources: new Map(), bundle: "" });
+ * vercelFindings({ config: { scheduledTasks: { "@daily": "report" } }, files: [], sources: new Map() });
  * // [{ level: "note", text: "scheduledTasks run as Vercel Cron Jobs ..." }, { level: "note", text: "ctx.storage ..." }]
  * ```
  */
@@ -230,7 +212,6 @@ export function vercelFindings(facts: ProjectFacts): VercelFinding[] {
     ...jobFindings(config, facts.files),
     ...realtimeFindings(config, facts.files),
     ...diskFindings(config, facts.sources),
-    ...externalFindings(facts.bundle),
   );
   return findings;
 }
@@ -251,14 +232,15 @@ function walk(dir: string): string[] {
 }
 
 /**
- * Gathers the facts the checks read from a project and its finished build.
+ * Gathers the facts the checks read from a project. Packages the server bundle imports at startup are not a
+ * finding: they fail the build (decision 0880).
  *
  * @example
  * ```ts
- * vercelFindings(projectFacts("/repo/site", config, "/repo/site/dist/server.js"));
+ * vercelFindings(projectFacts("/repo/site", config));
  * ```
  */
-export function projectFacts(root: string, config: unknown, bundlePath: string): ProjectFacts {
+export function projectFacts(root: string, config: unknown): ProjectFacts {
   const files = walk(join(root, "app")).map((file) => posix(relative(root, file)));
   const sources = new Map<string, string>();
   for (const file of files.filter((path) => /\.[cm]?[jt]s$/.test(path))) {
@@ -271,6 +253,5 @@ export function projectFacts(root: string, config: unknown, bundlePath: string):
     config: typeof config === "object" && config !== null ? config : {},
     files,
     sources,
-    bundle: existsSync(bundlePath) ? readFileSync(bundlePath, "utf8") : "",
   };
 }

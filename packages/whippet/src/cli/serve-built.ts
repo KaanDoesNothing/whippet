@@ -9,6 +9,7 @@ import { plugin } from "bun";
 import { Elysia, type AnyElysia } from "elysia";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { recordBuiltModules } from "../built-modules";
 import { offerPrerendered, prerenderedFiles } from "../prerender/serve";
 import { buildApp, defaultFramework, type Framework } from "./framework";
 import { extractEmbedded } from "./embedded";
@@ -56,6 +57,8 @@ function escapeRegExp(text: string): string {
 export function registerBuiltModules(built: BuiltApp): void {
   const byPath = new Map<string, Record<string, unknown>>();
   for (const [path, module] of Object.entries(built.modules)) byPath.set(join(built.root, path), module);
+  // Content collections read Markdown metadata from here instead of compiling the files (decision 0880).
+  recordBuiltModules(byPath);
   if (byPath.size === 0) return;
   const filter = new RegExp(`^(?:${[...byPath.keys()].map(escapeRegExp).join("|")})$`);
   plugin({

@@ -5,7 +5,7 @@
  */
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { cp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main } from "../src/cli";
@@ -117,6 +117,46 @@ function sessionCookie(response: Response): string {
   return line.split(";")[0] ?? "";
 }
 
+/**
+ * Builds the project with `--preset vercel`, copies the function to a folder of its own, without node_modules, and
+ * imports it there the way Vercel's launcher does (decision 0880). Returns each path's status and body.
+ * `--no-install` keeps Bun from installing a missing package on the fly, which a function cannot do either.
+ */
+async function vercelFunction(root: string, paths: readonly string[]): Promise<[number, string][]> {
+  expect(await sh(root, "node_modules/whippet-lang/src/cli.ts", "build", "--preset", "vercel")).toContain(
+    "one Bun function",
+  );
+  const fn = `${root}-function`;
+  await cp(join(root, ".vercel", "output", "functions", "__whippet.func"), fn, { recursive: true });
+  await Bun.write(
+    join(fn, "probe.mjs"),
+    `const { default: handler } = await import("./index.mjs");
+const results = [];
+for (const path of ${JSON.stringify(paths)}) {
+  const response = await handler.fetch(new Request("https://example.vercel.app" + path, { redirect: "manual" }));
+  results.push([response.status, await response.text()]);
+}
+console.log(JSON.stringify(results));
+process.exit(0);
+`,
+  );
+  const child = Bun.spawn([process.execPath, "--no-install", "probe.mjs"], {
+    cwd: fn,
+    env: { ...process.env, NO_COLOR: "1", WHIPPET_SECRET: "a-test-secret-that-is-at-least-32-bytes-long" },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [out, err, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  if (code !== 0) throw new Error(`The function in ${fn} did not start:\n${out}\n${err}`);
+  const parsed: unknown = JSON.parse(out.trim().split("\n").at(-1) ?? "[]");
+  // The probe above prints [status, body] pairs.
+  return parsed as [number, string][];
+}
+
 const TIMEOUT = 120_000;
 
 describe("generated projects check, build and serve", () => {
@@ -136,6 +176,9 @@ describe("generated projects check, build and serve", () => {
         expect(home.body).toContain('<link rel="stylesheet" href="/_whippet/styles/');
         expect((await get(origin, "/nope")).status).toBe(404);
       });
+      const [home, missing] = await vercelFunction(root, ["/", "/nope"]);
+      expect(home).toEqual([200, expect.stringContaining("<h1>Hello from hello</h1>")]);
+      expect(missing?.[0]).toBe(404);
     },
     TIMEOUT,
   );
@@ -169,6 +212,11 @@ describe("generated projects check, build and serve", () => {
         expect((await get(origin, "/blog/hello-world")).body).toContain("<h1>Hello, world</h1>");
         expect((await get(origin, "/blog/missing")).status).toBe(404);
       });
+      // Every request the static files do not answer reaches the function, which reads the collection (0875, 0880).
+      const [home, post, missing] = await vercelFunction(root, ["/?from=test", "/blog/hello-world", "/blog/missing"]);
+      expect(home).toEqual([200, expect.stringContaining('<li><a href="/blog/writing-posts">Writing posts</a></li>')]);
+      expect(post).toEqual([200, expect.stringContaining("<h1>Hello, world</h1>")]);
+      expect(missing?.[0]).toBe(404);
     },
     TIMEOUT,
   );
@@ -212,6 +260,10 @@ describe("generated projects check, build and serve", () => {
         expect((await get(origin, "/notes", sessionCookie(signedIn))).status).toBe(200);
       });
       expect(existsSync(join(root, "app.sqlite"))).toBe(true);
+      // SQLite cannot be written in a function (the build warns), but the function starts and answers pages.
+      const [home, guarded] = await vercelFunction(root, ["/", "/notes"]);
+      expect(home?.[0]).toBe(200);
+      expect(guarded?.[0]).toBe(303);
     },
     TIMEOUT,
   );

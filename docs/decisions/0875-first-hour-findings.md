@@ -53,7 +53,10 @@ Windows-side: the shell syntax of the secret, Git's line endings, and `0.0.0.0` 
    find package 'oxc-parser'", so on Vercel every request the static files do not answer (a 404, a query string)
    is a 500. Proposal: have the Vercel build fail instead of warn when the bundle imports a package it cannot ship,
    and load `oxc-parser` lazily (a `createRequire` inside `ts.ts`, which stays its only importer) so that only a
-   request that really compiles Markdown needs it. Add the content starter to the Vercel tests.
+   request that really compiles Markdown needs it. Add the content starter to the Vercel tests. **Fixed by
+   [0880](0880-server-bundle-starts-without-node-modules.md):** collections read the built modules, the server bundle
+   loads `oxc-parser` on first use, and the Vercel build fails with the import chain; a lazy `require` inside `ts.ts`
+   was tried and rejected, because Node before 22.12 cannot `require` the package.
 2. **Medium: an unclosed attribute list points at the next line.** `p(class="a" {name}` followed by
    `div(onclick=...)` reports WHIP2004 "Separate attributes with a space" at the `(` of `div(`, because a list may
    span lines. Proposal: when WHIP2004 is reported on a later line than the list's `(`, say that the `(` of line N

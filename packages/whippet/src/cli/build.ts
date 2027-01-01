@@ -37,7 +37,8 @@ import { buildPrerenderMode, runPrerender } from "./prerender";
 import { precompressDir } from "./precompress";
 import { STYLES_DIR } from "../styles/manifest";
 import { extractStyles, readStyleConfig } from "../styles/extract";
-import { externalsPlugin, optionalPeersPlugin } from "./externals";
+import { externalsPlugin, lazyParserPlugin, optionalPeersPlugin } from "./externals";
+import { describeStartupImport, startupImports } from "./startup-imports";
 import { listFiles, serverEntry } from "./project";
 import { builtFiles, builtSource, writeBuiltProject } from "../modules/build";
 import { callHooks, projectConfigAt } from "../modules/project";
@@ -340,11 +341,15 @@ export async function runBuild(options: BuildOptions): Promise<number> {
     minify: { whitespace: true, syntax: true, identifiers: false },
     sourcemap: "linked",
     plugins: [
+      // Before externalsPlugin: the compiler's parser is loaded on first use, not at startup (decision 0880).
+      lazyParserPlugin(root),
       externalsPlugin(root, EXTERNAL),
       optionalPeersPlugin(root),
       whippetPlugin({ root, dev: false, styles, settings, clients, assets }),
     ],
     external: EXTERNAL,
+    // The import graph, to find packages the bundle cannot start without (decision 0880).
+    metafile: true,
     throw: false,
   });
   if (!result.success) {
@@ -354,6 +359,25 @@ export async function runBuild(options: BuildOptions): Promise<number> {
     return 1;
   }
   for (const log of result.logs) options.log(log.message);
+  const startup = result.metafile === undefined ? [] : startupImports(result.metafile, root);
+  if (startup.length > 0 && options.vercel !== undefined) {
+    // A Vercel function has no node_modules: it would exit before answering a request (decision 0880).
+    options.error(
+      "whippet build: the server imports packages a Vercel function cannot load, since it has no node_modules, " +
+        "so the function would fail at startup:",
+    );
+    for (const found of startup) options.error(`  ${describeStartupImport(found)}`);
+    options.error("Import them only where they are used, with `await import(...)`, or leave them out of the server.");
+    options.error("whippet build: failed; .vercel/output/ was not changed.");
+    await rm(stage, { recursive: true, force: true });
+    return 1;
+  }
+  for (const found of startup) {
+    options.log(
+      `whippet build: note: server.js imports ${describeStartupImport(found)}; ` +
+        "deploy node_modules next to it, or it cannot start.",
+    );
+  }
   await relativizeSourceMap(join(stage, "server.js.map"), stage, root);
 
   if (existsSync(join(root, "public"))) await cp(join(root, "public"), join(stage, "public"), { recursive: true });

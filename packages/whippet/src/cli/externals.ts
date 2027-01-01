@@ -1,8 +1,9 @@
 /**
  * Where the built server finds the packages `whippet build` leaves out of the bundle (decision 0282). They stay bare
  * imports when the project resolves them itself. In a workspace with isolated installs only `whippet-lang` depends
- * on `oxc-parser`, so `dist/server.js` could not find it when `content()` compiles Markdown at runtime; such an
- * import is written as the absolute path `whippet-lang` resolves it to instead.
+ * on `oxc-parser`, so `dist/server.js` could not find it if something compiled a template at runtime; such an
+ * import is written as the absolute path `whippet-lang` resolves it to instead. The compiler's own import of
+ * `oxc-parser` is made lazy, so the bundle starts without it (decision 0880).
  */
 import type { BunPlugin } from "bun";
 import { dirname } from "node:path";
@@ -21,6 +22,12 @@ function resolves(specifier: string, from: string): string | null {
   }
 }
 
+/** How the bundle imports an external package: bare when `root` resolves it, else where `importer` finds it. */
+function externalPath(specifier: string, importer: string, root: string): string {
+  if (resolves(specifier, root) !== null || importer === "") return specifier;
+  return (resolves(specifier, dirname(importer)) ?? specifier).replaceAll("\\", "/");
+}
+
 /**
  * A `Bun.build` plugin that marks `packages` external, keeping each import bare when `root` resolves it and using
  * the importer's resolution otherwise.
@@ -34,11 +41,68 @@ export function externalsPlugin(root: string, packages: readonly string[]): BunP
   return {
     name: "whippet-externals",
     setup(build) {
-      build.onResolve({ filter: filterFor(packages) }, (args) => {
-        if (resolves(args.path, root) !== null || args.importer === "") return { path: args.path, external: true };
-        const found = resolves(args.path, dirname(args.importer));
-        return { path: (found ?? args.path).replaceAll("\\", "/"), external: true };
-      });
+      build.onResolve({ filter: filterFor(packages) }, (args) => ({
+        path: externalPath(args.path, args.importer, root),
+        external: true,
+      }));
+    },
+  };
+}
+
+const LAZY_NAMESPACE = "whippet-lazy-parser";
+
+/**
+ * The module the server bundle gets for `oxc-parser` (decision 0880): the exports `compiler/ts.ts` uses, loading the
+ * package on first use. A static import of an external package is hoisted to the top of the bundle, even from a
+ * module only reached through `import()`, so the compiler in the bundle (for Markdown that content collections
+ * compile in development) would stop the server from starting wherever the native package is not installed: a
+ * Vercel function, or `dist/` copied without `node_modules`. Bun can `require` the ES module package.
+ */
+const LAZY_PARSER = `let oxc;
+function load() {
+  if (oxc === undefined) {
+    try {
+      oxc = require("oxc-parser");
+    } catch (error) {
+      throw new Error(
+        "whippet: compiling a template or Markdown file at runtime needs the oxc-parser package, which cannot be " +
+          "loaded here. Compile it at build time with \`whippet build\`, or deploy node_modules with the server.",
+        { cause: error },
+      );
+    }
+  }
+  return oxc;
+}
+export function parseSync(...args) {
+  return load().parseSync(...args);
+}
+export const visitorKeys = new Proxy({}, { get: (_target, key) => load().visitorKeys[key] });
+`;
+
+/**
+ * A `Bun.build` plugin that gives the compiler's `import ... from "oxc-parser"` a module that loads the package on
+ * first use. The module is named after where the package is found, as {@link externalsPlugin} would import it, and
+ * its own `require` stays external. Goes before `externalsPlugin`.
+ *
+ * @example
+ * ```ts
+ * await Bun.build({ entrypoints, plugins: [lazyParserPlugin(root), externalsPlugin(root, ["oxc-parser"])] });
+ * ```
+ */
+export function lazyParserPlugin(root: string): BunPlugin {
+  return {
+    name: "whippet-lazy-parser",
+    setup(build) {
+      // The module's `require` of the package, by the name it was given: external, resolved at runtime.
+      build.onResolve({ filter: /.*/, namespace: LAZY_NAMESPACE }, (args) => ({ path: args.path, external: true }));
+      build.onResolve({ filter: /^oxc-parser$/ }, (args) => ({
+        path: externalPath(args.path, args.importer, root),
+        namespace: LAZY_NAMESPACE,
+      }));
+      build.onLoad({ filter: /.*/, namespace: LAZY_NAMESPACE }, (args) => ({
+        contents: LAZY_PARSER.replace(`require("oxc-parser")`, `require(${JSON.stringify(args.path)})`),
+        loader: "js",
+      }));
     },
   };
 }

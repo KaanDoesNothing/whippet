@@ -1,7 +1,7 @@
 /**
  * Writes the module for a compiled `.md` file. It has the shape of a compiled `.whip` file (decision 0003), so
- * routing, layouts and `render()` treat both alike, plus `frontmatter` and `headings` exports for listings
- * and tables of contents.
+ * routing, layouts and `render()` treat both alike, plus `frontmatter`, `headings` and `words` exports for
+ * listings, tables of contents and reading time.
  */
 import { componentProps } from "../codegen/attributes";
 import type { ComponentImport } from "./frontmatter";
@@ -16,6 +16,8 @@ export interface MarkdownModule {
   /** JavaScript source of the frontmatter object, from `literal`. */
   readonly frontmatter: string;
   readonly headings: readonly MarkdownHeading[];
+  /** Words of prose, not counting code blocks. */
+  readonly words: number;
   readonly parts: readonly Part[];
 }
 
@@ -54,7 +56,7 @@ function emitParts(parts: readonly Part[], indent: number): string[] {
  * @example
  * ```ts
  * generateMarkdown({ name: "hello", id: "content/hello", filename: "hello.md", imports: [],
- *   frontmatter: "{}", headings: [], parts: ["<p>Hi</p>\n"] });
+ *   frontmatter: "{}", headings: [], words: 1, parts: ["<p>Hi</p>\n"] });
  * ```
  */
 export function generateMarkdown(module: MarkdownModule): string {
@@ -68,6 +70,9 @@ export function generateMarkdown(module: MarkdownModule): string {
     "",
     "/** Every heading in document order, with the id it was given, for a table of contents. */",
     `export const headings: readonly { readonly depth: number; readonly text: string; readonly id: string }[] = ${JSON.stringify(module.headings)};`,
+    "",
+    "/** Words of prose, for reading time: a built server's content collections read it here (decision 0880). */",
+    `export const words: number = ${String(module.words)};`,
     "",
     "type $Props = Record<string, never>;",
     "",

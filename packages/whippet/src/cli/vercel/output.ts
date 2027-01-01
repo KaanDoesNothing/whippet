@@ -155,7 +155,7 @@ export async function runVercelBuild(options: BuildOptions): Promise<number> {
     return 1;
   }
 
-  for (const finding of vercelFindings(projectFacts(root, config, join(built, "server.js")))) {
+  for (const finding of vercelFindings(projectFacts(root, config))) {
     if (finding.level === "warn") options.error(`whippet build: warning: ${finding.text}`);
     else options.log(`whippet build: note: ${finding.text}`);
   }
