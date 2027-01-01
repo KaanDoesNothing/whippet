@@ -228,6 +228,8 @@ describe("generated projects check, build and serve", () => {
       await install(root);
       // Sign-up and sign-in are the accounts system's ready pages (decision 0569), not files of the project.
       expect(await sh(root, "run", "check")).toContain("whippet check: no problems in 3 .whip files.");
+      // The starter's own tests: bunfig.toml preloads the loader and an in-memory database (decision 0904).
+      expect(await sh(root, "run", "test")).toContain("2 pass");
       await sh(root, "run", "build");
       await withServer(root, async (origin) => {
         const guarded = await get(origin, "/notes");

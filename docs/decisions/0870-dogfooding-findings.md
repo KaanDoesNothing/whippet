@@ -128,7 +128,8 @@ tracker's `app/site.ts` helper is gone.
 - `whippet make:migration` writes `.snapshot.json` in a shape Prettier rewrites; the create-whippet templates could
   list it in `.prettierignore` or write it as Prettier would.
 - The create-whippet app template has no `bunfig.toml` preload, which `bun test` needs to import `.whip` files (the
-  testing guide says to add one).
+  testing guide says to add one). **Done** in [0904](0904-app-starter-tests.md): the app starter has the preload,
+  an in-memory test setup like the tracker's, two tests and `bun run test`.
 - `whippet start --workers 2` runs one worker on Windows (Bun shares a port only on Linux); it says so. Several
   processes were tested instead as two `bun dist/server.js` on two ports with `REDIS_URL`: an edit served by one
   process reached a page served by the other in about 120 ms.
