@@ -102,6 +102,11 @@ describe("the static edition", () => {
     expect(readFileSync(join(publicDir, "fr", "about", "index.html"), "utf8")).toContain("À propos de la Revue");
   });
 
+  test("every preview image's text is in the preview font: no glyph warning (decision 0923)", () => {
+    expect(lastStaticLog).toContain("generated files");
+    expect(lastStaticLog).not.toContain("no font in og.fonts has");
+  });
+
   test("the build names each server part it left out (decision 0920)", () => {
     expect(lastStaticLog).toContain("building without the parts that need a server");
     expect(lastStaticLog).toContain("app/server.ts:");

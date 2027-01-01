@@ -1,0 +1,5 @@
+@route
+  load title = "Über uns"
+  load og = { kicker: "Café" }
+
+h1 Über uns

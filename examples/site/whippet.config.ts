@@ -19,7 +19,8 @@ export default defineConfig({
   // Light and dark mode without a flash, under a strict Content-Security-Policy (decisions 0464 and 0465).
   colorMode: true,
   // Pages that load `og` get a generated 1200 × 630 preview image (decisions 0466 and 0467).
-  og: { template: "app/og/Default.whip", fonts: ["app/og/inter-bold.ttf"] },
+  // The second font fills in the accented letters the first, an ASCII subset, lacks (decision 0923).
+  og: { template: "app/og/Default.whip", fonts: ["app/og/inter-bold.ttf", "app/og/dejavu-sans-bold.ttf"] },
   // English at /about, German at /de/about, messages in app/locales (decisions 0290 to 0299). `detect` sends `/` to
   // the visitor's language once they have chosen one or their browser asks for German.
   i18n: { locales: ["en", "de"], defaultLocale: "en", detect: true },

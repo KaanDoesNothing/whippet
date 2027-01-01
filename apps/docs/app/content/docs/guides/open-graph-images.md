@@ -34,7 +34,13 @@ The SVG is turned into a PNG by resvg compiled to WebAssembly. Install it once: 
 | `template` | `string`, a `.whip` file     | required | `"app/og/Default.whip"`     |
 | `fonts`    | `string[]`, `.ttf` or `.otf` | required | `["app/og/inter-bold.ttf"]` |
 
-The renderer has no system fonts, so the image's text uses the files you list; the first is the default family. Name another with `font-family` in the SVG.
+The renderer has no system fonts, so the image's text uses the files you list; the first is the default family. Name another with `font-family` in the SVG. The others are fallbacks: a character the first font lacks is drawn with the next font that has it, so a small font for one script can be followed by one that covers the accents of another language (`examples/site` lists an ASCII subset of Inter, then a Latin-1 subset of DejaVu Sans for its German page).
+
+When a text has a character that no listed font has, the image would show a box in its place. The server logs a warning naming each character and the page, in `whippet dev` and in the prerender pass of `whippet build`, once per image:
+
+```text
+og: /fr/about: no font in og.fonts has "ā" (U+0101), so the image draws a box instead. Add a font that has it to og.fonts; later fonts fill in for characters the first lacks.
+```
 
 ## Security
 
@@ -43,6 +49,6 @@ Only hashes a page handed out are rendered; any other name under `/_whippet/og/`
 ## Limits
 
 - SVG has no automatic line wrapping: keep texts short, or split them into several `text` elements.
-- Text uses only the glyphs of the listed fonts, with no fallback: a character they lack, such as `é` with the ASCII-only Inter subset of `examples/site`, is drawn as a box, silently. List a font that covers every language of the site (`examples/magazine` uses a Latin-1 subset of DejaVu Sans for French).
+- Text uses only the glyphs of the listed fonts: a character none of them has is drawn as a box, with a warning in the log. The check reads the fonts' character maps (formats 4 and 12), and looks at the text of `text` elements only.
 - Rendering one image takes a few tens of milliseconds. With the default memory storage, the PNGs are kept until the server restarts.
 - `whippet build --compile` does not embed the WebAssembly renderer yet: prerender the pages that have images.

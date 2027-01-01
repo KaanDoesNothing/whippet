@@ -118,6 +118,10 @@ in the build.
 **Proposal:** the renderer checks each text against the fonts' character maps and logs a warning (in `whippet dev`
 and the build) naming the characters and the page; replace the example site's font with a Latin-1 subset.
 
+**Done ([0923](0923-open-graph-missing-glyphs.md)):** the warning, once per image, in dev and in the build's
+prerender pass. Later fonts in `og.fonts` are the fallbacks (resvg already uses them); the guide says so, and
+`examples/site` now lists the Latin-1 DejaVu subset after its ASCII Inter subset, so its German preview has its "Ü".
+
 ### 7. Open Graph details for articles (low)
 
 `og:type` is always `website`, `og:locale` is written as `fr` rather than `fr_FR`, and there is no

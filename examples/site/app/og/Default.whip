@@ -1,6 +1,7 @@
 // The Open Graph image of every page that loads `og` (decision 0466): one 1200 × 630 SVG, turned into a PNG.
-// The text uses app/og/inter-bold.ttf, an ASCII-only subset of Inter (SIL Open Font License), named in
-// whippet.config.ts: it has no accented letters, so German text with umlauts would show boxes.
+// The text uses app/og/inter-bold.ttf, an ASCII-only subset of Inter (SIL Open Font License), and, for the accented
+// letters it lacks (the German about page's "Ü"), a Latin-1 subset of DejaVu Sans (app/og/FONT-LICENSE.md). Both are
+// named in whippet.config.ts; a character neither has is a warning in the log (decision 0923).
 @props
   title: string | null
   description: string | null
