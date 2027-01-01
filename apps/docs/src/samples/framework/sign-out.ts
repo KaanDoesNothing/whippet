@@ -1,4 +1,4 @@
-// app/sign-out.ts: routes that need the session, written once for any app that uses the plugin
+// sign-out.ts, next to server.ts: routes that need the session, written once for any app that uses the plugin
 import type { WhippetApp } from "whippet-lang/app";
 
 export const signOut = (app: WhippetApp) =>

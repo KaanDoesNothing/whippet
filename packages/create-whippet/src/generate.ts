@@ -170,5 +170,9 @@ export function generate(options: GenerateOptions): Generated {
   // Bun loads .env into Bun.env for `bun run` and `whippet`; .gitignore keeps it out of the repository.
   writeFileSync(join(target, ".env"), `WHIPPET_SECRET=${options.secret ?? randomSecret()}\n`, { mode: 0o600 });
   written.push(".env");
+  // Git for Windows converts line endings by default and warns once per file on the first commit; the project
+  // keeps LF everywhere instead, like the repository it comes from.
+  writeFileSync(join(target, ".gitattributes"), "* text=auto eol=lf\n");
+  written.push(".gitattributes");
   return { name, files: written.sort() };
 }

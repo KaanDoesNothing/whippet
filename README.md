@@ -100,12 +100,38 @@ bun install
 bun run docs:dev            # the docs site, itself written in Whippet, at http://localhost:4321
 ```
 
+Bun may say `Blocked 1 postinstall` for `@parcel/watcher`: that is fine, the package ships prebuilt binaries.
+
 Run the fresh-project example:
 
 ```bash
 cd examples/site
 WHIPPET_SECRET="$(openssl rand -hex 32)" bun run dev
 ```
+
+In PowerShell, which has neither that syntax nor `openssl`, set the secret first:
+
+```powershell
+$env:WHIPPET_SECRET = bun -e "console.log(crypto.getRandomValues(new Uint8Array(32)).toHex())"
+bun run dev
+```
+
+### Start your own project
+
+`create-whippet` writes a new project outside the checkout. Until the packages are published, run it from the
+checkout with `--local`, which points the project at the checkout's `packages/whippet`. From the folder that holds
+your clone:
+
+```bash
+bun whippet/packages/create-whippet/src/cli.ts my-app --local whippet/packages/whippet
+cd my-app
+bun run dev                 # http://localhost:3000, with a random secret already in .env
+```
+
+`--template content` or `--template app` pick the other starters; see
+[create a project](apps/docs/app/content/docs/create-a-project.md). The project gets a copy of the checkout's
+package, so after `git pull` in the checkout, run `bun install` in the project again. Then follow the
+[tutorial](apps/docs/app/content/docs/tutorial.md).
 
 | Example           | What it shows                                                                  |
 | ----------------- | ------------------------------------------------------------------------------ |

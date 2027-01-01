@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { main, type CreateIo } from "../src/cli";
 
 const scratch = mkdtempSync(join(tmpdir(), "create-whippet-cli-"));
@@ -57,7 +57,13 @@ describe("create-whippet", () => {
   test("a failed install explains --local and exits with 1; a failed commit is only a note", async () => {
     const result = await run(["second", "--git"], (command) => (command.includes("install") ? 1 : 0));
     expect(result.code).toBe(1);
-    expect(result.err).toContain("--local <checkout>/packages/whippet");
+    // Run from this checkout, the command to copy is complete (decision 0875); no misleading next steps follow.
+    const cli = relative(scratch, join(import.meta.dir, "../src/cli.ts"));
+    const local = relative(scratch, join(import.meta.dir, "../../whippet"));
+    expect(result.err).toContain("Delete second, then create it again with --local:");
+    expect(result.err).toContain(`bun ${cli} second --template minimal --git --yes --local ${local}`);
+    expect(result.out).not.toContain("Next:");
+    expect(result.commands).toEqual([`install @ ${join(scratch, "second")}`]);
     const noCommit = await run(["third", "--git", "--no-install"], (command) => (command.includes("commit") ? 1 : 0));
     expect(noCommit.code).toBe(0);
     expect(noCommit.err).toContain("could not make the first commit");

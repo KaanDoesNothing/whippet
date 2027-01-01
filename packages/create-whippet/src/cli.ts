@@ -5,10 +5,11 @@
  * do next. Not published: whippet-lang is an unpublished experiment (decision 0220).
  */
 import { createInterface } from "node:readline/promises";
-import { relative, resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { parseArgs, USAGE } from "./args";
 import { generate, GenerateError } from "./generate";
-import { resolveChoices, type Ask } from "./prompts";
+import { resolveChoices, type Ask, type Choices } from "./prompts";
 
 /** Runs a command in a folder and resolves its exit code. */
 export type Run = (command: readonly string[], cwd: string) => Promise<number>;
@@ -26,6 +27,39 @@ export interface CreateIo {
 /** Quotes a path for the next-steps text when a shell would split it. */
 function shellPath(path: string): string {
   return /^[\w./\\:-]+$/.test(path) ? path : `"${path}"`;
+}
+
+/** This package's own `cli.ts` and, when it runs from a checkout of the repository, the checkout's whippet-lang. */
+const CLI_FILE = join(import.meta.dir, "cli.ts");
+const CHECKOUT_WHIPPET = resolve(import.meta.dir, "../../whippet");
+
+function isWhippetPackage(dir: string): boolean {
+  const pkg = join(dir, "package.json");
+  return existsSync(pkg) && /"name":\s*"whippet-lang"/.test(readFileSync(pkg, "utf8"));
+}
+
+/**
+ * What to do when `bun install` failed without `--local`: whippet-lang is not on npm, so the project has to be
+ * created again from a checkout. Run from a checkout, the command to copy is complete.
+ */
+function notPublished(cwd: string, target: string, choices: Choices): string {
+  const dir = shellPath(relative(cwd, target) || ".");
+  // The answers given, as flags, so nothing is asked again.
+  const rest = [
+    `--template ${choices.template}`,
+    ...(choices.tailwind ? ["--tailwind"] : []),
+    ...(choices.git ? ["--git"] : []),
+    "--yes",
+  ];
+  const fromCheckout = isWhippetPackage(CHECKOUT_WHIPPET);
+  const cli = fromCheckout ? shellPath(relative(cwd, CLI_FILE)) : "<checkout>/packages/create-whippet/src/cli.ts";
+  const local = fromCheckout ? shellPath(relative(cwd, CHECKOUT_WHIPPET)) : "<checkout>/packages/whippet";
+  return [
+    "bun install failed: whippet-lang is not on npm yet, so the project needs a checkout of the repository.",
+    `Delete ${dir}, then create it again with --local:`,
+    "",
+    `  bun ${[cli, dir, ...rest, "--local", local].join(" ")}`,
+  ].join("\n");
 }
 
 async function initGit(io: CreateIo, target: string): Promise<void> {
@@ -90,12 +124,12 @@ export async function main(argv: readonly string[], io: CreateIo): Promise<numbe
   if (choices.install) {
     io.stdout("Installing dependencies with bun install...");
     installed = (await io.run([process.execPath, "install"], target)) === 0;
-    if (!installed) {
-      io.stderr(
-        "bun install failed. whippet-lang is not published yet: to try it from a checkout of the repository, " +
-          "create the project again with --local <checkout>/packages/whippet.",
-      );
+    if (!installed && args.local === undefined) {
+      // Without --local the install can only fail today, and `bun install` again would fail the same way.
+      io.stderr(notPublished(io.cwd, target, choices));
+      return 1;
     }
+    if (!installed) io.stderr("bun install failed; its output above says why.");
   }
   if (choices.git) await initGit(io, target);
 

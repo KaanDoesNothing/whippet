@@ -76,6 +76,21 @@ export async function recordViolations(context: BrowserContext, report: (text: s
 }
 
 /**
+ * The load state a navigation waits for, as `waitUntil` of `goto` and `waitForURL`: `load` in a context with
+ * JavaScript, `domcontentloaded` without it. WebKit with JavaScript off sometimes never fires `load` on a page whose
+ * preloaded font it revalidates (a `304`), so waiting for `load` there hangs (decision 0868). Without JavaScript the
+ * page is final once parsed: no script can change it after `domcontentloaded`.
+ *
+ * @example
+ * ```ts
+ * await page.goto(`${base}/login`, { waitUntil: loadState(javaScript) });
+ * ```
+ */
+export function loadState(javaScript: boolean): "load" | "domcontentloaded" {
+  return javaScript ? "load" : "domcontentloaded";
+}
+
+/**
  * Presses `mod+key` as the page reads `mod`: Cmd when the browser says it runs on an Apple platform, Ctrl elsewhere.
  * Playwright's WebKit says so on every system, as Safari would (decision 0845).
  *

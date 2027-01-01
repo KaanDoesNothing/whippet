@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import type { CliIo } from "../cli";
 import { COMPILE_TARGETS, isCompileTarget } from "./compile-targets";
+import { startupMessage } from "./startup-error";
 import { parseWorkers, type WorkersOption } from "./supervisor";
 import { COMMAND_USAGE } from "./usage";
 
@@ -182,6 +183,25 @@ ${COMMAND_USAGE[command]}`);
   return 2;
 }
 
+/**
+ * Runs `start`; a port already in use or a failed startup check (decision 0875) becomes a short message on stderr
+ * and `null` instead of a stack trace.
+ */
+async function startOrExplain<Server>(
+  start: () => Promise<Server>,
+  command: "whippet dev" | "whippet start",
+  io: CliIo,
+): Promise<Server | null> {
+  try {
+    return await start();
+  } catch (error) {
+    const message = startupMessage(error, command);
+    if (message === null) throw error;
+    io.stderr(message);
+    return null;
+  }
+}
+
 function envPort(): number {
   const port = Number(Bun.env.PORT ?? "3000");
   return Number.isInteger(port) && port >= 0 && port <= 65535 ? port : 3000;
@@ -235,7 +255,7 @@ export async function runServeCommand(
       return runStartWorkers({ ...parsed, workers, log: io.stdout, error: io.stderr, until: stop });
     }
     const { runStart } = await import("./start");
-    const app = await runStart({ ...parsed, error: io.stderr });
+    const app = await startOrExplain(() => runStart({ ...parsed, error: io.stderr }), "whippet start", io);
     if (app === null) return 1;
     await stop();
     // Requests in flight finish first (decision 0304).
@@ -244,7 +264,12 @@ export async function runServeCommand(
     return 0;
   }
   const { startDev } = await import("./dev");
-  const dev = await startDev({ root: parsed.root, port: parsed.port ?? envPort(), log: io.stdout });
+  const dev = await startOrExplain(
+    () => startDev({ root: parsed.root, port: parsed.port ?? envPort(), log: io.stdout }),
+    "whippet dev",
+    io,
+  );
+  if (dev === null) return 1;
   await stop();
   await dev.close();
   return 0;

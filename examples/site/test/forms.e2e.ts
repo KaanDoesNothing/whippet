@@ -4,14 +4,15 @@
  * and upload progress.
  *
  * Run with `bun test ./examples/site/test/forms.e2e.ts` (Chromium once: `bunx playwright install chromium`).
- * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845).
+ * `WHIPPET_E2E_BROWSER=firefox` or `webkit` runs it in another browser (decision 0845). Navigations without
+ * JavaScript wait for `domcontentloaded`, not `load` (decision 0868).
  */
 import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Browser, type BrowserContext, type Page } from "playwright";
-import { launchBrowser } from "../../../packages/whippet/test/e2e-browser.ts";
+import { launchBrowser, loadState } from "../../../packages/whippet/test/e2e-browser.ts";
 import { createApp } from "whippet-lang/app";
 import { loadConfig } from "whippet-lang/config";
 import extendApp from "../app/server";
@@ -47,7 +48,7 @@ async function open(path: string, javaScript: boolean): Promise<Page> {
   const context = await browser.newContext({ javaScriptEnabled: javaScript });
   contexts.push(context);
   const page = await context.newPage();
-  await page.goto(`${base}${path}`);
+  await page.goto(`${base}${path}`, { waitUntil: loadState(javaScript) });
   return page;
 }
 
@@ -102,7 +103,7 @@ async function signedIn(javaScript: boolean): Promise<Page> {
   await page.fill("input[name=email]", "ada@example.com");
   await page.fill("input[name=password]", "demo-password");
   await page.click("button[type=submit]");
-  await page.waitForURL(`${base}/users/me`);
+  await page.waitForURL(`${base}/users/me`, { waitUntil: loadState(javaScript) });
   return page;
 }
 

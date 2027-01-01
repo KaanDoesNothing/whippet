@@ -249,16 +249,25 @@ function rejectIndented(ctx: Context, level: number, what: string): void {
   const index = peekLine(ctx);
   if (index === -1 || levelOf(ctx, index) <= level) return;
   const line = lineAt(ctx, index);
+  // A forgotten `@server` or `@client` line leaves its `state` and `load` lines indented under whatever came
+  // before, most often the imports (decision 0875).
+  const word = /^[a-z]+/.exec(ctx.source.slice(line.contentStart, line.end))?.[0] ?? "";
+  const section = SECTION_WORDS.has(word);
   report(
     ctx,
     "WHIP1003",
     line.start,
     line.contentStart,
     `${what} cannot have indented lines.`,
-    "Remove the indentation.",
+    section
+      ? `\`${word}\` lines belong to a section: put \`@server\` (or \`@client\`) on its own line above them.`
+      : "Remove the indentation.",
   );
   skipIndented(ctx, index - 1, level * 2);
 }
+
+/** The first words of lines inside `@server` and `@client`. */
+const SECTION_WORDS = new Set(["state", "load", "action", "guard", "listen", "refresh", "store", "fetch"]);
 
 /** Consumes every line indented under line `index`. */
 function skipIndented(ctx: Context, index: number, width?: number): number {
